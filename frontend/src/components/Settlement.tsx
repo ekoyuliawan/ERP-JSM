@@ -5,7 +5,12 @@ import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
-import { type Destination, creditNotes, customerPayments } from '../lib/sourceDocuments';
+import {
+  creditNotes,
+  customerPayments,
+  documentPage,
+  type SourceDocumentAdapter,
+} from '../lib/sourceDocuments';
 import { RelatedDocuments } from './RelatedDocuments';
 import styles from './Settlement.module.css';
 import { StatusLabel } from './StatusLabel';
@@ -45,7 +50,7 @@ export function SettlementPayments({
       empty={noPayments}
       entries={settlement.payments.map((payment) => ({
         id: payment.customer_payment_id,
-        link: customerPayments.routes.detail(payment.customer_payment_id),
+        page: documentPage(customerPayments, payment.customer_payment_id),
         number: payment.number,
         detail: formatDate(payment.document_date),
         value: formatAmount(payment.settled, minorUnit),
@@ -77,7 +82,7 @@ export function SettlementCreditNotes({
       empty={text.noCreditNotes}
       entries={settlement.credit_notes.map((note) => ({
         id: note.credit_note_id,
-        link: creditNotes.routes.detail(note.credit_note_id),
+        page: documentPage(creditNotes, note.credit_note_id),
         number: note.number,
         detail: formatDate(note.document_date),
         value: money(note.total),
@@ -137,13 +142,13 @@ export function OldDocumentPayments({
   lines,
   title,
   empty,
-  link,
+  document,
   minorUnit,
 }: {
   lines: readonly OldDocument[];
   title: string;
   empty: string;
-  link: (paymentId: string) => Destination;
+  document: SourceDocumentAdapter<unknown>;
   minorUnit: number;
 }) {
   const payments = new Map<
@@ -169,7 +174,7 @@ export function OldDocumentPayments({
       empty={empty}
       entries={oldestFirst.map(({ payment, settled }) => ({
         id: payment.id,
-        link: link(payment.id),
+        page: documentPage(document, payment.id),
         number: payment.number,
         detail: formatDate(payment.document_date),
         value: formatAmount(sumAmounts(settled.map((share) => share.amount)), minorUnit),

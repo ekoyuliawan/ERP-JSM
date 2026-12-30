@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { GeneralLedger, GeneralLedgerOptions } from '../lib/api/client';
+import type { GeneralLedger, GeneralLedgerOptions, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { bpo, cash, idr, rent } from '../test/fixtures';
@@ -74,10 +74,16 @@ function row(sourceNumber: string): HTMLElement {
   return tr;
 }
 
+/** Reads the Buku Besar and the documents its lines come from. */
+const sourceReader: Me = {
+  ...reportReader,
+  permissions: [...reportReader.permissions, 'manual_journal.read', 'sales_invoice.read'],
+};
+
 describe('Buku Besar', () => {
   it('menampilkan saldo awal, baris dengan saldo berjalan, dan saldo akhir di menu Keuangan', async () => {
     const ledger = serveLedger(cashLedger);
-    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    server.use(signedInAs(sourceReader), serveOptions, ledger.handler);
     renderApp(
       `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
     );
@@ -114,7 +120,7 @@ describe('Buku Besar', () => {
   it('mengunduh seluruh Buku Besar filter yang tampil sebagai Excel, tanpa halaman', async () => {
     const exports: Record<string, string>[] = [];
     server.use(
-      signedInAs(reportReader),
+      signedInAs(sourceReader),
       serveOptions,
       serveLedger(cashLedger).handler,
       http.get('/api/v1/reports/general-ledger/export', ({ request, response }) => {
@@ -183,7 +189,7 @@ describe('Buku Besar', () => {
       balance: { amount: '12500000.5', side: 'DEBIT' as const },
     };
     const ledger = serveLedger({ ...cashLedger, items: [february, rentLine, reversal], total: 3 });
-    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    server.use(signedInAs(sourceReader), serveOptions, ledger.handler);
     renderApp(
       `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
     );
@@ -223,7 +229,7 @@ describe('Buku Besar', () => {
       description: 'Jurnal Penutup TF 2026',
     };
     const ledger = serveLedger({ ...cashLedger, items: [invoiceLine, closingLine], total: 2 });
-    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    server.use(signedInAs(sourceReader), serveOptions, ledger.handler);
     renderApp(
       `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
     );
@@ -234,6 +240,17 @@ describe('Buku Besar', () => {
     );
     expect(screen.getByText('CE/2026/0001')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'CE/2026/0001' })).not.toBeInTheDocument();
+  });
+
+  it('menulis nomor sumber tanpa tautan bagi User yang tidak boleh membuka dokumennya', async () => {
+    const ledger = serveLedger(cashLedger);
+    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+
+    expect(await screen.findByText('JV/2026/02/0001')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'JV/2026/02/0001' })).not.toBeInTheDocument();
   });
 
   it('menyaring per Pusat Biaya dan mengisi rentang bulan ini bila tanggal kosong', async () => {

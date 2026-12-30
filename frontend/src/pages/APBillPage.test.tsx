@@ -205,6 +205,33 @@ describe('Potong uang muka di Detail Tagihan Vendor', () => {
   const serveDeposits = (items: (typeof deposit)[]) =>
     http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items }));
 
+  it('menulis nomor uang muka tanpa tautan bagi User yang tidak boleh membukanya', async () => {
+    server.use(serveDeposits([]));
+    open(
+      apBill.draft({
+        deposits: [
+          {
+            vendor_deposit_id: deposit.id,
+            number: deposit.number,
+            vendor_bill_number: deposit.vendor_bill_number,
+            amount: '5000000',
+            ppn_amount: '550000',
+            pph23_amount: '100000',
+          },
+        ],
+        total_deposit: '5000000',
+        total_deposit_ppn: '550000',
+        total_deposit_pph23: '100000',
+        net_payable: '5450000',
+      }),
+      without(admin, 'vendor_deposit.read'),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.getByText(deposit.number)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: deposit.number })).not.toBeInTheDocument();
+  });
+
   it('menampilkan uang muka yang dipotong beserta pajaknya', async () => {
     server.use(serveDeposits([]));
     open(

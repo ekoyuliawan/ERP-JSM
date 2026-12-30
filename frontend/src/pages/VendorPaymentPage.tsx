@@ -1,4 +1,4 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -13,7 +13,8 @@ import type { VendorPayment, VendorPaymentAllocation } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
-import { isPrintable, vendorPayments, sourceDocuments } from '../lib/sourceDocuments';
+import { isPrintable, vendorPayments, sourceDocuments, documentPage } from '../lib/sourceDocuments';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.vendorPayments;
 const shared = messages.documentForm;
@@ -143,7 +144,9 @@ function SettledBill({ bill }: { bill: VendorPaymentAllocation['bill'] }) {
   return (
     <LineName>
       <Typography.Text strong>
-        <Link {...sourceDocuments[bill.kind].routes.detail(bill.document_id)}>{bill.number}</Link>
+        <DocumentNumber page={documentPage(sourceDocuments[bill.kind], bill.document_id)}>
+          {bill.number}
+        </DocumentNumber>
       </Typography.Text>
       <LineNote>
         <span>{text.billNumberLabel}:</span> <span>{bill.vendor_bill_number}</span>

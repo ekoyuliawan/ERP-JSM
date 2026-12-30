@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -52,7 +52,9 @@ import {
   customerPayments,
   isPrintable,
   salesInvoices,
+  documentPage,
 } from '../lib/sourceDocuments';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -194,12 +196,12 @@ function paidVoidBlock(
       ...payments.map((payment) => ({
         id: payment.customer_payment_id,
         number: payment.number,
-        link: customerPayments.routes.detail(payment.customer_payment_id),
+        page: documentPage(customerPayments, payment.customer_payment_id),
       })),
       ...notes.map((note) => ({
         id: note.credit_note_id,
         number: note.number,
-        link: creditNotes.routes.detail(note.credit_note_id),
+        page: documentPage(creditNotes, note.credit_note_id),
       })),
     ],
     action: creditNote !== undefined && (
@@ -430,9 +432,9 @@ function depositColumns(minorUnit: number): TableColumnsType<CustomerDepositDedu
       title: text.depositNumberLabel,
       key: 'number',
       render: (_, deposit) => (
-        <Link {...customerDeposits.routes.detail(deposit.customer_deposit_id)}>
+        <DocumentNumber page={documentPage(customerDeposits, deposit.customer_deposit_id)}>
           {deposit.number}
-        </Link>
+        </DocumentNumber>
       ),
     },
     {

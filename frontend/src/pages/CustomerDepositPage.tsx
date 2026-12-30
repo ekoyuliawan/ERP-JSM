@@ -25,7 +25,12 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
+import {
+  customerDeposits,
+  customerPayments,
+  salesInvoices,
+  documentPage,
+} from '../lib/sourceDocuments';
 import { fakturPajakCode } from '../lib/vatCollector';
 
 const text = messages.customerDeposits;
@@ -147,12 +152,12 @@ function paidVoidBlock({ settlement, balance }: CustomerDeposit): VoidBlock | un
       ...payments.map((payment) => ({
         id: payment.customer_payment_id,
         number: payment.number,
-        link: customerPayments.routes.detail(payment.customer_payment_id),
+        page: documentPage(customerPayments, payment.customer_payment_id),
       })),
       ...uses.map((use) => ({
         id: use.sales_invoice_id,
         number: use.number,
-        link: salesInvoices.routes.detail(use.sales_invoice_id),
+        page: documentPage(salesInvoices, use.sales_invoice_id),
       })),
     ],
   };
@@ -170,7 +175,7 @@ function Uses({ deposit }: { deposit: CustomerDeposit }) {
       empty={text.noUses}
       entries={balance.uses.map((use) => ({
         id: use.sales_invoice_id,
-        link: salesInvoices.routes.detail(use.sales_invoice_id),
+        page: documentPage(salesInvoices, use.sales_invoice_id),
         number: use.number,
         detail: formatDate(use.invoice_date),
         value: formatAmount(use.amount, currency.minor_unit),

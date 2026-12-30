@@ -1,15 +1,15 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import type { Destination } from '../lib/sourceDocuments';
+import type { DocumentPage } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
+import { DocumentNumber } from './DocumentNumber';
 import styles from './RelatedDocuments.module.css';
 import { SideSection } from './SideSection';
 
 /** One document beside a sheet. */
 export interface RelatedDocument {
   id: string;
-  link: Destination;
+  page: DocumentPage;
   number: string;
   /** Under the number, e.g. its date. */
   detail: string;
@@ -18,12 +18,12 @@ export interface RelatedDocument {
   note?: ReactNode;
 }
 
-function Entry({ link, number, detail, value, note }: RelatedDocument) {
+function Entry({ page, number, detail, value, note }: RelatedDocument) {
   return (
     <li className={styles.entry}>
-      <Link {...link} className={styles.number}>
+      <DocumentNumber page={page} className={styles.number}>
         {number}
-      </Link>
+      </DocumentNumber>
       <span className={styles.detail}>{detail}</span>
       {value !== undefined && (
         <span className={styles.amount}>

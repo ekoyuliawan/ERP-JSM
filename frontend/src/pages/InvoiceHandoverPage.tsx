@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button, Flex, Form, theme, Typography, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -47,7 +47,8 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
-import { customerDeposits, salesInvoices } from '../lib/sourceDocuments';
+import { customerDeposits, salesInvoices, documentPage } from '../lib/sourceDocuments';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.invoiceHandovers;
 const route = getRouteApi('/shell/sales/invoice-handovers/$invoiceHandoverId');
@@ -192,7 +193,7 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
         }
         aside={<HandoverTrail handover={handover} />}
       >
-        <HandoverSheet handover={handover} me={me} />
+        <HandoverSheet handover={handover} />
       </DocumentSheet>
       {dialog === 'receipt' && (
         <ReceiptDialog
@@ -246,7 +247,7 @@ function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
   );
 }
 
-function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) {
+function HandoverSheet({ handover }: { handover: InvoiceHandover }) {
   const minorUnit = handover.currency.minor_unit;
   const facts: SheetFact[] = [
     { label: text.recipientLabel, value: handover.receipt?.recipient_name },
@@ -264,7 +265,7 @@ function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) 
       <SheetLines<InvoiceHandoverInvoice>
         rowKey="id"
         label={text.invoicesLabel}
-        columns={invoiceColumns(minorUnit, me)}
+        columns={invoiceColumns(minorUnit)}
         dataSource={handover.invoices}
       />
       <SheetFoot
@@ -299,12 +300,9 @@ function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) 
 }
 
 /** Where each kind of document opens, and the Permission to read it. */
-const handed = {
-  SALES_INVOICE: { document: salesInvoices, permission: 'sales_invoice.read' },
-  CUSTOMER_DEPOSIT: { document: customerDeposits, permission: 'customer_deposit.read' },
-} as const;
+const handed = { SALES_INVOICE: salesInvoices, CUSTOMER_DEPOSIT: customerDeposits };
 
-function invoiceColumns(minorUnit: number, me: Me): TableColumnsType<InvoiceHandoverInvoice> {
+function invoiceColumns(minorUnit: number): TableColumnsType<InvoiceHandoverInvoice> {
   return [
     {
       title: text.kindColumn,
@@ -316,11 +314,7 @@ function invoiceColumns(minorUnit: number, me: Me): TableColumnsType<InvoiceHand
       key: 'number',
       render: (_, { id, kind, number, status }) => (
         <>
-          {can(me, handed[kind].permission) ? (
-            <Link {...handed[kind].document.routes.detail(id)}>{number}</Link>
-          ) : (
-            number
-          )}
+          <DocumentNumber page={documentPage(handed[kind], id)}>{number}</DocumentNumber>
           {status === 'VOIDED' && (
             <Typography.Text type="danger"> {text.voidedInvoice}</Typography.Text>
           )}

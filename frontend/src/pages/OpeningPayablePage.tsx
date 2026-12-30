@@ -33,7 +33,7 @@ function Payments({ document }: { document: OpeningPayable }) {
     <OldDocumentPayments
       title={messages.vendorPayments.title}
       empty={messages.settlement.noOldBillPayments}
-      link={vendorPayments.routes.detail}
+      document={vendorPayments}
       minorUnit={document.currency.minor_unit}
       lines={document.lines.map((line) => ({
         line_no: line.line_no,

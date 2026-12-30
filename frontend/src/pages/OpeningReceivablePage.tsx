@@ -37,7 +37,7 @@ function Receipts({ document }: { document: OpeningReceivable }) {
     <OldDocumentPayments
       title={messages.customerPayments.title}
       empty={settlementText.noOldInvoicePayments}
-      link={customerPayments.routes.detail}
+      document={customerPayments}
       minorUnit={document.currency.minor_unit}
       lines={document.lines.map((line) => ({
         line_no: line.line_no,

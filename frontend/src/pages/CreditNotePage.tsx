@@ -18,7 +18,7 @@ import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, shownAmount } from '../lib/money';
-import { creditNotes, isPrintable, salesInvoices } from '../lib/sourceDocuments';
+import { creditNotes, isPrintable, salesInvoices, documentPage } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -46,7 +46,7 @@ export function CreditNotePage() {
               entries={[
                 {
                   id: note.sales_invoice.id,
-                  link: salesInvoices.routes.detail(note.sales_invoice.id),
+                  page: documentPage(salesInvoices, note.sales_invoice.id),
                   number: note.sales_invoice.number,
                   detail: formatDate(note.sales_invoice.invoice_date),
                 },
