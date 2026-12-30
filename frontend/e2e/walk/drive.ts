@@ -84,7 +84,13 @@ const h = {
     const box = scope.getByRole('combobox', { name: label });
     await box.click();
     if (await box.isEditable()) await box.fill(choice);
-    const shown = page.locator('.ant-select-item-option').filter({ visible: true });
+    // The options of this field only: the list of the field before may still be fading out.
+    await expect(box).toHaveAttribute('aria-controls', /./);
+    const list = (await box.getAttribute('aria-controls')) ?? '';
+    const shown = page
+      .locator('.ant-select-dropdown')
+      .filter({ has: page.locator(`[id="${list}"]`) })
+      .locator('.ant-select-item-option');
     const exact = shown.getByText(choice, { exact: true });
     const match = shown.filter({ hasText: choice });
     await match
