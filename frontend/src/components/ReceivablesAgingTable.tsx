@@ -20,6 +20,7 @@ function figuresOf(report: ReceivablesAging): AgingFigures {
       name: customer.name,
       lines: invoices.map((invoice) => ({
         id: invoice.id,
+        kind: invoice.kind,
         label: invoice.number,
         // The number of an old invoice is free text.
         freeText: invoice.kind === 'OPENING_RECEIVABLE',

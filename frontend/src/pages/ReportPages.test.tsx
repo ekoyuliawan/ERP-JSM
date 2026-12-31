@@ -162,6 +162,8 @@ const reports: Report[] = [
         date_to: '2026-03-31',
         opening_balance: { amount: '0' },
         closing_balance: { amount: '1000', side: 'DEBIT' },
+        total_debit: '1000',
+        total_credit: '0',
         total: 1,
         items: [
           {

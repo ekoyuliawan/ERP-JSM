@@ -109,15 +109,21 @@
   }
 }
 
+/* Marks a Buku Besar's table for the narrow window's rule below. */
+.ledger {
+  font-variant-numeric: tabular-nums;
+}
+
 /* The column that takes what the others leave, and ends a long name in an ellipsis. */
 .box .grow {
   width: 100%;
 }
 
-/* A statement compared with another has six columns: a narrower window sets it in the smaller
-   letters of a list, and its columns keep the room of any other table. */
+/* A statement compared with another has six columns, and a Buku Besar three columns of amounts: a
+   narrower window sets them in the smaller letters of a list, and their columns keep the room of
+   any other table. */
 @media screen and (max-width: 1239.98px) {
-  .box :global(.ant-table-wrapper):has(.compared) :is(th, td) {
+  .box :global(.ant-table-wrapper):has(:is(.compared, .ledger)) :is(th, td) {
     font-size: var(--ant-font-size-sm);
     /* Smaller letters on the same line, so a row is as high as any report's. */
     line-height: calc(var(--ant-line-height) * var(--ant-font-size));
@@ -143,10 +149,30 @@
   }
 }
 
+/* Below 1200px three amounts of 13 digits leave a Buku Besar's names less than a list's: they are
+   cut sooner, and whole on hover and on focus. */
+@media screen and (max-width: 1199.98px) {
+  .box :global(.ant-table-wrapper):has(.ledger) td div:has(> span),
+  .box :global(.ant-table-wrapper):has(.ledger) td div:has(> a) {
+    grid-template-columns: minmax(calc(var(--ant-short-name-width) - var(--ant-margin-lg)), 1fr);
+  }
+
+  .box :global(.ant-table-wrapper):has(.ledger) .fitted {
+    max-width: calc(var(--ant-short-name-width) - var(--ant-margin-lg));
+  }
+}
+
 /* An aging has ten, which keep no more than the room between two columns below 1680px. */
 @media screen and (max-width: 1679.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):not(:first-child, :last-child) {
     padding-inline: var(--ant-padding-xs);
+  }
+}
+
+/* Below 1440px a long number of another company is cut sooner, and whole on hover and on focus. */
+@media screen and (max-width: 1439.98px) {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) .bounded {
+    max-width: var(--ant-short-name-width);
   }
 }
 
@@ -172,6 +198,15 @@
 @media screen {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd) {
     padding-inline-end: var(--ant-padding);
+  }
+}
+
+/* Below 1200px amounts of 10 digits in every age need the room at the end of the window too: there
+   the Jumlah stands as close to its line and to the edge as columns stand to each other. */
+@media screen and (max-width: 1199.98px) {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd),
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):last-child {
+    padding-inline-end: var(--ant-padding-xs);
   }
 }
 
@@ -304,7 +339,6 @@
 /* The page of a long report, under its foot. */
 .pager {
   flex: none;
-  justify-content: flex-end;
   min-height: var(--ant-list-foot-height);
   padding: var(--ant-padding-xxs) var(--ant-page-padding);
   background: var(--ant-color-bg-layout);

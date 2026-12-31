@@ -2,12 +2,14 @@ import { ConfigProvider, Table, type TableColumnsType } from 'antd';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ageGroups, creditDeduction } from '../lib/aging';
-import type { AgingAmounts, AgingInvoice } from '../lib/api/client';
+import type { AgingAmounts, AgingBill, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
+import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
 import { longFiguresPaperTheme, windowQueries } from '../theme';
 import { CutText } from './CutText';
+import { DocumentNumber } from './DocumentNumber';
 import { wholeClass } from './pageTable';
 import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
@@ -15,6 +17,8 @@ import { ReportName, ReportTable } from './ReportTable';
 /** One open invoice or bill. */
 export interface AgingLine {
   id: string;
+  /** The kind of document it is, which its page is found by. */
+  kind: AgingInvoice['kind'] | AgingBill['kind'];
   /** How the row names it. */
   label: string;
   /** Whether the label holds free text, which may have to wrap on paper. */
@@ -83,14 +87,22 @@ function rowsOf(parties: AgingParty[], text: AgingText): AgingRow[] {
 /** The longest amount, in letters, that ten columns on A4 hold in any typeface: 9.999.999.999,00. */
 const longestOnPaper = 16;
 
-/** Which columns stand before the ages: without the documents' own dates where room is short. */
-const factCount = (dated: boolean) => (dated ? 4 : 3);
+/** Which facts of a document stand before the ages; where room is short, fewer of them. */
+interface Facts {
+  date: boolean;
+  dueDate: boolean;
+  daysOverdue: boolean;
+}
+
+/** The name, and the facts that are shown. */
+const factCount = (shown: Facts) =>
+  1 + Number(shown.date) + Number(shown.dueDate) + Number(shown.daysOverdue);
 
 function columns(
   text: AgingText,
   minorUnit: number,
   printed: boolean,
-  dated: boolean,
+  shown: Facts,
 ): TableColumnsType<AgingRow> {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   // A party's heading runs across the table; the other columns of its row give way.
@@ -104,7 +116,7 @@ function columns(
       key: 'label',
       className: growClass,
       onCell: (row) => ({
-        colSpan: row.kind === 'party' ? factCount(dated) + ageGroups.length + 1 : 1,
+        colSpan: row.kind === 'party' ? factCount(shown) + ageGroups.length + 1 : 1,
       }),
       render: (_, row) => {
         switch (row.kind) {
@@ -114,9 +126,13 @@ function columns(
                 <strong>{row.label}</strong>
               </ReportName>
             );
-          case 'line':
+          case 'line': {
             if (!row.line.freeText) {
-              return row.line.label;
+              return printed ? (
+                row.line.label
+              ) : (
+                <LineLink line={row.line}>{row.line.label}</LineLink>
+              );
             }
             // A number typed by hand can be as long as a name: on screen it is cut at a bound.
             return printed ? (
@@ -126,9 +142,12 @@ function columns(
               </div>
             ) : (
               <div className={boundedClass}>
-                <CutText whole={row.line.label} />
+                <LineLink line={row.line}>
+                  <CutText whole={row.line.label} />
+                </LineLink>
               </div>
             );
+          }
           case 'credit':
             return text.creditLabel;
           case 'total':
@@ -136,7 +155,7 @@ function columns(
         }
       },
     },
-    ...(dated
+    ...(shown.date
       ? [
           {
             title: <span className={foldingHeadClass}>{text.dateColumn}</span>,
@@ -146,19 +165,27 @@ function columns(
           },
         ]
       : []),
-    {
-      title: text.dueDateLabel,
-      key: 'due-date',
-      onCell: cell,
-      render: date((line) => formatDate(line.dueDate)),
-    },
-    {
-      title: <span className={foldingHeadClass}>{text.daysOverdueLabel}</span>,
-      key: 'days-overdue',
-      align: 'right',
-      onCell: cell,
-      render: figure((row) => (row.kind === 'line' ? String(row.line.daysOverdue) : '')),
-    },
+    ...(shown.dueDate
+      ? [
+          {
+            title: text.dueDateLabel,
+            key: 'due-date',
+            onCell: cell,
+            render: date((line) => formatDate(line.dueDate)),
+          },
+        ]
+      : []),
+    ...(shown.daysOverdue
+      ? [
+          {
+            title: <span className={foldingHeadClass}>{text.daysOverdueLabel}</span>,
+            key: 'days-overdue',
+            align: 'right' as const,
+            onCell: cell,
+            render: figure((row) => (row.kind === 'line' ? String(row.line.daysOverdue) : '')),
+          },
+        ]
+      : []),
     ...ageGroups.map(({ key, bucket, title }) => ({
       title,
       key,
@@ -193,6 +220,22 @@ function columns(
   ];
 }
 
+/**
+ * The row's document, linking to its page for a User who may open it. A row of a Saldo Awal has no
+ * page of its own: the report names it by its line, not by the Saldo Awal that holds it.
+ */
+function LineLink({ line, children }: { line: AgingLine; children: React.ReactNode }) {
+  const opening = line.kind === 'OPENING_RECEIVABLE' || line.kind === 'OPENING_PAYABLE';
+  const source = opening ? undefined : sourceDocumentOf(line.kind);
+  return source === undefined ? (
+    children
+  ) : (
+    <DocumentNumber page={documentPage(source, line.id)} className={wholeClass}>
+      {children}
+    </DocumentNumber>
+  );
+}
+
 interface AgingTableProps {
   text: AgingText;
   /** Undefined while there is no report to show. */
@@ -208,16 +251,25 @@ interface AgingTableProps {
 export function AgingTable({ text, figures, loading, printed = false }: AgingTableProps) {
   const minorUnit = figures?.minorUnit ?? 0;
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
-  // An age is told by the due date. Paper and the Excel file always have both dates.
-  const narrow = useMediaQuery(windowQueries.below1366);
-  const dated = printed || !narrow;
-  const facts = factCount(dated);
-  // Paper does not scroll: ten columns of the longest amounts are set small enough to be whole.
   const longest = Math.max(
     0,
     ...Object.values(figures?.totals.buckets ?? {}).map((amount) => money(amount).length),
   );
-  const paperTheme = printed && longest > longestOnPaper ? longFiguresPaperTheme : {};
+  // An age is told by the due date, so a narrow window gives up the documents' own dates first,
+  // and a narrower one the due date and the days past it too: the age groups still say how late.
+  // Columns of long amounts give up the first sooner. Paper and the Excel file always have all.
+  const below1240 = useMediaQuery(windowQueries.below1240);
+  const below1366 = useMediaQuery(windowQueries.below1366);
+  const below1440 = useMediaQuery(windowQueries.below1440);
+  const long = longest > longestOnPaper;
+  const shown = {
+    date: printed || !(below1366 || (long && below1440)),
+    dueDate: printed || !below1240,
+    daysOverdue: printed || !below1240,
+  };
+  const facts = factCount(shown);
+  // Paper does not scroll: ten columns of the longest amounts are set small enough to be whole.
+  const paperTheme = printed && long ? longFiguresPaperTheme : {};
   const last = facts + ageGroups.length;
   const table = (
     <ReportTable<AgingRow>
@@ -225,7 +277,7 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(text, minorUnit, printed, dated)}
+      columns={columns(text, minorUnit, printed, shown)}
       dataSource={figures === undefined ? undefined : rowsOf(figures.parties, text)}
       loading={loading}
       emptyText={text.empty}

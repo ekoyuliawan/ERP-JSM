@@ -1,6 +1,7 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { GeneralLedger, GeneralLedgerOptions, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -24,6 +25,8 @@ const cashLedger: GeneralLedger = {
   date_to: '2026-03-31',
   opening_balance: { amount: '10000000', side: 'DEBIT' },
   closing_balance: { amount: '8500000.5', side: 'DEBIT' },
+  total_debit: '2500000.5',
+  total_credit: '4000000',
   total: 2,
   items: [
     {
@@ -99,6 +102,13 @@ describe('Buku Besar', () => {
     });
     expect(screen.getByLabelText(text.openingBalance)).toHaveTextContent('10.000.000,00 D');
     expect(screen.getByLabelText(text.closingBalance)).toHaveTextContent('8.500.000,50 D');
+    // The Debit and Kredit of the whole range stand under their columns, beside the balance.
+    const foot = screen.getByLabelText(text.closingBalance).closest('tr');
+    expect([...(foot?.cells ?? [])].map((cell) => cell.textContent).slice(1)).toEqual([
+      '2.500.000,50',
+      '4.000.000,00',
+      '8.500.000,50\u00a0D',
+    ]);
     const february = within(row('JV/2026/02/0001'));
     expect(february.getByText('10 Feb 2026')).toBeInTheDocument();
     expect(february.getByText('Jasa Februari')).toBeInTheDocument();
@@ -159,13 +169,55 @@ describe('Buku Besar', () => {
     expect(screen.getByRole('link', { name: text.print })).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('membuka cetakan resmi dari Ctrl P, yang memuat seluruh baris rentang', async () => {
+    server.use(signedInAs(reportReader), serveOptions, serveLedger(cashLedger).handler);
+    const user = userEvent.setup();
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+    await screen.findByText('JV/2026/02/0001');
+    const link = screen.getByRole('link', { name: text.print });
+    const opened = vi.fn((event: Event) => {
+      event.preventDefault();
+    });
+    link.addEventListener('click', opened);
+
+    await user.keyboard('{Control>}p{/Control}');
+
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
+  it('membiarkan Ctrl P kepada peramban sebelum ada yang dapat dicetak', async () => {
+    server.use(signedInAs(reportReader), serveOptions);
+    renderApp('/finance/general-ledger');
+    await screen.findByLabelText(text.accountLabel);
+
+    expect(fireEvent.keyDown(window, { key: 'p', ctrlKey: true })).toBe(true);
+  });
+
+  it('mematikan Excel dan Cetak bila Buku Besar gagal dimuat', async () => {
+    server.use(
+      signedInAs(reportReader),
+      serveOptions,
+      http.get('/api/v1/reports/general-ledger', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    renderApp(`/finance/general-ledger?account_id=${cash.id}`);
+    await screen.findByText(text.loadFailed);
+
+    expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
+    expect(screen.getByRole('link', { name: text.print })).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('membuka cetakan resmi dengan Akun, periode, dan Pusat Biaya yang dipilih', async () => {
     server.use(signedInAs(reportReader), serveOptions, serveLedger(cashLedger).handler);
     renderApp(
       `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31&cost_center_id=${bpo.id}&page=2`,
     );
 
-    const link = await screen.findByRole('link', { name: text.print });
+    await screen.findByText('JV/2026/02/0001');
+    const link = screen.getByRole('link', { name: text.print });
     expect(link).toHaveAttribute('target', '_blank');
     const at = new URL(link.getAttribute('href') ?? '', window.location.origin);
     expect(at.pathname).toBe('/print/finance/general-ledger');

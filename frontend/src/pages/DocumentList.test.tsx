@@ -516,12 +516,17 @@ it.each(Object.values(sourceDocuments))(
     expect(screen.getByRole('button', { name: messages.documentList.filter })).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
+    // As on a report: nothing loaded, so there is nothing to export.
+    const exportList = () =>
+      screen.getByRole('button', { name: new RegExp(messages.documentList.exportList) });
+    expect(exportList()).toBeDisabled();
 
     failing = false;
     await user.click(screen.getByRole('button', { name: messages.retry }));
 
     expect(await screen.findByText(fixtures.draft().draft_code)).toBeInTheDocument();
     expect(screen.queryByText(cycle.loadFailed)).not.toBeInTheDocument();
+    expect(exportList()).toBeEnabled();
   },
 );
 

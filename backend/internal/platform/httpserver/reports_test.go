@@ -44,6 +44,8 @@ type generalLedger struct {
 	ClosingBalance balance             `json:"closing_balance"`
 	Items          []generalLedgerLine `json:"items"`
 	Total          int                 `json:"total"`
+	TotalDebit     string              `json:"total_debit"`
+	TotalCredit    string              `json:"total_credit"`
 }
 
 // ledgerSummary renders lines as "2026-02-10 JV/2026/02/0001 Jasa Februari/- DEBIT 2500000.5 = 12500000.5 DEBIT; ".
@@ -188,6 +190,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 	if got := whole.ClosingBalance.String(); got != "8500000.5 DEBIT" {
 		t.Errorf("closing balance = %s, want 8500000.5 DEBIT", got)
 	}
+	if got := whole.TotalDebit + " / " + whole.TotalCredit; got != "2500000.5 / 4000000" {
+		t.Errorf("total Debit / Kredit = %s, want 2500000.5 / 4000000", got)
+	}
 	if l := whole.Items[0]; l.SourceType != "MANUAL_JOURNAL" || l.SourceID == "" || l.EntryKind != "ORIGINAL" {
 		t.Errorf("first line source = %s %q %s, want an ORIGINAL entry of a MANUAL_JOURNAL", l.SourceType, l.SourceID, l.EntryKind)
 	}
@@ -199,6 +204,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 	}
 	if second.OpeningBalance.String() != "10000000 DEBIT" || second.ClosingBalance.String() != "8500000.5 DEBIT" {
 		t.Errorf("page 2 opening %s closing %s, want those of the whole range", second.OpeningBalance, second.ClosingBalance)
+	}
+	if got := second.TotalDebit + " / " + second.TotalCredit; got != "2500000.5 / 4000000" {
+		t.Errorf("page 2 total Debit / Kredit = %s, want those of the whole range", got)
 	}
 
 	// A Kredit-normal Account runs a Kredit balance from zero.
@@ -214,6 +222,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 	if got := ledgerSummary(rent.Items); got != "2026-03-05 JV/2026/03/0001 Sewa Maret/Sewa kantor DEBIT 1000000 = 1000000 DEBIT; " ||
 		rent.CostCenter == nil || rent.CostCenter.Code != "BPO" || rent.Items[0].CostCenter == nil {
 		t.Errorf("rent ledger for BPO = %s (cost center %v)", got, rent.CostCenter)
+	}
+	if got := rent.TotalDebit + " / " + rent.TotalCredit; got != "1000000 / 0" {
+		t.Errorf("rent ledger totals for BPO = %s, want 1000000 / 0", got)
 	}
 	cashOfBPO := mustGeneralLedger(t, srv.URL, reader, cash+"&cost_center_id="+b.bpo.ID)
 	if cashOfBPO.Total != 0 || cashOfBPO.OpeningBalance.String() != "0" || cashOfBPO.ClosingBalance.String() != "0" {

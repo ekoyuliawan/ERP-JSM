@@ -1,10 +1,15 @@
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { createLink } from '@tanstack/react-router';
 import { Button, type ButtonProps } from 'antd';
+import type { Ref } from 'react';
 
 import { messages } from '../lib/messages';
 
-function PrintButton({ children = messages.reports.print, ...props }: ButtonProps) {
+interface PrintButtonProps extends ButtonProps {
+  ref?: Ref<HTMLAnchorElement>;
+}
+
+function PrintButton({ children = messages.reports.print, ...props }: PrintButtonProps) {
   return (
     <Button {...props} target="_blank" icon={<PrinterIcon aria-hidden />}>
       {children}

@@ -12,7 +12,7 @@ import type {
 import { messages } from '../lib/messages';
 import { formatPercentOf, formatStatementAmount, isPositive, subtractAmounts } from '../lib/money';
 import { CutText } from './CutText';
-import { sectionClass, totalRowClass } from './pageTable';
+import { sectionClass, totalRowClass, wholeClass } from './pageTable';
 import { bandRowClass, comparedClass, growClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
@@ -197,8 +197,7 @@ export function StatementTable({
   const columns: FigureColumn[] = [
     { key: 'amount', title: amountTitle, value: (row) => money(row.amount) },
   ];
-  const shares = analysed && !printed;
-  if (shares) {
+  if (analysed) {
     columns.push({
       key: 'share',
       title: text.revenueShare,
@@ -212,7 +211,7 @@ export function StatementTable({
       value: (row) => money(row.comparative),
     });
   }
-  if (shares && comparativeTitle !== undefined) {
+  if (analysed && comparativeTitle !== undefined) {
     const compared = ({ amount, comparative }: TableRow) =>
       amount === null || comparative === null ? undefined : { amount, comparative };
     columns.push(
@@ -327,6 +326,7 @@ export function StatementTable({
     <ReportTable<TableRow>
       label={title}
       printed={printed}
+      emptyText={text.statementEmpty}
       rowKey="key"
       columns={[
         {
@@ -336,7 +336,7 @@ export function StatementTable({
           render: (_, row) => (printed ? printedName(row) : screenName(row)),
         },
         ...columns.map(({ key, title: heading, value }): TableColumnsType<TableRow>[number] => ({
-          title: heading,
+          title: printed ? <RangeHeading range={heading} /> : heading,
           key,
           align: 'right',
           render: (_, row) => strong(row, value(row)),
@@ -367,6 +367,22 @@ export function StatementTable({
         ),
       })}
     />
+  );
+}
+
+/**
+ * A column head of paper, which turns to a second line at the dash between two dates and nowhere
+ * else, never leaving a year behind.
+ */
+function RangeHeading({ range }: { range: string }) {
+  const [from, to] = range.split(' – ');
+  if (to === undefined) {
+    return <span className={wholeClass}>{range}</span>;
+  }
+  return (
+    <>
+      <span className={wholeClass}>{from} –</span> <span className={wholeClass}>{to}</span>
+    </>
   );
 }
 

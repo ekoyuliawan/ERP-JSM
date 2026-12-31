@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Me, SalesInvoice, Settlement } from '../lib/api/client';
-import { formatDate, formatMoment } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs, without } from '../test/auth';
@@ -247,7 +247,7 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
       cycle.voidedLabel,
     ]);
     const voided = steps.at(-1);
-    expect(voided).toHaveTextContent(formatMoment('2026-04-02T02:00:00Z'));
+    expect(voided).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
     expect(voided).toHaveTextContent(admin.name);
     expect(voided).toHaveTextContent(`${cycle.voidDateLabel}: ${formatDate('2026-04-02')}`);
     expect(voided).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
@@ -261,7 +261,7 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
       .closest('li');
     expect(voided).toHaveTextContent(
       new RegExp(
-        `^${cycle.voidedLabel}${formatMoment('2026-04-02T02:00:00Z')}${admin.name}${cycle.voidDateLabel}`,
+        `^${cycle.voidedLabel}${formatDateTime('2026-04-02T02:00:00Z')}${admin.name}${cycle.voidDateLabel}`,
       ),
     );
   });

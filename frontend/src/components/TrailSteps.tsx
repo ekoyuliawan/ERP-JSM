@@ -1,6 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 
-import { formatMoment } from '../lib/dates';
+import { formatDateTime } from '../lib/dates';
 import styles from './TrailSteps.module.css';
 
 /** One thing that happened to a record: what, when, and who, with what was said of it. */
@@ -24,7 +24,7 @@ export function TrailSteps({ steps }: { steps: readonly TrailStep[] }) {
         <li key={label} className={styles.step}>
           <Icon aria-hidden className={styles.icon} />
           <strong className={styles.label}>{label}</strong>
-          <span className={styles.when}>{formatMoment(at)}</span>
+          <span className={styles.when}>{formatDateTime(at)}</span>
           <span className={styles.who}>{by}</span>
           {notes.map((note) => (
             <span key={note} className={styles.why}>

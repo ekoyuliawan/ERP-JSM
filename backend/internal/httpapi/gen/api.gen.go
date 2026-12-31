@@ -4008,6 +4008,12 @@ type GeneralLedger struct {
 
 	// Total Jumlah seluruh baris dalam rentang
 	Total int `json:"total"`
+
+	// TotalCredit Jumlah Kredit seluruh baris dalam rentang
+	TotalCredit Decimal4 `json:"total_credit"`
+
+	// TotalDebit Jumlah Debit seluruh baris dalam rentang
+	TotalDebit Decimal4 `json:"total_debit"`
 }
 
 // GeneralLedgerLine defines model for GeneralLedgerLine.

@@ -29,7 +29,7 @@ export const items = {
   defaultTaxCodeLabel: 'Kode Pajak default',
   defaultTaxCodePlaceholder: 'Tanpa Kode Pajak',
   defaultTaxCodeHelp: 'Kode Pajak awal baris faktur baru; tetap dapat diganti per baris.',
-  noRevenueAccount: '—',
+  noRevenueAccount: '–',
   noTaxCode: 'Tanpa PPN',
   activeLabel: 'Aktif',
   statusLabel: 'Status',

@@ -14,6 +14,7 @@ import { ReportNotice } from '../components/ReportNotice';
 import { ReportPage } from '../components/ReportPage';
 import { pagerClass, ReportSheet } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
+import { usePrintKey } from '../hooks/usePrintKey';
 import { usePrinting } from '../hooks/usePrinting';
 import { useGeneralLedger, useGeneralLedgerOptions } from '../hooks/useReports';
 import { exportGeneralLedger } from '../hooks/useReportExports';
@@ -50,6 +51,8 @@ function GeneralLedgerContent() {
   const rangeValid = isRangeValid(range);
   const chosen = search.account_id !== '';
   const ledger = useGeneralLedger(generalLedgerQuery(search, range), chosen && rangeValid);
+  const printable = chosen && rangeValid && ledger.data !== undefined;
+  const printLink = usePrintKey();
 
   if (
     options.error instanceof PermissionDeniedError ||
@@ -90,12 +93,13 @@ function GeneralLedgerContent() {
         <>
           <ExcelExportButton
             download={() => exportGeneralLedger(generalLedgerFilter(search, range))}
-            disabled={!chosen || !rangeValid}
+            disabled={!printable}
           />
           <PrintLink
+            ref={printLink}
             to="/print/finance/general-ledger"
             search={generalLedgerPrintSearchSchema.parse(search)}
-            disabled={!chosen || !rangeValid}
+            disabled={!printable}
           />
         </>
       }
@@ -177,7 +181,6 @@ function LedgerSheet({ ledger, loading, page, onPage }: LedgerSheetProps) {
           <Pagination
             size="small"
             className={pagerClass}
-            align="end"
             current={page}
             pageSize={generalLedgerPageSize}
             total={ledger.total}

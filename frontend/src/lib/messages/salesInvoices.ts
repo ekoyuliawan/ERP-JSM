@@ -180,7 +180,7 @@ export const salesInvoices = {
   revenueAccountLabel: 'Akun Pendapatan',
   costCenterLabel: 'Pusat Biaya',
   subtotalLabel: 'Subtotal',
-  totalDppLabel: 'Total DPP',
+  totalDppLabel: 'DPP Nilai Lain',
   totalPpnLabel: 'Total PPN',
   totalLabel: 'Total',
   estimatedPph23Label: 'Perkiraan PPh 23',

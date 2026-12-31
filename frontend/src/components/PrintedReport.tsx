@@ -47,7 +47,23 @@ export function PrintedReport({
     return null;
   }
   return (
-    <PrintedPage orientation={orientation} cannotPrint={cannotPrint} dense={dense}>
+    <PrintedPage
+      orientation={orientation}
+      cannotPrint={cannotPrint}
+      dense={dense}
+      // A ledger runs to many sheets, and each of them is read on its own.
+      running={
+        account === undefined
+          ? undefined
+          : [
+              text.printAccount(text.refLabel(account.code, account.name)),
+              period,
+              ...(costCenter == null
+                ? []
+                : [text.printCostCenter(costCenter.code, costCenter.name)]),
+            ].join(', ')
+      }
+    >
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}

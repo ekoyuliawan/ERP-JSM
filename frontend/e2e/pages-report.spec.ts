@@ -210,6 +210,23 @@ test.describe('laporan', () => {
       });
     }
 
+    // Ordinary amounts fit the narrowest laptop, and 13 digits in every column the usual one (#667).
+    for (const [width, state] of [
+      [1024, 'instead'],
+      [1366, 'worst'],
+    ] as const) {
+      test(`${name} tidak bergulir ke samping pada ${String(width)}px (${state})`, async ({
+        page,
+      }) => {
+        const visit = visits.find(({ path }) => path === reportNamed(name).path);
+        await page.setViewportSize({ width, height: 700 });
+        await openAt(page, visit?.path ?? '', page.locator('tfoot td').last(), visit?.[state]);
+
+        const box = page.locator(workScrollerSelector);
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      });
+    }
+
     test(`${name} memudarkan angka yang masuk ke balik Jumlah pada 1024px`, async ({ page }) => {
       await openReport(page, reportNamed(name), 1024);
       const fade = () =>
@@ -336,8 +353,9 @@ test.describe('laporan', () => {
     expect(sheets[0]).toContain(text.openingBalance);
     expect(sheets.at(-1)).toContain(text.closingBalance);
     expect(sheets.at(-1)?.split(text.closingBalance)[1]).toContain(onScreen.replace('\u00a0', ' '));
-    // Every sheet heads its columns and says which of them it is.
+    // Every sheet heads its columns, says whose ledger it is, and which of them it is.
     for (const [index, sheet] of sheets.entries()) {
+      expect(sheet).toContain(generalLedger.account.name);
       expect(sheet).toContain(text.descriptionLabel);
       expect(sheet).toContain(`Halaman ${String(index + 1)} dari ${String(sheets.length)}`);
     }
@@ -515,14 +533,14 @@ test.describe('laporan', () => {
     );
   });
 
-  // An aging report has only the due date here: the document's own date needs 1366px.
-  for (const [name, date] of [
-    ['Umur Piutang', '9 Apr 2026'],
-    ['Umur Utang', '9 Apr 2026'],
-    ['Buku Besar', '10 Apr 2026'],
+  // An aging report has only the due date from 1240px: the document's own date needs 1366px.
+  for (const [name, date, width] of [
+    ['Umur Piutang', '9 Apr 2026', 1240],
+    ['Umur Utang', '9 Apr 2026', 1240],
+    ['Buku Besar', '10 Apr 2026', 1024],
   ] as const) {
-    test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
-      await openReport(page, reportNamed(name), 1024);
+    test(`${name} tidak melipat tanggal pada ${String(width)}px`, async ({ page }) => {
+      await openReport(page, reportNamed(name), width);
 
       const lines = await page
         .getByRole('cell', { name: date, exact: true })

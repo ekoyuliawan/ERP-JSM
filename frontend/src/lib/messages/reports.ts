@@ -2,7 +2,7 @@ import { count, refLabel } from './shared.ts';
 
 export const reports = {
   generalLedgerTitle: 'Buku Besar',
-  exportExcel: 'Excel',
+  exportExcel: 'Ekspor Excel',
   exportFailed: 'Ekspor Excel gagal. Coba lagi beberapa saat lagi.',
   exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
   print: 'Cetak',
@@ -45,7 +45,8 @@ export const reports = {
   difference: 'Selisih',
   change: 'Perubahan',
   // What stands where there is nothing to compare with.
-  noValue: '-',
+  noValue: '–',
+  statementEmpty: 'Belum ada angka pada rentang ini.',
   totalOf: (label: string) => `Total ${label}`,
   // Beside the title: what the figures are of, and in which money.
   subtitle: (period: string, currency: string) =>

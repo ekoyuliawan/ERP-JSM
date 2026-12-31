@@ -362,7 +362,7 @@ describe('Laporan Laba Rugi tercetak', () => {
     });
   });
 
-  it('mencetak kop dengan Pusat Biaya, Pos beserta Akunnya, di A4 tegak', async () => {
+  it('mencetak kop dengan Pusat Biaya, Pos beserta Akunnya, di A4 rebah bila dibandingkan', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 12, 9, 5));
     const served = serveProfitAndLoss({ ...quarter, cost_center: bpo });
@@ -387,21 +387,53 @@ describe('Laporan Laba Rugi tercetak', () => {
       'Pusat Biaya BPO — Business Process Outsourcing',
       `Dicetak 12 Desember 2026 09:05 oleh ${financialReportReader.name}`,
     ]);
+    // Paper carries the columns of the screen: the share of Pendapatan and the change too.
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      text.descriptionLabel,
+      '1 Jan 2026 – 31 Mar 2026',
+      text.revenueShare,
+      '1 Jan 2025 – 31 Mar 2025',
+      text.difference,
+      text.change,
+    ]);
     // Every Report Line is printed open, its Accounts under it.
     expect(cells(text.refLabel('6101', 'Beban Gaji'))).toEqual([
       text.refLabel('6101', 'Beban Gaji'),
       '2.450.000,50',
+      '122,5%',
       '3.000.000,00',
+      '(549.999,50)',
+      '−18,3%',
     ]);
     expect(cells('Laba (Rugi) Bersih')).toEqual([
       'Laba (Rugi) Bersih',
       '(150.000,50)',
+      '−7,5%',
       '5.000.000,00',
+      '(5.150.000,50)',
+      '−103,0%',
     ]);
-    expect(pageRule()).toContain('size: A4 portrait');
+    expect(pageRule()).toContain('size: A4 landscape');
     expect(
       screen.queryByRole('button', { name: 'Beban umum dan administrasi' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(messages.appName)).not.toBeInTheDocument();
+  });
+
+  it('mencetak di A4 tegak tanpa pembanding, dengan % Pendapatan', async () => {
+    server.use(
+      signedInAs(financialReportReader),
+      serveProfitAndLoss({ ...quarter, comparative: null }).handler,
+      serveOptions,
+    );
+    renderApp('/print/finance/profit-and-loss?date_from=2026-01-01&date_to=2026-03-31');
+    await screen.findByText('Laba (Rugi) Bersih');
+
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      text.descriptionLabel,
+      '1 Jan 2026 – 31 Mar 2026',
+      text.revenueShare,
+    ]);
+    expect(pageRule()).toContain('size: A4 portrait');
   });
 });

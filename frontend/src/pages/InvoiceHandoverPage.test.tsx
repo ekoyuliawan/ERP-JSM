@@ -4,7 +4,7 @@ import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { InvoiceHandover } from '../lib/api/client';
-import { formatMoment } from '../lib/dates';
+import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction } from '../test/cycle';
@@ -101,8 +101,8 @@ describe('Rincian Tanda Terima Faktur', () => {
 
     const trail = within(screen.getByRole('region', { name: text.trailTitle }));
     expect(trail.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
-      `${text.createdLabel}${formatMoment('2026-03-15T02:00:00Z')}${admin.name}`,
-      `${text.receivedLabel}${formatMoment('2026-03-17T03:00:00Z')}${admin.name}`,
+      `${text.createdLabel}${formatDateTime('2026-03-15T02:00:00Z')}${admin.name}`,
+      `${text.receivedLabel}${formatDateTime('2026-03-17T03:00:00Z')}${admin.name}`,
     ]);
   });
 

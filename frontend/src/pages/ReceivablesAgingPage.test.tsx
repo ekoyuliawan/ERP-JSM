@@ -176,6 +176,25 @@ describe('Umur Piutang', () => {
     expect(await screen.findByText(text.empty)).toBeInTheDocument();
   });
 
+  it('menautkan nomor faktur ke dokumennya, bagi yang boleh membukanya', async () => {
+    await openAgingAs(admin, '/sales/receivables-aging?as_of=2027-03-31');
+
+    expect(screen.getByRole('link', { name: 'INV/2027/02/0001' })).toHaveAttribute(
+      'href',
+      '/sales/invoices/0190f1d2-0000-7000-8000-0000000f0001',
+    );
+    // The report names a Saldo Awal row by its line, which has no page.
+    expect(screen.queryByRole('link', { name: 'FP-LAMA-1' })).not.toBeInTheDocument();
+    expect(screen.getByText('FP-LAMA-1')).toBeInTheDocument();
+  });
+
+  it('menulis nomor faktur tanpa tautan bagi yang tidak boleh membuka dokumennya', async () => {
+    await openAgingAs(financialReportReader, '/sales/receivables-aging?as_of=2027-03-31');
+
+    expect(screen.queryByRole('link', { name: 'INV/2027/02/0001' })).not.toBeInTheDocument();
+    expect(screen.getByText('INV/2027/02/0001')).toBeInTheDocument();
+  });
+
   it('memakai hari ini sebagai tanggal bawaan', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2027, 2, 31, 10, 0));

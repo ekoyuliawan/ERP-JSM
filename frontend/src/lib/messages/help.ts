@@ -173,6 +173,7 @@ export const help = {
 
 export const shortcuts = {
   listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },
+  print: { title: 'Cetak', whole: 'Buka cetakan resmi, yang memuat semua baris' },
   anywhere: 'Di mana saja',
   search: 'Cari dokumen, Pelanggan, Vendor, atau halaman',
   list: 'Buka atau tutup Bantuan ini',

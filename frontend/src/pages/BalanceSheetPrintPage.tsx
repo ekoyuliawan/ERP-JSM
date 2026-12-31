@@ -16,6 +16,7 @@ import { formatDate, formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { balanceSheetQuery } from '../lib/reportSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/balance-sheet');
@@ -56,6 +57,7 @@ function BalanceSheetPrint() {
       period={text.printAsOf(formatLongDate(query.as_of))}
       currencyCode={data?.currency.code}
       orientation="portrait"
+      cannotPrint={printStanding(data, report.error !== null)}
     >
       <LoadedContent message={failure} query={report}>
         {(loading) => (

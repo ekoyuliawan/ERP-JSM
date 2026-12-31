@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
-import { WifiSlashIcon } from '@phosphor-icons/react/dist/csr/WifiSlash';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { Alert, Button, Flex, theme } from 'antd';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -85,7 +85,7 @@ export function LoadFailed({
           would have all of it said again. A new failure makes a new one, so that the same sentence
           is said again. */}
       {centered ? (
-        <CenteredNotice Icon={WifiSlashIcon} action={actions}>
+        <CenteredNotice Icon={WarningCircleIcon} action={actions}>
           {said}
         </CenteredNotice>
       ) : (

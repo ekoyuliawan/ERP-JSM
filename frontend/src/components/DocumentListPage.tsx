@@ -452,7 +452,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
         <Button
           icon={<ExportIcon aria-hidden />}
           loading={exported.isPending && exported.variables === undefined}
-          disabled={!valid || exported.isPending}
+          disabled={!valid || query.data === undefined || exported.isPending}
           onClick={() => {
             exported.mutate(undefined);
           }}

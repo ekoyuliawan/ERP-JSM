@@ -19,8 +19,17 @@ export interface PrintedPageProps {
   cannotPrint?: 'loading' | 'withheld' | undefined;
   /** Sets the rows close, for a table that runs to many sheets. */
   dense?: boolean | undefined;
+  /** Said at the top of every sheet after the first, which has lost the kop: what the sheets are of. */
+  running?: string | undefined;
   children: ReactNode;
 }
+
+/** The margin a browser gives the body, which paper keeps (theme.css drops it on screen only). */
+const bodyMargin = 8;
+
+/** `words` as a CSS string, whatever they hold. */
+const cssString = (words: string) =>
+  `"${words.replace(/["\\\n\r\f]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`;
 
 /** A document sets its lines close, so that an ordinary one and its signatures fit one sheet. */
 const closeLines = '.printed-report, .printed-report .ant-table { line-height: 1.35; }';
@@ -39,6 +48,7 @@ export function PrintedPage({
   company,
   cannotPrint,
   dense = false,
+  running,
   children,
 }: PrintedPageProps) {
   const { token } = theme.useToken();
@@ -51,8 +61,11 @@ export function PrintedPage({
   // none is numbered: a browser counts the pages of the whole print, not of one document.
   const batch = useContext(PrintBatchContext);
   const sheet = `${orientation}Sheet`;
+  // The sheet keeps its own side padding on paper, and what the margin says lines up with it.
+  const inset = `${String(token.paddingLG + bodyMargin)}px`;
   const numbered = `@bottom-right {
         content: ${text.printPageNumber};
+        padding-inline-end: ${inset};
         font-family: ${token.fontFamily};
         font-size: 9pt;
       }`;
@@ -67,7 +80,13 @@ export function PrintedPage({
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
       ${batch === undefined ? numbered : ''}
+      ${
+        running === undefined
+          ? ''
+          : `@top-left { content: ${cssString(running)}; font-family: ${token.fontFamily}; font-size: 9pt; padding-inline-start: ${inset}; }`
+      }
     }
+    ${running === undefined ? '' : `@page :first { @top-left { content: none; } }`}
     ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}
@@ -86,6 +105,12 @@ export function PrintedPage({
       .printed-report h2 + .ant-alert,
       .printed-report h2 + .ant-typography { break-after: avoid; }
       .printed-report .ant-table-wrapper::before { display: none; }
+      /* A table's left rule belongs to its cells: drawn by the box around them, it runs on to the
+         foot of every sheet the table breaks over. */
+      .printed-report .ant-table-bordered > .ant-table-container { border-inline-start: 0 !important; }
+      .printed-report .ant-table-bordered tr > :first-child {
+        border-inline-start: ${String(token.lineWidth)}px ${token.lineType} ${token.colorBorderSecondary};
+      }
     }
   `;
   return (

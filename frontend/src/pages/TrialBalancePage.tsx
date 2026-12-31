@@ -36,6 +36,7 @@ function TrialBalanceContent() {
   const range = reportRange(search, new Date());
   const rangeValid = isRangeValid(range);
   const report = useTrialBalance(range, rangeValid);
+  const printable = rangeValid && report.data !== undefined;
 
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -53,8 +54,8 @@ function TrialBalanceContent() {
       subtitle={data === undefined ? period : text.subtitle(period, data.currency.code)}
       actions={
         <>
-          <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
-          <PrintLink to="/print/finance/trial-balance" search={search} disabled={!rangeValid} />
+          <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!printable} />
+          <PrintLink to="/print/finance/trial-balance" search={search} disabled={!printable} />
         </>
       }
       filters={
@@ -71,7 +72,7 @@ function TrialBalanceContent() {
         <LoadedContent fill message={text.loadFailed} query={report}>
           {(loading) => (
             <ReportSheet label={text.trialBalanceTitle}>
-              <TrialBalanceTable data={data} loading={loading} />
+              <TrialBalanceTable data={data} loading={loading} ledger={range} />
             </ReportSheet>
           )}
         </LoadedContent>

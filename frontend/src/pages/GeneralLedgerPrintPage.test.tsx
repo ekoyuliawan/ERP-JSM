@@ -9,6 +9,7 @@ import { admin, signedInAs, warehouseStaff } from '../test/auth';
 import { bpo, cash, idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { pageRule } from '../test/print';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -39,6 +40,8 @@ function ledgerOf(total: number, closing = String(total * 1000)): GeneralLedger 
     date_to: '2026-02-28',
     opening_balance: { amount: '0' },
     closing_balance: { amount: closing, side: 'DEBIT' },
+    total_debit: '0',
+    total_credit: '0',
     total,
     items: lines(total),
   };
@@ -78,7 +81,11 @@ async function expectNotPrintable() {
 
 describe('Cetakan Buku Besar', () => {
   it('memuat semua baris dari halaman 200 berurutan di antara Saldo awal dan Saldo akhir', async () => {
-    const ledger = serveLedger(() => ledgerOf(450));
+    const ledger = serveLedger(() => ({
+      ...ledgerOf(450),
+      total_debit: '700000',
+      total_credit: '250000',
+    }));
     server.use(signedInAs(admin), ledger.handler);
     const user = userEvent.setup();
     renderApp(path);
@@ -94,7 +101,11 @@ describe('Cetakan Buku Besar', () => {
     expect(rows[0]).toHaveTextContent(text.openingBalance);
     expect(rows[1]).toHaveTextContent('JV/2026/02/0001');
     expect(rows.at(-1)).toHaveTextContent(text.closingBalance);
-    expect(rows.at(-1)).toHaveTextContent('450.000,00 D');
+    expect(
+      within(rows[451] ?? document.body)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([text.closingBalance, '700.000,00', '250.000,00', '450.000,00\u00a0D']);
     expect(screen.getAllByText(text.openingBalance)).toHaveLength(1);
     expect(screen.getAllByText(text.closingBalance)).toHaveLength(1);
     // An ordinary row, not a foot: a foot repeats on every sheet.
@@ -120,6 +131,10 @@ describe('Cetakan Buku Besar', () => {
     expect(screen.getByText('1 Februari 2026 s.d. 28 Februari 2026')).toBeInTheDocument();
     expect(screen.getByText(text.printCurrency('IDR'))).toBeInTheDocument();
     expect(screen.getByText(text.printCostCenter(bpo.code, bpo.name))).toBeInTheDocument();
+    // Every later sheet says it too: its figures are of that Pusat Biaya alone.
+    expect(pageRule()).toContain(
+      `1 Februari 2026 s.d. 28 Februari 2026, ${text.printCostCenter(bpo.code, bpo.name)}"`,
+    );
     expect(ledger.queries.at(-1)).toMatchObject({ cost_center_id: bpo.id });
   });
 

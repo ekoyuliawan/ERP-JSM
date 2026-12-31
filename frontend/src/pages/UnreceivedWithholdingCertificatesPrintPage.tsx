@@ -10,6 +10,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { reportAsOf } from '../lib/withholdingCertificateSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.withholdingCertificates;
 const route = getRouteApi('/print/sales/unreceived-withholding-certificates');
@@ -35,6 +36,7 @@ function UnreceivedWithholdingCertificatesPrint() {
       period={messages.reports.printAsOf(formatLongDate(asOf))}
       currencyCode={report.data?.currency.code}
       orientation="landscape"
+      cannotPrint={printStanding(report.data, report.error !== null)}
     >
       <LoadedContent message={text.reportLoadFailed} query={report}>
         {(loading) => (

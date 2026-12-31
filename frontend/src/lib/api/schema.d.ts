@@ -8444,6 +8444,10 @@ export interface components {
       opening_balance: components['schemas']['Balance'];
       /** @description Saldo setelah baris terakhir dalam rentang */
       closing_balance: components['schemas']['Balance'];
+      /** @description Jumlah Debit seluruh baris dalam rentang */
+      total_debit: components['schemas']['Decimal4'];
+      /** @description Jumlah Kredit seluruh baris dalam rentang */
+      total_credit: components['schemas']['Decimal4'];
       items: components['schemas']['GeneralLedgerLine'][];
       /** @description Jumlah seluruh baris dalam rentang */
       total: number;

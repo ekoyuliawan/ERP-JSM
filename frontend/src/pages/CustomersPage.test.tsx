@@ -4,7 +4,7 @@ import { HttpResponse, http as anyRequest } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Customer, CustomerCredit, Me, PaymentTermRef } from '../lib/api/client';
-import { formatMoment } from '../lib/dates';
+import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr, net30, net45, noListSummary } from '../test/fixtures';
@@ -807,10 +807,10 @@ describe('Halaman Pelanggan', () => {
     ).getAllByRole('listitem');
     // The step, its time, then who: the newest first.
     expect(updated).toHaveTextContent(
-      `${page.updated}${formatMoment('2026-12-01T03:00:00Z')}${admin.name}`,
+      `${page.updated}${formatDateTime('2026-12-01T03:00:00Z')}${admin.name}`,
     );
     expect(created).toHaveTextContent(
-      `${page.created}${formatMoment('2026-11-01T03:00:00Z')}Dewi Pembuat`,
+      `${page.created}${formatDateTime('2026-11-01T03:00:00Z')}Dewi Pembuat`,
     );
   });
 

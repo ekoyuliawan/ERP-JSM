@@ -248,6 +248,8 @@ SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount
                     FILTER (WHERE e.entry_date < $1), 0)::numeric AS opening,
        coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
                     FILTER (WHERE e.entry_date >= $1), 0)::numeric AS movement,
+       coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= $1 AND l.side = 'DEBIT'), 0)::numeric AS debit,
+       coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= $1 AND l.side = 'CREDIT'), 0)::numeric AS credit,
        count(*) FILTER (WHERE e.entry_date >= $1) AS lines
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
@@ -266,11 +268,13 @@ type LedgerBalancesParams struct {
 type LedgerBalancesRow struct {
 	Opening  decimal.Decimal
 	Movement decimal.Decimal
+	Debit    decimal.Decimal
+	Credit   decimal.Decimal
 	Lines    int64
 }
 
 // The opening balance (lines before date_from) and the movement in the range, with the
-// number of lines in the range.
+// number of lines and the Debit and Kredit of the range.
 func (q *Queries) LedgerBalances(ctx context.Context, arg LedgerBalancesParams) (LedgerBalancesRow, error) {
 	row := q.db.QueryRow(ctx, ledgerBalances,
 		arg.DateFrom,
@@ -279,7 +283,13 @@ func (q *Queries) LedgerBalances(ctx context.Context, arg LedgerBalancesParams) 
 		arg.CostCenterID,
 	)
 	var i LedgerBalancesRow
-	err := row.Scan(&i.Opening, &i.Movement, &i.Lines)
+	err := row.Scan(
+		&i.Opening,
+		&i.Movement,
+		&i.Debit,
+		&i.Credit,
+		&i.Lines,
+	)
 	return i, err
 }
 

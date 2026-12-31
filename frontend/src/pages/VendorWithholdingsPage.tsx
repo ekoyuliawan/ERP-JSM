@@ -240,7 +240,7 @@ function VendorWithholdings() {
       {!allRecorded && !noneRecorded && <span>{text.mixedState}</span>}
       <ExcelExportButton
         download={() => exportVendorWithholdings(vendorWithholdingFilterQuery(search))}
-        disabled={!rangeValid}
+        disabled={!rangeValid || query.data === undefined}
       />
       {canUpdate && (
         <>

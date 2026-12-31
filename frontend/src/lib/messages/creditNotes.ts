@@ -50,7 +50,7 @@ export const creditNotes = {
   ppnCollectedLabel: 'PPN dipungut Pelanggan',
   netTotalLabel: 'Nilai ke piutang',
   provisionalNetTotalLabel: 'Nilai ke piutang sementara',
-  subtotalLabel: `Σ ${cancelledValueLabel}`,
+  subtotalLabel: 'Total nilai dibatalkan',
   outstandingLabel: 'Sisa faktur',
   exceedsLine: (left: string) => `Melebihi sisa baris faktur ${left}`,
   pph23CorrectionLabel: 'Koreksi PPh 23',
@@ -97,7 +97,7 @@ export const creditNotePrint = {
   amountLabel: cancelledValueLabel,
   dppLabel: 'DPP Nilai Lain',
   ppnLabel: 'PPN',
-  subtotalLabel: `Σ ${cancelledValueLabel}`,
+  subtotalLabel: 'Total nilai dibatalkan',
   totalLabel: 'Total',
   /** What the Pelanggan owes less by this Nota Kredit, its PPN being theirs to pay the state. */
   netTotalLabel: 'Mengurangi tagihan',
