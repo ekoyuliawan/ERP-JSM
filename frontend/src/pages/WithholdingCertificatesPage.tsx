@@ -28,7 +28,7 @@ import { ListNotices } from '../components/MasterList';
 import { NoData, Page } from '../components/Page';
 import { pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
-import { ReportSheet, foldingHeadClass, growClass } from '../components/ReportSheet';
+import { ReportSheet, foldingListHeadClass, growClass } from '../components/ReportSheet';
 import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
@@ -80,7 +80,7 @@ const statusLooks = {
 
 /** A long head on two lines, its last two words together, which leaves its width to the Pelanggan. */
 const foldedHead = (label: string) => (
-  <span className={foldingHeadClass}>{label.replace(/ (\S+)$/, '\u00a0$1')}</span>
+  <span className={foldingListHeadClass}>{label.replace(/ (\S+)$/, '\u00a0$1')}</span>
 );
 
 function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
@@ -101,7 +101,7 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
       ),
     },
     {
-      title: <span className={foldingHeadClass}>{text.paymentLabel}</span>,
+      title: <span className={foldingListHeadClass}>{text.paymentLabel}</span>,
       key: 'payment',
       render: (_, { customer_payment }) => customer_payment.number,
     },

@@ -641,6 +641,24 @@ test.describe('form dokumen', () => {
     });
   }
 
+  // Beside its button a panel stands on the row of the taxes' heading: a long Catatan growing down
+  // would cover the PPN under it, so it scrolls in its isian instead (#707).
+  test('Catatan panjang yang dibuka di samping tombolnya tidak menutupi baris PPN', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const visit = visits.find(({ route }) => route === '/purchasing/deposits/new');
+    await openAt(page, visit?.path ?? '', page.locator('form').first(), visit?.instead);
+    await expect(page.locator('form :focus')).toHaveCount(1);
+    const notes = page.locator('form button[aria-expanded] + div textarea');
+    await notes.fill('Uang muka jasa pengamanan gudang Cakung untuk bulan April. '.repeat(5));
+
+    await expect(page.locator('form [data-opens="beside"]')).toHaveCount(1);
+    expect(await covered(notes)).toEqual([]);
+    const { lines } = await stands(notes);
+    expect(lines).toBe(3);
+  });
+
   test('bilah berada di kaki jendela juga pada form yang pendek', async ({ page }) => {
     await openForm(page, 1200);
     // Taller than the form.
