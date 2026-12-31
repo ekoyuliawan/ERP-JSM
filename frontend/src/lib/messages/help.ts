@@ -181,7 +181,7 @@ export const shortcuts = {
     copyAbove: 'Salin isi sel di atasnya',
     menu: 'Buka menu baris: salin, sisipkan, naikkan, turunkan, hapus',
     undo: 'Urungkan perubahan baris terakhir',
-    save: 'Simpan draf',
+    save: 'Simpan dan tetap di sini',
     submit: 'Simpan & ajukan',
     // Beside the keys on the form itself, after them.
     next: 'isian berikutnya',

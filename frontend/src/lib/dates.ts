@@ -90,6 +90,13 @@ export function formatDateTime(timestamp: string): string {
   return dateTimeFormat.format(new Date(timestamp));
 }
 
+const clockFormat = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+/** "09.41", the time of day on this computer. */
+export function formatClock(at: Date): string {
+  return clockFormat.format(at);
+}
+
 const momentFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** "17 Des 2026, 09.05", the local moment of a step in a trail beside a record. */

@@ -7,11 +7,12 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 import { busy, fewOf, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
-import { huge, longName, posted, unbroken } from './fixtures.ts';
+import { draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
+import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
-import { responses } from './fixtures/responses.ts';
+import { responses, summed } from './fixtures/responses.ts';
 import { visits } from './visits.ts';
 
 // Rekonsiliasi Bank and Bukti Potong (#286), on the shared page components.
@@ -477,6 +478,54 @@ test.describe('daftar dokumen', () => {
     await page.keyboard.press('Tab');
     await expect(pages(page).locator(':focus')).toHaveCount(1);
   });
+
+  // Restoring the scroll, and a new page starting at its top, both happen as the list arrives.
+  for (const way of ['tombol Kembali peramban', 'tautan jejak']) {
+    test(`kembali lewat ${way} menaruh fokus di baris yang dibuka, terlihat di tabel`, async ({
+      page,
+    }) => {
+      const listed = '/api/v1/sales-invoices';
+      const [row] = summaries;
+      const items = Array.from({ length: 50 }, (_, index) => ({
+        ...row,
+        // The one opened, far down the list, is the Draf whose page is answered.
+        ...(index === 40
+          ? { id: draft.id, draft_code: draft.draft_code }
+          : { id: invoiceForms.invoiceId(index), draft_code: `DRAFT-${String(5000 + index)}` }),
+        status: 'DRAFT',
+        number: undefined,
+      }));
+      await page.setViewportSize({ width: 1366, height: 650 });
+      const path = '/sales/invoices?status=DRAFT&page=2';
+      const link = page.getByRole('link', { name: draft.draft_code, exact: true });
+      await openAt(page, path, link, { [listed]: { ...summed(items), total: 120 } });
+      await link.scrollIntoViewIfNeeded();
+      // The clock is held, and the router notes a scroll through a timer.
+      await page.clock.runFor(1_000);
+      await link.click();
+      const title = messages
+        .sourceDocument(messages.nav.salesInvoices)
+        .detailTitle(draft.draft_code);
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+
+      if (way === 'tautan jejak') {
+        await page
+          .getByRole('navigation', { name: messages.nav.breadcrumb })
+          .getByRole('link', { name: messages.nav.salesInvoices })
+          .click();
+      } else {
+        await page.goBack();
+      }
+      await expect(page).toHaveURL(/page=2/);
+
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      // Neither restoring the scroll nor the top of a new page moves it away afterwards.
+      await page.clock.runFor(1_000);
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await expect(link).toBeFocused();
+    });
+  }
 
   // A window of 1440 × 900 at a zoom of 200%.
   test('tombol halaman terjangkau mouse dan Tab pada zoom 200%', async ({ page }) => {

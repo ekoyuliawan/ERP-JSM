@@ -51,6 +51,8 @@
 .said {
   display: flex;
   flex-wrap: wrap;
+  /* The smaller words about a save stand on the line of the ones beside them. */
+  align-items: baseline;
   gap: 0 var(--ant-margin-xs);
 }
 
@@ -71,6 +73,23 @@
 
 .note ~ .keys {
   display: none;
+}
+
+.saved {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  white-space: nowrap;
+}
+
+/* What is said of a save turns to a line of its own rather than pushing the figures to another
+   row, which would take it from the lines the User is in (#642). Where the keys that save are
+   named under it, their line is the wider one. */
+@media screen and (min-width: 1024px) and (max-width: 1365.98px),
+  screen and (min-width: 1024px) and (max-height: 760px) {
+  .standing[data-saved] {
+    flex: 1 1 var(--ant-field-number-width);
+    max-width: max-content;
+  }
 }
 
 /* On a narrower window the figures need the room; the list of shortcuts names these keys too. */

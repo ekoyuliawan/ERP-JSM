@@ -32,6 +32,7 @@ export const documentForm = {
   notesFilled: 'sudah diisi',
   /** Folds the isian of a header that are seldom filled in, such as a Faktur Pajak that may come later. */
   moreFields: 'Lainnya',
+  draftSaved: (time: string) => `Draf tersimpan pukul ${time}`,
   readyToSubmit: 'Siap diajukan',
   submitRefused: (draft: string) => `Belum diajukan, tersimpan sebagai ${draft}`,
   unchangedSinceReturn: 'Belum ada perubahan sejak dikembalikan',

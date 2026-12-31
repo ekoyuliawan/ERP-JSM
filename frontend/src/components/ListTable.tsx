@@ -7,8 +7,10 @@ import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 
 
 import { useListThemes, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useRememberRow, useReturnToRow } from '../hooks/useReturnToRow';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { RowStopContext, useRowStop, useRowStops } from '../hooks/useRowStops';
+import { whenFollowedHere } from '../lib/followedHere';
 import type { RowHeight } from '../lib/listView';
 import { messages } from '../lib/messages';
 import { workScrollerId } from '../lib/pageScroller';
@@ -98,8 +100,17 @@ export function RowLink({
   label?: string;
   children: ReactNode;
 }) {
+  const remember = useRememberRow();
   return (
-    <Link {...to} {...useRowStop(id)} className={codeClass} aria-label={label}>
+    <Link
+      {...to}
+      {...useRowStop(id)}
+      className={codeClass}
+      aria-label={label}
+      onClick={whenFollowedHere(() => {
+        remember(id);
+      })}
+    >
       {children}
     </Link>
   );
@@ -180,6 +191,8 @@ export function ListTable<Row extends { id: string }>({
   const themes = useListThemes();
   const navigate = useNavigate();
   const popupWasOpen = usePopupAtPointerDown();
+  const remember = useRememberRow();
+  useReturnToRow(rows !== undefined);
   const opens = useCallback(
     (row: Row) => (detail ?? open) !== undefined && openable?.(row) !== false,
     [detail, open, openable],
@@ -259,6 +272,7 @@ export function ListTable<Row extends { id: string }>({
               return;
             }
             if (detail !== undefined) {
+              remember(row.id);
               void navigate(detail(row));
               return;
             }
@@ -290,6 +304,7 @@ export function ListTable<Row extends { id: string }>({
     open,
     opens,
     popupWasOpen,
+    remember,
     rows,
     selection,
     sort,
