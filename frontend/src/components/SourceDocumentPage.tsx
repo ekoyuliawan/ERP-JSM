@@ -102,6 +102,8 @@ export interface Arrangement<Document> {
   date: (current: Document) => string;
   /** The lines to look at before its Posting, for the columns its lines have (DocumentChecks). */
   lineChecks?: (current: Document) => LineChecks;
+  /** Its Entri Jurnal says its lines again, so that card stands folded. */
+  entryRepeatsSheet?: boolean;
   /** A hook, called by the page of the loaded document: what else Perlu diperiksa says of it. */
   useReview?: (current: Document) => DocumentReview;
   /** Beside its status, e.g. its Settlement. */
@@ -550,8 +552,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           void navigate(document.routes.detail(other.id));
         };
   };
-  const journal = (title: string, help: string | undefined, of: JournalEntry) => (
+  const journal = (title: string, help: string | undefined, of: JournalEntry, folded = false) => (
     <JournalEntryCard
+      folded={folded}
       title={title}
       {...(help !== undefined && { help })}
       ledgerText={text.ledgerLink}
@@ -651,7 +654,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         }
         below={
           <>
-            {entry !== undefined && journal(text.journalEntryTitle, undefined, entry)}
+            {entry !== undefined &&
+              journal(text.journalEntryTitle, undefined, entry, arrangement.entryRepeatsSheet)}
             {reversal !== undefined &&
               journal(
                 text.reversalTitle,

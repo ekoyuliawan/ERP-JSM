@@ -6,13 +6,26 @@
   border-radius: var(--ant-border-radius-lg);
 }
 
-.head {
+.head,
+.foldedHead {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--ant-margin-xxs) var(--ant-margin);
   padding: var(--ant-padding-xs) var(--ant-padding);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* Nothing under it to part it from. */
+.foldedHead {
+  border-bottom: 0;
+}
+
+.toggle {
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-size: var(--ant-font-size-sm);
 }
 
 .title {

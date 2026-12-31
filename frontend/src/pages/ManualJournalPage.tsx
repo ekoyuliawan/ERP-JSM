@@ -40,6 +40,7 @@ export function ManualJournalPage() {
         }),
         facts: journalFacts,
         incomplete: (journal) => journal.provisional,
+        entryRepeatsSheet: true,
         sheet: (journal) => <JournalSheet journal={journal} />,
         useActions: useJournalActions,
       }}
