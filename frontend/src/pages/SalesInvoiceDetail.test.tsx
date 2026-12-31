@@ -300,10 +300,16 @@ describe('Baris detail Faktur Penjualan', () => {
     expect(code).toHaveFocus();
   });
 
-  it('menulis Pusat Biaya sebagai kode dan nama dalam satu baris', async () => {
+  it('menulis Pusat Biaya sebagai kode, dengan namanya saat berfokus', async () => {
     await openDetail(salesInvoice.posted());
 
-    expect(within(lineOf()).getByText('BPO — Business Process')).toBeInTheDocument();
+    const code = within(lineOf()).getByText('BPO');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    await userEvent.setup().click(code);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('BPO — Business Process');
+    expect(code).toHaveFocus();
   });
 });
 

@@ -468,7 +468,7 @@ test.describe('detail dokumen', () => {
       }
       scroller.scrollTop +=
         el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 10;
-      // A line's Kode Pajak and a long Pusat Biaya are stops too (#636).
+      // A line's Kode Pajak and Pusat Biaya are stops too (#636).
       const stops = [...scroller.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]')];
       stops[stops.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
     });
@@ -592,8 +592,8 @@ test.describe('detail dokumen', () => {
     })),
   };
   /** `openInvoice` answers with the fixtures of each id; this answers with `invoice` itself. */
-  const openAsGiven = async (page: Page, invoice: Schemas['SalesInvoice']) => {
-    await page.setViewportSize({ width: 1366, height: 650 });
+  const openAsGiven = async (page: Page, invoice: Schemas['SalesInvoice'], width = 1366) => {
+    await page.setViewportSize({ width, height: 650 });
     await openAt(page, `/sales/invoices/${invoice.id}`, title(page), {
       ...cashier,
       [`/api/v1/sales-invoices/${invoice.id}`]: invoice,
@@ -605,7 +605,7 @@ test.describe('detail dokumen', () => {
     page,
   }) => {
     await openAsGiven(page, thirteenDigits);
-    await expect(page.getByRole('cell', { name: 'OPS-JKT — Operasional Jakarta' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /^OPS-JKT\s*Operasional Jakarta$/ })).toBeVisible();
 
     const hidden = await lines(page)
       .last()
@@ -624,7 +624,7 @@ test.describe('detail dokumen', () => {
       lines: thirteenDigits.lines.map((each) => ({ ...each, revenue_account: undefined })),
     };
     await openAsGiven(page, bare);
-    await expect(page.getByRole('cell', { name: 'OPS-JKT — Operasional Jakarta' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /^OPS-JKT\s*Operasional Jakarta$/ })).toBeVisible();
 
     const row = await lines(page)
       .last()
@@ -660,6 +660,27 @@ test.describe('detail dokumen', () => {
     expect((centre?.x ?? 0) + (centre?.width ?? 0)).toBeLessThanOrEqual((amount?.x ?? 0) + 1);
   });
 
+  // The name under a code once held its column wider on paper, and Jumlah was cut off the sheet.
+  for (const code of ['OPS-JKT', 'CABANGSURABAYATIMURDANSEKITARNYA']) {
+    test(`Pusat Biaya ${code} tertulis di kertas tanpa mendorong Jumlah keluar`, async ({
+      page,
+    }) => {
+      const centre = { id: '0190f1d2-0000-7000-8000-00000000c010', code, name: 'Operasional' };
+      await openAsGiven(page, {
+        ...posted,
+        lines: posted.lines.map((each) => ({ ...each, cost_center: centre })),
+      });
+      await page.setViewportSize({ width: 718, height: 1123 });
+      await page.emulateMedia({ media: 'print' });
+
+      const table = lines(page).last();
+      await expect(table.getByText(code, { exact: true }).first()).toBeVisible();
+      expect(
+        await table.evaluate((el) => el.scrollWidth - (el.parentElement?.clientWidth ?? 0)),
+      ).toBeLessThanOrEqual(0);
+    });
+  }
+
   // A row shows its cut texts to the keyboard, but not beside a stop with words of its own.
   test('Kode Pajak yang difokus hanya membuka nama pajaknya', async ({ page }) => {
     await openAsGiven(page, thirteenDigits);
@@ -673,22 +694,70 @@ test.describe('detail dokumen', () => {
     await expect(page.getByRole('tooltip')).toHaveText([name]);
   });
 
-  test('Pusat Biaya pendek yang terpotong tetap dibaca utuh lewat papan ketik', async ({
-    page,
-  }) => {
-    const centre = { id: '0190f1d2-0000-7000-8000-00000000c010', code: 'GDG', name: 'Gudang A' };
-    await openAsGiven(page, {
-      ...posted,
-      lines: posted.lines.map((each) => ({ ...each, cost_center: centre })),
+  // Cut after the code, the name said nothing but the code and an ellipsis on every line.
+  for (const width of [1280, 1366, 1920]) {
+    test(`Pusat Biaya ditulis kodenya, namanya lewat papan ketik pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const centre = {
+        id: '0190f1d2-0000-7000-8000-00000000c010',
+        code: 'OPS-JKT',
+        name: 'Operasional Jakarta',
+      };
+      await openAsGiven(
+        page,
+        { ...posted, lines: posted.lines.map((each) => ({ ...each, cost_center: centre })) },
+        width,
+      );
+      const code = page.getByRole('cell').getByText(centre.code, { exact: true }).first();
+      expect(await code.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+      await code.focus();
+
+      await expect(code).toBeFocused();
+      await expect(page.getByRole('tooltip')).toHaveText('OPS-JKT — Operasional Jakarta');
     });
-    const words = page.getByRole('cell').getByText('GDG — Gudang A', { exact: true });
-    expect(await words.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  }
 
-    await words.focus();
-
-    await expect(words).toBeFocused();
-    await expect(page.getByRole('tooltip')).toHaveText('GDG — Gudang A');
-  });
+  // The journal under the lines says the name too: cut, it read as far as half a word.
+  for (const width of [1200, 1366]) {
+    test(`Entri Jurnal menulis Pusat Biaya utuh pada ${String(width)}px`, async ({ page }) => {
+      const centre = {
+        id: '0190f1d2-0000-7000-8000-00000000c010',
+        code: 'OPS-JKT',
+        name: 'Operasional Jakarta',
+      };
+      const entry = posted.trail.journal_entry;
+      await openAsGiven(
+        page,
+        {
+          ...posted,
+          trail: {
+            ...posted.trail,
+            ...(entry && {
+              journal_entry: {
+                ...entry,
+                lines: entry.lines.map((each) => ({ ...each, cost_center: centre })),
+              },
+            }),
+          },
+        },
+        width,
+      );
+      const cell = page
+        .getByRole('region', { name: messages.sourceDocument('').journalEntryTitle })
+        .getByText('OPS-JKT — Operasional Jakarta')
+        .first();
+      await expect(cell).toBeVisible();
+      expect(
+        await cell.evaluate((el) => {
+          const column = el.closest('td');
+          return column ? column.scrollWidth - column.clientWidth : undefined;
+        }),
+      ).toBeLessThanOrEqual(0);
+      expect((await clippedText(page)).filter((words) => words.startsWith('OPS-JKT'))).toEqual([]);
+    });
+  }
 
   // The same shape at every width: the time beside the step's name, the User under it.
   for (const width of [1280, 1366, 1920]) {
@@ -900,7 +969,7 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        // A Pusat Biaya keeps one line, and is read whole on hover and on focus (#636).
+        // Beside few figures a Pusat Biaya keeps one line, and is read whole on hover and focus (#636).
         expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
           [],
         );
@@ -936,7 +1005,7 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        // A Pusat Biaya keeps one line, and is read whole on hover and on focus (#636).
+        // Beside few figures a Pusat Biaya keeps one line, and is read whole on hover and focus (#636).
         expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
           [],
         );
