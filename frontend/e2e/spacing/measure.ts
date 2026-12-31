@@ -201,9 +201,9 @@ export function measureRoom(): Finding[] {
       fragment.right > box.right + tolerance
     );
   };
-  // A count in its pill is drawn tight on purpose.
+  // A count in its pill is drawn tight on purpose. From a thousand up it is written with dots.
   const countPill = (box: Element) =>
-    /^\d+\+?$/.test(box.textContent.trim()) &&
+    /^\d+(\.\d{3})*\+?$/.test(box.textContent.trim()) &&
     parseFloat(styleOf(box).borderTopLeftRadius) >= box.getBoundingClientRect().height / 2 - 1;
 
   const insets = (fragments: Fragment[]) => {

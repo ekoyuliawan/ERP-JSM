@@ -566,6 +566,39 @@ function examinationVisits(): Visit[] {
   ];
 }
 
+/** A User who also approves. */
+const approving: Schemas['Me'] = {
+  ...everything,
+  permissions: [
+    ...everything.permissions,
+    'sales_invoice.approve',
+    'ap_bill.approve',
+    'manual_journal.approve',
+  ],
+};
+
+/** The Faktur Penjualan list with its Menunggu persetujuan queue, counted as long as it gets. */
+const awaitingApproval = (() => {
+  const list = summed(
+    ['f013', 'f021', 'f022'].map((end, index) => ({
+      id: `0190f1d2-0000-7000-8000-00000000${end}`,
+      draft_code: `DRAFT-000${String(index + 1)}`,
+      status: 'SUBMITTED',
+      approval_state: 'WAITING',
+      customer,
+      invoice_date: '2026-03-10',
+      due_date: '2026-04-09',
+      currency: idr,
+      total: '13320000',
+      awaiting_tax_invoice: false,
+    })),
+  );
+  const queues = { ...list.summary.queues, submitted: 1284, awaiting_approval: 1284 };
+  // Nothing that waits is posted, so the queue adds up to nothing.
+  const posted = { count: 0, total: '0', outstanding: '0' };
+  return { ...list, summary: { queues, posted } };
+})();
+
 /** A Diajukan Faktur that needs an Approval: as its approver sees it, and as who would post it. */
 function approvalVisits(): Visit[] {
   const at = (id: string, state: string, permissions: Schemas['Me']['permissions']): Visit => {
@@ -586,6 +619,7 @@ function approvalVisits(): Visit[] {
     };
     const answers = {
       '/api/v1/me': { ...everything, permissions },
+      '/api/v1/sales-invoices': awaitingApproval,
       [listed]: waiting,
       [`${listed}/journal-preview`]: journalPreview,
       [`${listed}/review`]: responses[`/api/v1/sales-invoices/${submitted.id}/review`],
@@ -600,12 +634,22 @@ function approvalVisits(): Visit[] {
     };
   };
   return [
-    at('0190f1d2-0000-7000-8000-00000000f013', 'perlu disetujui', [
-      ...everything.permissions,
-      'sales_invoice.approve',
-    ]),
+    at('0190f1d2-0000-7000-8000-00000000f013', 'perlu disetujui', approving.permissions),
     at('0190f1d2-0000-7000-8000-00000000f014', 'menunggu persetujuan', everything.permissions),
   ];
+}
+
+/** The list opened on Menunggu persetujuan. */
+function approvalQueueVisit(): Visit {
+  const answers = { '/api/v1/me': approving, '/api/v1/sales-invoices': awaitingApproval };
+  return {
+    route: '/sales/invoices',
+    state: 'antrean persetujuan',
+    path: '/sales/invoices?queue=AWAITING_APPROVAL',
+    instead: answers,
+    worst: { ...answers, '/api/v1/sales-invoices': worstOf(awaitingApproval) },
+    checkedWorst: true,
+  };
 }
 
 const approvalSettings: Schemas['ApprovalSettings'] = {
@@ -1151,10 +1195,10 @@ export const visits: Visit[] = [
   {
     route: '/',
     path: '/',
-    instead: { '/api/v1/me': everything, '/api/v1/sales-invoices': homeOverdue },
+    instead: { '/api/v1/me': approving, '/api/v1/sales-invoices': homeOverdue },
     worst: worstOf({
       ...responses,
-      '/api/v1/me': everything,
+      '/api/v1/me': approving,
       '/api/v1/sales-invoices': homeOverdue,
     }),
     checkedWorst: true,
@@ -1211,4 +1255,6 @@ export const visits: Visit[] = [
     worst: worstCertificates,
   },
   ...documents.flatMap(documentVisits),
+  // Last, so that a check which looks up the list by its route finds the plain one.
+  approvalQueueVisit(),
 ];
