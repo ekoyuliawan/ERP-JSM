@@ -56,7 +56,7 @@ export const customerDeposits = {
   noTax: 'Tanpa PPN',
   dppLabel: 'DPP',
   ppnLabel: 'PPN',
-  totalDppLabel: 'Total DPP',
+  totalDppLabel: 'DPP Nilai Lain',
   totalPpnLabel: 'Total PPN',
   totalLabel: 'Total',
   estimatedPph23Label: 'Perkiraan PPh 23',

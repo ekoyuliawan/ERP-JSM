@@ -24,6 +24,9 @@ export interface PrintedPageProps {
   children: ReactNode;
 }
 
+/** The margin a browser gives the body, which paper keeps (theme.css drops it on screen only). */
+const bodyMargin = 8;
+
 /** `words` as a CSS string, whatever they hold. */
 const cssString = (words: string) =>
   `"${words.replace(/["\\\n\r\f]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`;
@@ -58,8 +61,11 @@ export function PrintedPage({
   // none is numbered: a browser counts the pages of the whole print, not of one document.
   const batch = useContext(PrintBatchContext);
   const sheet = `${orientation}Sheet`;
+  // The sheet keeps its own side padding on paper, and what the margin says lines up with it.
+  const inset = `${String(token.paddingLG + bodyMargin)}px`;
   const numbered = `@bottom-right {
         content: ${text.printPageNumber};
+        padding-inline-end: ${inset};
         font-family: ${token.fontFamily};
         font-size: 9pt;
       }`;
@@ -77,7 +83,7 @@ export function PrintedPage({
       ${
         running === undefined
           ? ''
-          : `@top-left { content: ${cssString(running)}; font-family: ${token.fontFamily}; font-size: 9pt; }`
+          : `@top-left { content: ${cssString(running)}; font-family: ${token.fontFamily}; font-size: 9pt; padding-inline-start: ${inset}; }`
       }
     }
     ${running === undefined ? '' : `@page :first { @top-left { content: none; } }`}

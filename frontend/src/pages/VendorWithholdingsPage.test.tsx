@@ -338,6 +338,21 @@ describe('Bukti Potong Vendor', () => {
     expect(await screen.findByText(messages.forbidden.title)).toBeInTheDocument();
   });
 
+  it('mematikan ekspor selama daftarnya gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendor-withholding-certificates', () =>
+        HttpResponse.json(null, { status: 500 }),
+      ),
+    );
+    renderApp('/purchasing/withholding-certificates');
+
+    await screen.findByText(text.loadFailed);
+    expect(
+      screen.getByRole('button', { name: new RegExp(messages.reports.exportExcel) }),
+    ).toBeDisabled();
+  });
+
   it('memperingatkan rentang terbalik tanpa meminta daftar', async () => {
     const spy = vi.fn();
     server.use(

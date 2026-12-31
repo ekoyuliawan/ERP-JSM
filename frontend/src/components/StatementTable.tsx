@@ -377,7 +377,7 @@ export function StatementTable({
 function RangeHeading({ range }: { range: string }) {
   const [from, to] = range.split(' – ');
   if (to === undefined) {
-    return range;
+    return <span className={wholeClass}>{range}</span>;
   }
   return (
     <>

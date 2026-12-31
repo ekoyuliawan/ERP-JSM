@@ -183,10 +183,9 @@ describe('Umur Piutang', () => {
       'href',
       '/sales/invoices/0190f1d2-0000-7000-8000-0000000f0001',
     );
-    expect(screen.getByRole('link', { name: 'FP-LAMA-1' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/0190f1d2-0000-7000-8000-0000000f0002'),
-    );
+    // The report names a Saldo Awal row by its line, which has no page.
+    expect(screen.queryByRole('link', { name: 'FP-LAMA-1' })).not.toBeInTheDocument();
+    expect(screen.getByText('FP-LAMA-1')).toBeInTheDocument();
   });
 
   it('menulis nomor faktur tanpa tautan bagi yang tidak boleh membuka dokumennya', async () => {

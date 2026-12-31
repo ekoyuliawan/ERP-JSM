@@ -405,7 +405,14 @@ describe('Laporan Laba Rugi tercetak', () => {
       '(549.999,50)',
       '−18,3%',
     ]);
-    expect(cells('Laba (Rugi) Bersih').slice(0, 2)).toEqual(['Laba (Rugi) Bersih', '(150.000,50)']);
+    expect(cells('Laba (Rugi) Bersih')).toEqual([
+      'Laba (Rugi) Bersih',
+      '(150.000,50)',
+      '−7,5%',
+      '5.000.000,00',
+      '(5.150.000,50)',
+      '−103,0%',
+    ]);
     expect(pageRule()).toContain('size: A4 landscape');
     expect(
       screen.queryByRole('button', { name: 'Beban umum dan administrasi' }),

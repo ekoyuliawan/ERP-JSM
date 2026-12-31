@@ -223,6 +223,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 		rent.CostCenter == nil || rent.CostCenter.Code != "BPO" || rent.Items[0].CostCenter == nil {
 		t.Errorf("rent ledger for BPO = %s (cost center %v)", got, rent.CostCenter)
 	}
+	if got := rent.TotalDebit + " / " + rent.TotalCredit; got != "1000000 / 0" {
+		t.Errorf("rent ledger totals for BPO = %s, want 1000000 / 0", got)
+	}
 	cashOfBPO := mustGeneralLedger(t, srv.URL, reader, cash+"&cost_center_id="+b.bpo.ID)
 	if cashOfBPO.Total != 0 || cashOfBPO.OpeningBalance.String() != "0" || cashOfBPO.ClosingBalance.String() != "0" {
 		t.Errorf("cash ledger for BPO = total %d, %s..%s, want nothing", cashOfBPO.Total, cashOfBPO.OpeningBalance, cashOfBPO.ClosingBalance)

@@ -55,7 +55,13 @@ export function PrintedReport({
       running={
         account === undefined
           ? undefined
-          : `${text.printAccount(text.refLabel(account.code, account.name))}, ${period}`
+          : [
+              text.printAccount(text.refLabel(account.code, account.name)),
+              period,
+              ...(costCenter == null
+                ? []
+                : [text.printCostCenter(costCenter.code, costCenter.name)]),
+            ].join(', ')
       }
     >
       <header style={{ marginBottom: token.marginLG }}>

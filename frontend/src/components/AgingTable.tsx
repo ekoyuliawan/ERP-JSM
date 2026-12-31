@@ -220,9 +220,13 @@ function columns(
   ];
 }
 
-/** The row's document, linking to its page for a User who may open it. */
+/**
+ * The row's document, linking to its page for a User who may open it. A row of a Saldo Awal has no
+ * page of its own: the report names it by its line, not by the Saldo Awal that holds it.
+ */
 function LineLink({ line, children }: { line: AgingLine; children: React.ReactNode }) {
-  const source = sourceDocumentOf(line.kind);
+  const opening = line.kind === 'OPENING_RECEIVABLE' || line.kind === 'OPENING_PAYABLE';
+  const source = opening ? undefined : sourceDocumentOf(line.kind);
   return source === undefined ? (
     children
   ) : (
