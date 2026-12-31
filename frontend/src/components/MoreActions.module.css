@@ -8,3 +8,15 @@
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary-border);
   outline-offset: var(--ant-line-width);
 }
+
+/* The groups of a long menu, in two columns where there is width for them. */
+@media (min-width: 768px) {
+  .grouped :global(.ant-dropdown-menu) {
+    columns: 2;
+    column-gap: var(--ant-margin-xs);
+  }
+
+  .grouped :global(.ant-dropdown-menu-item-group) {
+    break-inside: avoid;
+  }
+}
