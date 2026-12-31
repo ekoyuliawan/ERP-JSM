@@ -29,7 +29,7 @@ const said = (found: readonly Finding[]) =>
   found.map(({ kind, element, gap }) => `${kind} · ${element} · ${String(gap)}px`);
 
 const forms = visits.filter(
-  ({ route }) => /\/new$/.test(route) && !/roles|handovers|customers|vendors/.test(route),
+  ({ route }) => route.endsWith('/new') && !/roles|handovers|customers|vendors/.test(route),
 );
 
 for (const visit of forms) {
@@ -82,7 +82,7 @@ test.describe('alat keadaan', () => {
   };
   const pointedAt = async (page: Page) => {
     const id = await page.evaluate(() => {
-      const target = window.probe.targets()[0];
+      const target = window.probe.targets().at(0);
       window.probe.rest();
       window.probe.watch(target?.id ?? '');
       return target?.id ?? '';
@@ -117,7 +117,7 @@ test.describe('alat keadaan', () => {
   const openedBy = async (page: Page) => {
     const target = await page.evaluate(() => {
       window.probe.rest();
-      return window.probe.targets()[0]?.id ?? '';
+      return window.probe.targets().at(0)?.id ?? '';
     });
     await page.getByRole('button').click();
     const { found } = await page.evaluate((id) => window.probe.opened(id, 'Catatan'), target);

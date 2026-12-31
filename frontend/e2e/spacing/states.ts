@@ -235,7 +235,7 @@ export function installProbe() {
       });
     }
     for (const [part, paints] of state.frames) {
-      const [first, last] = [paints[0], paints.at(-1)];
+      const [first, last] = [paints.at(0), paints.at(-1)];
       if (first === undefined || last === undefined) {
         continue;
       }
@@ -315,7 +315,7 @@ export function installProbe() {
     const inside = target.parentElement?.contains(document.activeElement) === true;
     const now = around(target).map(paintOf);
     const same = now.every((paint, at) => {
-      const before = was[at];
+      const before = was.at(at);
       return (
         before === undefined ||
         (['garis', 'sisi', 'cincin', 'latar', 'bayangan'] as const).every(
@@ -353,7 +353,7 @@ export function installProbe() {
           // What floats has a shadow; a strip of the page that is only placed so has none.
           .filter((each) => element.matches('.ant-popover') || styleOf(each).boxShadow !== 'none')
           .sort((a, b) => boxOf(b).width * boxOf(b).height - boxOf(a).width * boxOf(a).height);
-        const surface = held[0];
+        const surface = held.at(0);
         const box = surface === undefined ? undefined : boxOf(surface);
         return surface === undefined || box === undefined || box.width < 40 || box.height < 20
           ? []

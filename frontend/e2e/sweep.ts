@@ -43,7 +43,7 @@ const enough = 3;
 const abreast = 4;
 
 /** How the server begins the numbers of each list of documents. */
-const numbers: Record<string, string> = {
+const numbers: Partial<Record<string, string>> = {
   '/api/v1/ap-bills': 'TV',
   '/api/v1/cash-disbursements': 'BKK/MANDIRIGIRO1',
   '/api/v1/cash-receipts': 'BKM/MANDIRIGIRO1',
@@ -161,7 +161,7 @@ interface Swept {
 }
 
 /** Points at, Tabs through and presses what `visit` shows. */
-async function use(page: Page, visit: Visit, { atRest, withFrame, say, roomLost, at }: Swept) {
+async function tryOut(page: Page, visit: Visit, { atRest, withFrame, say, roomLost, at }: Swept) {
   // The pointer, on one of each.
   await page.mouse.move(1, 1);
   const targets = (await page.evaluate(() => window.probe.targets())).filter(
@@ -291,7 +291,7 @@ async function sweep(
   const atRest = await roomNow(page);
 
   if (whole) {
-    await use(page, visit, { atRest, withFrame, say, roomLost, at });
+    await tryOut(page, visit, { atRest, withFrame, say, roomLost, at });
   }
 
   // A form asked to save with nothing in it.
