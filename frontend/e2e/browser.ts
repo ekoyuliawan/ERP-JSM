@@ -34,6 +34,31 @@ export async function answer(target: Pick<Page, 'route'>, instead: Record<string
   );
 }
 
+/**
+ * Refuses to save a document, as the server does one with nothing in it; to be called after
+ * `answer`, which would hand a save the list of documents and break the page that asked.
+ */
+export async function refuseSaves(page: Page) {
+  await page.route(/\/api\/v1\/[a-z-]+(\/[^/]+)?$/, async (route) => {
+    const path = new URL(route.request().url()).pathname.split('/').length;
+    const saves = route.request().method() === (path === 4 ? 'POST' : 'PUT');
+    if (!saves) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 422,
+      json: {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'description', message: 'wajib diisi' }],
+      },
+    });
+  });
+}
+
 /** Answers /healthz, which is outside /api/. */
 export async function answerHealth(page: Page) {
   await page.route('**/healthz', (health) => health.fulfill({ json: healthy }));
