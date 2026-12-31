@@ -50,6 +50,13 @@
   min-width: 0;
 }
 
+/* What Tab reaches at the foot of the window is brought up with its ring, which a browser does not
+   count (#697). */
+.columns a,
+.columns button {
+  scroll-margin-block: var(--ant-padding-xs);
+}
+
 @media (min-width: 1100px) {
   .columns {
     grid-template-columns: minmax(0, 13fr) minmax(0, 8fr);
@@ -275,6 +282,13 @@ a.task:hover,
 .taskTitle {
   flex: 1;
   min-width: 0;
+}
+
+/* No taller than the room on one side of its row, wherever that stands, so it never covers it: a
+   long one scrolls (#697). */
+.choiceMenu :global(.ant-dropdown-menu) {
+  max-height: calc(50vh - var(--ant-control-height));
+  overflow-y: auto;
 }
 
 .padded > div:first-child > .module {

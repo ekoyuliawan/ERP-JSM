@@ -330,6 +330,48 @@ for (const window of windows) {
       expect(bar?.height).toBe(barHeight);
     });
 
+    for (const choice of [messages.home.returned, messages.home.myDrafts]) {
+      test(`menu "${choice}" di Beranda tidak menutupi tombolnya`, async ({ page }) => {
+        await arrive(page, { path: '/', answers: answersOf('/') });
+        const button = page.getByRole('button', { name: new RegExp(choice) });
+        await button.click();
+        await settled(page.getByRole('menu'));
+        const row = await button.boundingBox();
+        const menu = await menuBox(page).boundingBox();
+        const under = (menu?.y ?? 0) - (row?.y ?? 0) - (row?.height ?? 0);
+        const over = (row?.y ?? 0) - (menu?.y ?? 0) - (menu?.height ?? 0);
+        // 4px, less the part of a pixel a row may stand on.
+        expect(Math.max(under, over)).toBeGreaterThan(3);
+        // Scrolled, not cut: the last choice is reached.
+        const last = page.getByRole('menuitem').last();
+        await page.keyboard.press('End');
+        await seenWhole(last);
+      });
+    }
+
+    test('garis fokus di Beranda utuh saat dicapai dengan Tab', async ({ page }) => {
+      await arrive(page, { path: '/', answers: answersOf('/') });
+      const cut: string[] = [];
+      for (let stop = 0; stop < 60; stop += 1) {
+        await page.keyboard.press('Tab');
+        const found = await page.evaluate(() => {
+          const at = document.activeElement;
+          if (!(at instanceof HTMLElement) || at.closest('main') === null) {
+            return null;
+          }
+          const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(at);
+          const ring = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+          const past =
+            at.getBoundingClientRect().bottom + ring - document.documentElement.clientHeight;
+          return outlineStyle !== 'none' && past > 0.5 ? at.textContent : null;
+        });
+        if (found !== null) {
+          cut.push(found);
+        }
+      }
+      expect(cut).toEqual([]);
+    });
+
     test('Jurnal Pembalik terbaca seluruhnya dengan menggulir isi dialog Void', async ({
       page,
     }) => {
