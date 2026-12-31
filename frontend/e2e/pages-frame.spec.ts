@@ -487,8 +487,9 @@ test.describe('kerangka halaman', () => {
     const open = menu(page).getByRole('button', { name: nav.sales });
     const other = menu(page).getByRole('button', { name: nav.purchasing });
 
-    // A light tile with purple on it, and no shape of another colour behind the icon.
-    await expect(open).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    // A lavender tile with purple on it, softer than the company's white one above it, and no
+    // shape of another colour behind the icon.
+    await expect(open).toHaveCSS('background-color', 'rgb(207, 195, 245)');
     await expect(open).toHaveCSS('color', 'rgb(71, 39, 159)');
     await expect(open.locator('svg')).toHaveCount(1);
     await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
