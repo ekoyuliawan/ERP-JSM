@@ -25,7 +25,7 @@ var vendorPayment = sourceDocument{
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		bill := inStatusOn(t, in, apBill, "POSTED", date)
-		payment, err := in.Procurement.CreateVendorPayment(context.Background(), in.By(),
+		payment, err := in.Procurement.VendorPayments().Create(context.Background(), in.By(),
 			in.vendorPaymentDraft(t, in.cashAccount(t).ID, date, bill.ID, decimal.NewFromInt(1000)))
 		if err != nil {
 			t.Fatalf("create vendor payment: %v", err)
@@ -34,26 +34,26 @@ var vendorPayment = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		payment, err := in.Procurement.VendorPayment(context.Background(), id)
+		payment, err := in.Procurement.VendorPayments().Get(context.Background(), id)
 		return vendorPaymentState(payment), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		payment, err := in.Procurement.VendorPayment(context.Background(), id)
+		payment, err := in.Procurement.VendorPayments().Get(context.Background(), id)
 		return payment.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Procurement.VendorPayment(context.Background(), id)
+		current, err := in.Procurement.VendorPayments().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
-		_, err = in.Procurement.UpdateVendorPayment(context.Background(), in.By(), id, procurement.VendorPaymentDraft{
+		_, err = in.Procurement.VendorPayments().Update(context.Background(), in.By(), id, procurement.VendorPaymentDraft{
 			VendorID: current.Vendor.ID, CashAccountID: current.CashAccount.ID, DocumentDate: date(time.March, 15), Notes: "Diubah",
 			Allocations: []procurement.VendorAllocationInput{{BillKind: procurement.BillKindAPBill, BillID: current.Allocations[0].Bill.ID, Cash: decimal.NewFromInt(900)}},
 		}, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Procurement.UpdateVendorPayment(context.Background(), in.By(), id,
+		_, err := in.Procurement.VendorPayments().Update(context.Background(), in.By(), id,
 			procurement.VendorPaymentDraft{DocumentDate: date(time.March, 15)}, version)
 		return err
 	},
@@ -104,7 +104,7 @@ func TestTwoVendorPaymentsPostedTogetherThatExceedAnAPBillSettleItOnlyOnce(t *te
 	ctx := context.Background()
 	bill := inStatusOn(t, in, apBill, "POSTED", date(time.March, 10))
 	submitted := func(cash finance.CashAccount) documentState {
-		draft, err := in.Procurement.CreateVendorPayment(ctx, in.By(),
+		draft, err := in.Procurement.VendorPayments().Create(ctx, in.By(),
 			in.vendorPaymentDraft(t, cash.ID, date(time.March, 15), bill.ID, decimal.NewFromInt(600)))
 		if err != nil {
 			t.Fatalf("create vendor payment: %v", err)
@@ -158,7 +158,7 @@ func TestAPostingThatRacesTheVoidOfTheVendorPaymentBeforeItDoesNotTakeAnAPBillBe
 	bill := inStatusOn(t, in, apBill, "POSTED", date(time.March, 10))
 	submitted := func(day int) documentState {
 		// 1100 with PPN less PPh 23 of 20 is owed.
-		draft, err := in.Procurement.CreateVendorPayment(ctx, in.By(),
+		draft, err := in.Procurement.VendorPayments().Create(ctx, in.By(),
 			in.vendorPaymentDraft(t, in.cashAccount(t).ID, date(time.March, day), bill.ID, decimal.NewFromInt(1090)))
 		if err != nil {
 			t.Fatalf("create vendor payment: %v", err)

@@ -26,7 +26,7 @@ var customerPayment = sourceDocument{
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
-		payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000)))
+		payment, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000)))
 		if err != nil {
 			t.Fatalf("create customer payment: %v", err)
 		}
@@ -34,25 +34,25 @@ var customerPayment = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		payment, err := in.Sales.CustomerPayment(context.Background(), id)
+		payment, err := in.Sales.CustomerPayments().Get(context.Background(), id)
 		return customerPaymentState(payment), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		payment, err := in.Sales.CustomerPayment(context.Background(), id)
+		payment, err := in.Sales.CustomerPayments().Get(context.Background(), id)
 		return payment.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Sales.CustomerPayment(context.Background(), id)
+		current, err := in.Sales.CustomerPayments().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
 		draft := in.paymentDraft(current.CashAccount.ID, date(time.March, 15), current.Allocations[0].Invoice.ID, decimal.NewFromInt(1000))
 		draft.Notes = "Diubah"
-		_, err = in.Sales.UpdateCustomerPayment(context.Background(), in.By(), id, draft, version)
+		_, err = in.Sales.CustomerPayments().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateCustomerPayment(context.Background(), in.By(), id, sales.CustomerPaymentDraft{DocumentDate: date(time.March, 15)}, version)
+		_, err := in.Sales.CustomerPayments().Update(context.Background(), in.By(), id, sales.CustomerPaymentDraft{DocumentDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -90,7 +90,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatExceedTheRemainderOfAnInvoiceSettl
 	in := newInstance(t)
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	submitted := func() documentState {
-		draft, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), in.paymentDraft(in.cashAccount(t).ID, date(time.March, 15), invoice.ID, decimal.NewFromInt(600)))
+		draft, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), in.paymentDraft(in.cashAccount(t).ID, date(time.March, 15), invoice.ID, decimal.NewFromInt(600)))
 		if err != nil {
 			t.Fatalf("create customer payment: %v", err)
 		}
@@ -139,7 +139,7 @@ func TestAPostingThatRacesTheVoidOfTheCustomerPaymentBeforeItDoesNotTakeAnInvoic
 	ctx := context.Background()
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	submitted := func(day int) documentState {
-		draft, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date(time.March, day), invoice.ID, decimal.NewFromInt(1000)))
+		draft, err := in.Sales.CustomerPayments().Create(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date(time.March, day), invoice.ID, decimal.NewFromInt(1000)))
 		if err != nil {
 			t.Fatalf("create customer payment: %v", err)
 		}
@@ -182,7 +182,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatUseMoreCreditThanIsAvailableUseItO
 	source := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	overpaid := in.paymentDraft(cash, date(time.March, 15), source.ID, decimal.NewFromInt(1000))
 	overpaid.CashReceived = decimal.NewFromInt(1500)
-	draft, err := in.Sales.CreateCustomerPayment(ctx, in.By(), overpaid)
+	draft, err := in.Sales.CustomerPayments().Create(ctx, in.By(), overpaid)
 	if err != nil {
 		t.Fatalf("create the overpaid payment: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatUseMoreCreditThanIsAvailableUseItO
 		invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 12))
 		drawing := in.paymentDraft(cash, date(time.March, 20), invoice.ID, decimal.Zero)
 		drawing.Allocations[0].CreditUsed = decimal.NewFromInt(300)
-		created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), drawing)
+		created, err := in.Sales.CustomerPayments().Create(ctx, in.By(), drawing)
 		if err != nil {
 			t.Fatalf("create the payment that draws credit: %v", err)
 		}
@@ -245,7 +245,7 @@ func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockA
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	overpaid := in.paymentDraft(cash, date(time.March, 15), invoice.ID, decimal.NewFromInt(1000))
 	overpaid.CashReceived = decimal.NewFromInt(1500)
-	source, err := in.Sales.CreateCustomerPayment(ctx, in.By(), overpaid)
+	source, err := in.Sales.CustomerPayments().Create(ctx, in.By(), overpaid)
 	if err != nil {
 		t.Fatalf("create the overpaid payment: %v", err)
 	}
@@ -258,7 +258,7 @@ func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockA
 	open := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 12))
 	drawing := in.paymentDraft(cash, date(time.March, 20), open.ID, decimal.Zero)
 	drawing.Allocations[0].CreditUsed = decimal.NewFromInt(300)
-	user, err := in.Sales.CreateCustomerPayment(ctx, in.By(), drawing)
+	user, err := in.Sales.CustomerPayments().Create(ctx, in.By(), drawing)
 	if err != nil {
 		t.Fatalf("create the payment that draws credit: %v", err)
 	}
@@ -304,7 +304,7 @@ func TestPostingAndVoidingPaymentsOfOneInvoiceTogetherNeverDeadlock(t *testing.T
 			cash := in.cashAccount(t).ID
 			invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 			payment := func(amount int64) documentState {
-				created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(cash, date(time.March, 15), invoice.ID, decimal.NewFromInt(amount)))
+				created, err := in.Sales.CustomerPayments().Create(ctx, in.By(), in.paymentDraft(cash, date(time.March, 15), invoice.ID, decimal.NewFromInt(amount)))
 				if err != nil {
 					t.Fatalf("create customer payment: %v", err)
 				}
@@ -352,7 +352,7 @@ func (in instance) voidPayment(s documentState) func() error {
 
 func mustPayment(t *testing.T, in instance, id uuid.UUID) sales.CustomerPayment {
 	t.Helper()
-	payment, err := in.Sales.CustomerPayment(context.Background(), id)
+	payment, err := in.Sales.CustomerPayments().Get(context.Background(), id)
 	if err != nil {
 		t.Fatalf("read customer payment: %v", err)
 	}
@@ -367,7 +367,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatExceedACustomerDepositSettleItOnly
 	submitted := func() documentState {
 		draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 15), deposit.ID, decimal.NewFromInt(600))
 		draft.Allocations[0].InvoiceKind = sales.InvoiceKindDeposit
-		payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), draft)
+		payment, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), draft)
 		if err != nil {
 			t.Fatalf("create customer payment: %v", err)
 		}

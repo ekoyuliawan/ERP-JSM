@@ -12,7 +12,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 		core.DocumentTypeAPBill:        findBills(core.DocumentTypeAPBill, s.APBills()),
 		core.DocumentTypeVendorDeposit: findBills(core.DocumentTypeVendorDeposit, s.VendorDeposits()),
 		core.DocumentTypeVendorPayment: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.VendorPayments(ctx, VendorPaymentFilter{Search: word}, page)
+			list, err := s.VendorPayments().List(ctx, VendorPaymentFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}
@@ -24,7 +24,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeOpeningPayable: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.OpeningPayables(ctx, OpeningPayableFilter{Search: word}, page)
+			list, err := s.OpeningPayables().List(ctx, OpeningPayableFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}

@@ -25,7 +25,7 @@ func churnOverpayments(t *testing.T, in instance, invoice documentState, bank fi
 		for range 25 {
 			draft := in.paymentDraft(bank.ID, date(time.March, 15), invoice.ID, decimal.NewFromInt(1000))
 			draft.CashReceived = decimal.NewFromInt(1500)
-			created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
+			created, err := in.Sales.CustomerPayments().Create(ctx, in.By(), draft)
 			if err != nil {
 				t.Errorf("create customer payment: %v", err)
 				return

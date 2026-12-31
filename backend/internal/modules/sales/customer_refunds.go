@@ -107,7 +107,31 @@ type CustomerRefundFormOptions CustomerPaymentFormOptions
 // CustomerRefundFilterOptions is what the Customer Refund list may filter by, as a Customer Payment's does.
 type CustomerRefundFilterOptions CustomerPaymentFilterOptions
 
-func (s *service) CreateCustomerRefund(ctx context.Context, by uuid.UUID, draft CustomerRefundDraft) (CustomerRefund, error) {
+// CustomerRefunds are the Pengembalian Dana Pelanggan, as Service gives them out. Submit moves a
+// DRAFT to SUBMITTED once the amount is within the Customer Credit available on the document's date.
+// Post runs every submit check again with the credit sources locked and the Cash Account FOR UPDATE,
+// numbers the document from its Cash Account's sequence, writes its Journal Entry and records the
+// credit it draws per source, oldest first, so two refunds posting together never draw the same credit
+// twice. Void gives the credit it drew back to its sources.
+type CustomerRefunds interface {
+	finance.DocumentKind[CustomerRefund, CustomerRefundFilter, CustomerRefundPage, CustomerRefundFormOptions, CustomerRefundDraft]
+	// FilterOptions lists what the Customer Refund list may filter by.
+	FilterOptions(ctx context.Context) (CustomerRefundFilterOptions, error)
+}
+
+type customerRefunds struct {
+	*service
+	finance.DocumentSteps[CustomerRefund]
+}
+
+func (s *service) CustomerRefunds() CustomerRefunds {
+	docs := customerRefunds{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceCustomerRefund, docs.Get)
+	return docs
+}
+
+// Create saves draft as a new DRAFT with a temporary draft code.
+func (s customerRefunds) Create(ctx context.Context, by uuid.UUID, draft CustomerRefundDraft) (CustomerRefund, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -135,10 +159,11 @@ func (s *service) CreateCustomerRefund(ctx context.Context, by uuid.UUID, draft 
 	if err != nil {
 		return CustomerRefund{}, fmt.Errorf("create customer refund: %w", err)
 	}
-	return s.CustomerRefund(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerRefundDraft, version int) (CustomerRefund, error) {
+// Update replaces a DRAFT, provided version is still current.
+func (s customerRefunds) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerRefundDraft, version int) (CustomerRefund, error) {
 	// The draft is validated once the document is locked at its current version, so a stale edit
 	// is a version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, refundRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -156,7 +181,10 @@ func (s *service) UpdateCustomerRefund(ctx context.Context, by uuid.UUID, id uui
 			Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes), Now: w.At, By: w.By,
 		})
 	})
-	return s.refundAfter(ctx, id, err)
+	if err != nil {
+		return CustomerRefund{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 // validateCustomerRefundDraft trims draft and rejects, with every problem at once, what no draft may
@@ -206,7 +234,8 @@ func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.
 	return nil, nil
 }
 
-func (s *service) CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRefund, error) {
+// Get reads one; ErrCustomerRefundNotFound when there is none.
+func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund, error) {
 	var (
 		row   store.GetCustomerRefundRow
 		draws []store.ListCreditDrawnByRefundRow
@@ -253,7 +282,9 @@ func (s *service) CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRef
 	}, nil
 }
 
-func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilter, page core.Page) (CustomerRefundPage, error) {
+// List is the Customer Refunds matching filter, latest document date first, with the total
+// number of matches.
+func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, page core.Page) (CustomerRefundPage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -279,7 +310,7 @@ func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilt
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := readList(ctx, s, "customer refunds",
+	rows, summary, err := readList(ctx, s.service, "customer refunds",
 		(*store.Queries).ListCustomerRefunds, store.ListCustomerRefundsParams{
 			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
 			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
@@ -323,13 +354,14 @@ func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilt
 	return CustomerRefundPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func (s *service) CustomerRefundFormOptions(ctx context.Context) (CustomerRefundFormOptions, error) {
-	options, err := s.CustomerPaymentFormOptions(ctx)
+// FormOptions lists what a Customer Refund form may choose.
+func (s customerRefunds) FormOptions(ctx context.Context) (CustomerRefundFormOptions, error) {
+	options, err := s.CustomerPayments().FormOptions(ctx)
 	return CustomerRefundFormOptions(options), err
 }
 
-func (s *service) CustomerRefundFilterOptions(ctx context.Context) (CustomerRefundFilterOptions, error) {
-	options, err := s.CustomerPaymentFilterOptions(ctx)
+func (s customerRefunds) FilterOptions(ctx context.Context) (CustomerRefundFilterOptions, error) {
+	options, err := s.CustomerPayments().FilterOptions(ctx)
 	return CustomerRefundFilterOptions(options), err
 }
 

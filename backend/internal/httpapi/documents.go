@@ -52,11 +52,21 @@ func returnedBody(body *gen.DocumentReturnRequest) (*gen.DocumentTransitionReque
 	return &gen.DocumentTransitionRequest{Version: body.Version}, textOf(body.Reason)
 }
 
-// ledgerReturn is the ledger's return for reason, shaped as its other status actions are.
-func ledgerReturn(reason string) func(finance.Service, context.Context, uuid.UUID, finance.DocumentRef) error {
-	return func(ledger finance.Service, ctx context.Context, by uuid.UUID, ref finance.DocumentRef) error {
-		return ledger.ReturnDocumentToDraft(ctx, by, ref, reason)
+// voidDocument answers Void as transition does, handing run the date and reason the body names.
+func voidDocument[D, R any](
+	ctx context.Context, id uuid.UUID, body *gen.DocumentVoidRequest,
+	run func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (D, error), respond func(D) R,
+) (R, error) {
+	var none R
+	userID, err := currentUserWithBody(ctx, body)
+	if err != nil {
+		return none, err
 	}
+	doc, err := run(ctx, userID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
+	if err != nil {
+		return none, err
+	}
+	return respond(doc), nil
 }
 
 // mapSlice converts every element of in on its own, for a wire list that is just its domain

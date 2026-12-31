@@ -116,7 +116,25 @@ type OpeningPayableFormOptions struct {
 	Vendors  []VendorRef
 }
 
-func (s *service) CreateOpeningPayable(ctx context.Context, by uuid.UUID, draft OpeningPayableDraft) (OpeningPayable, error) {
+// OpeningPayables are the Saldo Awal Utang, as Service gives them out. Their Document Status steps run
+// the checks and write the Journal Entry of the document (finance.SourceDocumentLifecycle).
+type OpeningPayables interface {
+	finance.DocumentKind[OpeningPayable, OpeningPayableFilter, OpeningPayablePage, OpeningPayableFormOptions, OpeningPayableDraft]
+}
+
+type openingPayables struct {
+	*service
+	finance.DocumentSteps[OpeningPayable]
+}
+
+func (s *service) OpeningPayables() OpeningPayables {
+	docs := openingPayables{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceOpeningPayable, docs.Get)
+	return docs
+}
+
+// Create saves a new DRAFT.
+func (s openingPayables) Create(ctx context.Context, by uuid.UUID, draft OpeningPayableDraft) (OpeningPayable, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -150,10 +168,11 @@ func (s *service) CreateOpeningPayable(ctx context.Context, by uuid.UUID, draft 
 	if err != nil {
 		return OpeningPayable{}, fmt.Errorf("create opening payable: %w", err)
 	}
-	return s.OpeningPayable(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningPayableDraft, version int) (OpeningPayable, error) {
+// Update replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
+func (s openingPayables) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningPayableDraft, version int) (OpeningPayable, error) {
 	// The draft is validated once the document is locked at its current version, so a stale edit
 	// is a version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, openingPayableRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -179,7 +198,10 @@ func (s *service) UpdateOpeningPayable(ctx context.Context, by uuid.UUID, id uui
 		}
 		return rows, insertOpeningLines(ctx, q, id, draft.Lines)
 	})
-	return s.openingPayableAfter(ctx, id, err)
+	if err != nil {
+		return OpeningPayable{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertOpeningLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []OpeningPayableLineInput) error {
@@ -293,7 +315,8 @@ func openingDateViolations(l *OpeningPayableLineInput, documentDate time.Time, a
 	return fields
 }
 
-func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPayable, error) {
+// Get reads one with its lines.
+func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable, error) {
 	var (
 		row  store.GetOpeningPayableRow
 		rows []store.ListOpeningPayableLinesRow
@@ -361,7 +384,8 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 	}, nil
 }
 
-func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error) {
+// List is the Opening Payables matching filter, newest first, one page at a time.
+func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -428,7 +452,8 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 	return OpeningPayablePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func (s *service) OpeningPayableFormOptions(ctx context.Context) (OpeningPayableFormOptions, error) {
+// FormOptions lists what an Opening Payable form may choose.
+func (s openingPayables) FormOptions(ctx context.Context) (OpeningPayableFormOptions, error) {
 	var (
 		currency finance.Currency
 		vendors  []VendorRef

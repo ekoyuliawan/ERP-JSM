@@ -190,7 +190,35 @@ type OpenInvoice struct {
 	Discount decimal.Decimal
 }
 
-func (s *service) CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error) {
+// CustomerPayments are the Penerimaan Pelanggan, as Service gives them out. Submit moves a DRAFT to
+// SUBMITTED once it settles at least one invoice, each invoice is a POSTED one of the Customer dated
+// by the receipt with at least the settled amount left, the cash allocated is the cash received, the
+// Customer and Cash Account are active, AR_TRADE is mapped, and its journal passes every Posting
+// Engine rule; any failure is one *finance.PostingRejectedError naming them all. Post runs every
+// submit check again with the invoices locked, takes the PP/{kode}/{YYYY}/{MM}/{SEQ:4} number from
+// the Cash Account's sequence and writes the Journal Entry: of two payments posting the same invoice
+// at once, the one that would settle more than is left fails. Void's Jurnal Pembalik may not leave
+// the Cash Account below zero, and gives the invoices it settled their balance back.
+type CustomerPayments interface {
+	finance.DocumentKind[CustomerPayment, CustomerPaymentFilter, CustomerPaymentPage, CustomerPaymentFormOptions, CustomerPaymentDraft]
+	// FilterOptions lists what the Customer Payment list may filter by.
+	FilterOptions(ctx context.Context) (CustomerPaymentFilterOptions, error)
+}
+
+type customerPayments struct {
+	*service
+	finance.DocumentSteps[CustomerPayment]
+}
+
+func (s *service) CustomerPayments() CustomerPayments {
+	docs := customerPayments{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceCustomerPayment, docs.Get)
+	return docs
+}
+
+// Create saves draft as a new DRAFT with a temporary DRAFT-xxxx code, in the Base Currency at
+// rate 1.
+func (s customerPayments) Create(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -226,10 +254,12 @@ func (s *service) CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft
 	if err != nil {
 		return CustomerPayment{}, fmt.Errorf("create customer payment: %w", err)
 	}
-	return s.CustomerPayment(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerPaymentDraft, version int) (CustomerPayment, error) {
+// Update replaces the header and every allocation of a DRAFT, provided version is still
+// current; otherwise it fails with ErrVersionConflict, before draft is validated.
+func (s customerPayments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerPaymentDraft, version int) (CustomerPayment, error) {
 	// The draft is validated once the document is locked at its current version, so a stale edit
 	// is a version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, paymentRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -255,7 +285,10 @@ func (s *service) UpdateCustomerPayment(ctx context.Context, by uuid.UUID, id uu
 		}
 		return rows, insertAllocations(ctx, q, id, draft.Allocations)
 	})
-	return s.paymentAfter(ctx, id, err)
+	if err != nil {
+		return CustomerPayment{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allocations []AllocationInput) error {
@@ -391,7 +424,8 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 	return fields, nil
 }
 
-func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPayment, error) {
+// Get reads one with its allocations; ErrCustomerPaymentNotFound if none.
+func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPayment, error) {
 	var (
 		row  store.GetCustomerPaymentRow
 		rows []store.ListCustomerPaymentAllocationsRow
@@ -462,7 +496,8 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 	}, nil
 }
 
-func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFilter, page core.Page) (CustomerPaymentPage, error) {
+// List is the Customer Payments matching filter, latest document date first, one page at a time.
+func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter, page core.Page) (CustomerPaymentPage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -488,7 +523,7 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := readList(ctx, s, "customer payments",
+	rows, summary, err := readList(ctx, s.service, "customer payments",
 		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
 			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
 			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
@@ -533,7 +568,8 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 	return CustomerPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func (s *service) CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error) {
+// FormOptions lists what a Customer Payment form may choose.
+func (s customerPayments) FormOptions(ctx context.Context) (CustomerPaymentFormOptions, error) {
 	var (
 		currency  finance.Currency
 		customers []store.ListReceivableCustomerRefsRow
@@ -564,7 +600,7 @@ func (s *service) CustomerPaymentFormOptions(ctx context.Context) (CustomerPayme
 	return options, nil
 }
 
-func (s *service) CustomerPaymentFilterOptions(ctx context.Context) (CustomerPaymentFilterOptions, error) {
+func (s customerPayments) FilterOptions(ctx context.Context) (CustomerPaymentFilterOptions, error) {
 	customers, err := s.AllCustomers(ctx)
 	if err != nil {
 		return CustomerPaymentFilterOptions{}, err

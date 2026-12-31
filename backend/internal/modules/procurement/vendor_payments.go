@@ -180,7 +180,27 @@ type VendorPaymentFilterOptions struct {
 	CashAccounts []finance.CashAccountRef
 }
 
-func (s *service) CreateVendorPayment(ctx context.Context, by uuid.UUID, draft VendorPaymentDraft) (VendorPayment, error) {
+// VendorPayments are the Pembayaran Vendor, as Service gives them out. Their Document Status steps run
+// the checks and write the Journal Entry of the document (finance.SourceDocumentLifecycle).
+type VendorPayments interface {
+	finance.DocumentKind[VendorPayment, VendorPaymentFilter, VendorPaymentPage, VendorPaymentFormOptions, VendorPaymentDraft]
+	// FilterOptions lists every Vendor and Cash Account the list may filter by.
+	FilterOptions(ctx context.Context) (VendorPaymentFilterOptions, error)
+}
+
+type vendorPayments struct {
+	*service
+	finance.DocumentSteps[VendorPayment]
+}
+
+func (s *service) VendorPayments() VendorPayments {
+	docs := vendorPayments{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceVendorPayment, docs.Get)
+	return docs
+}
+
+// Create saves a new DRAFT.
+func (s vendorPayments) Create(ctx context.Context, by uuid.UUID, draft VendorPaymentDraft) (VendorPayment, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -216,10 +236,11 @@ func (s *service) CreateVendorPayment(ctx context.Context, by uuid.UUID, draft V
 	if err != nil {
 		return VendorPayment{}, fmt.Errorf("create vendor payment: %w", err)
 	}
-	return s.VendorPayment(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft VendorPaymentDraft, version int) (VendorPayment, error) {
+// Update replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
+func (s vendorPayments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft VendorPaymentDraft, version int) (VendorPayment, error) {
 	// The draft is validated once the document is locked at its current version, so a stale edit is
 	// a version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, vendorPaymentRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -245,7 +266,10 @@ func (s *service) UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid
 		}
 		return rows, insertVendorAllocations(ctx, q, id, draft.Allocations)
 	})
-	return s.vendorPaymentAfter(ctx, id, err)
+	if err != nil {
+		return VendorPayment{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertVendorAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allocations []VendorAllocationInput) error {
@@ -398,7 +422,8 @@ func nullDecimal(d *decimal.Decimal) decimal.NullDecimal {
 	return decimal.NewNullDecimal(*d)
 }
 
-func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPayment, error) {
+// Get reads one with its allocations.
+func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, error) {
 	var (
 		row  store.GetVendorPaymentRow
 		rows []store.ListVendorPaymentAllocationsRow
@@ -506,7 +531,8 @@ func (s *service) vendorPaymentFee(ctx context.Context, row store.GetVendorPayme
 	return fee, nil
 }
 
-func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error) {
+// List is the Vendor Payments matching filter, newest first, one page at a time.
+func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -588,7 +614,8 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 	return VendorPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func (s *service) VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFormOptions, error) {
+// FormOptions lists what a Vendor Payment form may choose.
+func (s vendorPayments) FormOptions(ctx context.Context) (VendorPaymentFormOptions, error) {
 	var (
 		currency finance.Currency
 		vendors  []store.ListPayableVendorRefsRow
@@ -630,7 +657,7 @@ func (s *service) VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFo
 	return options, nil
 }
 
-func (s *service) VendorPaymentFilterOptions(ctx context.Context) (VendorPaymentFilterOptions, error) {
+func (s vendorPayments) FilterOptions(ctx context.Context) (VendorPaymentFilterOptions, error) {
 	vendors, err := s.AllVendors(ctx)
 	if err != nil {
 		return VendorPaymentFilterOptions{}, err

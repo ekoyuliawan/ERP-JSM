@@ -263,7 +263,10 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 		}
 		return rows, s.saveDeposits(ctx, q, id, priced)
 	})
-	return s.after(ctx, id, err)
+	if err != nil {
+		return SalesInvoice{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertSalesInvoiceLineParams) error {

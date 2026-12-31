@@ -20,7 +20,7 @@ func (s *Server) CreateCustomerPayment(ctx context.Context, request gen.CreateCu
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CreateCustomerPayment(ctx, user.ID, customerPaymentDraftOf(*request.Body))
+	created, err := s.sales.CustomerPayments().Create(ctx, user.ID, customerPaymentDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (s *Server) CreateCustomerPayment(ctx context.Context, request gen.CreateCu
 }
 
 func (s *Server) GetCustomerPayment(ctx context.Context, request gen.GetCustomerPaymentRequestObject) (gen.GetCustomerPaymentResponseObject, error) {
-	document, err := s.sales.CustomerPayment(ctx, request.CustomerPaymentId)
+	document, err := s.sales.CustomerPayments().Get(ctx, request.CustomerPaymentId)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (s *Server) UpdateCustomerPayment(ctx context.Context, request gen.UpdateCu
 		CustomerId: body.CustomerId, CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate,
 		CashReceived: body.CashReceived, Reference: body.Reference, Notes: body.Notes, Allocations: body.Allocations,
 	})
-	updated, err := s.sales.UpdateCustomerPayment(ctx, user.ID, request.CustomerPaymentId, draft, body.Version)
+	updated, err := s.sales.CustomerPayments().Update(ctx, user.ID, request.CustomerPaymentId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (s *Server) DeleteCustomerPayment(ctx context.Context, request gen.DeleteCu
 	if err != nil {
 		return nil, err
 	}
-	if err := s.sales.DeleteCustomerPayment(ctx, user.ID, request.CustomerPaymentId, request.Params.Version); err != nil {
+	if err := s.sales.CustomerPayments().Delete(ctx, user.ID, request.CustomerPaymentId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteCustomerPayment204Response{}, nil
@@ -72,7 +72,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CustomerPayments(ctx, customerPaymentFilter(ctx, params), window)
+	page, err := s.sales.CustomerPayments().List(ctx, customerPaymentFilter(ctx, params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 }
 
 func (s *Server) GetCustomerPaymentFormOptions(ctx context.Context, _ gen.GetCustomerPaymentFormOptionsRequestObject) (gen.GetCustomerPaymentFormOptionsResponseObject, error) {
-	options, err := s.sales.CustomerPaymentFormOptions(ctx)
+	options, err := s.sales.CustomerPayments().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Server) GetCustomerPaymentFormOptions(ctx context.Context, _ gen.GetCus
 }
 
 func (s *Server) GetCustomerPaymentFilterOptions(ctx context.Context, _ gen.GetCustomerPaymentFilterOptionsRequestObject) (gen.GetCustomerPaymentFilterOptionsResponseObject, error) {
-	options, err := s.sales.CustomerPaymentFilterOptions(ctx)
+	options, err := s.sales.CustomerPayments().FilterOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -148,38 +148,27 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 }
 
 func (s *Server) SubmitCustomerPayment(ctx context.Context, request gen.SubmitCustomerPaymentRequestObject) (gen.SubmitCustomerPaymentResponseObject, error) {
-	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.SubmitCustomerPayment, func(d sales.CustomerPayment) gen.SubmitCustomerPaymentResponseObject {
+	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().Submit, func(d sales.CustomerPayment) gen.SubmitCustomerPaymentResponseObject {
 		return gen.SubmitCustomerPayment200JSONResponse(toCustomerPayment(d))
 	})
 }
 
 func (s *Server) ReturnCustomerPaymentToDraft(ctx context.Context, request gen.ReturnCustomerPaymentToDraftRequestObject) (gen.ReturnCustomerPaymentToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.CustomerPaymentId, request.Body, s.sales.ReturnCustomerPaymentToDraft, func(d sales.CustomerPayment) gen.ReturnCustomerPaymentToDraftResponseObject {
+	return returnToDraft(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().ReturnToDraft, func(d sales.CustomerPayment) gen.ReturnCustomerPaymentToDraftResponseObject {
 		return gen.ReturnCustomerPaymentToDraft200JSONResponse(toCustomerPayment(d))
 	})
 }
 
 func (s *Server) PostCustomerPayment(ctx context.Context, request gen.PostCustomerPaymentRequestObject) (gen.PostCustomerPaymentResponseObject, error) {
-	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.PostCustomerPayment, func(d sales.CustomerPayment) gen.PostCustomerPaymentResponseObject {
+	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().Post, func(d sales.CustomerPayment) gen.PostCustomerPaymentResponseObject {
 		return gen.PostCustomerPayment200JSONResponse(toCustomerPayment(d))
 	})
 }
 
 func (s *Server) VoidCustomerPayment(ctx context.Context, request gen.VoidCustomerPaymentRequestObject) (gen.VoidCustomerPaymentResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.sales.VoidCustomerPayment(ctx, user.ID, request.CustomerPaymentId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().Void, func(d sales.CustomerPayment) gen.VoidCustomerPaymentResponseObject {
+		return gen.VoidCustomerPayment200JSONResponse(toCustomerPayment(d))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidCustomerPayment200JSONResponse(toCustomerPayment(voided)), nil
 }
 
 func toCustomerRefs(customers []sales.CustomerRef) []gen.CustomerRef {

@@ -6,7 +6,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
 )
 
@@ -18,7 +17,7 @@ func (s *Server) CreateVendorPayment(ctx context.Context, request gen.CreateVend
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.procurement.CreateVendorPayment(ctx, user.ID, vendorPaymentDraftOf(*request.Body))
+	created, err := s.procurement.VendorPayments().Create(ctx, user.ID, vendorPaymentDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +25,7 @@ func (s *Server) CreateVendorPayment(ctx context.Context, request gen.CreateVend
 }
 
 func (s *Server) GetVendorPayment(ctx context.Context, request gen.GetVendorPaymentRequestObject) (gen.GetVendorPaymentResponseObject, error) {
-	document, err := s.procurement.VendorPayment(ctx, request.VendorPaymentId)
+	document, err := s.procurement.VendorPayments().Get(ctx, request.VendorPaymentId)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +46,7 @@ func (s *Server) UpdateVendorPayment(ctx context.Context, request gen.UpdateVend
 		Reference: body.Reference, Notes: body.Notes, Allocations: body.Allocations,
 		FeeAccountId: body.FeeAccountId, FeeAmount: body.FeeAmount, FeeCostCenterId: body.FeeCostCenterId,
 	})
-	updated, err := s.procurement.UpdateVendorPayment(ctx, user.ID, request.VendorPaymentId, draft, body.Version)
+	updated, err := s.procurement.VendorPayments().Update(ctx, user.ID, request.VendorPaymentId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +58,7 @@ func (s *Server) DeleteVendorPayment(ctx context.Context, request gen.DeleteVend
 	if err != nil {
 		return nil, err
 	}
-	if err := s.procurement.DeleteVendorPayment(ctx, user.ID, request.VendorPaymentId, request.Params.Version); err != nil {
+	if err := s.procurement.VendorPayments().Delete(ctx, user.ID, request.VendorPaymentId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteVendorPayment204Response{}, nil
@@ -71,7 +70,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(ctx, params), window)
+	page, err := s.procurement.VendorPayments().List(ctx, vendorPaymentFilter(ctx, params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +86,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 }
 
 func (s *Server) GetVendorPaymentFormOptions(ctx context.Context, _ gen.GetVendorPaymentFormOptionsRequestObject) (gen.GetVendorPaymentFormOptionsResponseObject, error) {
-	options, err := s.procurement.VendorPaymentFormOptions(ctx)
+	options, err := s.procurement.VendorPayments().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +98,7 @@ func (s *Server) GetVendorPaymentFormOptions(ctx context.Context, _ gen.GetVendo
 }
 
 func (s *Server) GetVendorPaymentFilterOptions(ctx context.Context, _ gen.GetVendorPaymentFilterOptionsRequestObject) (gen.GetVendorPaymentFilterOptionsResponseObject, error) {
-	options, err := s.procurement.VendorPaymentFilterOptions(ctx)
+	options, err := s.procurement.VendorPayments().FilterOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -124,38 +123,27 @@ func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsReq
 }
 
 func (s *Server) SubmitVendorPayment(ctx context.Context, request gen.SubmitVendorPaymentRequestObject) (gen.SubmitVendorPaymentResponseObject, error) {
-	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.SubmitVendorPayment, func(d procurement.VendorPayment) gen.SubmitVendorPaymentResponseObject {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().Submit, func(d procurement.VendorPayment) gen.SubmitVendorPaymentResponseObject {
 		return gen.SubmitVendorPayment200JSONResponse(toVendorPayment(d))
 	})
 }
 
 func (s *Server) ReturnVendorPaymentToDraft(ctx context.Context, request gen.ReturnVendorPaymentToDraftRequestObject) (gen.ReturnVendorPaymentToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.VendorPaymentId, request.Body, s.procurement.ReturnVendorPaymentToDraft, func(d procurement.VendorPayment) gen.ReturnVendorPaymentToDraftResponseObject {
+	return returnToDraft(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().ReturnToDraft, func(d procurement.VendorPayment) gen.ReturnVendorPaymentToDraftResponseObject {
 		return gen.ReturnVendorPaymentToDraft200JSONResponse(toVendorPayment(d))
 	})
 }
 
 func (s *Server) PostVendorPayment(ctx context.Context, request gen.PostVendorPaymentRequestObject) (gen.PostVendorPaymentResponseObject, error) {
-	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.PostVendorPayment, func(d procurement.VendorPayment) gen.PostVendorPaymentResponseObject {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().Post, func(d procurement.VendorPayment) gen.PostVendorPaymentResponseObject {
 		return gen.PostVendorPayment200JSONResponse(toVendorPayment(d))
 	})
 }
 
 func (s *Server) VoidVendorPayment(ctx context.Context, request gen.VoidVendorPaymentRequestObject) (gen.VoidVendorPaymentResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.procurement.VoidVendorPayment(ctx, user.ID, request.VendorPaymentId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().Void, func(d procurement.VendorPayment) gen.VoidVendorPaymentResponseObject {
+		return gen.VoidVendorPayment200JSONResponse(toVendorPayment(d))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidVendorPayment200JSONResponse(toVendorPayment(voided)), nil
 }
 
 func vendorPaymentDraftOf(body gen.VendorPaymentInput) procurement.VendorPaymentDraft {

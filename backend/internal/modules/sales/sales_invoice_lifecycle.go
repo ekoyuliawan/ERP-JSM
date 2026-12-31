@@ -31,30 +31,6 @@ type BilledCustomer struct {
 // the source of every Journal Entry it posts.
 const JournalSourceSalesInvoice finance.JournalSourceType = "SALES_INVOICE"
 
-// after is the document id read again once the action that answered err committed, or err.
-func (s invoiceDocuments) after(ctx context.Context, id uuid.UUID, err error) (SalesInvoice, error) {
-	if err != nil {
-		return SalesInvoice{}, err
-	}
-	return s.Get(ctx, id)
-}
-
-func (s invoiceDocuments) Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.after(ctx, id, s.finance.SubmitDocument(ctx, by, s.doc.ref(id, version)))
-}
-
-func (s invoiceDocuments) Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.after(ctx, id, s.finance.PostDocument(ctx, by, s.doc.ref(id, version)))
-}
-
-func (s invoiceDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error) {
-	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
-}
-
-func (s invoiceDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (SalesInvoice, error) {
-	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version), reason))
-}
-
 func (s invoiceDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, s.doc.ref(id, version))
 }

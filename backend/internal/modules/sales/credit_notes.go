@@ -205,7 +205,29 @@ type CancellableLine struct {
 	CostCenter     *core.CostCenterRef
 }
 
-func (s *service) CreateCreditNote(ctx context.Context, by uuid.UUID, draft CreditNoteDraft) (CreditNote, error) {
+// CreditNotes are the Nota Kredit, as Service gives them out. Submit moves a DRAFT to SUBMITTED once
+// each line is within what is left of its invoice line and the Total within what the invoice still
+// owes. Post runs every submit check again with the invoice and its lines locked, numbers the document
+// and writes its Journal Entry; from then on its Total is off what the invoice owes. Void gives the
+// invoice its balance back.
+type CreditNotes interface {
+	finance.DocumentKind[CreditNote, CreditNoteFilter, CreditNotePage, CreditNoteFormOptions, CreditNoteDraft]
+}
+
+type creditNotes struct {
+	*service
+	finance.DocumentSteps[CreditNote]
+}
+
+func (s *service) CreditNotes() CreditNotes {
+	docs := creditNotes{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceCreditNote, docs.Get)
+	return docs
+}
+
+// Create saves draft as a new DRAFT with a temporary draft code, pricing each line from the
+// value it cancels with the Tax Code of its invoice line.
+func (s creditNotes) Create(ctx context.Context, by uuid.UUID, draft CreditNoteDraft) (CreditNote, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -237,10 +259,11 @@ func (s *service) CreateCreditNote(ctx context.Context, by uuid.UUID, draft Cred
 	if err != nil {
 		return CreditNote{}, fmt.Errorf("create credit note: %w", err)
 	}
-	return s.CreditNote(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CreditNoteDraft, version int) (CreditNote, error) {
+// Update replaces the header and every line of a DRAFT, provided version is still current.
+func (s creditNotes) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CreditNoteDraft, version int) (CreditNote, error) {
 	// The draft is priced once the document is locked at its current version, so a stale edit is a
 	// version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, creditNoteRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -269,7 +292,10 @@ func (s *service) UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UU
 		}
 		return rows, insertCreditNoteLines(ctx, q, id, priced.lines)
 	})
-	return s.creditNoteAfter(ctx, id, err)
+	if err != nil {
+		return CreditNote{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertCreditNoteLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertCreditNoteLineParams) error {
@@ -431,7 +457,8 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 	return fields, pricing, nil
 }
 
-func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, error) {
+// Get reads one with its lines; ErrCreditNoteNotFound when there is none.
+func (s creditNotes) Get(ctx context.Context, id uuid.UUID) (CreditNote, error) {
 	var (
 		row  store.GetCreditNoteRow
 		rows []store.ListCreditNoteLinesRow
@@ -528,7 +555,9 @@ func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCredit
 	return lines, nil
 }
 
-func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error) {
+// List is the Credit Notes matching filter, latest document date first, with the total number of
+// matches.
+func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -554,7 +583,7 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := readList(ctx, s, "credit notes",
+	rows, summary, err := readList(ctx, s.service, "credit notes",
 		(*store.Queries).ListCreditNotes, store.ListCreditNotesParams{
 			CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
 			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
@@ -587,7 +616,8 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 	return CreditNotePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error) {
+// FormOptions lists what a Credit Note form may choose.
+func (s creditNotes) FormOptions(ctx context.Context) (CreditNoteFormOptions, error) {
 	var (
 		currency finance.Currency
 		rows     []store.ListCancellableInvoicesRow

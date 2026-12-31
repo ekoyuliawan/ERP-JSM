@@ -24,7 +24,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeCustomerPayment: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.CustomerPayments(ctx, CustomerPaymentFilter{Search: word}, page)
+			list, err := s.CustomerPayments().List(ctx, CustomerPaymentFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}
@@ -36,7 +36,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeCreditNote: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.CreditNotes(ctx, CreditNoteFilter{Search: word}, page)
+			list, err := s.CreditNotes().List(ctx, CreditNoteFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}
@@ -48,7 +48,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeCustomerRefund: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.CustomerRefunds(ctx, CustomerRefundFilter{Search: word}, page)
+			list, err := s.CustomerRefunds().List(ctx, CustomerRefundFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}
@@ -60,7 +60,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeOpeningReceivable: func(ctx context.Context, word string, page core.Page) (finance.FoundDocuments, error) {
-			list, err := s.OpeningReceivables(ctx, OpeningReceivableFilter{Search: word}, page)
+			list, err := s.OpeningReceivables().List(ctx, OpeningReceivableFilter{Search: word}, page)
 			if err != nil {
 				return finance.FoundDocuments{}, err
 			}

@@ -20,7 +20,7 @@ func (in instance) submittedDrawing(t *testing.T, d time.Time, amount int64) doc
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	drawing := in.paymentDraft(in.cashAccount(t).ID, d, invoice.ID, decimal.Zero)
 	drawing.Allocations[0].CreditUsed = decimal.NewFromInt(amount)
-	draft, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), drawing)
+	draft, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), drawing)
 	if err != nil {
 		t.Fatalf("create the payment that draws credit: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestSavingADraftAlongsideADocumentThatTakesCreditNeverDeadlocks(t *testing.
 			cash := in.cashAccount(t).ID
 			in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
 			draft := in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300))
-			created, err := in.Sales.CreateCustomerRefund(ctx, in.By(), draft)
+			created, err := in.Sales.CustomerRefunds().Create(ctx, in.By(), draft)
 			if err != nil {
 				t.Fatalf("create customer refund: %v", err)
 			}
@@ -140,7 +140,7 @@ func TestSavingADraftAlongsideADocumentThatTakesCreditNeverDeadlocks(t *testing.
 			s := customerRefund.read(t, in, created.ID)
 			return func() error { return post(in)(ref(customerRefund, s.ID, s.Version)) },
 				func() error {
-					_, err := in.Sales.CreateCustomerRefund(ctx, in.By(), draft)
+					_, err := in.Sales.CustomerRefunds().Create(ctx, in.By(), draft)
 					return err
 				}
 		},
@@ -152,7 +152,7 @@ func TestSavingADraftAlongsideADocumentThatTakesCreditNeverDeadlocks(t *testing.
 					return voidOn(in, date(time.April, 2))(ref(customerPayment, source.ID, int(source.Version)))
 				},
 				func() error {
-					_, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
+					_, err := in.Sales.CustomerPayments().Create(ctx, in.By(), draft)
 					return err
 				}
 		},

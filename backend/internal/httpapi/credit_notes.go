@@ -6,7 +6,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -18,7 +17,7 @@ func (s *Server) CreateCreditNote(ctx context.Context, request gen.CreateCreditN
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CreateCreditNote(ctx, user.ID, creditNoteDraftOf(*request.Body))
+	created, err := s.sales.CreditNotes().Create(ctx, user.ID, creditNoteDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +25,7 @@ func (s *Server) CreateCreditNote(ctx context.Context, request gen.CreateCreditN
 }
 
 func (s *Server) GetCreditNote(ctx context.Context, request gen.GetCreditNoteRequestObject) (gen.GetCreditNoteResponseObject, error) {
-	document, err := s.sales.CreditNote(ctx, request.CreditNoteId)
+	document, err := s.sales.CreditNotes().Get(ctx, request.CreditNoteId)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +45,7 @@ func (s *Server) UpdateCreditNote(ctx context.Context, request gen.UpdateCreditN
 		SalesInvoiceId: body.SalesInvoiceId, DocumentDate: body.DocumentDate, Reason: body.Reason,
 		BuyerNoteNumber: body.BuyerNoteNumber, BuyerNoteDate: body.BuyerNoteDate, Notes: body.Notes, Lines: body.Lines,
 	})
-	updated, err := s.sales.UpdateCreditNote(ctx, user.ID, request.CreditNoteId, draft, body.Version)
+	updated, err := s.sales.CreditNotes().Update(ctx, user.ID, request.CreditNoteId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +57,7 @@ func (s *Server) DeleteCreditNote(ctx context.Context, request gen.DeleteCreditN
 	if err != nil {
 		return nil, err
 	}
-	if err := s.sales.DeleteCreditNote(ctx, user.ID, request.CreditNoteId, request.Params.Version); err != nil {
+	if err := s.sales.CreditNotes().Delete(ctx, user.ID, request.CreditNoteId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteCreditNote204Response{}, nil
@@ -70,7 +69,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CreditNotes(ctx, creditNoteFilter(ctx, params), window)
+	page, err := s.sales.CreditNotes().List(ctx, creditNoteFilter(ctx, params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +86,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 }
 
 func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNoteFormOptionsRequestObject) (gen.GetCreditNoteFormOptionsResponseObject, error) {
-	options, err := s.sales.CreditNoteFormOptions(ctx)
+	options, err := s.sales.CreditNotes().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -137,38 +136,27 @@ func (s *Server) ListCancellableLines(ctx context.Context, request gen.ListCance
 }
 
 func (s *Server) SubmitCreditNote(ctx context.Context, request gen.SubmitCreditNoteRequestObject) (gen.SubmitCreditNoteResponseObject, error) {
-	return transition(ctx, request.CreditNoteId, request.Body, s.sales.SubmitCreditNote, func(d sales.CreditNote) gen.SubmitCreditNoteResponseObject {
+	return transition(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().Submit, func(d sales.CreditNote) gen.SubmitCreditNoteResponseObject {
 		return gen.SubmitCreditNote200JSONResponse(toCreditNote(d))
 	})
 }
 
 func (s *Server) ReturnCreditNoteToDraft(ctx context.Context, request gen.ReturnCreditNoteToDraftRequestObject) (gen.ReturnCreditNoteToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.CreditNoteId, request.Body, s.sales.ReturnCreditNoteToDraft, func(d sales.CreditNote) gen.ReturnCreditNoteToDraftResponseObject {
+	return returnToDraft(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().ReturnToDraft, func(d sales.CreditNote) gen.ReturnCreditNoteToDraftResponseObject {
 		return gen.ReturnCreditNoteToDraft200JSONResponse(toCreditNote(d))
 	})
 }
 
 func (s *Server) PostCreditNote(ctx context.Context, request gen.PostCreditNoteRequestObject) (gen.PostCreditNoteResponseObject, error) {
-	return transition(ctx, request.CreditNoteId, request.Body, s.sales.PostCreditNote, func(d sales.CreditNote) gen.PostCreditNoteResponseObject {
+	return transition(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().Post, func(d sales.CreditNote) gen.PostCreditNoteResponseObject {
 		return gen.PostCreditNote200JSONResponse(toCreditNote(d))
 	})
 }
 
 func (s *Server) VoidCreditNote(ctx context.Context, request gen.VoidCreditNoteRequestObject) (gen.VoidCreditNoteResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.sales.VoidCreditNote(ctx, user.ID, request.CreditNoteId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().Void, func(d sales.CreditNote) gen.VoidCreditNoteResponseObject {
+		return gen.VoidCreditNote200JSONResponse(toCreditNote(d))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidCreditNote200JSONResponse(toCreditNote(voided)), nil
 }
 
 func creditNoteDraftOf(body gen.CreditNoteInput) sales.CreditNoteDraft {

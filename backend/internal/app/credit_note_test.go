@@ -26,7 +26,7 @@ var creditNote = sourceDocument{
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
-		note, err := in.Sales.CreateCreditNote(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date, decimal.NewFromInt(400)))
+		note, err := in.Sales.CreditNotes().Create(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date, decimal.NewFromInt(400)))
 		if err != nil {
 			t.Fatalf("create credit note: %v", err)
 		}
@@ -34,25 +34,25 @@ var creditNote = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		note, err := in.Sales.CreditNote(context.Background(), id)
+		note, err := in.Sales.CreditNotes().Get(context.Background(), id)
 		return creditNoteState(note), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		note, err := in.Sales.CreditNote(context.Background(), id)
+		note, err := in.Sales.CreditNotes().Get(context.Background(), id)
 		return note.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Sales.CreditNote(context.Background(), id)
+		current, err := in.Sales.CreditNotes().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
 		draft := in.creditNoteDraft(current.SalesInvoice.ID, date(time.March, 15), decimal.NewFromInt(300))
 		draft.Notes = "Diubah"
-		_, err = in.Sales.UpdateCreditNote(context.Background(), in.By(), id, draft, version)
+		_, err = in.Sales.CreditNotes().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateCreditNote(context.Background(), in.By(), id, sales.CreditNoteDraft{DocumentDate: date(time.March, 15)}, version)
+		_, err := in.Sales.CreditNotes().Update(context.Background(), in.By(), id, sales.CreditNoteDraft{DocumentDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -90,12 +90,12 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	in := newInstance(t)
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	submitted := func() documentState {
-		draft, err := in.Sales.CreateCreditNote(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(600)))
+		draft, err := in.Sales.CreditNotes().Create(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(600)))
 		if err != nil {
 			t.Fatalf("create credit note: %v", err)
 		}
 		state := creditNoteState(draft)
-		if _, err := in.Sales.SubmitCreditNote(context.Background(), in.By(), state.ID, state.Version); err != nil {
+		if _, err := in.Sales.CreditNotes().Submit(context.Background(), in.By(), state.ID, state.Version); err != nil {
 			t.Fatalf("submit credit note: %v", err)
 		}
 		return creditNote.read(t, in, state.ID)
@@ -103,7 +103,7 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	// Posted through sales.Service, the seam the ticket names, not through finance's lifecycle.
 	post := func(s documentState) func() error {
 		return func() error {
-			_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
+			_, err := in.Sales.CreditNotes().Post(context.Background(), in.By(), s.ID, s.Version)
 			return err
 		}
 	}
@@ -155,18 +155,18 @@ func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t 
 	if err := record(recorded)(); err != nil {
 		t.Fatalf("record the Faktur Pajak: %v", err)
 	}
-	draft, err := in.Sales.CreateCreditNote(ctx, in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(400)))
+	draft, err := in.Sales.CreditNotes().Create(ctx, in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(400)))
 	if err != nil {
 		t.Fatalf("create credit note: %v", err)
 	}
-	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
+	if _, err := in.Sales.CreditNotes().Submit(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
 		t.Fatalf("submit credit note: %v", err)
 	}
 	submitted := creditNote.read(t, in, draft.ID)
 
 	r := race(t, in, creditNote.table,
 		func() error {
-			_, err := in.Sales.PostCreditNote(ctx, in.By(), submitted.ID, submitted.Version)
+			_, err := in.Sales.CreditNotes().Post(ctx, in.By(), submitted.ID, submitted.Version)
 			return err
 		},
 		record(replacement))
@@ -196,7 +196,7 @@ func (in instance) postedCreditNoteCredit(t *testing.T, date time.Time, credit d
 	t.Helper()
 	ctx := context.Background()
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
-	payment, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000)))
+	payment, err := in.Sales.CustomerPayments().Create(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000)))
 	if err != nil {
 		t.Fatalf("create the payment of the invoice: %v", err)
 	}
@@ -206,18 +206,18 @@ func (in instance) postedCreditNoteCredit(t *testing.T, date time.Time, credit d
 		}
 		payment = mustPayment(t, in, payment.ID)
 	}
-	note, err := in.Sales.CreateCreditNote(ctx, in.By(), in.creditNoteDraft(invoice.ID, date, credit))
+	note, err := in.Sales.CreditNotes().Create(ctx, in.By(), in.creditNoteDraft(invoice.ID, date, credit))
 	if err != nil {
 		t.Fatalf("create credit note: %v", err)
 	}
-	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), note.ID, int(note.Version)); err != nil {
+	if _, err := in.Sales.CreditNotes().Submit(ctx, in.By(), note.ID, int(note.Version)); err != nil {
 		t.Fatalf("submit credit note: %v", err)
 	}
 	submitted := creditNote.read(t, in, note.ID)
-	if _, err := in.Sales.PostCreditNote(ctx, in.By(), submitted.ID, submitted.Version); err != nil {
+	if _, err := in.Sales.CreditNotes().Post(ctx, in.By(), submitted.ID, submitted.Version); err != nil {
 		t.Fatalf("post credit note: %v", err)
 	}
-	note, err = in.Sales.CreditNote(ctx, note.ID)
+	note, err = in.Sales.CreditNotes().Get(ctx, note.ID)
 	if err != nil {
 		t.Fatalf("read the credit note: %v", err)
 	}
@@ -233,18 +233,18 @@ func TestTwoCustomerRefundsPostedTogetherThatPayBackMoreOfACreditNotesCreditPayI
 	cash := in.cashAccount(t).ID
 	in.postedCreditNoteCredit(t, date(time.March, 15), decimal.NewFromInt(500))
 	submitted := func() documentState {
-		draft, err := in.Sales.CreateCustomerRefund(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
+		draft, err := in.Sales.CustomerRefunds().Create(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
 		if err != nil {
 			t.Fatalf("create customer refund: %v", err)
 		}
-		if _, err := in.Sales.SubmitCustomerRefund(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
+		if _, err := in.Sales.CustomerRefunds().Submit(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
 			t.Fatalf("submit customer refund: %v", err)
 		}
 		return customerRefund.read(t, in, draft.ID)
 	}
 	post := func(s documentState) func() error {
 		return func() error {
-			_, err := in.Sales.PostCustomerRefund(ctx, in.By(), s.ID, s.Version)
+			_, err := in.Sales.CustomerRefunds().Post(ctx, in.By(), s.ID, s.Version)
 			return err
 		}
 	}
@@ -287,7 +287,7 @@ func TestAPaymentUsingTheCreditOfACreditNoteAndTheVoidOfThatNoteTogetherLeaveThe
 	open := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 16))
 	draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 20), open.ID, decimal.NewFromInt(500))
 	draft.Allocations[0].CreditUsed = decimal.NewFromInt(500)
-	created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
+	created, err := in.Sales.CustomerPayments().Create(ctx, in.By(), draft)
 	if err != nil {
 		t.Fatalf("create the payment: %v", err)
 	}

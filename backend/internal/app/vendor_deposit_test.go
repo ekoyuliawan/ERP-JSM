@@ -83,7 +83,7 @@ func paidVendorDeposit(t *testing.T, in instance) (deposit, payment documentStat
 	cash := in.allowOverdraft(t, in.cashAccount(t), true)
 	draft := in.vendorPaymentDraft(t, cash.ID, date(time.March, 10), deposit.ID, decimal.NewFromInt(1090))
 	draft.Allocations[0].BillKind = procurement.BillKindVendorDeposit
-	created, err := in.Procurement.CreateVendorPayment(ctx, in.By(), draft)
+	created, err := in.Procurement.VendorPayments().Create(ctx, in.By(), draft)
 	if err != nil {
 		t.Fatalf("create vendor payment: %v", err)
 	}

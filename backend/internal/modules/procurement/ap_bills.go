@@ -323,7 +323,10 @@ func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 		}
 		return rows, insertAPBillRows(ctx, q, id, priced)
 	})
-	return s.after(ctx, id, err)
+	if err != nil {
+		return APBill{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertAPBillRows(ctx context.Context, q *store.Queries, id uuid.UUID, bill pricedAPBill) error {

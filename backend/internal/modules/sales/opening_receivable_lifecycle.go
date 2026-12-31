@@ -25,31 +25,8 @@ func openingRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: JournalSourceOpeningReceivable, ID: id, Version: version}
 }
 
-// openingAfter is the document id read again once the action that answered err committed, or err.
-func (s *service) openingAfter(ctx context.Context, id uuid.UUID, err error) (OpeningReceivable, error) {
-	if err != nil {
-		return OpeningReceivable{}, err
-	}
-	return s.OpeningReceivable(ctx, id)
-}
-
-func (s *service) SubmitOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error) {
-	return s.openingAfter(ctx, id, s.finance.SubmitDocument(ctx, by, openingRef(id, version)))
-}
-
-func (s *service) PostOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error) {
-	return s.openingAfter(ctx, id, s.finance.PostDocument(ctx, by, openingRef(id, version)))
-}
-
-func (s *service) VoidOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningReceivable, error) {
-	return s.openingAfter(ctx, id, s.finance.VoidDocument(ctx, by, openingRef(id, version), void))
-}
-
-func (s *service) ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningReceivable, error) {
-	return s.openingAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingRef(id, version), reason))
-}
-
-func (s *service) DeleteOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete removes a DRAFT with its lines, provided version is still current.
+func (s openingReceivables) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, openingRef(id, version))
 }
 

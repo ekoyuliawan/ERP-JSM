@@ -91,32 +91,27 @@ func (s *Server) DeleteCashTransfer(ctx context.Context, r gen.DeleteCashTransfe
 }
 
 func (s *Server) SubmitCashTransfer(ctx context.Context, r gen.SubmitCashTransferRequestObject) (gen.SubmitCashTransferResponseObject, error) {
-	document, err := s.moveCashTransfer(ctx, finance.Service.SubmitDocument, r.CashTransferId, r.Body)
-	return gen.SubmitCashTransfer200JSONResponse(document), err
+	return transition(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().Submit, func(d finance.CashTransfer) gen.SubmitCashTransferResponseObject {
+		return gen.SubmitCashTransfer200JSONResponse(toCashTransfer(d))
+	})
 }
 
 func (s *Server) ReturnCashTransferToDraft(ctx context.Context, r gen.ReturnCashTransferToDraftRequestObject) (gen.ReturnCashTransferToDraftResponseObject, error) {
-	version, reason := returnedBody(r.Body)
-	document, err := s.moveCashTransfer(ctx, ledgerReturn(reason), r.CashTransferId, version)
-	return gen.ReturnCashTransferToDraft200JSONResponse(document), err
+	return returnToDraft(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().ReturnToDraft, func(d finance.CashTransfer) gen.ReturnCashTransferToDraftResponseObject {
+		return gen.ReturnCashTransferToDraft200JSONResponse(toCashTransfer(d))
+	})
 }
 
 func (s *Server) PostCashTransfer(ctx context.Context, r gen.PostCashTransferRequestObject) (gen.PostCashTransferResponseObject, error) {
-	document, err := s.moveCashTransfer(ctx, finance.Service.PostDocument, r.CashTransferId, r.Body)
-	return gen.PostCashTransfer200JSONResponse(document), err
+	return transition(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().Post, func(d finance.CashTransfer) gen.PostCashTransferResponseObject {
+		return gen.PostCashTransfer200JSONResponse(toCashTransfer(d))
+	})
 }
 
 func (s *Server) VoidCashTransfer(ctx context.Context, r gen.VoidCashTransferRequestObject) (gen.VoidCashTransferResponseObject, error) {
-	userID, err := currentUserWithBody(ctx, r.Body)
-	if err != nil {
-		return gen.VoidCashTransfer200JSONResponse{}, err
-	}
-	ref := cashTransferRef(r.CashTransferId, r.Body.Version)
-	if err := s.finance.VoidDocument(ctx, userID, ref, finance.DocumentVoid{Date: r.Body.VoidDate.Time, Reason: r.Body.Reason}); err != nil {
-		return gen.VoidCashTransfer200JSONResponse{}, err
-	}
-	document, err := s.cashTransferByID(ctx, r.CashTransferId)
-	return gen.VoidCashTransfer200JSONResponse(document), err
+	return voidDocument(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().Void, func(d finance.CashTransfer) gen.VoidCashTransferResponseObject {
+		return gen.VoidCashTransfer200JSONResponse(toCashTransfer(d))
+	})
 }
 
 func cashTransferRef(id uuid.UUID, version int) finance.DocumentRef {
@@ -131,19 +126,9 @@ func (s *Server) cashTransferByID(ctx context.Context, id uuid.UUID) (gen.CashTr
 	return toCashTransfer(document), nil
 }
 
-// moveCashTransfer runs a Document Status action of the lifecycle (Ajukan, Kembalikan ke Draf,
-// Posting) and answers with the document it left behind.
-func (s *Server) moveCashTransfer(
-	ctx context.Context, act func(ledger finance.Service, ctx context.Context, by uuid.UUID, ref finance.DocumentRef) error,
-	id uuid.UUID, body *gen.DocumentTransitionRequest,
-) (gen.CashTransfer, error) {
-	run := func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (gen.CashTransfer, error) {
-		if err := act(s.finance, ctx, by, cashTransferRef(id, version)); err != nil {
-			return gen.CashTransfer{}, err
-		}
-		return s.cashTransferByID(ctx, id)
-	}
-	return transition(ctx, id, body, run, func(d gen.CashTransfer) gen.CashTransfer { return d })
+// cashTransferSteps are the Document Status steps of the Cash Transfers.
+func (s *Server) cashTransferSteps() finance.DocumentSteps[finance.CashTransfer] {
+	return finance.StepsOf(s.finance, finance.JournalSourceCashTransfer, s.finance.CashTransfers().Get)
 }
 
 func cashTransferDraftOf(in gen.CashTransferInput) finance.CashTransferDraft {

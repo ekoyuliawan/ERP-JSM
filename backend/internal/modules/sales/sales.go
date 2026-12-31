@@ -78,69 +78,10 @@ type Service interface {
 	InvoiceHandoverFormOptions(ctx context.Context, kinds HandoverKinds, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error)
 	// InvoiceHandoverCustomers lists the Customers of every Invoice Handover, to filter their list by.
 	InvoiceHandoverCustomers(ctx context.Context) ([]CustomerRef, error)
-	// CreateOpeningReceivable saves draft as a new DRAFT Opening Receivable with a temporary
-	// DRAFT-xxxx code, in the Base Currency at rate 1, its total worked out by the server.
-	CreateOpeningReceivable(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error)
-	// OpeningReceivables lists the Opening Receivables matching filter, latest document date
-	// first, one page at a time.
-	OpeningReceivables(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error)
-	// OpeningReceivable reads one Opening Receivable with its lines; ErrOpeningReceivableNotFound
-	// if none.
-	OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningReceivable, error)
-	// UpdateOpeningReceivable replaces the header and every line of a DRAFT, provided version is
-	// still current; otherwise it fails with ErrVersionConflict, before draft is validated.
-	UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningReceivableDraft, version int) (OpeningReceivable, error)
-	// DeleteOpeningReceivable removes a DRAFT with its lines, provided version is still current.
-	DeleteOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitOpeningReceivable moves a DRAFT to SUBMITTED in one transaction once it has a row, each
-	// Customer is active, no old invoice number is one a POSTED Opening Receivable already holds
-	// for the Customer, AR_TRADE and OPENING_BALANCE_EQUITY are mapped, and its journal passes
-	// every Posting Engine rule. Any failure is one *finance.PostingRejectedError naming them all.
-	SubmitOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
-	// PostOpeningReceivable moves a SUBMITTED document to POSTED in one transaction: every submit
-	// check runs again with its Customers locked, it takes its SAP/{YYYY}/{SEQ:4} number, and the
-	// Posting Engine writes its Journal Entry.
-	PostOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
-	// VoidOpeningReceivable voids a POSTED document with a Jurnal Pembalik on void.Date.
-	VoidOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningReceivable, error)
-	// ReturnOpeningReceivableToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningReceivable, error)
-	// OpeningReceivableFormOptions lists what an Opening Receivable form may choose.
-	OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error)
-	// CreateCustomerPayment saves draft as a new DRAFT Customer Payment (Penerimaan Pelanggan) with
-	// a temporary DRAFT-xxxx code, in the Base Currency at rate 1.
-	CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error)
-	// CustomerPayments lists the Customer Payments matching filter, latest document date first,
-	// one page at a time.
-	CustomerPayments(ctx context.Context, filter CustomerPaymentFilter, page core.Page) (CustomerPaymentPage, error)
-	// CustomerPayment reads one Customer Payment with its allocations; ErrCustomerPaymentNotFound
-	// if none.
-	CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPayment, error)
-	// UpdateCustomerPayment replaces the header and every allocation of a DRAFT, provided version
-	// is still current; otherwise it fails with ErrVersionConflict, before draft is validated.
-	UpdateCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerPaymentDraft, version int) (CustomerPayment, error)
-	// DeleteCustomerPayment removes a DRAFT with its allocations, provided version is still current.
-	DeleteCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitCustomerPayment moves a DRAFT to SUBMITTED in one transaction once it settles at
-	// least one invoice, each invoice is a POSTED one of the Customer dated by the receipt with at
-	// least the settled amount left, the cash allocated is the cash received, the Customer and
-	// Cash Account are active, AR_TRADE is mapped, and its journal passes every Posting Engine rule.
-	// Any failure is one *finance.PostingRejectedError naming them all.
-	SubmitCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
-	// PostCustomerPayment moves a SUBMITTED document to POSTED in one transaction: every submit
-	// check runs again with the invoices locked, it takes its PP/{kode}/{YYYY}/{MM}/{SEQ:4}
-	// number from its Cash Account's sequence, and the Posting Engine writes its Journal Entry. Of
-	// two payments posting the same invoice at once, the one that would settle more than is left fails.
-	PostCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
-	// VoidCustomerPayment voids a POSTED document with a Jurnal Pembalik on void.Date, which may
-	// not leave the Cash Account below zero; the invoices it settled get their balance back.
-	VoidCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerPayment, error)
-	// ReturnCustomerPaymentToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerPayment, error)
-	// CustomerPaymentFormOptions lists what a Customer Payment form may choose.
-	CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error)
-	// CustomerPaymentFilterOptions lists what the Customer Payment list may filter by.
-	CustomerPaymentFilterOptions(ctx context.Context) (CustomerPaymentFilterOptions, error)
+	// OpeningReceivables are the Saldo Awal Piutang.
+	OpeningReceivables() OpeningReceivables
+	// CustomerPayments are the Penerimaan Pelanggan.
+	CustomerPayments() CustomerPayments
 	// OpenInvoices lists the POSTED Sales Invoices and old invoices of a Customer dated on or
 	// before asOf that still owe something, oldest due date first.
 	OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf time.Time) ([]OpenInvoice, error)
@@ -154,64 +95,13 @@ type Service interface {
 	// grouped by days past due, with the Customer's Kredit Pelanggan as a deduction. Its total is the
 	// balance of AR_TRADE on asOf.
 	ReceivablesAging(ctx context.Context, asOf time.Time) (ReceivablesAging, error)
-	// CreateCreditNote saves draft as a new DRAFT Credit Note (Nota Kredit) with a temporary draft code,
-	// pricing each line from the value it cancels with the Tax Code of its invoice line.
-	CreateCreditNote(ctx context.Context, by uuid.UUID, draft CreditNoteDraft) (CreditNote, error)
-	// CreditNotes lists the Credit Notes matching filter, latest document date first, with the total
-	// number of matches.
-	CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error)
-	// CreditNote reads one Credit Note with its lines; ErrCreditNoteNotFound when there is none.
-	CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, error)
-	// UpdateCreditNote replaces the header and every line of a DRAFT, provided version is still current.
-	UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CreditNoteDraft, version int) (CreditNote, error)
-	// DeleteCreditNote removes a DRAFT with its lines, provided version is still current.
-	DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitCreditNote moves a DRAFT to SUBMITTED in one transaction once each line is within what is left
-	// of its invoice line and the Total within what the invoice still owes.
-	SubmitCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
-	// PostCreditNote moves a SUBMITTED document to POSTED in one transaction: every submit check runs
-	// again with the invoice and its lines locked, the document gets its number, and its Journal Entry is
-	// written. From then on its Total is off what the invoice owes.
-	PostCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
-	// VoidCreditNote voids a POSTED document with a Jurnal Pembalik on void.Date, which gives the invoice
-	// its balance back.
-	VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CreditNote, error)
-	// ReturnCreditNoteToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CreditNote, error)
-	// CreditNoteFormOptions lists what a Credit Note form may choose.
-	CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error)
+	// CreditNotes are the Nota Kredit.
+	CreditNotes() CreditNotes
 	// CancellableLines lists the lines of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of
 	// each; ErrSalesInvoiceNotFound when there is no such POSTED invoice.
 	CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID) ([]CancellableLine, error)
-	// CreateCustomerRefund saves draft as a new DRAFT Customer Refund (Pengembalian Dana Pelanggan) with a
-	// temporary draft code.
-	CreateCustomerRefund(ctx context.Context, by uuid.UUID, draft CustomerRefundDraft) (CustomerRefund, error)
-	// CustomerRefunds lists the Customer Refunds matching filter, latest document date first, with the
-	// total number of matches.
-	CustomerRefunds(ctx context.Context, filter CustomerRefundFilter, page core.Page) (CustomerRefundPage, error)
-	// CustomerRefund reads one Customer Refund; ErrCustomerRefundNotFound when there is none.
-	CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRefund, error)
-	// UpdateCustomerRefund replaces a DRAFT, provided version is still current.
-	UpdateCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerRefundDraft, version int) (CustomerRefund, error)
-	// DeleteCustomerRefund removes a DRAFT, provided version is still current.
-	DeleteCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitCustomerRefund moves a DRAFT to SUBMITTED in one transaction once the amount is within the
-	// Customer Credit available on the document's date.
-	SubmitCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
-	// PostCustomerRefund moves a SUBMITTED document to POSTED in one transaction: every submit check runs
-	// again with the credit sources locked and the Cash Account FOR UPDATE, the document gets its number
-	// from its Cash Account's sequence, its Journal Entry is written, and the credit it draws is recorded
-	// per source, oldest first. Two refunds posting together never draw the same credit twice.
-	PostCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
-	// VoidCustomerRefund voids a POSTED document with a Jurnal Pembalik on void.Date, which gives the credit
-	// it drew back to its sources.
-	VoidCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerRefund, error)
-	// ReturnCustomerRefundToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerRefund, error)
-	// CustomerRefundFormOptions lists what a Customer Refund form may choose.
-	CustomerRefundFormOptions(ctx context.Context) (CustomerRefundFormOptions, error)
-	// CustomerRefundFilterOptions lists what the Customer Refund list may filter by.
-	CustomerRefundFilterOptions(ctx context.Context) (CustomerRefundFilterOptions, error)
+	// CustomerRefunds are the Pengembalian Dana Pelanggan.
+	CustomerRefunds() CustomerRefunds
 }
 
 var (

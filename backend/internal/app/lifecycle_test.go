@@ -269,7 +269,7 @@ var manualJournal = sourceDocument{
 	table:        "fin_manual_journals",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		j, err := in.Finance.CreateManualJournal(context.Background(), in.By(), finance.ManualJournalDraft{
+		j, err := in.Finance.ManualJournals().Create(context.Background(), in.By(), finance.ManualJournalDraft{
 			JournalDate: date, Description: "Gaji",
 			Lines: []finance.ManualJournalDraftLine{
 				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(1000)), CostCenterID: &in.CostCenter.ID, Memo: "Gaji Maret"},
@@ -283,15 +283,15 @@ var manualJournal = sourceDocument{
 	},
 	dateField: "journal_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		j, err := in.Finance.ManualJournal(context.Background(), id)
+		j, err := in.Finance.ManualJournals().Get(context.Background(), id)
 		return manualJournalState(j), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		j, err := in.Finance.ManualJournal(context.Background(), id)
+		j, err := in.Finance.ManualJournals().Get(context.Background(), id)
 		return j.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
+		_, err := in.Finance.ManualJournals().Update(context.Background(), in.By(), id, finance.ManualJournalDraft{
 			JournalDate: date(time.March, 15), Description: "Gaji diubah",
 			Lines: []finance.ManualJournalDraftLine{
 				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(2000))},
@@ -301,7 +301,7 @@ var manualJournal = sourceDocument{
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
+		_, err := in.Finance.ManualJournals().Update(context.Background(), in.By(), id, finance.ManualJournalDraft{
 			JournalDate: date(time.March, 15),
 			Lines:       []finance.ManualJournalDraftLine{{Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(-1))}},
 		}, version)

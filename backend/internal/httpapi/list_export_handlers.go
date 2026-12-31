@@ -106,7 +106,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 		id:     func(j row) uuid.UUID { return j.ID },
 		voided: func(j row) bool { return j.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.finance.ManualJournals(ctx, manualJournalFilter(ctx, params), window)
+			page, err := s.finance.ManualJournals().List(ctx, manualJournalFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -414,7 +414,7 @@ func (s *Server) ExportCustomerPayments(ctx context.Context, request gen.ExportC
 		id:     func(p row) uuid.UUID { return p.ID },
 		voided: func(p row) bool { return p.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CustomerPayments(ctx, customerPaymentFilter(ctx, params), window)
+			page, err := s.sales.CustomerPayments().List(ctx, customerPaymentFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -460,7 +460,7 @@ func (s *Server) ExportCustomerRefunds(ctx context.Context, request gen.ExportCu
 		id:     func(r row) uuid.UUID { return r.ID },
 		voided: func(r row) bool { return r.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CustomerRefunds(ctx, customerRefundFilter(ctx, params), window)
+			page, err := s.sales.CustomerRefunds().List(ctx, customerRefundFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -499,7 +499,7 @@ func (s *Server) ExportCreditNotes(ctx context.Context, request gen.ExportCredit
 		id:     func(n row) uuid.UUID { return n.ID },
 		voided: func(n row) bool { return n.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CreditNotes(ctx, creditNoteFilter(ctx, params), window)
+			page, err := s.sales.CreditNotes().List(ctx, creditNoteFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -533,7 +533,7 @@ func (s *Server) ExportOpeningPayables(ctx context.Context, request gen.ExportOp
 		id:     func(d row) uuid.UUID { return d.ID },
 		voided: func(d row) bool { return d.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(ctx, params), window)
+			page, err := s.procurement.OpeningPayables().List(ctx, openingPayableFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -570,7 +570,7 @@ func (s *Server) ExportOpeningReceivables(ctx context.Context, request gen.Expor
 		id:     func(d row) uuid.UUID { return d.ID },
 		voided: func(d row) bool { return d.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.OpeningReceivables(ctx, openingReceivableFilter(ctx, params), window)
+			page, err := s.sales.OpeningReceivables().List(ctx, openingReceivableFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -616,7 +616,7 @@ func (s *Server) ExportVendorPayments(ctx context.Context, request gen.ExportVen
 		id:     func(p row) uuid.UUID { return p.ID },
 		voided: func(p row) bool { return p.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(ctx, params), window)
+			page, err := s.procurement.VendorPayments().List(ctx, vendorPaymentFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})

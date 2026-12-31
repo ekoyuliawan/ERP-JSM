@@ -85,22 +85,9 @@ func (s *Server) PostAPBill(ctx context.Context, request gen.PostAPBillRequestOb
 }
 
 func (s *Server) VoidAPBill(ctx context.Context, request gen.VoidAPBillRequestObject) (gen.VoidAPBillResponseObject, error) {
-	voided, err := voidBill(ctx, s.procurement.APBills(), request.ApBillId, request.Body)
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidAPBill200JSONResponse(toAPBill(voided)), nil
-}
-
-func voidBill(ctx context.Context, bills procurement.BillDocuments, id uuid.UUID, body *gen.DocumentVoidRequest) (procurement.APBill, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return procurement.APBill{}, err
-	}
-	if body == nil {
-		return procurement.APBill{}, errMissingBody
-	}
-	return bills.Void(ctx, user.ID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
+	return voidDocument(ctx, request.ApBillId, request.Body, s.procurement.APBills().Void, func(b procurement.APBill) gen.VoidAPBillResponseObject {
+		return gen.VoidAPBill200JSONResponse(toAPBill(b))
+	})
 }
 
 func (s *Server) RecordAPBillTaxInvoice(ctx context.Context, request gen.RecordAPBillTaxInvoiceRequestObject) (gen.RecordAPBillTaxInvoiceResponseObject, error) {

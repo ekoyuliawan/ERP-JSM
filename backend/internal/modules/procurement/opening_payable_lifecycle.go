@@ -25,31 +25,8 @@ func openingPayableRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: JournalSourceOpeningPayable, ID: id, Version: version}
 }
 
-// openingPayableAfter is the document id read again once the action that answered err committed, or err.
-func (s *service) openingPayableAfter(ctx context.Context, id uuid.UUID, err error) (OpeningPayable, error) {
-	if err != nil {
-		return OpeningPayable{}, err
-	}
-	return s.OpeningPayable(ctx, id)
-}
-
-func (s *service) SubmitOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error) {
-	return s.openingPayableAfter(ctx, id, s.finance.SubmitDocument(ctx, by, openingPayableRef(id, version)))
-}
-
-func (s *service) PostOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error) {
-	return s.openingPayableAfter(ctx, id, s.finance.PostDocument(ctx, by, openingPayableRef(id, version)))
-}
-
-func (s *service) VoidOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningPayable, error) {
-	return s.openingPayableAfter(ctx, id, s.finance.VoidDocument(ctx, by, openingPayableRef(id, version), void))
-}
-
-func (s *service) ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningPayable, error) {
-	return s.openingPayableAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingPayableRef(id, version), reason))
-}
-
-func (s *service) DeleteOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete deletes a DRAFT at version.
+func (s openingPayables) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, openingPayableRef(id, version))
 }
 

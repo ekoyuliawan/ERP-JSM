@@ -24,30 +24,6 @@ const JournalSourceAPBill finance.JournalSourceType = "AP_BILL"
 
 const vendorBillNumberKey = "prc_ap_bills_vendor_bill_number_key"
 
-// after is the document id read again once the action that answered err committed, or err.
-func (s billDocuments) after(ctx context.Context, id uuid.UUID, err error) (APBill, error) {
-	if err != nil {
-		return APBill{}, err
-	}
-	return s.Get(ctx, id)
-}
-
-func (s billDocuments) Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.after(ctx, id, s.finance.SubmitDocument(ctx, by, s.doc.ref(id, version)))
-}
-
-func (s billDocuments) Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.after(ctx, id, s.finance.PostDocument(ctx, by, s.doc.ref(id, version)))
-}
-
-func (s billDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error) {
-	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
-}
-
-func (s billDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (APBill, error) {
-	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version), reason))
-}
-
 func (s billDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, s.doc.ref(id, version))
 }

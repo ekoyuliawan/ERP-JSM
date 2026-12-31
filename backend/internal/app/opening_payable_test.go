@@ -24,7 +24,7 @@ var openingPayable = sourceDocument{
 	table:        "prc_opening_payables",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		document, err := in.Procurement.CreateOpeningPayable(context.Background(), in.By(), in.openingPayableDraft(t, date, freshOldBillNumber()))
+		document, err := in.Procurement.OpeningPayables().Create(context.Background(), in.By(), in.openingPayableDraft(t, date, freshOldBillNumber()))
 		if err != nil {
 			t.Fatalf("create opening payable: %v", err)
 		}
@@ -32,28 +32,28 @@ var openingPayable = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		document, err := in.Procurement.OpeningPayable(context.Background(), id)
+		document, err := in.Procurement.OpeningPayables().Get(context.Background(), id)
 		return openingPayableState(document), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		document, err := in.Procurement.OpeningPayable(context.Background(), id)
+		document, err := in.Procurement.OpeningPayables().Get(context.Background(), id)
 		return document.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Procurement.OpeningPayable(context.Background(), id)
+		current, err := in.Procurement.OpeningPayables().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
-		_, err = in.Procurement.UpdateOpeningPayable(context.Background(), in.By(), id, openingPayableDraftOf(
+		_, err = in.Procurement.OpeningPayables().Update(context.Background(), in.By(), id, openingPayableDraftOf(
 			current.Lines[0].Vendor.ID, date(time.March, 15), freshOldBillNumber(), decimal.NewFromInt(2000)), version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Procurement.OpeningPayable(context.Background(), id)
+		current, err := in.Procurement.OpeningPayables().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
-		_, err = in.Procurement.UpdateOpeningPayable(context.Background(), in.By(), id, openingPayableDraftOf(
+		_, err = in.Procurement.OpeningPayables().Update(context.Background(), in.By(), id, openingPayableDraftOf(
 			current.Lines[0].Vendor.ID, date(time.March, 15), freshOldBillNumber(), decimal.NewFromInt(-1)), version)
 		return err
 	},
@@ -113,7 +113,7 @@ func TestAnAPBillAndAnOpeningPayableClaimingOneBillNumberAtOnceTakeItOnlyOnce(t 
 			t.Parallel()
 			ctx := context.Background()
 			in := newInstance(t)
-			draft, err := in.Procurement.CreateOpeningPayable(ctx, in.By(), in.openingPayableDraft(t, date(time.March, 10), "INV-SAMA"))
+			draft, err := in.Procurement.OpeningPayables().Create(ctx, in.By(), in.openingPayableDraft(t, date(time.March, 10), "INV-SAMA"))
 			if err != nil {
 				t.Fatalf("create opening payable: %v", err)
 			}
