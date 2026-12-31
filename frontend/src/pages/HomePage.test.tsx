@@ -684,6 +684,29 @@ describe('Beranda menurut izin', () => {
     await section(text.todo);
     expect(screen.queryByRole('button', { name: text.createDocument })).not.toBeInTheDocument();
   });
+
+  it('menulis di Bantuan hanya pertanyaan tentang bagian yang dimiliki User', async () => {
+    server.use(signedInAs(holding('customer.read')));
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/');
+    await section(text.pages);
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+    expect(screen.queryByText(messages.help.home.waiting.question)).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.help.home.create.question)).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.help.home.figures.question)).not.toBeInTheDocument();
+    unmount();
+
+    server.use(
+      signedInAs(holding('sales_invoice.read', 'sales_invoice.create')),
+      serveOverdue(),
+      noDocuments,
+    );
+    renderApp('/');
+    await section(text.todo);
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+    expect(await screen.findByText(messages.help.home.waiting.question)).toBeInTheDocument();
+    expect(screen.getByText(messages.help.home.create.question)).toBeInTheDocument();
+  });
 });
 
 const serverError = () =>

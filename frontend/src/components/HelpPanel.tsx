@@ -1,6 +1,7 @@
-import { XIcon } from '@phosphor-icons/react';
-import { Button, Drawer, Typography } from 'antd';
-import { type KeyboardEvent, useId } from 'react';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { Button, Drawer, Input, Typography } from 'antd';
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { messages } from '../lib/messages';
@@ -57,19 +58,23 @@ export function HelpPanel({ onClose, ...content }: Content & { onClose: () => vo
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
-      <div className={styles.head}>
-        <h2 id={titleId} className={styles.title}>
-          {text.title}
-        </h2>
-        <Button
-          type="text"
-          icon={<XIcon aria-hidden />}
-          aria-label={text.close}
-          title={text.close}
-          onClick={onClose}
-        />
-      </div>
-      <Sections {...content} />
+      <Sections
+        {...content}
+        head={
+          <div className={styles.head}>
+            <h2 id={titleId} className={styles.title}>
+              {text.title}
+            </h2>
+            <Button
+              type="text"
+              icon={<XIcon aria-hidden />}
+              aria-label={text.close}
+              title={text.close}
+              onClick={onClose}
+            />
+          </div>
+        }
+      />
     </aside>
   );
 }
@@ -97,28 +102,96 @@ export function HelpDrawer({
   );
 }
 
-function Sections({ help, screenLists }: Content) {
+/** An answer, and on another page's the name of the page it is about. */
+type Answer = HelpEntry & { page?: string };
+
+/** The questions of other pages that pass `asked`, each question and each answer once. */
+function askedElsewhere(
+  asked: (entry: HelpEntry) => boolean,
+  here: readonly HelpEntry[],
+): Answer[] {
+  const seen = new Set(here.flatMap(({ question, answer }) => [question, answer]));
+  return messages.helpPages.flatMap(({ page, asks }) =>
+    asks.flatMap((entry: HelpEntry) => {
+      if (seen.has(entry.question) || seen.has(entry.answer) || !asked(entry)) {
+        return [];
+      }
+      seen.add(entry.question).add(entry.answer);
+      return [{ ...entry, page }];
+    }),
+  );
+}
+
+function Sections({ help, screenLists, head }: Content & { head?: ReactNode }) {
+  const [typed, setTyped] = useState('');
+  const wanted = typed.trim().toLocaleLowerCase('id');
+  // Every word typed, in any order: "hapus draf" finds "Pilih Hapus di halaman Draf itu".
+  const holds = (...said: readonly string[]) => {
+    const all = said.join(' ').toLocaleLowerCase('id');
+    return wanted.split(/\s+/).every((word) => all.includes(word));
+  };
+  const asked = (entry: HelpEntry) => holds(entry.question, entry.answer);
+  const here = help.filter(asked);
+  // Another page's questions come only to a search: they are not about this one.
+  const elsewhere = wanted === '' ? [] : askedElsewhere(asked, help);
+  const lists = [...screenLists, shortcutsAnywhere()]
+    .map((list) => ({
+      ...list,
+      shortcuts: list.shortcuts.filter(({ does, keys }) => holds(does, ...keys)),
+    }))
+    .filter((list) => list.shortcuts.length > 0);
+  const nothing = here.length === 0 && elsewhere.length === 0 && lists.length === 0;
+  // Esc empties the search before it closes Bantuan.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && typed !== '') {
+      event.stopPropagation();
+      setTyped('');
+    }
+  };
   return (
     <>
-      {help.length > 0 && <Answers help={help} />}
-      {[...screenLists, shortcutsAnywhere()].map((list) => (
+      <div className={styles.top}>
+        {head}
+        <Input
+          className={styles.search ?? ''}
+          type="search"
+          allowClear
+          aria-label={text.search}
+          placeholder={text.search}
+          prefix={<MagnifyingGlassIcon aria-hidden />}
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <Typography.Paragraph role="status" type="secondary" className={styles.nothing ?? ''}>
+        {nothing && text.nothingFound}
+      </Typography.Paragraph>
+      {here.length > 0 && <Answers title={text.here} help={here} />}
+      {elsewhere.length > 0 && <Answers title={text.elsewhere} help={elsewhere} />}
+      {lists.map((list) => (
         <Shortcuts key={list.title} list={list} />
       ))}
     </>
   );
 }
 
-function Answers({ help }: { help: readonly HelpEntry[] }) {
+function Answers({ title, help }: { title: string; help: readonly Answer[] }) {
   const titleId = useId();
   return (
     <section className={styles.section} aria-labelledby={titleId}>
       <h3 id={titleId} className={styles.label}>
-        {text.here}
+        {title}
       </h3>
       <dl className={styles.list}>
         {help.map((entry) => (
           <div key={entry.question} className={styles.answer}>
-            <dt className={styles.question}>{entry.question}</dt>
+            <dt className={styles.question}>
+              {entry.page !== undefined && <span className={styles.about}>{entry.page}</span>}
+              {entry.question}
+            </dt>
             <dd className={styles.text}>{entry.answer}</dd>
           </div>
         ))}

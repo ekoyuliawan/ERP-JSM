@@ -3,7 +3,6 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { renderApp } from '../test/renderApp';
 import { openShell } from '../test/shell';
 import { server } from '../test/server';
 
@@ -30,9 +29,10 @@ describe('halaman yang tidak bisa ditampilkan', () => {
     expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
   });
 
-  it('menyebut alamat yang tidak ada halamannya', async () => {
-    renderApp('/sales/tidak-ada');
+  it('menyebut alamat yang tidak ada halamannya, dengan menu tetap di tempatnya', async () => {
+    await openShell('/sales/tidak-ada');
 
     expect(await screen.findByText(messages.unknownPage.title)).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: messages.nav.menu })).toBeInTheDocument();
   });
 });

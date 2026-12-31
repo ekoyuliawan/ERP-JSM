@@ -124,6 +124,13 @@
   }
 }
 
+/* At twice the size of text a foot that stayed would cover every row: it follows them (#667). */
+@media screen and (max-width: 1023.98px) and (max-height: 399.98px) {
+  .foot {
+    position: static;
+  }
+}
+
 @media print {
   .foot .pages {
     display: none;

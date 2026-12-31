@@ -23,6 +23,16 @@
   }
 }
 
+/* The name and the search stay while a long answer to a search scrolls under them. */
+.panel .top {
+  position: sticky;
+  z-index: 1;
+  top: calc(-1 * var(--ant-padding-sm));
+  margin-top: calc(-1 * var(--ant-padding-sm));
+  padding-block: var(--ant-padding-sm) var(--ant-padding-xxs);
+  background: var(--ant-color-bg-container);
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -33,6 +43,19 @@
 .title {
   margin: 0;
   font-size: var(--ant-font-size-lg);
+}
+
+.search {
+  margin-top: var(--ant-margin-xs);
+}
+
+/* Takes no room until there is something to say: it is there to be read out. */
+.nothing:empty {
+  margin: 0;
+}
+
+.nothing {
+  margin: var(--ant-margin-sm) 0 0;
 }
 
 .section {
@@ -58,6 +81,13 @@
 
 .question {
   font-weight: var(--ant-font-weight-strong);
+}
+
+.about {
+  display: block;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight);
 }
 
 .text {

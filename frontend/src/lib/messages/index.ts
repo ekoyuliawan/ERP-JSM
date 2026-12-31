@@ -32,7 +32,7 @@ import { masterPage, statusFilter, masterRecords } from './masters.ts';
 import { documentForm } from './documentForm.ts';
 import { documentList } from './documentList.ts';
 import { search } from './search.ts';
-import { help, shortcuts } from './help.ts';
+import { help, helpPages, shortcuts } from './help.ts';
 import { nav } from './nav.ts';
 import { reports } from './reports.ts';
 import { vatReport } from './vatReport.ts';
@@ -103,6 +103,7 @@ export const messages = {
   masterRecords,
   search,
   help,
+  helpPages,
   shortcuts,
   nav,
   reports,

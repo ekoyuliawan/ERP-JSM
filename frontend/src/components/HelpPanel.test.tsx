@@ -61,3 +61,57 @@ describe('panel Bantuan', () => {
     expect(titles()).toEqual([form.title, messages.shortcuts.anywhere]);
   });
 });
+
+describe('mencari di Bantuan', () => {
+  it('menyaring tanya jawab dan pintasan, dan menemukan jawaban halaman lain', async () => {
+    const user = userEvent.setup();
+    render(<Shell />);
+    const search = screen.getByRole('searchbox', { name: messages.help.search });
+
+    await user.type(search, 'uji');
+    expect(screen.getByText('Jawaban uji.')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'Ekspor Excel');
+    expect(screen.queryByText('Jawaban uji.')).not.toBeInTheDocument();
+    // Another page's answer says whose it is.
+    const elsewhere = screen.getByRole('region', { name: messages.help.elsewhere });
+    expect(within(elsewhere).getByRole('term')).toHaveTextContent('LaporanBisa dibawa ke Excel?');
+
+    // Every word typed, in any order.
+    await user.clear(search);
+    await user.type(search, 'hapus draf');
+    expect(screen.getByText('Draf tidak dipakai lagi?')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByRole('status')).toHaveTextContent(messages.help.nothingFound);
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+
+    // Esc empties the search first; Bantuan stays.
+    await user.keyboard('{Escape}');
+    expect(search).toHaveValue('');
+    expect(screen.getByText('Jawaban uji.')).toBeInTheDocument();
+  });
+
+  it('menyebut tiap pertanyaan halaman lain sekali saja', async () => {
+    const user = userEvent.setup();
+    render(<Shell />);
+
+    await user.type(
+      screen.getByRole('searchbox', { name: messages.help.search }),
+      'Salah sesudah diposting',
+    );
+
+    expect(screen.getAllByRole('term')).toHaveLength(1);
+  });
+
+  it('mencari di semua daftar tanya jawab yang ada', () => {
+    const said = Object.values(messages.help)
+      .filter((each) => typeof each !== 'string')
+      .flatMap((each) => Object.values(each));
+    const searched = messages.helpPages.flatMap(({ asks }) => [...asks]);
+
+    expect(said.filter((entry) => !searched.includes(entry))).toEqual([]);
+  });
+});
