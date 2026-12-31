@@ -33,19 +33,32 @@ function amountWidth(largest: string): string {
     : 'var(--ant-amount-column-width)';
 }
 
-/** As wide as its columns need: less than that, it is scrolled sideways. */
-function leastWidth(
-  columns: readonly { holds: 'name' | 'date' | 'amount' }[],
-  amount: string,
-): string {
-  const widths = {
+/**
+ * The width of each kind of column. Below 1440px a deduction's is narrower than an amount's; only
+ * where the list adds up to more than the usual column holds is it as wide as the amounts.
+ */
+function columnWidths(largest: string): Record<Holds, string> {
+  const amount = amountWidth(largest);
+  return {
     name: 'var(--ant-pick-name-column-width)',
     date: 'var(--ant-due-date-column-width)',
     amount,
+    deduction: largest.length > usualFigure ? amount : 'var(--ant-pick-deduction-column-width)',
   };
+}
+
+/** Amounts and deductions stand at the end of their cells. */
+function alignOf(holds: Holds): 'end' | undefined {
+  return holds === 'amount' || holds === 'deduction' ? 'end' : undefined;
+}
+
+/** As wide as its columns need: less than that, it is scrolled sideways. */
+function leastWidth(columns: readonly { holds: Holds }[], widths: Record<Holds, string>): string {
   const each = columns.map(({ holds }) => widths[holds]);
   return `calc(var(--ant-line-number-width) + ${each.join(' + ')})`;
 }
+
+type Holds = 'name' | 'date' | 'amount' | 'deduction';
 
 /** What the grid needs of a row, whatever else it holds. */
 export interface GridRow {
@@ -60,9 +73,9 @@ export interface PickColumn<Shared, Row> {
   title: string;
   /**
    * What the column holds: the document the row is about, which stays in sight when the others are
-   * scrolled sideways, a date, or an amount.
+   * scrolled sideways, a date, an amount, or a deduction from an amount, which is smaller.
    */
-  holds: 'name' | 'date' | 'amount';
+  holds: Holds;
   /** For what a row only shows: it stands on the colour of the heads. */
   reads?: boolean;
   Cell: FunctionComponent<Shared & { row: Row; no: number }>;
@@ -138,7 +151,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   // Made once for this grid's kind of row, which a memo of the module could not name.
   const [RowView] = useState(() => memo(PickRowView<Row>, isSameRow<Row>));
   const body = useRef<HTMLTableSectionElement>(null);
-  const amount = amountWidth(largest);
+  const widths = columnWidths(largest);
   const pickable = rows.filter(canPick);
   const picked = rows.filter((row) => row.line !== undefined);
   const isAll = pickable.length > 0 && pickable.every((row) => row.line !== undefined);
@@ -148,7 +161,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
         <td
           key={key}
           className={`${lineStyles.cell ?? ''} ${styles[holds] ?? ''}`}
-          data-align={holds === 'amount' ? 'end' : undefined}
+          data-align={alignOf(holds)}
           data-reads={reads}
         >
           <Cell {...shared} row={row} no={no} />
@@ -215,7 +228,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
           className={`${lineStyles.grid ?? ''} ${styles.grid ?? ''}`}
           aria-label={text.linesTitle}
           data-marks-invalid
-          style={{ minWidth: leastWidth(columns, amount) }}
+          style={{ minWidth: leastWidth(columns, widths) }}
         >
           <colgroup>
             <col className={styles.checkColumn} />
@@ -223,7 +236,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
               <col
                 key={key}
                 className={styles[`${holds}Column`]}
-                style={holds === 'amount' ? { width: amount } : undefined}
+                style={alignOf(holds) === 'end' ? { width: widths[holds] } : undefined}
               />
             ))}
           </colgroup>
@@ -239,12 +252,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
                 />
               </th>
               {columns.map(({ key, title, holds }) => (
-                <th
-                  key={key}
-                  scope="col"
-                  className={styles[holds]}
-                  data-align={holds === 'amount' ? 'end' : undefined}
-                >
+                <th key={key} scope="col" className={styles[holds]} data-align={alignOf(holds)}>
                   {title}
                 </th>
               ))}
@@ -279,11 +287,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
               <tr>
                 <td className={styles.check} />
                 {columns.map(({ key, holds, Foot }) => (
-                  <td
-                    key={key}
-                    className={styles[holds]}
-                    data-align={holds === 'amount' ? 'end' : undefined}
-                  >
+                  <td key={key} className={styles[holds]} data-align={alignOf(holds)}>
                     {Foot !== undefined && <Foot {...shared} />}
                   </td>
                 ))}

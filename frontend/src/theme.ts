@@ -133,7 +133,7 @@ const shape = {
   dueDateColumnWidth: 100,
   // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, which
   // holds 11 digits and the sen, and the column of a deduction, which holds an amount under
-  // 1.000.000.000 whole, and from 1440px one under 10.000.000.000.
+  // 1.000.000.000 whole, and wider one under 10.000.000.000.
   figureColumnWidth: 122,
   tightDeductionColumnWidth: 110,
   deductionColumnWidth: 124,
@@ -222,6 +222,10 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     gridFontSize: below1366 ? '13px' : '14px',
     gridCellPadding: gridPadding({ below1240, below1366 }),
     amountColumnWidth: below1240 ? 148 : below1366 ? 152 : 166,
+    // A deduction on a grid of rows to check, such as the Diskon pelunasan of a Penerimaan: as
+    // narrow as those of a line grid, so its six columns of figures are read without scrolling
+    // sideways, and as wide as an amount from 1440px, where there is room.
+    pickDeductionColumnWidth: below1240 ? 110 : below1366 ? 124 : below1440 ? 137 : 166,
     dateColumnWidth: below1240 ? 132 : 160,
     quantityColumnWidth: below1366 ? 80 : 88,
     codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,

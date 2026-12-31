@@ -135,6 +135,14 @@
   margin-inline-start: auto;
 }
 
+/* Below 1240px the figures stand nearer the buttons, so what is said of a save, on the line beside
+   them, keeps the room of a column (#658). */
+@media screen and (min-width: 1024px) and (max-width: 1239.98px) {
+  .end {
+    column-gap: var(--ant-margin-xs);
+  }
+}
+
 .actions {
   display: flex;
   align-items: center;
