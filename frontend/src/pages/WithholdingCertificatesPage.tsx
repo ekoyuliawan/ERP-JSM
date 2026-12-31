@@ -242,6 +242,7 @@ function WithholdingCertificates() {
   const actions = (
     <>
       {!none && <span>{text.selectedCount(chosen.length)}</span>}
+      {none && (query.data?.items.length ?? 0) > 0 && <span>{text.tickFirst}</span>}
       {!allReceived && !noneReceived && <span>{text.mixedState}</span>}
       <ConfirmButton
         danger

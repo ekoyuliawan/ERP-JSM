@@ -704,7 +704,10 @@ describe('Bukti Potong', () => {
     const tick = (invoice: string) => user.click(within(row(invoice)).getByRole('checkbox'));
     const cancelButton = () => screen.getByRole('button', { name: text.cancelReceipt });
 
+    // Why the three buttons are off.
+    expect(screen.getByText(text.tickFirst)).toBeInTheDocument();
     await tick('INV/2026/03/0001');
+    expect(screen.queryByText(text.tickFirst)).not.toBeInTheDocument();
     expect(cancelButton()).toBeDisabled();
     expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
 

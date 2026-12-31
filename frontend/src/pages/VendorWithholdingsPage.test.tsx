@@ -225,7 +225,10 @@ describe('Bukti Potong Vendor', () => {
   it('membatalkan pencatatan sesudah konfirmasi', async () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));
+    // Why the buttons are off.
+    expect(screen.getByText(text.tickFirst)).toBeInTheDocument();
     await tick(user, done);
+    expect(screen.queryByText(text.tickFirst)).not.toBeInTheDocument();
 
     await askByKeyboard(user, cancelButton());
     expect(screen.getByText(text.cancelConfirm(1))).toBeInTheDocument();
