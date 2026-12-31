@@ -12,6 +12,12 @@ export const users = {
   },
   akuntan: { email: 'akuntan@uji.test', name: 'Dewi Akuntan', roles: ['Akuntan'] },
   pemeriksa: { email: 'pemeriksa@uji.test', name: 'Bayu Pemeriksa', roles: ['Akuntan'] },
+  // The built-in Pimpinan only reads until it is given the approve Permissions (#677).
+  pimpinan: {
+    email: 'pimpinan@uji.test',
+    name: 'Hadi Pimpinan',
+    roles: ['Pimpinan', 'Penyetuju Faktur'],
+  },
 } as const;
 
 export type UserKey = keyof typeof users;

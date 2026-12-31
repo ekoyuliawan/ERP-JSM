@@ -59,7 +59,7 @@ export interface DocumentReturn extends DocumentVersion {
 }
 
 /** A status change of the cycle that needs nothing but the version. */
-export type Transition = 'submit' | 'post';
+export type Transition = 'submit' | 'approve' | 'post';
 
 // Every Source Document serves the same cycle endpoints under its own collection, with the same
 // bodies, which the typed client cannot express for a collection chosen at run time. The

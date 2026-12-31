@@ -3,9 +3,10 @@ import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
+import { SealCheckIcon } from '@phosphor-icons/react/dist/csr/SealCheck';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 
-import type { DocumentStatus } from '../lib/api/client';
+import type { ApprovalState, DocumentStatus } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { StatusLabel } from './StatusLabel';
 
@@ -24,8 +25,11 @@ export function DocumentStatusLabel({
   status,
   returned = false,
   provisional = false,
+  approval,
 }: {
   status: DocumentStatus;
+  /** Of a Diajukan one whose kind needs an Approval: once it has one, it reads Disetujui. */
+  approval?: ApprovalState | undefined;
   returned?: boolean | undefined;
   /** A list says of a Draf saved incomplete that it is, unless it says it was sent back. */
   provisional?: boolean | undefined;
@@ -41,6 +45,13 @@ export function DocumentStatusLabel({
     return (
       <StatusLabel {...looks.DRAFT} status={status}>
         {messages.documentForm.incompleteLabel}
+      </StatusLabel>
+    );
+  }
+  if (approval === 'APPROVED' && status === 'SUBMITTED') {
+    return (
+      <StatusLabel {...looks.SUBMITTED} Icon={SealCheckIcon} status={status}>
+        {messages.sourceDocument('').approvedLabel}
       </StatusLabel>
     );
   }

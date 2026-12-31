@@ -30,6 +30,7 @@ export const roles = {
     create: 'Buat',
     update: 'Ubah',
     submit: 'Ajukan',
+    approve: 'Setujui',
     post: 'Posting',
     void: 'Void',
   },

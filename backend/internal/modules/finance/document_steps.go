@@ -16,6 +16,8 @@ type DocumentSteps[D any] interface {
 	Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error)
 	// ReturnToDraft sends a SUBMITTED document back to DRAFT (ReturnDocumentToDraft).
 	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (D, error)
+	// Approve records the Approval of a SUBMITTED document (ApproveDocument).
+	Approve(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error)
 	// Post moves a SUBMITTED document to POSTED (PostDocument).
 	Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error)
 	// Void voids a POSTED document with a Reversing Journal Entry (VoidDocument).
@@ -72,6 +74,10 @@ func (s documentSteps[D]) Submit(ctx context.Context, by uuid.UUID, id uuid.UUID
 
 func (s documentSteps[D]) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (D, error) {
 	return s.after(ctx, id, s.ledger.ReturnDocumentToDraft(ctx, by, s.ref(id, version), reason))
+}
+
+func (s documentSteps[D]) Approve(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error) {
+	return s.after(ctx, id, s.ledger.ApproveDocument(ctx, by, s.ref(id, version)))
 }
 
 func (s documentSteps[D]) Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error) {

@@ -1,0 +1,119 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { ApprovalSettings } from '../lib/api/client';
+import { formatDateTime } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { admin, settingsReader, signedInAs } from '../test/auth';
+import { menuEntry, pagesWithoutData } from '../test/menu';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+import { answer, leave } from '../test/unsavedChanges';
+
+const text = messages.approvalSettings;
+const nav = messages.nav;
+
+const changedAt = '2026-12-01T02:00:00Z';
+const off: ApprovalSettings = {
+  version: 1,
+  required_document_types: [],
+  approvable_document_types: ['SALES_INVOICE'],
+  updated_at: changedAt,
+};
+
+function serving(current: ApprovalSettings) {
+  return http.get('/api/v1/approval-settings', ({ response }) => response(200).json(current));
+}
+
+async function open(current = off) {
+  server.use(signedInAs(admin), serving(current), pagesWithoutData);
+  const { router } = renderApp('/settings/approvals');
+  const user = userEvent.setup();
+  const box = await screen.findByRole('checkbox', { name: nav.salesInvoices });
+  const bar = within(screen.getByRole('group', { name: messages.documentForm.barLabel }));
+  return { user, router, box, save: bar.getByRole('button', { name: text.submit }) };
+}
+
+describe('Persetujuan Dokumen', () => {
+  it('mengingatkan akibatnya, lalu menyimpan jenis yang dicentang', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/approval-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        return response(200).json({
+          ...off,
+          version: 2,
+          required_document_types: ['SALES_INVOICE'],
+          updated_by: { id: admin.id, email: admin.email, name: admin.name },
+        });
+      }),
+    );
+    const { user, box, save } = await open();
+    for (const reminder of text.reminders) {
+      expect(screen.getByText(reminder)).toBeInTheDocument();
+    }
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+    await user.click(save);
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([{ version: 1, required_document_types: ['SALES_INVOICE'] }]);
+    expect(box).toBeChecked();
+    expect(
+      screen.getByText(text.updatedBy(formatDateTime(changedAt), admin.name)),
+    ).toBeInTheDocument();
+  });
+
+  it('bertanya sebelum centang yang belum disimpan hilang', async () => {
+    const { user, router, box } = await open();
+
+    await user.click(box);
+    leave(router, '/settings/company');
+    await answer(user, 'stay');
+
+    expect(box).toBeChecked();
+    expect(window.location.pathname).toBe('/settings/approvals');
+  });
+
+  it('menawarkan Muat ulang bila orang lain sudah mengubahnya', async () => {
+    server.use(
+      http.put('/api/v1/approval-settings', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const { user, box, save } = await open();
+
+    await user.click(box);
+    await user.click(save);
+
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    expect(box).toBeChecked();
+  });
+
+  it('ada di menu Pengaturan bagi Administrator saja', async () => {
+    await open();
+    expect(await menuEntry(nav.settings, nav.approvalSettings)).not.toBeNull();
+  });
+
+  it('tertutup bagi User tanpa izinnya, juga yang boleh mengubah Pengaturan Perusahaan', async () => {
+    server.use(
+      signedInAs({
+        ...settingsReader,
+        permissions: ['company_settings.read', 'company_settings.update'],
+      }),
+      pagesWithoutData,
+    );
+    renderApp('/settings/approvals');
+
+    expect(await screen.findByText(messages.forbidden.title)).toBeInTheDocument();
+    expect(await menuEntry(nav.settings, nav.approvalSettings)).toBeNull();
+  });
+});

@@ -13,6 +13,8 @@ export const company: Me['company'] = {
 export const everyPermission = [
   'company_settings.read',
   'company_settings.update',
+  'approval_settings.read',
+  'approval_settings.update',
   'account.create',
   'account.read',
   'account.update',
@@ -60,6 +62,7 @@ export const everyPermission = [
   'sales_invoice.create',
   'sales_invoice.read',
   'sales_invoice.submit',
+  'sales_invoice.approve',
   'sales_invoice.post',
   'sales_invoice.void',
   'customer_deposit.create',

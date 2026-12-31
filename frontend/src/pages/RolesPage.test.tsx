@@ -135,7 +135,7 @@ describe('Table of Permissions', () => {
       boxes += screen.getAllByRole('checkbox').length;
     }
 
-    const placed = everyPermission.filter((code) => !/^(user|role)\./.test(code));
+    const placed = everyPermission.filter((code) => !/^(user|role|approval_settings)\./.test(code));
     expect(boxes).toBe(placed.length);
   });
 
@@ -173,6 +173,20 @@ describe('Table of Permissions', () => {
     expect(box(messages.nav.apBills, 'read')).toBeChecked();
     await user.click(box(messages.nav.apBills, 'read'));
     expect(box(text.vendorTaxInvoiceNumber, 'update')).not.toBeChecked();
+  });
+
+  it('has Setujui between Ajukan and Posting, which needs Lihat too', async () => {
+    const { user } = await openNewRole();
+
+    const heads = screen.getAllByRole('columnheader').map((each) => each.textContent);
+    const { submit, approve, post } = text.actions;
+    expect(heads.slice(heads.indexOf(submit), heads.indexOf(post) + 1)).toEqual([
+      submit,
+      approve,
+      post,
+    ]);
+    await user.click(box(invoices, 'approve'));
+    expect(box(invoices, 'read')).toBeChecked();
   });
 
   it('is filled in with the keyboard', async () => {

@@ -79,6 +79,13 @@ const (
 	// PostingWithholdingCorrectionReceived: a Void would take away a Credit Note whose correction of a
 	// Withholding Certificate the Customer's corrected Bukti Potong was already recorded on.
 	PostingWithholdingCorrectionReceived PostingCode = "WITHHOLDING_CORRECTION_RECEIVED"
+	// PostingApprovalRequired refuses the Posting of a document that needs an Approval it does not
+	// have (ADR 0026).
+	PostingApprovalRequired PostingCode = "APPROVAL_REQUIRED"
+	// PostingApprovalOwnSubmission refuses the Approval of a document by who submitted it.
+	PostingApprovalOwnSubmission PostingCode = "APPROVAL_OWN_SUBMISSION"
+	// PostingApprovalNotRequired refuses the Approval of a kind the Approval Settings do not require.
+	PostingApprovalNotRequired PostingCode = "APPROVAL_NOT_REQUIRED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

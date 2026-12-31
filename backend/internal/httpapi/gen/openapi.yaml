@@ -160,6 +160,52 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/approval-settings:
+    get:
+      operationId: getApprovalSettings
+      summary: Jenis dokumen yang wajib disetujui sebelum Posting
+      x-required-permission: approval_settings.read
+      responses:
+        "200":
+          description: Approval Settings saat ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalSettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    put:
+      operationId: updateApprovalSettings
+      summary: Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+      description: >
+        Berlaku seketika: dokumen yang sudah `SUBMITTED` ikut wajib disetujui saat jenisnya
+        dinyalakan, dan langsung boleh diposting saat dimatikan.
+      x-required-permission: approval_settings.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateApprovalSettingsRequest"
+      responses:
+        "200":
+          description: Approval Settings setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalSettings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/company-settings/logo:
     get:
       operationId: getCompanyLogo
@@ -3046,15 +3092,53 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/sales-invoices/{salesInvoiceId}/approve:
+    post:
+      operationId: approveSalesInvoice
+      summary: Menyetujui Faktur Penjualan SUBMITTED sebelum diposting
+      description: >
+        Untuk faktur yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau Faktur Penjualan tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: sales_invoice.approve
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft:
     post:
       operationId: returnSalesInvoiceToDraft
       summary: Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `sales_invoice.submit` atau `sales_invoice.post`. Identitas Pelanggan yang dibekukan
-        dibuang dan diambil ulang saat diajukan lagi.
-      x-required-permission: [sales_invoice.submit, sales_invoice.post]
+        Ditarik oleh pengajunya, atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `sales_invoice.submit`, `sales_invoice.approve`, atau `sales_invoice.post`.
+        Persetujuannya gugur. Identitas Pelanggan yang dibekukan dibuang dan diambil ulang saat
+        diajukan lagi.
+      x-required-permission: [sales_invoice.submit, sales_invoice.approve, sales_invoice.post]
       parameters:
         - $ref: "#/components/parameters/SalesInvoiceId"
       requestBody:
@@ -9897,6 +9981,8 @@ components:
       enum:
         - company_settings.read
         - company_settings.update
+        - approval_settings.read
+        - approval_settings.update
         - account.create
         - account.read
         - account.update
@@ -9944,6 +10030,7 @@ components:
         - sales_invoice.create
         - sales_invoice.read
         - sales_invoice.submit
+        - sales_invoice.approve
         - sales_invoice.post
         - sales_invoice.void
         - customer_deposit.create
@@ -10020,6 +10107,8 @@ components:
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
+        - PermissionApprovalSettingsRead
+        - PermissionApprovalSettingsUpdate
         - PermissionAccountCreate
         - PermissionAccountRead
         - PermissionAccountUpdate
@@ -10067,6 +10156,7 @@ components:
         - PermissionSalesInvoiceCreate
         - PermissionSalesInvoiceRead
         - PermissionSalesInvoiceSubmit
+        - PermissionSalesInvoiceApprove
         - PermissionSalesInvoicePost
         - PermissionSalesInvoiceVoid
         - PermissionCustomerDepositCreate
@@ -13785,6 +13875,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         invoice_date:
@@ -13879,6 +13971,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         provisional:
           description: Draf belum lengkap (tanpa baris, atau ada baris belum lengkap); total-nya sementara
           type: boolean
@@ -16835,10 +16929,62 @@ components:
         - DocumentStatusSubmitted
         - DocumentStatusPosted
         - DocumentStatusVoided
+    ApprovalState:
+      description: >
+        Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING`
+        menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui
+        atau dokumennya bukan `SUBMITTED`.
+      type: string
+      enum: [WAITING, APPROVED]
+      x-enum-varnames:
+        - ApprovalStateWaiting
+        - ApprovalStateApproved
+    ApprovalSettings:
+      type: object
+      additionalProperties: false
+      required: [version, required_document_types, approvable_document_types]
+      properties:
+        version:
+          type: integer
+        required_document_types:
+          description: Jenis dokumen yang wajib disetujui sebelum Posting
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovableDocumentType"
+        approvable_document_types:
+          description: Jenis dokumen yang bisa diwajibkan disetujui
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovableDocumentType"
+        updated_at:
+          description: Kapan terakhir diubah; tidak ada bila belum pernah
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    UpdateApprovalSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [version, required_document_types]
+      properties:
+        version:
+          description: "`version` yang dibaca pengirim"
+          type: integer
+        required_document_types:
+          description: Seluruh jenis yang wajib disetujui; kosong berarti tidak ada
+          type: array
+          items:
+            type: string
+    ApprovableDocumentType:
+      description: Jenis Source Document yang siklusnya mendukung persetujuan
+      type: string
+      enum: [SALES_INVOICE]
+      x-enum-varnames:
+        - ApprovableSalesInvoice
     DocumentTrail:
       description: >
         Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan
-        kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal
+        kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal
         dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf.
         Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
       type: object
@@ -16860,6 +17006,12 @@ components:
           type: string
           format: date-time
         submitted_by:
+          $ref: "#/components/schemas/UserRef"
+        approved_at:
+          description: Kapan disetujui; tidak ada bila belum, dan selama DRAFT
+          type: string
+          format: date-time
+        approved_by:
           $ref: "#/components/schemas/UserRef"
         posted_at:
           description: Kapan diposting; hanya ada sejak POSTED
@@ -17831,6 +17983,9 @@ components:
         - CREDIT_NOTE_TAX_INCOMPLETE
         - WITHHOLDING_CERTIFICATE_CORRECTED
         - WITHHOLDING_CORRECTION_RECEIVED
+        - APPROVAL_REQUIRED
+        - APPROVAL_OWN_SUBMISSION
+        - APPROVAL_NOT_REQUIRED
         - RECEIVABLE_SUBLEDGER_MISMATCH
         - PASSWORD_CHANGE_REQUIRED
       x-enum-varnames:
@@ -17869,6 +18024,9 @@ components:
         - ErrorCodeCreditNoteTaxIncomplete
         - ErrorCodeWithholdingCertificateCorrected
         - ErrorCodeWithholdingCorrectionReceived
+        - ErrorCodeApprovalRequired
+        - ErrorCodeApprovalOwnSubmission
+        - ErrorCodeApprovalNotRequired
         - ErrorCodeReceivableSubledgerMismatch
         - ErrorCodePasswordChangeRequired
     FieldError:
