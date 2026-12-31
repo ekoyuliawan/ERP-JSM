@@ -112,6 +112,23 @@
   }
 }
 
+/* Six queues, which only a Faktur that needs an Approval has (#678), push the filters to a second
+   line at the usual desktop width of 1366px, so they are held as close as in a narrow window. */
+@media screen and (max-width: 1439.98px) {
+  .bar:has(.queues > :nth-child(6)),
+  .bar .queues:has(> :nth-child(6)) {
+    column-gap: var(--ant-margin-sm);
+  }
+
+  .bar:has(.queues > :nth-child(6)) .controls > span > :global(.ant-btn) {
+    padding-inline: var(--ant-padding-xs);
+  }
+
+  .bar:has(.queues > :nth-child(6)) .controls .dates > :global(.ant-btn-icon) {
+    display: none;
+  }
+}
+
 @media print {
   .bar {
     display: none;

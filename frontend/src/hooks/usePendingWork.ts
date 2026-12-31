@@ -184,6 +184,11 @@ export function readsWork(me: Me): boolean {
   return workFor(me).length > 0;
 }
 
+/** Whether me has documents of any kind to approve. */
+export function approvesWork(me: Me): boolean {
+  return workFor(me).some(({ group }) => group === 'approval');
+}
+
 /** One line of Menunggu Anda: what it counts, and where each part of the count is done. */
 export interface WorkRow {
   group: WorkGroup;

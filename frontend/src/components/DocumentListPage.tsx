@@ -191,7 +191,8 @@ function listQueueOptions(
   submittedOnly: boolean,
   chosen: string,
 ): ListQueueOption[] {
-  // Counted only for a kind that needs an Approval; a chosen one stays named until that is known.
+  // Counted only for a kind that needs an Approval. A chosen one keeps its tab even so, so that the
+  // list never hides what it is filtered by.
   const approvable = counts?.awaiting_approval !== undefined || chosen === 'AWAITING_APPROVAL';
   return [
     { value: 'all', label: listText.allQueue, count: counts?.all },

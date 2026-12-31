@@ -426,6 +426,18 @@ test.describe('daftar dokumen', () => {
     });
   }
 
+  // Only a Faktur that needs an Approval has six queues (#678).
+  test('enam antrean tetap satu baris dengan saringannya pada 1366 x 650', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const { path, instead } = visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    await openAt(page, path ?? '', page.locator('tbody a').first(), instead);
+
+    const queues = await box(page.getByRole('radiogroup'));
+    const filter = await box(page.getByRole('button', { name: text.filter, exact: true }));
+
+    expect(filter.y + filter.height).toBeLessThanOrEqual(queues.y + queues.height);
+  });
+
   for (const [width, height, least] of [
     [1280, 600, 12],
     [1440, 900, 18],

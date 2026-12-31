@@ -365,16 +365,18 @@ func (e CreditUseKind) Valid() bool {
 
 // Defines values for DocumentQueue.
 const (
-	DocumentQueueNoTaxInvoice DocumentQueue = "SUBMITTED"
-	DocumentQueueOpen         DocumentQueue = "OPEN"
-	DocumentQueueOverdue      DocumentQueue = "OVERDUE"
-	DocumentQueueSubmitted    DocumentQueue = "AWAITING_APPROVAL"
-	NOTAXINVOICE              DocumentQueue = "NO_TAX_INVOICE"
+	DocumentQueueAwaitingApproval DocumentQueue = "AWAITING_APPROVAL"
+	DocumentQueueNoTaxInvoice     DocumentQueue = "NO_TAX_INVOICE"
+	DocumentQueueOpen             DocumentQueue = "OPEN"
+	DocumentQueueOverdue          DocumentQueue = "OVERDUE"
+	DocumentQueueSubmitted        DocumentQueue = "SUBMITTED"
 )
 
 // Valid indicates whether the value is a known member of the DocumentQueue enum.
 func (e DocumentQueue) Valid() bool {
 	switch e {
+	case DocumentQueueAwaitingApproval:
+		return true
 	case DocumentQueueNoTaxInvoice:
 		return true
 	case DocumentQueueOpen:
@@ -382,8 +384,6 @@ func (e DocumentQueue) Valid() bool {
 	case DocumentQueueOverdue:
 		return true
 	case DocumentQueueSubmitted:
-		return true
-	case NOTAXINVOICE:
 		return true
 	default:
 		return false

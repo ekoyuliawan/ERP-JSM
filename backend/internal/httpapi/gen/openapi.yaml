@@ -15089,7 +15089,8 @@ components:
         dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
       type: string
       enum: [OPEN, OVERDUE, AWAITING_APPROVAL, SUBMITTED, NO_TAX_INVOICE]
-      x-enum-varnames: [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
+      x-enum-varnames:
+        [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueAwaitingApproval, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
     DocumentListSummary:
       description: >-
         Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
