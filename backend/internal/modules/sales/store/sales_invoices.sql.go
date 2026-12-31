@@ -14,6 +14,38 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveSalesInvoice = `-- name: ApproveSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    approved_at          = $1::timestamptz,
+    approved_by_user_id  = $2::uuid,
+    updated_at           = $1::timestamptz,
+    updated_by_user_id   = $2::uuid,
+    version              = version + 1
+WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'SUBMITTED'
+`
+
+type ApproveSalesInvoiceParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Kind    string
+	Version int32
+}
+
+func (q *Queries) ApproveSalesInvoice(ctx context.Context, arg ApproveSalesInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveSalesInvoice,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Kind,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const copyRevenueAccountsToInvoiceLines = `-- name: CopyRevenueAccountsToInvoiceLines :exec
 UPDATE sls_sales_invoice_lines l
 SET revenue_account_id = s.revenue_account_id
@@ -139,7 +171,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address,
        i.term_net_days, i.term_discount_percent, i.term_discount_days,
-       i.submitted_at, i.submitted_by_user_id,
+       i.submitted_at, i.submitted_by_user_id, i.approved_at, i.approved_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
        i.returned_at, i.returned_by_user_id, i.return_reason,
@@ -198,6 +230,8 @@ type GetSalesInvoiceRow struct {
 	TermDiscountDays           pgtype.Int4
 	SubmittedAt                *time.Time
 	SubmittedByUserID          *uuid.UUID
+	ApprovedAt                 *time.Time
+	ApprovedByUserID           *uuid.UUID
 	PostedAt                   *time.Time
 	PostedByUserID             *uuid.UUID
 	JournalEntryID             *uuid.UUID
@@ -262,6 +296,8 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 		&i.TermDiscountDays,
 		&i.SubmittedAt,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 		&i.PostedAt,
 		&i.PostedByUserID,
 		&i.JournalEntryID,
@@ -634,7 +670,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i
        i.outstanding, i.settled, i.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_sales_invoices back
-               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_sales_invoices signed
+               WHERE signed.id = i.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_invoice_list i
 WHERE i.kind = $1
   AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
@@ -722,6 +760,7 @@ type ListSalesInvoicesRow struct {
 	Settled            bool
 	Provisional        bool
 	Returned           bool
+	Approved           bool
 }
 
 // The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
@@ -773,6 +812,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.Settled,
 			&i.Provisional,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -785,7 +825,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date,
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at, tax_invoice_number, tax_invoice_first_date,
        ppn_collected_by_customer, coalesce(customer_vat_collector, 'NONE')::text AS vat_collector
 FROM sls_sales_invoices
 WHERE id = $1 AND kind = $2
@@ -802,6 +842,7 @@ type LockSalesInvoiceRow struct {
 	Version                int32
 	JournalEntryID         *uuid.UUID
 	SubmittedByUserID      *uuid.UUID
+	ApprovedAt             *time.Time
 	TaxInvoiceNumber       *string
 	TaxInvoiceFirstDate    *time.Time
 	PpnCollectedByCustomer bool
@@ -816,6 +857,7 @@ func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoicePara
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceFirstDate,
 		&i.PpnCollectedByCustomer,
@@ -940,6 +982,8 @@ UPDATE sls_sales_invoices SET
     term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

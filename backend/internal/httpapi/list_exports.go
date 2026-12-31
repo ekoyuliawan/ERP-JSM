@@ -354,6 +354,9 @@ func (n listNarrowing) lines() (period string, filters []string) {
 // incompleteLabel is the status of a Draf saved before it is complete (GLOSSARY, Incomplete Draft).
 const incompleteLabel = "Belum lengkap"
 
+// approvedLabel replaces "Diajukan" on a document that holds its Approval (ADR 0026).
+const approvedLabel = "Disetujui"
+
 func statusCell(status finance.DocumentStatus, settlement *finance.SettlementStanding) string {
 	if settlement != nil {
 		return settlementLabels[settlement.Status]

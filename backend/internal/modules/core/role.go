@@ -7,11 +7,12 @@ import (
 
 // The rules on what a Role other than ADMINISTRATOR may hold (ADR 0020), written here only.
 
-// administratorOnly reports a Permission over Users or Roles. Whoever can shape a Role or reset
-// a password can take any Permission, so no other Role may hold one.
+// administratorOnly reports a Permission over Users, Roles or the Approval Settings. Whoever can
+// shape a Role or reset a password can take any Permission, and whoever can change the Approval
+// Settings can lift the check on their own work (ADR 0026), so no other Role may hold one.
 func administratorOnly(p Permission) bool {
 	resource, _, _ := strings.Cut(string(p), ".")
-	return resource == "user" || resource == "role"
+	return resource == "user" || resource == "role" || resource == "approval_settings"
 }
 
 // neededBy is the Permission a Role must also hold to hold p: the read of its resource, without

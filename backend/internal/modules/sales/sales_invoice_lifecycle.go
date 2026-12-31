@@ -52,7 +52,7 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
 		checker := invoiceChecker{q: q, core: coreService, finance: ledger, doc: doc}
-		return finance.SourceDocument{
+		document := finance.SourceDocument{
 			Type:  doc.source,
 			Label: doc.label,
 			// Receivables are posted by these documents and their payments alone, so AR_TRADE always equals
@@ -62,7 +62,7 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockSalesInvoice(ctx, store.LockSalesInvoiceParams{ID: id, Kind: kind})
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 			},
 			Check: checker.check,
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
@@ -92,6 +92,13 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 				return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
+		// A Uang Muka Pelanggan takes no Approval yet.
+		if !doc.deposit {
+			document.MarkApproved = func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ApproveSalesInvoice(ctx, store.ApproveSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
+			}
+		}
+		return document
 	}
 }
 

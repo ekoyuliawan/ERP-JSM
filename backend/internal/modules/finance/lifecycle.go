@@ -33,7 +33,13 @@ type SourceDocumentLifecycle interface {
 	// reason is trimmed, at most core.MaxLongText characters, and required unless by submitted the
 	// document; either failing is a *core.ValidationError on reason.
 	ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef, reason string) error
-	// PostDocument posts a SUBMITTED document: every submit check runs again, then the document
+	// ApproveDocument records the Approval of a SUBMITTED document by by (ADR 0026), bumping its
+	// version; its status stays SUBMITTED. It is a *PostingRejectedError when the kind needs no
+	// Approval, or by submitted the document, and ErrVersionConflict when it is approved already.
+	// Returning the document to DRAFT drops the Approval.
+	ApproveDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
+	// PostDocument posts a SUBMITTED document that holds the Approval its kind needs (otherwise a
+	// *PostingRejectedError, and no number is taken): every submit check runs again, then the document
 	// takes the next official number for its date, the Posting Engine writes its Journal Entry, and
 	// the document's Posting effect runs (DocumentCheck.AfterPost). A document failing anywhere
 	// stays SUBMITTED and its number is given back.
@@ -104,6 +110,8 @@ type LockedDocument struct {
 	JournalEntryID *uuid.UUID
 	// SubmittedByUserID is who submitted a document that has left DRAFT; nil in DRAFT.
 	SubmittedByUserID *uuid.UUID
+	// Approved says the document holds an Approval; false for a kind without MarkApproved.
+	Approved bool
 }
 
 // DocumentCheck is what a SourceDocument.Check finds: the journal the document posts, each field
@@ -219,6 +227,10 @@ type SourceDocument struct {
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
+	// MarkApproved, optional until every kind takes an Approval (ADR 0026), records the Approval of a
+	// SUBMITTED document, and its Lock reads Approved. A kind without it cannot be required in the
+	// Approval Settings. MarkDraft of a kind with it drops the Approval.
+	MarkApproved func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	// CheckVoid, optional, checks what voiding the locked POSTED document id as void asks needs
 	// besides its reversal. It runs before the reversal; a document without it voids on the
 	// reversal alone.
@@ -362,7 +374,10 @@ func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref D
 }
 
 func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
-	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
+	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, locked LockedDocument, w DocumentWrite) error {
+		if err := s.requireApproval(ctx, tx, doc, locked); err != nil {
+			return err
+		}
 		check, _, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckPost)
 		if err != nil {
 			return err
