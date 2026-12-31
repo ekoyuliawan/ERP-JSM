@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -71,8 +72,9 @@ func CheckListOrder(queue *DocumentQueue, queues []DocumentQueue, sort string, k
 		}
 		fields = append(fields, core.FieldError{Field: "queue", Message: "harus " + strings.Join(names, ", ")})
 	}
-	if sort != "" && !slices.Contains(keys, strings.TrimPrefix(sort, "-")) {
-		fields = append(fields, core.FieldError{Field: "sort", Message: "harus " + strings.Join(keys, ", ") + `, boleh diawali "-"`})
+	var unsorted *core.ValidationError
+	if errors.As(core.CheckSort(sort, keys), &unsorted) {
+		fields = append(fields, unsorted.Fields...)
 	}
 	if len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}

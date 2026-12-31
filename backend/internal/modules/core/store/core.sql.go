@@ -1235,7 +1235,7 @@ LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
 WHERE ($1::boolean IS NULL OR u.is_active = $1)
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower($2::text)) > 0 OR strpos(lower(u.email), lower($2::text)) > 0)
-ORDER BY CASE WHEN $3::text = '-name' THEN lower(u.name) END DESC, 
+ORDER BY CASE WHEN $3::text = '-name' THEN lower(u.name) END DESC,
          CASE WHEN $3::text = '-name' THEN lower(u.email) END DESC, lower(u.name), lower(u.email)
 LIMIT $5::integer OFFSET $4::bigint
 `

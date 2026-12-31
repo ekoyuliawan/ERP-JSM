@@ -367,7 +367,7 @@ LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR u.is_active = sqlc.narg(is_active))
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower(@search::text)) > 0 OR strpos(lower(u.email), lower(@search::text)) > 0)
-ORDER BY CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(u.name) END DESC, 
+ORDER BY CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(u.name) END DESC,
          CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(u.email) END DESC, lower(u.name), lower(u.email)
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
