@@ -335,6 +335,32 @@ describe('Termin pembayaran', () => {
     });
   });
 
+  it('tidak menandai isian dialog yang masih kosong, tetapi menandai yang dikosongkan', async () => {
+    const { user } = await openPaymentTermsAs(admin, []);
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    const name = within(dialog).getByLabelText(text.codeLabel);
+    const netDays = within(dialog).getByLabelText(text.netDaysLabel);
+    await waitFor(() => {
+      expect(name).toHaveFocus();
+    });
+
+    await user.click(netDays);
+    await user.type(netDays, '-1');
+    await user.tab();
+    await waitFor(() => {
+      expect(netDays).toBeInvalid();
+    });
+    expect(name).toBeValid();
+
+    await user.type(name, 'x');
+    await user.clear(name);
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription(text.nameRequired);
+    });
+  });
+
   it('menyebut batas nama di isiannya sebelum dikirim', async () => {
     const sent: unknown[] = [];
     server.use(

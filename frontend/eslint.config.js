@@ -30,6 +30,8 @@ const noOutputElement = {
 
 const useConfirmButton =
   'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
+const useFormController =
+  'Controller dan useController diambil dari src/lib/formController, yang tidak menandai isian kosong sebelum form disimpan (coding-standards.md §3).';
 const useSelectInput =
   'Pilihan lewat SelectInput (src/components), yang menyebut nilai terpilihnya kepada pembaca layar (coding-standards.md §3).';
 // The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
@@ -39,6 +41,11 @@ const restrictedImports = {
     { name: 'axios', message: useApiClient },
     { name: 'antd', importNames: ['Popconfirm'], message: useConfirmButton },
     { name: 'antd', importNames: ['Select'], message: useSelectInput },
+    {
+      name: 'react-hook-form',
+      importNames: ['Controller', 'useController'],
+      message: useFormController,
+    },
   ],
   patterns: [
     { regex: '^antd/(es|lib)/popconfirm(/|$)', message: useConfirmButton },
@@ -184,6 +191,11 @@ export default defineConfig(
   {
     files: ['**/src/components/ConfirmButton.tsx'],
     rules: { 'no-restricted-imports': ['error', productionImportsBut(useConfirmButton)] },
+  },
+  // The one module that wraps react-hook-form's controller.
+  {
+    files: ['**/src/lib/formController.ts'],
+    rules: { 'no-restricted-imports': ['error', productionImportsBut(useFormController)] },
   },
   // The one module that draws AntD's Select.
   {

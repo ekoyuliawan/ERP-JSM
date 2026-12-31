@@ -1,12 +1,8 @@
 import { Checkbox, Flex, Form, Spin, theme, Typography } from 'antd';
 import { Fragment } from 'react';
-import {
-  type Control,
-  type FieldPathByValue,
-  type FieldValues,
-  useController,
-} from 'react-hook-form';
+import { type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
+import { useController } from '../lib/formController';
 import styles from './CheckboxGroupField.module.css';
 import type { FailableQuery } from './LoadedContent';
 import { LoadFailed } from './LoadFailed';

@@ -251,6 +251,30 @@ describe('Form Faktur Penjualan', () => {
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
   });
 
+  it('tidak menandai isian kosong yang ditinggalkan sebelum disimpan, tetapi menandai salah ketik', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const customer = screen.getByRole('combobox', { name: text.customerLabel });
+    await waitFor(() => {
+      expect(customer).toHaveFocus();
+    });
+
+    // The first isian takes the focus and is left empty.
+    await user.click(field(text.unitPriceLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(field(text.quantityLabel, 1)).toBeInvalid();
+    });
+    expect(customer).toBeValid();
+    expect(field(text.unitPriceLabel, 1)).toBeValid();
+    expect(screen.queryByText(text.customerRequired)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();
+  });
+
   it('menolak angka yang salah tanpa memanggil server, tetapi tidak isian yang kosong', async () => {
     let posts = 0;
     server.use(
@@ -2028,6 +2052,21 @@ describe('Hal dan Periode jasa', () => {
       service_period_from: '2025-12-01',
       service_period_to: '2026-01-01',
     });
+  });
+
+  it('tidak menandai bulan awal yang belum diisi sebelum disimpan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await typeDate(user, to(), 'feb 2026');
+    // A wrong value typed elsewhere shows the form has checked what was left.
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.tab();
+    await waitFor(() => {
+      expect(field(text.quantityLabel, 1)).toBeInvalid();
+    });
+
+    expect(from()).toBeValid();
   });
 
   it('mengirim bulan awal saja bila bulan akhir kosong, dan tidak mengirim yang kosong', async () => {

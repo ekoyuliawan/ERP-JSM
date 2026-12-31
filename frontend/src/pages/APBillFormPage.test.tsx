@@ -646,6 +646,35 @@ describe('Form Tagihan Vendor', () => {
     });
   });
 
+  it('menandai tanggal yang salah ketik begitu ditinggalkan, tanpa Enter', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const due = dateInput(text.dueDateLabel);
+
+    // Tab commits the date and leaves it in one go.
+    await user.type(due, 'abc');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(due).toBeInvalid();
+    });
+  });
+
+  it('tidak menandai Tanggal Faktur Pajak yang belum diisi sebelum disimpan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const number = screen.getByLabelText(text.taxInvoiceNumberLabel);
+
+    await user.type(number, '0400');
+    // Left for somewhere else, without going through the date.
+    await user.click(screen.getByRole('heading', { name: text.newTitle }));
+
+    await waitFor(() => {
+      expect(number).toBeInvalid();
+    });
+    expect(screen.queryByText(text.taxInvoiceDateRequired)).not.toBeInTheDocument();
+  });
+
   it('memindahkan fokus ke isian Faktur Pajak yang salah sebelum Catatan di bawahnya', async () => {
     server.use(
       signedInAs(admin),
@@ -1094,8 +1123,7 @@ describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
     await retype(user, dateInput(text.billDateLabel), '10/3/2026');
-    await user.click(dateInput(text.dueDateLabel));
-    await user.tab();
+    await user.click(screen.getByRole('button', { name: shared.save }));
     expect(await screen.findByText(text.dueDateRequired)).toBeInTheDocument();
 
     const [vendor] = formOptions.vendors;

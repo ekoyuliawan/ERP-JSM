@@ -1,5 +1,5 @@
 import { Button, Checkbox, Flex, Input, Typography, theme } from 'antd';
-import { type Control, Controller, type FieldPath } from 'react-hook-form';
+import { type Control, type FieldPath } from 'react-hook-form';
 
 import {
   type TaxField as TaxName,
@@ -11,6 +11,7 @@ import {
   typedTax,
 } from '../lib/billForm';
 import { useRecheckTaxes } from '../hooks/useRecheckTaxes';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount } from '../lib/money';
 import { FormField } from './FormField';
