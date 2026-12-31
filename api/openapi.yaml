@@ -15081,12 +15081,14 @@ components:
     DocumentQueue:
       description: >-
         Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE`
-        yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE`
-        Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo
-        Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank,
-        dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
+        yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan
+        (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED`
+        Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal
+        Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal
+        Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank,
+        dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
       type: string
-      enum: [OPEN, OVERDUE, SUBMITTED, NO_TAX_INVOICE]
+      enum: [OPEN, OVERDUE, AWAITING_APPROVAL, SUBMITTED, NO_TAX_INVOICE]
       x-enum-varnames: [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
     DocumentListSummary:
       description: >-
@@ -15108,6 +15110,10 @@ components:
             overdue:
               type: integer
             submitted:
+              description: Menunggu Posting
+              type: integer
+            awaiting_approval:
+              description: Menunggu persetujuan; hanya ada bila jenis dokumennya wajib disetujui
               type: integer
             no_tax_invoice:
               type: integer

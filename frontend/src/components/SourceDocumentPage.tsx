@@ -18,7 +18,7 @@ import {
   useDocumentTransition,
   useReturnDocument,
   useSourceDocument,
-  useSubmittedQueue,
+  useWaitingQueue,
   useVoidDocument,
 } from '../hooks/useSourceDocument';
 import type {
@@ -29,7 +29,11 @@ import type {
   JournalEntry,
 } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { byQueueOrder } from '../lib/api/sourceDocumentApi';
+import {
+  byQueueOrder,
+  type DocumentVersion,
+  type WaitingQueue,
+} from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { LineChecks } from '../lib/lineChecks';
@@ -205,6 +209,14 @@ function SourceDocumentContent<Document extends CycleDocument>(
 
 const queueText = messages.documentQueue;
 
+/** A step of the cycle that has a queue, and what it says on the way to the next one. */
+interface QueueStep {
+  mutation: { mutateAsync: (version: DocumentVersion) => Promise<CycleDocument> };
+  queue: WaitingQueue;
+  done: (number: string) => string;
+  opening: (number: string, next: string) => string;
+}
+
 type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPageProps<Document> & {
   current: Document;
   actions: CycleActions;
@@ -244,10 +256,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const postedBefore = useQueueNotice();
   const queryClient = useQueryClient();
   const noticeId = useId();
-  // The User checks it before Posting, so it waits in a queue with the others Diajukan.
-  const queue = useSubmittedQueue(document, actions.queued);
-  // Between a Posting and where it leads, its own message waits.
-  const [movingOn, setMovingOn] = useState(false);
+  // The User checks it before the step they can take, so it waits in that step's queue.
+  const queue = useWaitingQueue(document, actions.queue);
+  // Between a step and where it leads, its own message waits; holds the queue it was taken in.
+  const [movingFrom, setMovingFrom] = useState<WaitingQueue>();
+  const movingOn = movingFrom !== undefined;
   const [finished, setFinished] = useState<string>();
   const titleRef = useFocusOnArrival<HTMLHeadingElement>();
   const version = { id: current.id, version: current.version };
@@ -306,22 +319,16 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   };
 
   const date = arrangement.date(current);
-  // It stays on the document: opening the next one waiting is the queue's (#678).
-  const onApprove = async (button: HTMLElement | null) => {
-    start(button);
-    await approve.mutateAsync(version);
-  };
-
-  // Posts it and opens the next one waiting, or says the queue is done. A User who has left the
-  // page meanwhile stays where they chose.
-  const onPost = async (button: HTMLElement | null) => {
+  // Takes the step and opens the next one waiting for it, or says the queue is done. A User who
+  // has left the page meanwhile stays where they chose.
+  const takeStep = async (button: HTMLElement | null, step: QueueStep) => {
     start(button);
     const { pathname } = router.state.location;
-    setMovingOn(true);
+    setMovingFrom(step.queue);
     try {
-      const posted = await post.mutateAsync(version);
+      const taken = await step.mutation.mutateAsync(version);
       const waiting = await queryClient
-        .query({ ...queueQuery(document), staleTime: 0 })
+        .query({ ...queueQuery(document, step.queue), staleTime: 0 })
         .catch(() => undefined);
       if (waiting === undefined || router.state.location.pathname !== pathname) {
         return;
@@ -330,24 +337,35 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       const others = waiting.filter((other) => other.id !== current.id);
       // The one after it in the queue's order, else the first still waiting.
       const next = others.find((other) => byQueueOrder(other, mine) > 0) ?? others[0];
-      const number = posted.number ?? code;
+      const number = taken.number ?? code;
       if (next === undefined) {
-        setFinished(queueText.done(current.draft_code, number));
+        setFinished(step.done(number));
         return;
       }
       void navigate({
         ...document.routes.detail(next.id),
         state: {
-          queueNotice: {
-            message: queueText.opening(current.draft_code, number, next.draft_code),
-            postedId: current.id,
-          },
+          queueNotice: { message: step.opening(number, next.draft_code), fromId: current.id },
         },
       });
     } finally {
-      setMovingOn(false);
+      setMovingFrom(undefined);
     }
   };
+  const onApprove = (button: HTMLElement | null) =>
+    takeStep(button, {
+      mutation: approve,
+      queue: 'AWAITING_APPROVAL',
+      done: () => queueText.approvedDone(current.draft_code),
+      opening: (_, next) => queueText.approvedOpening(current.draft_code, next),
+    });
+  const onPost = (button: HTMLElement | null) =>
+    takeStep(button, {
+      mutation: post,
+      queue: 'SUBMITTED',
+      done: (number) => queueText.done(current.draft_code, number),
+      opening: (number, next) => queueText.opening(current.draft_code, number, next),
+    });
 
   const onDelete = async (button: HTMLElement | null) => {
     start(button);
@@ -490,7 +508,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           style={{ marginBottom: token.marginMD }}
           title={postedBefore.notice.message}
           action={
-            <ButtonLink {...document.routes.detail(postedBefore.notice.postedId)}>
+            <ButtonLink {...document.routes.detail(postedBefore.notice.fromId)}>
               {queueText.see(document.noun)}
             </ButtonLink>
           }
@@ -623,12 +641,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               }
         }
         facts={facts}
-        // Nothing is started on the posted document while the next one is being found.
+        // Nothing is started on the document just moved while the next one is being found.
         actions={
-          movingOn && !actions.queued ? undefined : (
+          movingOn && actions.queue !== movingFrom ? undefined : (
             <>
-              {actions.queued && queue.data !== undefined && at >= 0 && (
+              {actions.queue !== undefined && queue.data !== undefined && at >= 0 && (
                 <QueueNav
+                  label={actions.queue === 'SUBMITTED' ? queueText.label : queueText.approvalLabel}
                   at={at + 1}
                   of={queue.data.length}
                   onPrevious={openWaiting(at - 1)}

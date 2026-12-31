@@ -383,48 +383,57 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, p.vendor_code, p.ven
        EXISTS (SELECT 1 FROM prc_vendor_payments signed
                WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_vendor_payment_list p
-WHERE ($1::text IS NULL OR p.status = $1::text)
-  AND ($2::uuid IS NULL OR p.vendor_id = $2::uuid)
-  AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR p.document_date >= $4::date)
-  AND ($5::date IS NULL OR p.document_date <= $5::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND p.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_vendor_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::uuid IS NULL OR p.vendor_id = $3::uuid)
+  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR p.document_date >= $5::date)
+  AND ($6::date IS NULL OR p.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Total Tunai exactly.
-  AND ($6::text IS NULL
-       OR p.search_text ILIKE $6::text
-       OR p.total_cash = $7::numeric)
+  AND ($7::text IS NULL
+       OR p.search_text ILIKE $7::text
+       OR p.total_cash = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($10::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+  AND CASE $11::text
+          WHEN 'SUBMITTED' THEN p.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN p.code END,
-    CASE WHEN $11::text = '-code' THEN p.code END DESC,
-    CASE WHEN $11::text = 'vendor' THEN lower(p.vendor_name) END,
-    CASE WHEN $11::text = '-vendor' THEN lower(p.vendor_name) END DESC,
-    CASE WHEN $11::text = 'date' THEN p.document_date END,
-    CASE WHEN $11::text = 'total' THEN p.total_cash END,
-    CASE WHEN $11::text = '-total' THEN p.total_cash END DESC,
+    CASE WHEN $12::text = 'code' THEN p.code END,
+    CASE WHEN $12::text = '-code' THEN p.code END DESC,
+    CASE WHEN $12::text = 'vendor' THEN lower(p.vendor_name) END,
+    CASE WHEN $12::text = '-vendor' THEN lower(p.vendor_name) END DESC,
+    CASE WHEN $12::text = 'date' THEN p.document_date END,
+    CASE WHEN $12::text = 'total' THEN p.total_cash END,
+    CASE WHEN $12::text = '-total' THEN p.total_cash END DESC,
     p.document_date DESC, p.created_at DESC, p.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $14::integer OFFSET $13::bigint
 `
 
 type ListVendorPaymentsParams struct {
-	Status        *string
-	VendorID      *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	VendorID         *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListVendorPaymentsRow struct {
@@ -444,8 +453,10 @@ type ListVendorPaymentsRow struct {
 }
 
 // The filters are those of SummarizeVendorPayments: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPaymentsParams) ([]ListVendorPaymentsRow, error) {
 	rows, err := q.db.Query(ctx, listVendorPayments,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.VendorID,
 		arg.CashAccountID,
@@ -665,53 +676,62 @@ func (q *Queries) SubmitVendorPayment(ctx context.Context, arg SubmitVendorPayme
 
 const summarizeVendorPayments = `-- name: SummarizeVendorPayments :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(p.total_cash) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE p.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(p.total_cash) FILTER (WHERE p.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM prc_vendor_payment_list p
-WHERE ($2::text IS NULL OR p.status = $2::text)
-  AND ($3::uuid IS NULL OR p.vendor_id = $3::uuid)
-  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR p.document_date >= $5::date)
-  AND ($6::date IS NULL OR p.document_date <= $6::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND p.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_vendor_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR p.status = $3::text)
+  AND ($4::uuid IS NULL OR p.vendor_id = $4::uuid)
+  AND ($5::uuid IS NULL OR p.cash_account_id = $5::uuid)
+  AND ($6::date IS NULL OR p.document_date >= $6::date)
+  AND ($7::date IS NULL OR p.document_date <= $7::date)
   -- A searched word is part of one of the texts, or is the Total Tunai exactly.
-  AND ($7::text IS NULL
-       OR p.search_text ILIKE $7::text
-       OR p.total_cash = $8::numeric)
+  AND ($8::text IS NULL
+       OR p.search_text ILIKE $8::text
+       OR p.total_cash = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeVendorPaymentsParams struct {
-	Queue         string
-	Status        *string
-	VendorID      *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	VendorID         *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeVendorPaymentsRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Tunai of the posted ones of the queue shown, on every page. The
 // filters are those of ListVendorPayments: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeVendorPayments(ctx context.Context, arg SummarizeVendorPaymentsParams) (SummarizeVendorPaymentsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeVendorPayments,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.VendorID,
 		arg.CashAccountID,
@@ -726,6 +746,7 @@ func (q *Queries) SummarizeVendorPayments(ctx context.Context, arg SummarizeVend
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)

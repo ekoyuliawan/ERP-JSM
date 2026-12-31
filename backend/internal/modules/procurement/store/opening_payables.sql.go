@@ -345,42 +345,51 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
        EXISTS (SELECT 1 FROM prc_opening_payables signed
                WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_opening_payable_list o
-WHERE ($1::text IS NULL OR o.status = $1::text)
-  AND ($2::date IS NULL OR o.document_date >= $2::date)
-  AND ($3::date IS NULL OR o.document_date <= $3::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_opening_payables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR o.status = $2::text)
+  AND ($3::date IS NULL OR o.document_date >= $3::date)
+  AND ($4::date IS NULL OR o.document_date <= $4::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($4::text IS NULL
-       OR o.search_text ILIKE $4::text
-       OR o.total = $5::numeric)
+  AND ($5::text IS NULL
+       OR o.search_text ILIKE $5::text
+       OR o.total = $6::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($6::uuid IS NULL AND NOT $7::boolean)
+  AND (($7::uuid IS NULL AND NOT $8::boolean)
        OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
-                  AND ($6::uuid IS NULL OR own.created_by_user_id = $6::uuid)
-                  AND (NOT $7::boolean
+                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
+                  AND (NOT $8::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($8::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
+  AND CASE $9::text
+          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $9::text = 'code' THEN o.code END,
-    CASE WHEN $9::text = '-code' THEN o.code END DESC,
-    CASE WHEN $9::text = 'date' THEN o.document_date END,
-    CASE WHEN $9::text = 'total' THEN o.total END,
-    CASE WHEN $9::text = '-total' THEN o.total END DESC,
+    CASE WHEN $10::text = 'code' THEN o.code END,
+    CASE WHEN $10::text = '-code' THEN o.code END DESC,
+    CASE WHEN $10::text = 'date' THEN o.document_date END,
+    CASE WHEN $10::text = 'total' THEN o.total END,
+    CASE WHEN $10::text = '-total' THEN o.total END DESC,
     o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+LIMIT $12::integer OFFSET $11::bigint
 `
 
 type ListOpeningPayablesParams struct {
-	Status        *string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListOpeningPayablesRow struct {
@@ -397,8 +406,10 @@ type ListOpeningPayablesRow struct {
 }
 
 // The filters are those of SummarizeOpeningPayables: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListOpeningPayables(ctx context.Context, arg ListOpeningPayablesParams) ([]ListOpeningPayablesRow, error) {
 	rows, err := q.db.Query(ctx, listOpeningPayables,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
@@ -747,49 +758,58 @@ func (q *Queries) SubmitOpeningPayable(ctx context.Context, arg SubmitOpeningPay
 
 const summarizeOpeningPayables = `-- name: SummarizeOpeningPayables :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE o.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE o.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM prc_opening_payable_list o
-WHERE ($2::text IS NULL OR o.status = $2::text)
-  AND ($3::date IS NULL OR o.document_date >= $3::date)
-  AND ($4::date IS NULL OR o.document_date <= $4::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_opening_payables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR o.status = $3::text)
+  AND ($4::date IS NULL OR o.document_date >= $4::date)
+  AND ($5::date IS NULL OR o.document_date <= $5::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($5::text IS NULL
-       OR o.search_text ILIKE $5::text
-       OR o.total = $6::numeric)
+  AND ($6::text IS NULL
+       OR o.search_text ILIKE $6::text
+       OR o.total = $7::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($7::uuid IS NULL AND NOT $8::boolean)
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
        OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
-                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
-                  AND (NOT $8::boolean
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeOpeningPayablesParams struct {
-	Queue         string
-	Status        *string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeOpeningPayablesRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
 // filters are those of ListOpeningPayables: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeOpeningPayables(ctx context.Context, arg SummarizeOpeningPayablesParams) (SummarizeOpeningPayablesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeOpeningPayables,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
@@ -802,6 +822,7 @@ func (q *Queries) SummarizeOpeningPayables(ctx context.Context, arg SummarizeOpe
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)

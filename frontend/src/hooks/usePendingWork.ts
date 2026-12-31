@@ -27,7 +27,7 @@ import { countUnreceivedWithholdingCertificates } from './useWithholdingCertific
 
 const text = messages.home;
 
-export type WorkGroup = 'mine' | 'posting' | 'tax';
+export type WorkGroup = 'mine' | 'approval' | 'posting' | 'tax';
 
 /** One count that waits, and the list that holds exactly what it counts. */
 interface Work {
@@ -92,6 +92,11 @@ function iconOf(me: Me) {
     icons.get(document.routes.list.to) ?? PencilSimpleIcon;
 }
 
+const waitingSteps = [
+  { group: 'approval', action: 'approve', queue: 'AWAITING_APPROVAL', name: text.waitingApproval },
+  { group: 'posting', action: 'post', queue: 'SUBMITTED', name: text.waitingPost },
+] as const;
+
 /** What the User made and has to finish: the Draf sent back to them, and every Draf of theirs. */
 const ownRows = [
   { row: 'returned', title: text.returned, Icon: ArrowUUpLeftIcon, returned: true },
@@ -123,19 +128,22 @@ function workFor(me: Me): Work[] {
       queryFn: () => document.api.countOwn(returned),
     })),
   );
-  for (const document of documentsInMenuOrder) {
-    if (may(document, 'read') && can(me, `${document.permissions}.post`)) {
-      work.push({
-        group: 'posting',
-        row: document.type,
-        title: document.label,
-        Icon: icon(document),
-        label: document.label,
-        name: text.waitingPost(document.label),
-        to: document.routes.submittedBetween('', ''),
-        queryKey: queryKeys[document.entity].list('waiting'),
-        queryFn: () => document.api.countSubmitted(),
-      });
+  // The two queues a Diajukan document waits in, each for whoever takes its step.
+  for (const { group, action, queue, name } of waitingSteps) {
+    for (const document of documentsInMenuOrder) {
+      if (may(document, 'read') && can(me, `${document.permissions}.${action}`)) {
+        work.push({
+          group,
+          row: `${group}:${document.type}`,
+          title: document.label,
+          Icon: icon(document),
+          label: document.label,
+          name: name(document.label),
+          to: listOf(document, { queue }),
+          queryKey: queryKeys[document.entity].list(`waiting-${group}`),
+          queryFn: () => document.api.countWaiting(queue),
+        });
+      }
     }
   }
   for (const { document, name, count } of awaitingTaxInvoice) {

@@ -50,6 +50,13 @@ function CreateDocument({ me }: { me: Me }) {
 export function HomePage() {
   const me = useMe().data;
   const waiting = me !== undefined && readsWork(me);
+  const approves =
+    me !== undefined &&
+    documentsInMenuOrder.some(
+      (document) =>
+        can(me, documentPermission(document, 'read')) &&
+        can(me, documentPermission(document, 'approve')),
+    );
   const creates =
     me !== undefined &&
     documentsInMenuOrder.some((document) => can(me, documentPermission(document, 'create')));
@@ -62,10 +69,11 @@ export function HomePage() {
     const asked = messages.help.home;
     return [
       ...(waiting ? [asked.waiting] : []),
+      ...(approves ? [asked.approve] : []),
       ...(creates ? [asked.create] : []),
       ...(figures ? [asked.figures] : []),
     ];
-  }, [waiting, creates, figures]);
+  }, [waiting, approves, creates, figures]);
   usePageHelp(help);
   if (me === undefined) {
     return null;

@@ -7,6 +7,7 @@ import type {
   DocumentVersion,
   DocumentVoid,
   Transition,
+  WaitingQueue,
 } from '../lib/api/sourceDocumentApi';
 import { invalidateEntity, invalidateLedger, queryKeys } from '../lib/queryKeys';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
@@ -93,14 +94,21 @@ export function useJournalPreview(
   });
 }
 
-export const queueQuery = (document: SourceDocumentAdapter<unknown>) => ({
-  queryKey: queryKeys[document.entity].queue,
-  queryFn: () => document.api.queue(),
+export const queueQuery = (document: SourceDocumentAdapter<unknown>, queue: WaitingQueue) => ({
+  queryKey: queryKeys[document.entity].queue(queue),
+  queryFn: () => document.api.queue(queue),
   retry: false as const,
 });
 
-export function useSubmittedQueue(document: SourceDocumentAdapter<unknown>, enabled: boolean) {
-  return useQuery({ ...queueQuery(document), enabled });
+/** The queue asked for, or nothing while there is none. */
+export function useWaitingQueue(
+  document: SourceDocumentAdapter<unknown>,
+  queue: WaitingQueue | undefined,
+) {
+  return useQuery({
+    ...queueQuery(document, queue ?? 'SUBMITTED'),
+    enabled: queue !== undefined,
+  });
 }
 
 // A save or status change answers with the document as it now is, so its detail is written in

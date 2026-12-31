@@ -532,12 +532,16 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListManualJournalsRow, error) {
+			var err error
+			if match.ApprovalRequired, err = s.ApprovalRequiredIn(ctx, tx, JournalSourceManualJournal); err != nil {
+				return nil, err
+			}
 			rows, err := s.q.WithTx(tx).ListManualJournals(ctx, store.ListManualJournalsParams{
-				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				ApprovalRequired: match.ApprovalRequired,
+				Status:           match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
 				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
@@ -552,8 +556,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 			if err != nil {
 				return summary, fmt.Errorf("summarize manual journals: %w", err)
 			}
-			required, err = s.ApprovalRequiredIn(ctx, tx, JournalSourceManualJournal)
-			return summary, err
+			return summary, nil
 		},
 	)
 	if err != nil {
@@ -561,13 +564,14 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	}
 	items := make([]ManualJournalSummary, 0, len(rows))
 	for _, row := range rows {
-		item, err := toManualJournalSummary(required, row)
+		item, err := toManualJournalSummary(match.ApprovalRequired, row)
 		if err != nil {
 			return ManualJournalPage{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 		}
 		items = append(items, item)
 	}
 	totals := ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return ManualJournalPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

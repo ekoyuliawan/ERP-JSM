@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 /** What a document's form did before it opened the document's page. */
 export type SaveOutcome = 'saved' | 'submitted';
 
-/** The words about a document just posted, and its id to open it again. */
+/** The words about a document just posted or approved, and its id to open it again. */
 export interface QueueNotice {
   message: string;
-  postedId: string;
+  fromId: string;
 }
 
 declare module '@tanstack/react-router' {
@@ -16,7 +16,7 @@ declare module '@tanstack/react-router' {
     saveOutcome?: SaveOutcome | undefined;
     /** Said once by the page a save or a removal led to, in its own words. */
     notice?: string | undefined;
-    /** What was posted before the page opened the next one waiting, said by that page. */
+    /** What was done before the page opened the next one waiting, said by that page. */
     queueNotice?: QueueNotice | undefined;
   }
 }
@@ -37,7 +37,7 @@ function useArrivalState<Key extends 'saveOutcome' | 'notice' | 'queueNotice'>(k
   return arrived;
 }
 
-/** What was posted on the way here, until `forget` is called. */
+/** What was posted or approved on the way here, until `forget` is called. */
 export function useQueueNotice() {
   const [notice, setNotice] = useArrivalState('queueNotice');
   const forget = useCallback(() => {

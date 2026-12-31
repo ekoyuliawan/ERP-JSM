@@ -592,54 +592,60 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.ven
        EXISTS (SELECT 1 FROM prc_ap_bills signed
                WHERE signed.id = b.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_bill_list b
-WHERE b.kind = $1
-  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
-  AND ($3::text IS NULL OR b.status = $3::text)
-  AND ($4::date IS NULL OR b.posting_date >= $4::date)
-  AND ($5::date IS NULL OR b.posting_date <= $5::date)
-  AND ($6::date IS NULL OR b.due_date >= $6::date)
-  AND ($7::date IS NULL OR b.due_date <= $7::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND b.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_ap_bills w WHERE w.id = b.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE b.kind = $2
+  AND ($3::uuid IS NULL OR b.vendor_id = $3::uuid)
+  AND ($4::text IS NULL OR b.status = $4::text)
+  AND ($5::date IS NULL OR b.posting_date >= $5::date)
+  AND ($6::date IS NULL OR b.posting_date <= $6::date)
+  AND ($7::date IS NULL OR b.due_date >= $7::date)
+  AND ($8::date IS NULL OR b.due_date <= $8::date)
   -- Faktur Pajak: true keeps bills with one recorded; false keeps only those that still wait for theirs.
-  AND ($8::boolean IS NULL
-       OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND b.awaiting_tax_invoice))
+  AND ($9::boolean IS NULL
+       OR ($9::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT $9::boolean AND b.awaiting_tax_invoice))
   -- Pelunasan keeps POSTED bills only.
-  AND ($9::text IS NULL
-       OR (b.status = 'POSTED' AND b.settlement_status = $9::text))
-  -- A searched word is part of one of the texts, or is the Total exactly.
   AND ($10::text IS NULL
-       OR b.search_text ILIKE $10::text
-       OR b.total = $11::numeric)
+       OR (b.status = 'POSTED' AND b.settlement_status = $10::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($11::text IS NULL
+       OR b.search_text ILIKE $11::text
+       OR b.total = $12::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($12::uuid IS NULL AND NOT $13::boolean)
+  AND (($13::uuid IS NULL AND NOT $14::boolean)
        OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
-                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
-                  AND (NOT $13::boolean
+                  AND ($13::uuid IS NULL OR own.created_by_user_id = $13::uuid)
+                  AND (NOT $14::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $14::text
+  AND CASE $15::text
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
-          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $15::date
-          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED'
+          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $16::date
+          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
           ELSE true
       END
 ORDER BY
-    CASE WHEN $16::text = 'code' THEN b.code END,
-    CASE WHEN $16::text = '-code' THEN b.code END DESC,
-    CASE WHEN $16::text = 'vendor' THEN lower(b.vendor_name) END,
-    CASE WHEN $16::text = '-vendor' THEN lower(b.vendor_name) END DESC,
-    CASE WHEN $16::text = 'date' THEN b.posting_date END,
-    CASE WHEN $16::text = 'due_date' THEN b.due_date END,
-    CASE WHEN $16::text = '-due_date' THEN b.due_date END DESC,
-    CASE WHEN $16::text = 'total' THEN b.total END,
-    CASE WHEN $16::text = '-total' THEN b.total END DESC,
-    CASE WHEN $16::text = 'outstanding' AND b.status = 'POSTED' THEN b.outstanding END ASC NULLS LAST,
-    CASE WHEN $16::text = '-outstanding' AND b.status = 'POSTED' THEN b.outstanding END DESC NULLS LAST,
+    CASE WHEN $17::text = 'code' THEN b.code END,
+    CASE WHEN $17::text = '-code' THEN b.code END DESC,
+    CASE WHEN $17::text = 'vendor' THEN lower(b.vendor_name) END,
+    CASE WHEN $17::text = '-vendor' THEN lower(b.vendor_name) END DESC,
+    CASE WHEN $17::text = 'date' THEN b.posting_date END,
+    CASE WHEN $17::text = 'due_date' THEN b.due_date END,
+    CASE WHEN $17::text = '-due_date' THEN b.due_date END DESC,
+    CASE WHEN $17::text = 'total' THEN b.total END,
+    CASE WHEN $17::text = '-total' THEN b.total END DESC,
+    CASE WHEN $17::text = 'outstanding' AND b.status = 'POSTED' THEN b.outstanding END ASC NULLS LAST,
+    CASE WHEN $17::text = '-outstanding' AND b.status = 'POSTED' THEN b.outstanding END DESC NULLS LAST,
     b.posting_date DESC, b.created_at DESC, b.id DESC
-LIMIT $18::integer OFFSET $17::bigint
+LIMIT $19::integer OFFSET $18::bigint
 `
 
 type ListAPBillsParams struct {
+	ApprovalRequired   bool
 	Kind               string
 	VendorID           *uuid.UUID
 	Status             *string
@@ -684,10 +690,12 @@ type ListAPBillsRow struct {
 }
 
 // The filters are those of SummarizeAPBills, and its queues those counted there: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 // Each way of sorting is a pair of keys of which the others are all null; equal ones keep the default
 // order, newest first. What has no Sisa stands last either way.
 func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]ListAPBillsRow, error) {
 	rows, err := q.db.Query(ctx, listAPBills,
+		arg.ApprovalRequired,
 		arg.Kind,
 		arg.VendorID,
 		arg.Status,
@@ -1074,49 +1082,56 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $1::date)
            AS overdue_count,
-       count(*) FILTER (WHERE b.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE b.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
        count(*) FILTER (WHERE b.awaiting_tax_invoice) AS no_tax_invoice_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND q.shown) AS posted_count,
        COALESCE(sum(b.total) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
        COALESCE(sum(b.outstanding) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
 FROM prc_bill_list b
 CROSS JOIN LATERAL (
-    SELECT (CASE $2::text
+    SELECT ($2::boolean AND b.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM prc_ap_bills w WHERE w.id = b.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+CROSS JOIN LATERAL (
+    SELECT (CASE $3::text
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
           WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $1::date
-          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED'
+          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
           ELSE true
       END)::boolean AS shown
 ) q
-WHERE b.kind = $3
-  AND ($4::uuid IS NULL OR b.vendor_id = $4::uuid)
-  AND ($5::text IS NULL OR b.status = $5::text)
-  AND ($6::date IS NULL OR b.posting_date >= $6::date)
-  AND ($7::date IS NULL OR b.posting_date <= $7::date)
-  AND ($8::date IS NULL OR b.due_date >= $8::date)
-  AND ($9::date IS NULL OR b.due_date <= $9::date)
+WHERE b.kind = $4
+  AND ($5::uuid IS NULL OR b.vendor_id = $5::uuid)
+  AND ($6::text IS NULL OR b.status = $6::text)
+  AND ($7::date IS NULL OR b.posting_date >= $7::date)
+  AND ($8::date IS NULL OR b.posting_date <= $8::date)
+  AND ($9::date IS NULL OR b.due_date >= $9::date)
+  AND ($10::date IS NULL OR b.due_date <= $10::date)
   -- Faktur Pajak: true keeps bills with one recorded; false keeps only those that still wait for theirs.
-  AND ($10::boolean IS NULL
-       OR ($10::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $10::boolean AND b.awaiting_tax_invoice))
+  AND ($11::boolean IS NULL
+       OR ($11::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT $11::boolean AND b.awaiting_tax_invoice))
   -- Pelunasan keeps POSTED bills only.
-  AND ($11::text IS NULL
-       OR (b.status = 'POSTED' AND b.settlement_status = $11::text))
-  -- A searched word is part of one of the texts, or is the Total exactly.
   AND ($12::text IS NULL
-       OR b.search_text ILIKE $12::text
-       OR b.total = $13::numeric)
+       OR (b.status = 'POSTED' AND b.settlement_status = $12::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($13::text IS NULL
+       OR b.search_text ILIKE $13::text
+       OR b.total = $14::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($14::uuid IS NULL AND NOT $15::boolean)
+  AND (($15::uuid IS NULL AND NOT $16::boolean)
        OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
-                  AND ($14::uuid IS NULL OR own.created_by_user_id = $14::uuid)
-                  AND (NOT $15::boolean
+                  AND ($15::uuid IS NULL OR own.created_by_user_id = $15::uuid)
+                  AND (NOT $16::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeAPBillsParams struct {
 	Today              time.Time
+	ApprovalRequired   bool
 	Queue              string
 	Kind               string
 	VendorID           *uuid.UUID
@@ -1134,21 +1149,24 @@ type SummarizeAPBillsParams struct {
 }
 
 type SummarizeAPBillsRow struct {
-	AllCount          int64
-	OpenCount         int64
-	OverdueCount      int64
-	SubmittedCount    int64
-	NoTaxInvoiceCount int64
-	PostedCount       int64
-	PostedTotal       decimal.Decimal
-	PostedOutstanding decimal.Decimal
+	AllCount              int64
+	OpenCount             int64
+	OverdueCount          int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	NoTaxInvoiceCount     int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
+	PostedOutstanding     decimal.Decimal
 }
 
 // The documents in each queue of the list, and the posted ones of the queue shown added up, on every
 // page. The filters are those of ListAPBills: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeAPBills(ctx context.Context, arg SummarizeAPBillsParams) (SummarizeAPBillsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeAPBills,
 		arg.Today,
+		arg.ApprovalRequired,
 		arg.Queue,
 		arg.Kind,
 		arg.VendorID,
@@ -1170,6 +1188,7 @@ func (q *Queries) SummarizeAPBills(ctx context.Context, arg SummarizeAPBillsPara
 		&i.OpenCount,
 		&i.OverdueCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.NoTaxInvoiceCount,
 		&i.PostedCount,
 		&i.PostedTotal,

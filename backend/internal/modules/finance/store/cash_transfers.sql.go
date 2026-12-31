@@ -301,46 +301,55 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
        EXISTS (SELECT 1 FROM fin_cash_transfers signed
                WHERE signed.id = t.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_transfer_list t
-WHERE ($1::text IS NULL OR t.status = $1::text)
-  AND ($2::uuid IS NULL
-       OR t.source_cash_account_id = $2::uuid
-       OR t.destination_cash_account_id = $2::uuid)
-  AND ($3::date IS NULL OR t.document_date >= $3::date)
-  AND ($4::date IS NULL OR t.document_date <= $4::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND t.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR t.status = $2::text)
+  AND ($3::uuid IS NULL
+       OR t.source_cash_account_id = $3::uuid
+       OR t.destination_cash_account_id = $3::uuid)
+  AND ($4::date IS NULL OR t.document_date >= $4::date)
+  AND ($5::date IS NULL OR t.document_date <= $5::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($5::text IS NULL
-       OR t.search_text ILIKE $5::text
-       OR t.amount = $6::numeric)
+  AND ($6::text IS NULL
+       OR t.search_text ILIKE $6::text
+       OR t.amount = $7::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($7::uuid IS NULL AND NOT $8::boolean)
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
-                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
-                  AND (NOT $8::boolean
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($9::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
+  AND CASE $10::text
+          WHEN 'SUBMITTED' THEN t.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $10::text = 'code' THEN t.code END,
-    CASE WHEN $10::text = '-code' THEN t.code END DESC,
-    CASE WHEN $10::text = 'date' THEN t.document_date END,
-    CASE WHEN $10::text = 'total' THEN t.amount END,
-    CASE WHEN $10::text = '-total' THEN t.amount END DESC,
+    CASE WHEN $11::text = 'code' THEN t.code END,
+    CASE WHEN $11::text = '-code' THEN t.code END DESC,
+    CASE WHEN $11::text = 'date' THEN t.document_date END,
+    CASE WHEN $11::text = 'total' THEN t.amount END,
+    CASE WHEN $11::text = '-total' THEN t.amount END DESC,
     t.document_date DESC, t.created_at DESC, t.id DESC
-LIMIT $12::integer OFFSET $11::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListCashTransfersParams struct {
-	Status        *string
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListCashTransfersRow struct {
@@ -360,8 +369,10 @@ type ListCashTransfersRow struct {
 
 // cash_account_id keeps the transfers that leave from it or arrive at it.
 // The filters are those of SummarizeCashTransfers: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersParams) ([]ListCashTransfersRow, error) {
 	rows, err := q.db.Query(ctx, listCashTransfers,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CashAccountID,
 		arg.DateFrom,
@@ -522,53 +533,62 @@ func (q *Queries) PostCashTransfer(ctx context.Context, arg PostCashTransferPara
 
 const summarizeCashTransfers = `-- name: SummarizeCashTransfers :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE t.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE t.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE t.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE t.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM fin_cash_transfer_list t
-WHERE ($2::text IS NULL OR t.status = $2::text)
-  AND ($3::uuid IS NULL
-       OR t.source_cash_account_id = $3::uuid
-       OR t.destination_cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR t.document_date >= $4::date)
-  AND ($5::date IS NULL OR t.document_date <= $5::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND t.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR t.status = $3::text)
+  AND ($4::uuid IS NULL
+       OR t.source_cash_account_id = $4::uuid
+       OR t.destination_cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR t.document_date >= $5::date)
+  AND ($6::date IS NULL OR t.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($6::text IS NULL
-       OR t.search_text ILIKE $6::text
-       OR t.amount = $7::numeric)
+  AND ($7::text IS NULL
+       OR t.search_text ILIKE $7::text
+       OR t.amount = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCashTransfersParams struct {
-	Queue         string
-	Status        *string
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeCashTransfersRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 // filters are those of ListCashTransfers: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeCashTransfers(ctx context.Context, arg SummarizeCashTransfersParams) (SummarizeCashTransfersRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCashTransfers,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CashAccountID,
 		arg.DateFrom,
@@ -582,6 +602,7 @@ func (q *Queries) SummarizeCashTransfers(ctx context.Context, arg SummarizeCashT
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)
