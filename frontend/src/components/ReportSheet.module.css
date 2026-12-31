@@ -195,6 +195,17 @@
   }
 }
 
+/* A list folds its heads at 1440px too: there a number holding a Rekening Kas/Bank's code leaves
+   the Pelanggan no room otherwise (#707). */
+@media screen and (max-width: 1440px) {
+  .box .foldingList {
+    display: inline-block;
+    width: min-content;
+    white-space: normal;
+    line-height: calc(var(--ant-list-head-height) / 2);
+  }
+}
+
 /* The last age stands as far from the line of the Jumlah as two columns stand apart. */
 @media screen {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd) {

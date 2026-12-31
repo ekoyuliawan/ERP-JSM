@@ -17,10 +17,10 @@ import {
   widths,
   worstOf,
 } from './browser.ts';
-import { draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
+import { customer, draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
-import { reconciliation } from './fixtures/records.ts';
+import { certificates, reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { accounts } from './fixtures/masters.ts';
 import { list as userList } from './fixtures/users.ts';
@@ -57,6 +57,36 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     ],
     ['Bukti Potong Vendor', '/purchasing/withholding-certificates', vendorText.dateLabel],
   ] as const;
+
+  // 1440px is the width the long heads were last folded under, and a number holds its Rekening
+  // Kas/Bank's code, which runs to 12 letters (#707).
+  test('nama Pelanggan di Bukti Potong utuh di 1440px di samping nomor Penerimaan panjang', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAt(page, '/sales/withholding-certificates', page.getByRole('row').nth(1), {
+      ...instead,
+      '/api/v1/withholding-certificates': {
+        ...certificates,
+        items: certificates.items.map((item) => ({
+          ...item,
+          customer_payment: { ...item.customer_payment, number: 'PP/MANDIRIGIRO1/2026/03/0001' },
+        })),
+      },
+    });
+    await page.evaluate(() => document.fonts.ready);
+
+    const name = page.getByRole('row').nth(1).getByText(customer.name);
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const room = await page
+      .getByRole('columnheader', { name: certificateText.receivedDateLabel, exact: true })
+      .evaluate((head) => {
+        const text = document.createRange();
+        text.selectNodeContents(head);
+        return window.innerWidth - text.getBoundingClientRect().right;
+      });
+    expect(room).toBeGreaterThanOrEqual(8);
+  });
 
   test('Bukti Potong terpilih tetap terbaca saat ditunjuk', async ({ page }) => {
     await openPage(page, '/sales/withholding-certificates', 1200);

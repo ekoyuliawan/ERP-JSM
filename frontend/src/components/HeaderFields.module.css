@@ -215,6 +215,13 @@
   .note {
     padding-bottom: var(--ant-padding-sm);
   }
+
+  /* A message of two lines reaches further under its isian than the shorter room there holds, and
+     the title of the next part stands clear of it (#707). Padding: the title's own margin takes in a
+     margin of the section. */
+  .section {
+    padding-top: var(--ant-padding-xxs);
+  }
 }
 
 /* In a short window the Termin stands beside the last row of isian (DocumentFormPage). */

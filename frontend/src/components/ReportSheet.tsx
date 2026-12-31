@@ -21,6 +21,8 @@ export const boundedClass = styles.bounded ?? '';
 export const pinnedEndClass = styles.pinnedEnd ?? '';
 /** The words of a column head that take two lines where room is short, such as an aging's days overdue. */
 export const foldingHeadClass = styles.folding ?? '';
+/** The same head of a list's table, which folds at 1440px too. */
+export const foldingListHeadClass = styles.foldingList ?? '';
 
 /** A row that stays under the column heads. */
 export const pinnedRowClass = styles.pinned ?? '';

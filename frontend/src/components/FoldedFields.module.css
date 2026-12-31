@@ -58,6 +58,17 @@
   inset-inline-start: calc(100% + var(--ant-margin-xxs));
 }
 
+/* Beside its button the row under it is that of the taxes of a Uang Muka Vendor, so there a long
+   Catatan scrolls in its isian after three lines. !important: AntD writes the height and the
+   overflow of a growing text on the element. */
+.panel[data-opens='beside'] textarea {
+  max-height: calc(
+    3 * var(--ant-line-height) * var(--ant-font-size) + 2 * var(--ant-padding-xxs) + 2 *
+      var(--ant-line-width)
+  );
+  overflow-y: auto !important;
+}
+
 /* The button right over it says what a Catatan alone is; its name is still read out. */
 .panel[data-opens]:not(:has([data-header-fields])) :global(.ant-form-item-label) {
   position: absolute;

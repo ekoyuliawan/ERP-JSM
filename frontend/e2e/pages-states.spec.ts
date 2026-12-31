@@ -77,6 +77,34 @@ for (const visit of forms) {
   });
 }
 
+// The one message of a head that takes two lines, over the title of the part below it (#707).
+for (const width of [1440, 1366]) {
+  test(`pesan rekening tujuan yang sama berdiri lepas dari judul di bawahnya pada ${String(width)}px`, async ({
+    page,
+  }) => {
+    const { sameAccount, feeTitle } = messages.cashTransfers;
+    // Its data holds one Rekening on both sides.
+    const route = '/cash-bank/transfers/$cashTransferId/edit';
+    const visit = visits.find((each) => each.route === route);
+    if (visit === undefined) {
+      throw new Error(`tidak ada kunjungan ${route}`);
+    }
+    await openForm(page, visit);
+    // Short, where the room under an isian is smallest.
+    await page.setViewportSize({ width, height: 650 });
+    await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
+    const message = page.getByText(sameAccount, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(
+      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
+
+    const above = await message.boundingBox();
+    const title = await page.getByRole('heading', { level: 2, name: feeTitle }).boundingBox();
+    expect((title?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(4);
+  });
+}
+
 // The probe itself, on pages drawn for it: each fault the user found on 31 December 2026, and the
 // same part without it.
 test.describe('alat keadaan', () => {
