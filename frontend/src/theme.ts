@@ -94,7 +94,6 @@ const shape = {
   railWidth: 96,
   panelWidth: 288,
   railItemHeight: 56,
-  railSymbolSize: 34,
   barHeight: 48,
   pagePadding: 16,
   // Not an AntD token: an icon and its word, such as a status's.
@@ -432,21 +431,15 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
   };
 }
 
-// Not AntD tokens: the rail, and the colour the icon of a module carries only while it is open.
+// Not AntD tokens: the rail.
 const railColors = {
   colorRailTop: '#221838',
   colorRailFoot: '#181028',
-  colorRailActive: '#3b2d62',
+  colorRailActive: paper,
   colorRailHover: '#2f2350',
   colorRailTextActive: paper,
+  colorRailTextCurrent: purpleDeep,
   colorRailFocus: yellow,
-  colorModuleHome: '#7a4df0',
-  colorModuleSales: '#2479e8',
-  colorModulePurchasing: '#db5227',
-  colorModuleCash: '#15914f',
-  colorModuleFinance: '#d43b86',
-  colorModuleReports: '#0e8391',
-  colorModuleSettings: '#6e658a',
 };
 
 /** The rail of modules, the one dark part (ADR 0024). */

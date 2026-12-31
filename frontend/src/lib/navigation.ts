@@ -82,14 +82,11 @@ export interface NavPage {
   create?: { label: string; to: Destination; permission: Permission };
 }
 
-/** What names the colour of a module's icon while the module is open. */
-export type NavColour =
-  'home' | 'sales' | 'purchasing' | 'cash' | 'finance' | 'reports' | 'settings';
-
 export interface NavModule {
   label: string;
   Icon: PhosphorIcon;
-  colour: NavColour;
+  /** Stands at the foot of the rail, away from the modules of daily work. */
+  atFoot?: true;
   pages: readonly NavPage[];
   /** Reports of another module its people read; they never make the module show by themselves. */
   related: readonly NavPage[];
@@ -100,7 +97,6 @@ const nav = messages.nav;
 export const homePage = {
   label: nav.home,
   Icon: HouseIcon,
-  colour: 'home',
   to: linkOptions({ to: '/' }),
 } as const;
 
@@ -179,7 +175,6 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.sales,
     Icon: StorefrontIcon,
-    colour: 'sales',
     pages: [
       documentPage(salesInvoices, FileTextIcon, nav.salesInvoices, messages.salesInvoices.create),
       documentPage(
@@ -242,7 +237,6 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.purchasing,
     Icon: ShoppingCartIcon,
-    colour: 'purchasing',
     pages: [
       documentPage(apBills, ReceiptIcon, nav.apBills, messages.apBills.create),
       documentPage(
@@ -283,7 +277,6 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.cashAndBank,
     Icon: BankIcon,
-    colour: 'cash',
     pages: [
       documentPage(cashReceipts, HandArrowDownIcon, nav.cashReceipts, messages.cashReceipts.create),
       documentPage(
@@ -318,7 +311,6 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.finance,
     Icon: BooksIcon,
-    colour: 'finance',
     pages: [
       documentPage(
         manualJournals,
@@ -374,7 +366,6 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.reports,
     Icon: ChartBarIcon,
-    colour: 'reports',
     pages: [
       page(
         'statements',
@@ -402,7 +393,7 @@ export const navModules: readonly NavModule[] = [
   {
     label: nav.settings,
     Icon: GearSixIcon,
-    colour: 'settings',
+    atFoot: true,
     pages: [
       page(
         'company',

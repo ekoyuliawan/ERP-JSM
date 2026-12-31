@@ -20,13 +20,7 @@ import { useStartOver } from '../hooks/useStartOver';
 import type { Me } from '../lib/api/client';
 import { whenFollowedHere } from '../lib/followedHere';
 import { messages } from '../lib/messages';
-import {
-  type NavColour,
-  type NavGroup,
-  type NavModule,
-  type NavPage,
-  homePage,
-} from '../lib/navigation';
+import { type NavGroup, type NavModule, type NavPage, homePage } from '../lib/navigation';
 import { frameTheme, moduleIcon, pageIconSize } from '../theme';
 import styles from './AppMenu.module.css';
 import { BrandLink } from './BrandLink';
@@ -109,40 +103,11 @@ function ModulePages({
   ));
 }
 
-const colours: Record<NavColour, string | undefined> = {
-  home: styles.home,
-  sales: styles.sales,
-  purchasing: styles.purchasing,
-  cash: styles.cash,
-  finance: styles.finance,
-  reports: styles.reports,
-  settings: styles.settings,
-};
-
-/** What an entry of the rail shows; the hexagon in its module's colour stands behind an open one. */
-function RailFace({
-  entry: { Icon, colour, label },
-}: {
-  entry: Pick<NavModule, 'Icon' | 'colour' | 'label'>;
-}) {
+/** What an entry of the rail shows. */
+function RailFace({ entry: { Icon, label } }: { entry: Pick<NavModule, 'Icon' | 'label'> }) {
   return (
     <>
-      <span className={styles.symbol}>
-        <svg
-          aria-hidden
-          viewBox="0 0 36 36"
-          className={`${styles.hexagon ?? ''} ${colours[colour] ?? ''}`}
-        >
-          <path
-            d="M18 4.5 30 11.2v13.6L18 31.5 6 24.8V11.2z"
-            fill="currentColor"
-            stroke="currentColor"
-            strokeWidth="5"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <Icon aria-hidden {...moduleIcon} className={styles.moduleIcon} />
-      </span>
+      <Icon aria-hidden {...moduleIcon} />
       {label}
     </>
   );
@@ -265,7 +230,7 @@ export function RailMenu({ modules, current, onFollow, company, ref }: RailMenuP
             <div
               key={label}
               data-module=""
-              className={module.colour === 'settings' ? styles.last : undefined}
+              className={module.atFoot ? styles.last : undefined}
               // Leaving the module, by keyboard or by a click elsewhere, closes its panel.
               onBlur={(event) => {
                 if (expanded && !event.currentTarget.contains(event.relatedTarget)) {

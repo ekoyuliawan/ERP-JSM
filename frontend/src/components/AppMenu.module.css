@@ -7,9 +7,12 @@
   scrollbar-width: thin;
 }
 
+/* The company's mark across the rail, its middle level with that of the bar beside it. */
 .rail > a:first-child {
-  align-self: center;
-  margin-block: calc((var(--ant-bar-height) - var(--ant-control-height)) / 2) var(--ant-margin-sm);
+  flex: none;
+  align-self: stretch;
+  height: calc(var(--ant-bar-height) - 2 * var(--ant-margin-xxs));
+  margin-block: var(--ant-margin-xxs) var(--ant-margin-sm);
 }
 
 .last {
@@ -22,8 +25,10 @@
   align-items: center;
   justify-content: center;
   flex: none;
+  box-sizing: border-box;
   width: 100%;
   height: var(--ant-rail-item-height);
+  gap: var(--ant-padding-xxs);
   padding: 0;
   background: transparent;
   border: 0;
@@ -42,9 +47,12 @@
   color: var(--ant-color-rail-text-active);
 }
 
+/* Where the User is: a light tile on the dark rail, told from the others by more than a tint. */
 .rail .item[aria-current] {
   background: var(--ant-color-rail-active);
-  color: var(--ant-color-rail-text-active);
+  /* Unseen here, and drawn where the system's own colours take the tile's away (forced colors). */
+  border: var(--ant-line-width) solid transparent;
+  color: var(--ant-color-rail-text-current);
 }
 
 .rail > a:focus-visible,
@@ -52,60 +60,6 @@
   outline: var(--ant-line-width-focus) solid var(--ant-color-rail-focus);
   /* Around the entry: inside it, the ring would touch its longest names. */
   outline-offset: 0;
-}
-
-/* The icon on its hexagon, one over the other. */
-.symbol {
-  display: grid;
-  place-items: center;
-  width: var(--ant-rail-symbol-size);
-  height: var(--ant-rail-symbol-size);
-}
-
-.symbol > * {
-  grid-area: 1 / 1;
-}
-
-.hexagon {
-  display: none;
-  width: 100%;
-  height: 100%;
-}
-
-.item[aria-current] .hexagon {
-  display: block;
-}
-
-.moduleIcon {
-  z-index: 1;
-}
-
-.home {
-  color: var(--ant-color-module-home);
-}
-
-.sales {
-  color: var(--ant-color-module-sales);
-}
-
-.purchasing {
-  color: var(--ant-color-module-purchasing);
-}
-
-.cash {
-  color: var(--ant-color-module-cash);
-}
-
-.finance {
-  color: var(--ant-color-module-finance);
-}
-
-.reports {
-  color: var(--ant-color-module-reports);
-}
-
-.settings {
-  color: var(--ant-color-module-settings);
 }
 
 /* Over the page, from the rail on, as tall as the window. */
