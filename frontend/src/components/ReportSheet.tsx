@@ -11,6 +11,9 @@ export const growClass = styles.grow ?? '';
 /** The same column of a statement that stands beside a comparative. */
 export const comparedClass = styles.compared ?? '';
 
+/** A column of a Buku Besar, whose three columns of amounts need the room a narrow window has. */
+export const ledgerClass = styles.ledger ?? '';
+
 /** Words that are cut only where they are longer than a name in a list. */
 export const boundedClass = styles.bounded ?? '';
 

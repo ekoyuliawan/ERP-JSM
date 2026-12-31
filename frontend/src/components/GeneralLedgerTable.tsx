@@ -9,7 +9,7 @@ import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
 import { CutText } from './CutText';
 import { DocumentNumber } from './DocumentNumber';
 import { codeClass, wholeClass } from './pageTable';
-import { fittedClass, growClass, pinnedRowClass } from './ReportSheet';
+import { fittedClass, growClass, ledgerClass, pinnedRowClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 import { StatusLabel } from './StatusLabel';
 
@@ -109,7 +109,7 @@ function lineColumns(
     {
       title: text.descriptionLabel,
       key: 'description',
-      className: growClass,
+      className: `${growClass} ${ledgerClass}`,
       onCell: cell,
       render: (_, row) => {
         if (row.kind === 'opening') {
