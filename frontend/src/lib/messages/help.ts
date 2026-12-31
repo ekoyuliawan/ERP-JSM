@@ -1,3 +1,5 @@
+import { nav } from './nav.ts';
+
 /** What Catat Faktur Pajak says on a Faktur Penjualan and on a Tagihan Vendor alike. */
 const askOrSaveHelp = {
   question: 'Simpan draf atau Simpan & ajukan?',
@@ -12,21 +14,22 @@ export const help = {
   search: 'Cari di Bantuan',
   elsewhere: 'Di halaman lain',
   nothingFound: 'Tidak ada yang cocok di Bantuan.',
-  home: [
-    {
+  /** Each is asked only of a User whose Beranda holds what it answers. */
+  home: {
+    waiting: {
       question: 'Mulai dari mana?',
       answer:
-        'Bagian Menunggu Anda menghitung dokumen yang perlu dikerjakan. Pilih barisnya untuk membuka daftarnya.',
+        'Bagian Menunggu Anda menghitung dokumen yang perlu dikerjakan. Pilih satu baris untuk melihat dokumennya.',
     },
-    {
+    create: {
       question: 'Membuat dokumen baru?',
       answer: 'Pilih Buat dokumen di kanan atas, atau cari nama halamannya lewat Buka atau cari.',
     },
-    {
+    figures: {
       question: 'Angka kas, Piutang, dan Utang dari mana?',
       answer: 'Dari dokumen yang sudah Diposting. Draf dan dokumen Diajukan belum dihitung.',
     },
-  ],
+  },
   list: [
     {
       question: 'Dokumen yang dicari tidak kelihatan?',
@@ -188,6 +191,29 @@ export const help = {
     },
   ],
 } as const;
+
+/**
+ * Every list of questions under the page it is about, so a search can say whose an answer is. Where
+ * two ask the same thing, the earlier one is found.
+ */
+export const helpPages = [
+  { page: 'Halaman dokumen', asks: help.detail },
+  { page: 'Daftar dokumen', asks: help.list },
+  { page: 'Pemeriksaan dokumen', asks: help.review },
+  { page: 'Form dokumen', asks: help.form },
+  { page: 'Form Faktur Penjualan', asks: help.salesInvoiceForm },
+  { page: 'Laporan', asks: help.report },
+  { page: nav.home, asks: Object.values(help.home) },
+  { page: nav.chartOfAccounts, asks: help.account },
+  { page: nav.roles, asks: help.roles },
+  { page: nav.roles, asks: help.role },
+  { page: nav.invoiceHandovers, asks: help.handover },
+  { page: nav.invoiceHandovers, asks: help.handoverForm },
+  { page: nav.withholdingCertificates, asks: help.certificates },
+  { page: nav.bankReconciliations, asks: help.reconciliations },
+  { page: nav.bankReconciliations, asks: help.reconciliation },
+  { page: 'Data master', asks: help.master },
+] as const;
 
 export const shortcuts = {
   listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },

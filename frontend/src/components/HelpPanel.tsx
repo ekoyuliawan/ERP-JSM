@@ -1,7 +1,7 @@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { Button, Drawer, Input, Typography } from 'antd';
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { messages } from '../lib/messages';
@@ -58,19 +58,23 @@ export function HelpPanel({ onClose, ...content }: Content & { onClose: () => vo
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
-      <div className={styles.head}>
-        <h2 id={titleId} className={styles.title}>
-          {text.title}
-        </h2>
-        <Button
-          type="text"
-          icon={<XIcon aria-hidden />}
-          aria-label={text.close}
-          title={text.close}
-          onClick={onClose}
-        />
-      </div>
-      <Sections {...content} />
+      <Sections
+        {...content}
+        head={
+          <div className={styles.head}>
+            <h2 id={titleId} className={styles.title}>
+              {text.title}
+            </h2>
+            <Button
+              type="text"
+              icon={<XIcon aria-hidden />}
+              aria-label={text.close}
+              title={text.close}
+              onClick={onClose}
+            />
+          </div>
+        }
+      />
     </aside>
   );
 }
@@ -98,31 +102,34 @@ export function HelpDrawer({
   );
 }
 
-/**
- * The questions of other pages that pass `asked`, each once: two pages that ask the same thing
- * answer it for their own documents, and the answers here do not say whose they are.
- */
+/** An answer, and on another page's the name of the page it is about. */
+type Answer = HelpEntry & { page?: string };
+
+/** The questions of other pages that pass `asked`, each question and each answer once. */
 function askedElsewhere(
   asked: (entry: HelpEntry) => boolean,
   here: readonly HelpEntry[],
-): HelpEntry[] {
-  const seen = new Set(here.map(({ question }) => question));
-  return Object.values(text)
-    .flatMap((said): readonly HelpEntry[] => (typeof said === 'string' ? [] : said))
-    .filter((entry) => {
-      const fresh = !seen.has(entry.question) && asked(entry);
-      if (fresh) {
-        seen.add(entry.question);
+): Answer[] {
+  const seen = new Set(here.flatMap(({ question, answer }) => [question, answer]));
+  return messages.helpPages.flatMap(({ page, asks }) =>
+    asks.flatMap((entry: HelpEntry) => {
+      if (seen.has(entry.question) || seen.has(entry.answer) || !asked(entry)) {
+        return [];
       }
-      return fresh;
-    });
+      seen.add(entry.question).add(entry.answer);
+      return [{ ...entry, page }];
+    }),
+  );
 }
 
-function Sections({ help, screenLists }: Content) {
+function Sections({ help, screenLists, head }: Content & { head?: ReactNode }) {
   const [typed, setTyped] = useState('');
   const wanted = typed.trim().toLocaleLowerCase('id');
-  const holds = (...said: readonly string[]) =>
-    said.some((each) => each.toLocaleLowerCase('id').includes(wanted));
+  // Every word typed, in any order: "hapus draf" finds "Pilih Hapus di halaman Draf itu".
+  const holds = (...said: readonly string[]) => {
+    const all = said.join(' ').toLocaleLowerCase('id');
+    return wanted.split(/\s+/).every((word) => all.includes(word));
+  };
   const asked = (entry: HelpEntry) => holds(entry.question, entry.answer);
   const here = help.filter(asked);
   // Another page's questions come only to a search: they are not about this one.
@@ -143,18 +150,22 @@ function Sections({ help, screenLists }: Content) {
   };
   return (
     <>
-      <Input
-        className={styles.search ?? ''}
-        type="search"
-        aria-label={text.search}
-        placeholder={text.search}
-        prefix={<MagnifyingGlassIcon aria-hidden />}
-        value={typed}
-        onChange={(event) => {
-          setTyped(event.target.value);
-        }}
-        onKeyDown={onKeyDown}
-      />
+      <div className={styles.top}>
+        {head}
+        <Input
+          className={styles.search ?? ''}
+          type="search"
+          allowClear
+          aria-label={text.search}
+          placeholder={text.search}
+          prefix={<MagnifyingGlassIcon aria-hidden />}
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       <Typography.Paragraph role="status" type="secondary" className={styles.nothing ?? ''}>
         {nothing && text.nothingFound}
       </Typography.Paragraph>
@@ -167,7 +178,7 @@ function Sections({ help, screenLists }: Content) {
   );
 }
 
-function Answers({ title, help }: { title: string; help: readonly HelpEntry[] }) {
+function Answers({ title, help }: { title: string; help: readonly Answer[] }) {
   const titleId = useId();
   return (
     <section className={styles.section} aria-labelledby={titleId}>
@@ -177,7 +188,10 @@ function Answers({ title, help }: { title: string; help: readonly HelpEntry[] })
       <dl className={styles.list}>
         {help.map((entry) => (
           <div key={entry.question} className={styles.answer}>
-            <dt className={styles.question}>{entry.question}</dt>
+            <dt className={styles.question}>
+              {entry.page !== undefined && <span className={styles.about}>{entry.page}</span>}
+              {entry.question}
+            </dt>
             <dd className={styles.text}>{entry.answer}</dd>
           </div>
         ))}

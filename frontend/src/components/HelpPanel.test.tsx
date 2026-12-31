@@ -74,9 +74,14 @@ describe('mencari di Bantuan', () => {
     await user.clear(search);
     await user.type(search, 'Ekspor Excel');
     expect(screen.queryByText('Jawaban uji.')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: messages.help.elsewhere })).toHaveTextContent(
-      'Ekspor Excel',
-    );
+    // Another page's answer says whose it is.
+    const elsewhere = screen.getByRole('region', { name: messages.help.elsewhere });
+    expect(within(elsewhere).getByRole('term')).toHaveTextContent('LaporanBisa dibawa ke Excel?');
+
+    // Every word typed, in any order.
+    await user.clear(search);
+    await user.type(search, 'hapus draf');
+    expect(screen.getByText('Draf tidak dipakai lagi?')).toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, 'zzz');
@@ -99,5 +104,14 @@ describe('mencari di Bantuan', () => {
     );
 
     expect(screen.getAllByRole('term')).toHaveLength(1);
+  });
+
+  it('mencari di semua daftar tanya jawab yang ada', () => {
+    const said = Object.values(messages.help)
+      .filter((each) => typeof each !== 'string')
+      .flatMap((each) => Object.values(each));
+    const searched = messages.helpPages.flatMap(({ asks }) => [...asks]);
+
+    expect(said.filter((entry) => !searched.includes(entry))).toEqual([]);
   });
 });

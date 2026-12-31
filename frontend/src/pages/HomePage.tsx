@@ -1,4 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { useMemo } from 'react';
 
 import { AgingSummary } from '../components/AgingSummary';
 import { CashPosition } from '../components/CashPosition';
@@ -48,7 +49,24 @@ function CreateDocument({ me }: { me: Me }) {
 /** Beranda: what the company has and what waits, each part only for who may read its source. */
 export function HomePage() {
   const me = useMe().data;
-  usePageHelp(messages.help.home);
+  const waiting = me !== undefined && readsWork(me);
+  const creates =
+    me !== undefined &&
+    documentsInMenuOrder.some((document) => can(me, documentPermission(document, 'create')));
+  const figures =
+    me !== undefined &&
+    (can(me, 'cash_account.read') ||
+      canAny(me, receivablesAgingPermissions) ||
+      canAny(me, payablesAgingPermissions));
+  const help = useMemo(() => {
+    const asked = messages.help.home;
+    return [
+      ...(waiting ? [asked.waiting] : []),
+      ...(creates ? [asked.create] : []),
+      ...(figures ? [asked.figures] : []),
+    ];
+  }, [waiting, creates, figures]);
+  usePageHelp(help);
   if (me === undefined) {
     return null;
   }
