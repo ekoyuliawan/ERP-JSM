@@ -189,7 +189,7 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
   return {
     // The lane under a line grid: a line of isian with the same room above and under it; where the
     // window is too narrow for both taxes beside each other, a second one under it.
-    laneHeight: gridRowHeight(short) + 20 + (below1240 ? 26 : 0),
+    laneHeight: gridRowHeight(short) + (short ? 12 : 20) + (below1240 ? 26 : 0),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,

@@ -197,6 +197,11 @@
     display: none;
   }
 
+  /* The strip is as high as its buttons: its own room goes to the lines. */
+  .strip {
+    padding-block: 0;
+  }
+
   .strip .shortcutsLink {
     display: inline-flex;
   }

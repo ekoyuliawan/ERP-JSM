@@ -272,6 +272,25 @@ test.describe('form dokumen', () => {
     });
   }
 
+  // An amount its column cuts is said whole under it, so it is not misread (#667).
+  test('nominal yang terpotong kolomnya disebut utuh selama isiannya dipakai', async ({ page }) => {
+    await openForm(page, 1366, undefined, 700);
+    const price = page.getByRole('textbox', {
+      name: shared.inLine(text.unitPriceLabel, 1),
+    });
+    const cell = price.locator('xpath=ancestor::td[1]');
+
+    await price.fill('999999999999999');
+    await price.blur();
+    await price.focus();
+    await expect(cell).toHaveAttribute('data-whole', '999.999.999.999.999,00');
+
+    // Typed in, what was said is no longer what it holds.
+    await price.press('End');
+    await price.press('Backspace');
+    await expect(cell).not.toHaveAttribute('data-whole');
+  });
+
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [

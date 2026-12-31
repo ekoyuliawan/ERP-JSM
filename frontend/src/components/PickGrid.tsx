@@ -22,6 +22,9 @@ const text = messages.documentForm;
 /** The characters of 9.999.999.999.999,00: what a column of amounts holds at its usual width. */
 const usualFigure = 20;
 
+/** Those of 9.999.999.999,00: what a column of deductions holds, narrower below 1440px. */
+const usualDeduction = 16;
+
 /**
  * The width of a column of amounts: wider only where what the list adds up to is longer than the
  * usual column, so that a sum at its foot is never cut. It goes by the list and not by what is
@@ -34,8 +37,8 @@ function amountWidth(largest: string): string {
 }
 
 /**
- * The width of each kind of column. Below 1440px a deduction's is narrower than an amount's; only
- * where the list adds up to more than the usual column holds is it as wide as the amounts.
+ * The width of each kind of column. Below 1440px a deduction's is narrower than an amount's; where
+ * the list adds up to more than that holds it is as wide as the amounts, so none typed is cut.
  */
 function columnWidths(largest: string): Record<Holds, string> {
   const amount = amountWidth(largest);
@@ -43,7 +46,7 @@ function columnWidths(largest: string): Record<Holds, string> {
     name: 'var(--ant-pick-name-column-width)',
     date: 'var(--ant-due-date-column-width)',
     amount,
-    deduction: largest.length > usualFigure ? amount : 'var(--ant-pick-deduction-column-width)',
+    deduction: largest.length > usualDeduction ? amount : 'var(--ant-pick-deduction-column-width)',
   };
 }
 
