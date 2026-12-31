@@ -494,6 +494,12 @@ test.describe('kerangka halaman', () => {
     await expect(open.locator('svg')).toHaveCount(1);
     await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(other).toHaveCSS('color', 'rgb(207, 199, 224)');
+
+    // Focused from the keyboard, a dark line parts the yellow ring from the tile.
+    await other.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(open).toBeFocused();
+    await expect(open).toHaveCSS('box-shadow', 'rgb(34, 24, 56) 0px 0px 0px 2px inset');
   });
 
   test('remah roti membuka panel modulnya di halaman yang terbuka', async ({ page }) => {
