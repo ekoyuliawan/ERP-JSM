@@ -21,6 +21,8 @@ interface TextFieldProps<
   idPrefix: string;
   /** Folded: one line of it until it is typed in, on a form where nothing may move under it. */
   multiline?: boolean | 'folded';
+  /** The least lines a multiline one shows. */
+  rows?: number;
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
   /** What stands in the input while it is empty, such as that it may stay so for now. */
@@ -48,6 +50,7 @@ export function TextField<
   label,
   idPrefix,
   multiline = false,
+  rows,
   required = false,
   placeholder,
   extra,
@@ -82,7 +85,10 @@ export function TextField<
             {multiline === 'folded' ? (
               <FoldedTextArea {...inputProps} />
             ) : multiline ? (
-              <Input.TextArea {...inputProps} autoSize />
+              <Input.TextArea
+                {...inputProps}
+                autoSize={rows === undefined ? true : { minRows: rows }}
+              />
             ) : (
               <Input {...inputProps} />
             )}

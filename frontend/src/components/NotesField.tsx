@@ -33,7 +33,14 @@ export function NotesField<
       isFilled={typeof held === 'string' && held.trim() !== ''}
       isInvalid={fieldState.invalid}
     >
-      <TextField control={control} idPrefix={idPrefix} name={name} label={label} multiline />
+      <TextField
+        control={control}
+        idPrefix={idPrefix}
+        name={name}
+        label={label}
+        multiline
+        rows={2}
+      />
     </FoldedFields>
   );
 }

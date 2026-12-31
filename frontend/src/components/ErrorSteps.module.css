@@ -12,6 +12,8 @@
 
 .icon {
   flex: none;
+  /* As far from its words as a status's icon from its own, not as near as the arrows stand. */
+  margin-inline-end: calc(var(--ant-icon-gap) - var(--ant-margin-xxs));
   color: var(--ant-color-error);
 }
 

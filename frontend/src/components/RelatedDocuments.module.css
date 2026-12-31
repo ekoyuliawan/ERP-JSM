@@ -19,8 +19,9 @@
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
+/* Across the amount too: a number with a long code would otherwise break between its digits. */
 .number {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 1;
   font-weight: var(--ant-font-weight-strong);
 }

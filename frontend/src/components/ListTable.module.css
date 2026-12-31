@@ -80,7 +80,8 @@
 .scroller .table tbody td.actions :global(.ant-btn) {
   height: auto;
   padding: 0;
-  border: 0;
+  /* AntD writes the border anew for the pointer on it, which `!important` outweighs. */
+  border: 0 !important;
   font-weight: inherit;
 }
 
