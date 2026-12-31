@@ -152,13 +152,12 @@ function cashAccounts(
         yields: 2,
         whole: bankLineOf,
       }),
-      nameColumn<CashAccount>(
-        'account',
-        text.accountLabel,
-        ({ account }) => refLabel(account.code, account.name),
-        // As wide as a code and a short name, so the Nama and the bank share what is left.
-        { width: 'reference', yields: 1 },
-      ),
+      // Its code alone: an Akun of a Rekening is mostly named as the Rekening is.
+      nameColumn<CashAccount>('account', text.accountLabel, ({ account }) => account.code, {
+        width: 'reference',
+        yields: 1,
+        whole: ({ account }) => refLabel(account.code, account.name),
+      }),
       {
         key: 'balance',
         title: text.balanceColumn,

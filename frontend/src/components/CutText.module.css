@@ -10,14 +10,42 @@
   outline-offset: var(--ant-line-width);
 }
 
+/* Holds what is read out where its row is, so it widens nothing. */
+.more {
+  position: relative;
+  display: block;
+}
+
+/* Read out, and drawn on paper only. */
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+}
+
 /* A name with no space turns to the next line instead of leaving its box. */
 .whole {
   overflow-wrap: anywhere;
 }
 
 @media print {
-  .whole {
+  .whole,
+  .more > .cut {
     display: none;
+  }
+
+  .said {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    opacity: 1;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .cut {

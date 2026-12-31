@@ -18,7 +18,7 @@ interface CutTextProps {
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
 export function CutText({ whole, children = whole, focusable = false, more }: CutTextProps) {
   const { ref, cut, open, onOpenChange } = useCutText(focusable ? whole : undefined, more);
-  return (
+  const shown = (
     <Tooltip
       title={whole}
       placement="bottomLeft"
@@ -27,9 +27,24 @@ export function CutText({ whole, children = whole, focusable = false, more }: Cu
       onOpenChange={onOpenChange}
       classNames={{ root: styles.whole ?? '' }}
     >
-      <span ref={ref} className={styles.cut} {...(cut && { tabIndex: 0, 'data-own-words': true })}>
+      <span
+        ref={ref}
+        className={styles.cut}
+        {...(cut && { tabIndex: 0, 'data-own-words': true })}
+        {...(more && { 'aria-hidden': true })}
+      >
         {children}
       </span>
     </Tooltip>
+  );
+  if (!more) {
+    return shown;
+  }
+  // What the row leaves out is still read out, and printed.
+  return (
+    <span className={styles.more}>
+      {shown}
+      <span className={styles.said}>{whole}</span>
+    </span>
   );
 }

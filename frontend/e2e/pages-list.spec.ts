@@ -22,6 +22,8 @@ import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import { accounts } from './fixtures/masters.ts';
+import { list as userList } from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
 import { visits } from './visits.ts';
 
@@ -1219,17 +1221,50 @@ test.describe('Antrean dan total di daftar Pembelian, Penjualan, dan Kas dengan 
 });
 
 // Ordinary names and numbers: a list that ends one in an ellipsis looks broken on every row. The
-// Rekening list has three columns of names, which fit from 1366px.
+// names here are as long as a bank's and a date as wide as a date gets.
 test.describe('daftar master dengan data biasa', () => {
-  for (const [route, column, widths] of [
-    ['/settings/users', messages.users.updatedLabel, [1280, 1366]],
-    ['/cash-bank/accounts', messages.cashAccounts.bankColumn, [1366, 1440]],
+  const wideDate = '2026-08-20T15:58:00Z';
+  const page1 = accounts('1284990000.5');
+  const [first] = page1.items;
+  const bank = first && {
+    ...first,
+    name: 'BANK INA PERDANA (1234)',
+    bank_name: 'BANK INA PERDANA',
+    account_number: '1234',
+    account_holder: 'PT Jaya Sentosa Makmur',
+    account: { ...first.account, code: '1101.09.001', name: 'BANK NISP (5678)' },
+  };
+  for (const [route, column, widths, answers] of [
+    [
+      '/settings/users',
+      messages.users.updatedLabel,
+      [1280, 1366],
+      {
+        '/api/v1/users': {
+          ...userList,
+          items: userList.items.map((each) => ({
+            ...each,
+            updated_at: wideDate,
+            updated_by: { ...each.updated_by, name: 'admin@jsm.co.id' },
+          })),
+        },
+      },
+    ],
+    [
+      '/cash-bank/accounts',
+      messages.cashAccounts.bankColumn,
+      [1366, 1440],
+      { '/api/v1/cash-accounts': { ...page1, items: [bank] } },
+    ],
   ] as const) {
     for (const width of widths) {
       test(`${route} tidak memotong teks pada ${String(width)}px`, async ({ page }) => {
         const { path = '', instead } = visits.find((visit) => visit.route === route) ?? {};
         await page.setViewportSize({ width, height: 650 });
-        await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), instead);
+        await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), {
+          ...instead,
+          ...answers,
+        });
 
         await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
         expect(await clippedText(page)).toEqual([]);

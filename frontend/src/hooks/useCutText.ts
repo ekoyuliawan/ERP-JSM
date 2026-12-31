@@ -45,7 +45,7 @@ export function useCutText(measured?: string, more = false) {
       };
       const enter = ({ target }: FocusEvent) => {
         if (
-          element.scrollWidth > element.clientWidth &&
+          (more || element.scrollWidth > element.clientWidth) &&
           target instanceof Element &&
           target.matches(':focus-visible') &&
           (target.contains(element) || !target.hasAttribute('data-own-words'))
@@ -73,7 +73,7 @@ export function useCutText(measured?: string, more = false) {
       };
       // Attached anew for other words: a box of the same size tells a ResizeObserver nothing.
     },
-    [measured],
+    [measured, more],
   );
 
   return {
