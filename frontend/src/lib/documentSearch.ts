@@ -41,11 +41,18 @@ export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Fil
 }
 
 /** The kinds of work waiting in a list the server queues (#528), the first of them for none. */
-export const listQueues = ['', 'OPEN', 'OVERDUE', 'SUBMITTED', 'NO_TAX_INVOICE'] as const;
+export const listQueues = [
+  '',
+  'OPEN',
+  'OVERDUE',
+  'AWAITING_APPROVAL',
+  'SUBMITTED',
+  'NO_TAX_INVOICE',
+] as const;
 export type ListQueueName = (typeof listQueues)[number];
 
-/** The queues of a list whose documents are not owed: none, or Menunggu Posting. */
-export const submittedQueues = ['', 'SUBMITTED'] as const;
+/** The queues of a list whose documents are not owed: none, or one a Diajukan document waits in. */
+export const submittedQueues = ['', 'AWAITING_APPROVAL', 'SUBMITTED'] as const;
 
 /**
  * The search of a list the server searches, sorts and queues, for its `documentSearchSchema`:
@@ -243,17 +250,12 @@ export function statusChange<Search extends DocumentSearch>(
 
 /**
  * The search of a list the server queues, as it is read: an older address names a queue by its
- * status or Faktur Pajak, which is read as that queue so the counts are of the whole list.
+ * Faktur Pajak, which is read as that queue so the counts are of the whole list. The status
+ * Diajukan is no queue: it holds those of Menunggu persetujuan too (#678).
  */
 export function queuedSearch<Search extends DocumentSearch>(search: Search): Search {
-  if (search.queue !== '') {
-    return search;
-  }
-  if (search.tax_invoice_recorded === 'missing') {
-    return { ...search, tax_invoice_recorded: '', queue: 'NO_TAX_INVOICE' };
-  }
-  return search.status === 'SUBMITTED' && chosenStatus(search) === 'SUBMITTED'
-    ? { ...search, status: 'all', queue: 'SUBMITTED' }
+  return search.queue === '' && search.tax_invoice_recorded === 'missing'
+    ? { ...search, tax_invoice_recorded: '', queue: 'NO_TAX_INVOICE' }
     : search;
 }
 

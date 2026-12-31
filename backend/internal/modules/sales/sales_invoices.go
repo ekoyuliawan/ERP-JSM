@@ -934,10 +934,14 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		params.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	var required bool
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListSalesInvoicesRow, error) {
+			var err error
+			if params.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source); err != nil {
+				return nil, err
+			}
 			rows, err := s.q.WithTx(tx).ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
+				ApprovalRequired:   params.ApprovalRequired,
 				Kind:               params.Kind,
 				CustomerID:         params.CustomerID,
 				Status:             params.Status,
@@ -966,8 +970,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			if err != nil {
 				return summary, fmt.Errorf("summarize %s: %w", s.doc.noun, err)
 			}
-			required, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source)
-			return summary, err
+			return summary, nil
 		},
 	)
 	if err != nil {
@@ -987,7 +990,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			DraftCode:          row.DraftCode,
 			Number:             row.Number,
 			Status:             finance.DocumentStatus(row.Status),
-			ApprovalState:      finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ApprovalState:      finance.ApprovalStateOf(params.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:           CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			InvoiceDate:        row.InvoiceDate,
 			DueDate:            row.DueDate,
@@ -999,6 +1002,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: params.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Open: summary.OpenCount, Overdue: summary.OverdueCount,
 		Submitted: summary.SubmittedCount, NoTaxInvoice: summary.NoTaxInvoiceCount,
 		Posted: summary.PostedCount, Total: summary.PostedTotal, Outstanding: summary.PostedOutstanding,

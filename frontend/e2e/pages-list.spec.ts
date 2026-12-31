@@ -221,9 +221,15 @@ test.describe('daftar dokumen', () => {
   // A month and a filter are on, so a removable chip and Hapus semua are on screen.
   const filtered =
     '/sales/invoices?invoice_date_from=2026-04-01&invoice_date_to=2026-04-30&status=POSTED';
-  const openList = async (page: Page, width: number, path = '/sales/invoices', height = 800) => {
+  const openList = async (
+    page: Page,
+    width: number,
+    path = '/sales/invoices',
+    height = 800,
+    instead: Record<string, unknown> = {},
+  ) => {
     await page.setViewportSize({ width, height });
-    await openAt(page, path, page.getByText(longName).first());
+    await openAt(page, path, page.getByText(longName).first(), instead);
   };
   // A posted document's number holds its Rekening Kas/Bank's code, which runs to 12 letters.
   const longNumber = 'PP/MANDIRIGIRO1/2026/12/0001';
@@ -419,6 +425,18 @@ test.describe('daftar dokumen', () => {
       ).toBe(0);
     });
   }
+
+  // Only a Faktur that needs an Approval has six queues (#678).
+  test('enam antrean tetap satu baris dengan saringannya pada 1366 x 650', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const { path, instead } = visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    await openAt(page, path ?? '', page.locator('tbody a').first(), instead);
+
+    const queues = await box(page.getByRole('radiogroup'));
+    const filter = await box(page.getByRole('button', { name: text.filter, exact: true }));
+
+    expect(filter.y + filter.height).toBeLessThanOrEqual(queues.y + queues.height);
+  });
 
   for (const [width, height, least] of [
     [1280, 600, 12],
@@ -1000,7 +1018,12 @@ test.describe('daftar dokumen', () => {
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
-    await openList(page, 1200, filtered);
+    // With its Menunggu persetujuan queue, the most a list offers.
+    const list = summed(summaries);
+    const queues = { ...list.summary.queues, awaiting_approval: 3 };
+    await openList(page, 1200, filtered, 800, {
+      '/api/v1/sales-invoices': { ...list, summary: { ...list.summary, queues } },
+    });
     await expect(page).toHaveScreenshot('daftar.png', { animations: 'disabled' });
   });
 });

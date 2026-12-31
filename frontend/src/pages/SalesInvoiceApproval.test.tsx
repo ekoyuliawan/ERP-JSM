@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http as anyRequest } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { Me, SalesInvoice, SalesInvoiceSummary } from '../lib/api/client';
@@ -191,5 +192,102 @@ describe('Persetujuan pada Faktur Penjualan', () => {
     });
     expect(of('DRAFT-0001')).toHaveTextContent(cycle.approvedLabel);
     expect(of('DRAFT-0002')).toHaveTextContent(messages.documentStatus.SUBMITTED);
+  });
+});
+
+describe('Antrean menunggu persetujuan', () => {
+  const queue = messages.documentQueue;
+  const another = (no: number, date: string): SalesInvoice => ({
+    ...waiting,
+    id: `0190f1d2-0000-7000-8000-00000000e0${String(no).padStart(2, '0')}`,
+    draft_code: `DRAFT-${String(no).padStart(4, '0')}`,
+    invoice_date: date,
+  });
+  const first = another(11, '2026-03-05');
+  const second = another(12, '2026-03-12');
+
+  /** Both queues of the invoices, shared out as the server does, and approval of each. */
+  function serveQueues(viewer: Me, invoices: SalesInvoice[]) {
+    const documents = new Map(invoices.map((invoice) => [invoice.id, invoice]));
+    const asked: string[] = [];
+    server.use(
+      signedInAs(viewer),
+      anyRequest.get('*/api/v1/sales-invoices/:id', ({ params }) => {
+        const found = documents.get(String(params.id));
+        return found === undefined ? undefined : HttpResponse.json(found);
+      }),
+      anyRequest.post('*/api/v1/sales-invoices/:id/approve', ({ params }) => {
+        const before = documents.get(String(params.id)) ?? first;
+        const after: SalesInvoice = {
+          ...approved,
+          id: before.id,
+          draft_code: before.draft_code,
+          invoice_date: before.invoice_date,
+        };
+        documents.set(after.id, after);
+        return HttpResponse.json(after);
+      }),
+      anyRequest.get('*/api/v1/sales-invoices', ({ request }) => {
+        const wanted = new URL(request.url).searchParams.get('queue') ?? '';
+        asked.push(wanted);
+        const items = [...documents.values()].filter(
+          ({ approval_state: state }) =>
+            state === (wanted === 'AWAITING_APPROVAL' ? 'WAITING' : 'APPROVED'),
+        );
+        return HttpResponse.json({ items, total: items.length });
+      }),
+      pagesWithoutData,
+    );
+    return asked;
+  }
+
+  const open = async (invoice: SalesInvoice) => {
+    renderApp(`/sales/invoices/${invoice.id}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle(invoice.draft_code) });
+  };
+
+  async function approve(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: cycle.approve }));
+    const question = within(await screen.findByRole('tooltip'));
+    await user.click(question.getByRole('button', { name: cycle.confirmApprove }));
+  }
+
+  it('membuka yang menunggu berikutnya sesudah Setujui, lalu menyatakan antrean selesai', async () => {
+    const asked = serveQueues(head, [second, first]);
+    const user = userEvent.setup();
+    await open(first);
+    expect(await screen.findByText(queue.position(1, 2))).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: queue.approvalLabel })).toBeInTheDocument();
+
+    await approve(user);
+
+    expect(
+      await screen.findByText(queue.approvedOpening(first.draft_code, second.draft_code)),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: cycle.detailTitle(second.draft_code) }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: queue.see('faktur') })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${first.id}`,
+    );
+    expect(await screen.findByText(queue.position(1, 1))).toBeInTheDocument();
+
+    await approve(user);
+
+    expect(await screen.findByText(queue.approvedDone(second.draft_code))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: queue.toList })).toBeInTheDocument();
+    expect(new Set(asked)).toEqual(new Set(['AWAITING_APPROVAL']));
+  });
+
+  it('membawa pemosting hanya di antara yang sudah boleh diposting', async () => {
+    const ready = { ...approved, id: first.id, draft_code: first.draft_code };
+    const asked = serveQueues(poster, [ready, second]);
+    await open(ready);
+
+    expect(await screen.findByText(queue.position(1, 1))).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: queue.label })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: queue.next })).toBeDisabled();
+    expect(asked).toEqual(['SUBMITTED']);
   });
 });

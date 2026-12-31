@@ -81,7 +81,7 @@ var openingReceivableSortKeys = []string{"code", "date", "total", "due_date"}
 
 // openingReceivableQueues are those of Saldo Awal Piutang: its old invoices are owed, and none
 // waits for a Faktur Pajak.
-var openingReceivableQueues = []finance.DocumentQueue{finance.QueueOpen, finance.QueueOverdue, finance.QueueSubmitted}
+var openingReceivableQueues = []finance.DocumentQueue{finance.QueueOpen, finance.QueueOverdue, finance.QueueAwaitingApproval, finance.QueueSubmitted}
 
 // OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
 // all. Date ranges are inclusive.
@@ -460,18 +460,18 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
+	listed := store.ListOpeningReceivablesParams{
+		Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+		SearchAmount: match.SearchAmount,
+		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
+		PageOffset: page.Offset(),
+		PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "opening receivables",
-		(*store.Queries).ListOpeningReceivables, store.ListOpeningReceivablesParams{
-			Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount,
-			CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		},
-		(*store.Queries).SummarizeOpeningReceivables, match,
-		s.approvalOfKind(ctx, JournalSourceOpeningReceivable, &required),
+		(*store.Queries).ListOpeningReceivables, &listed,
+		(*store.Queries).SummarizeOpeningReceivables, &match,
+		s.approvalOfKind(ctx, JournalSourceOpeningReceivable, &listed.ApprovalRequired, &match.ApprovalRequired),
 	)
 	if err != nil {
 		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)
@@ -484,12 +484,13 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 		}
 		items = append(items, OpeningReceivableSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 			DaysOverdue: daysPastDue(row.DaysOverdue),
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Open: summary.OpenCount, Overdue: summary.OverdueCount, Submitted: summary.SubmittedCount,
 		Posted: summary.PostedCount, Total: summary.PostedTotal, Outstanding: summary.PostedOutstanding,
 	}

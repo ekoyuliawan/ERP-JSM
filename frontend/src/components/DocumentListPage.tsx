@@ -189,7 +189,11 @@ function listQueueOptions(
   counts: DocumentListSummary['queues'] | undefined,
   awaitsTaxInvoice: boolean,
   submittedOnly: boolean,
+  chosen: string,
 ): ListQueueOption[] {
+  // Counted only for a kind that needs an Approval. A chosen one keeps its tab even so, so that the
+  // list never hides what it is filtered by.
+  const approvable = counts?.awaiting_approval !== undefined || chosen === 'AWAITING_APPROVAL';
   return [
     { value: 'all', label: listText.allQueue, count: counts?.all },
     ...(submittedOnly
@@ -198,6 +202,15 @@ function listQueueOptions(
           { value: 'OPEN', label: listText.openQueue, count: counts?.open },
           { value: 'OVERDUE', label: listText.overdueQueue, count: counts?.overdue, alert: true },
         ]),
+    ...(approvable
+      ? [
+          {
+            value: 'AWAITING_APPROVAL',
+            label: listText.approvalQueue,
+            count: counts?.awaiting_approval,
+          },
+        ]
+      : []),
     { value: 'SUBMITTED', label: listText.submittedQueue, count: counts?.submitted },
     ...(awaitsTaxInvoice
       ? [
@@ -576,6 +589,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           summary?.queues,
           awaitsTaxInvoice,
           worklist.submittedOnly === true,
+          queue,
         ),
         onChange: (chosen) => {
           onSearch(listQueueChange(addressed, chosen));

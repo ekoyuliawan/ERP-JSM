@@ -656,48 +656,57 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p
        EXISTS (SELECT 1 FROM sls_customer_payments signed
                WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_payment_list p
-WHERE ($1::text IS NULL OR p.status = $1::text)
-  AND ($2::uuid IS NULL OR p.customer_id = $2::uuid)
-  AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR p.document_date >= $4::date)
-  AND ($5::date IS NULL OR p.document_date <= $5::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND p.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::uuid IS NULL OR p.customer_id = $3::uuid)
+  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR p.document_date >= $5::date)
+  AND ($6::date IS NULL OR p.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
-  AND ($6::text IS NULL
-       OR p.search_text ILIKE $6::text
-       OR p.cash_received = $7::numeric)
+  AND ($7::text IS NULL
+       OR p.search_text ILIKE $7::text
+       OR p.cash_received = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_payments own WHERE own.id = p.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($10::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+  AND CASE $11::text
+          WHEN 'SUBMITTED' THEN p.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN p.code END,
-    CASE WHEN $11::text = '-code' THEN p.code END DESC,
-    CASE WHEN $11::text = 'customer' THEN lower(p.customer_name) END,
-    CASE WHEN $11::text = '-customer' THEN lower(p.customer_name) END DESC,
-    CASE WHEN $11::text = 'date' THEN p.document_date END,
-    CASE WHEN $11::text = 'total' THEN p.cash_received END,
-    CASE WHEN $11::text = '-total' THEN p.cash_received END DESC,
+    CASE WHEN $12::text = 'code' THEN p.code END,
+    CASE WHEN $12::text = '-code' THEN p.code END DESC,
+    CASE WHEN $12::text = 'customer' THEN lower(p.customer_name) END,
+    CASE WHEN $12::text = '-customer' THEN lower(p.customer_name) END DESC,
+    CASE WHEN $12::text = 'date' THEN p.document_date END,
+    CASE WHEN $12::text = 'total' THEN p.cash_received END,
+    CASE WHEN $12::text = '-total' THEN p.cash_received END DESC,
     p.document_date DESC, p.created_at DESC, p.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $14::integer OFFSET $13::bigint
 `
 
 type ListCustomerPaymentsParams struct {
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListCustomerPaymentsRow struct {
@@ -718,8 +727,10 @@ type ListCustomerPaymentsRow struct {
 }
 
 // The filters are those of SummarizeCustomerPayments: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaymentsParams) ([]ListCustomerPaymentsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomerPayments,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,
@@ -1298,53 +1309,62 @@ func (q *Queries) SubmitCustomerPayment(ctx context.Context, arg SubmitCustomerP
 
 const summarizeCustomerPayments = `-- name: SummarizeCustomerPayments :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(p.cash_received) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE p.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(p.cash_received) FILTER (WHERE p.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM sls_customer_payment_list p
-WHERE ($2::text IS NULL OR p.status = $2::text)
-  AND ($3::uuid IS NULL OR p.customer_id = $3::uuid)
-  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR p.document_date >= $5::date)
-  AND ($6::date IS NULL OR p.document_date <= $6::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND p.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR p.status = $3::text)
+  AND ($4::uuid IS NULL OR p.customer_id = $4::uuid)
+  AND ($5::uuid IS NULL OR p.cash_account_id = $5::uuid)
+  AND ($6::date IS NULL OR p.document_date >= $6::date)
+  AND ($7::date IS NULL OR p.document_date <= $7::date)
   -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
-  AND ($7::text IS NULL
-       OR p.search_text ILIKE $7::text
-       OR p.cash_received = $8::numeric)
+  AND ($8::text IS NULL
+       OR p.search_text ILIKE $8::text
+       OR p.cash_received = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_payments own WHERE own.id = p.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCustomerPaymentsParams struct {
-	Queue         string
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeCustomerPaymentsRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Tunai diterima of the posted ones of the queue shown, on every page. The
 // filters are those of ListCustomerPayments: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeCustomerPayments(ctx context.Context, arg SummarizeCustomerPaymentsParams) (SummarizeCustomerPaymentsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCustomerPayments,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,
@@ -1359,6 +1379,7 @@ func (q *Queries) SummarizeCustomerPayments(ctx context.Context, arg SummarizeCu
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)

@@ -418,12 +418,16 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
+			var err error
+			if match.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningPayable); err != nil {
+				return nil, err
+			}
 			rows, err := s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
-				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				ApprovalRequired: match.ApprovalRequired,
+				Status:           match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
 				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
@@ -438,8 +442,7 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 			if err != nil {
 				return summary, fmt.Errorf("summarize opening payables: %w", err)
 			}
-			required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningPayable)
-			return summary, err
+			return summary, nil
 		},
 	)
 	if err != nil {
@@ -453,11 +456,12 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 		}
 		items = append(items, OpeningPayableSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return OpeningPayablePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

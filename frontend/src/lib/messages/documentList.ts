@@ -5,6 +5,7 @@ export const documentList = {
   queues: 'Antrean',
   count,
   allQueue: 'Semua',
+  approvalQueue: 'Menunggu persetujuan',
   submittedQueue: 'Menunggu Posting',
   missingTaxInvoiceQueue: 'Tanpa Faktur Pajak',
   openQueue: 'Belum lunas',

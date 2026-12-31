@@ -23,21 +23,28 @@ const (
 	// QueueOpen holds the POSTED documents with a Sisa, partly settled ones among them.
 	QueueOpen DocumentQueue = "OPEN"
 	// QueueOverdue holds those of QueueOpen due before today.
-	QueueOverdue      DocumentQueue = "OVERDUE"
+	QueueOverdue DocumentQueue = "OVERDUE"
+	// QueueAwaitingApproval holds the SUBMITTED documents that wait for their Approval, of a kind
+	// that needs one.
+	QueueAwaitingApproval DocumentQueue = "AWAITING_APPROVAL"
+	// QueueSubmitted holds the SUBMITTED documents that may be posted.
 	QueueSubmitted    DocumentQueue = "SUBMITTED"
 	QueueNoTaxInvoice DocumentQueue = "NO_TAX_INVOICE"
 )
 
 // DocumentQueues are every queue, in the order a list shows them.
-var DocumentQueues = []DocumentQueue{QueueOpen, QueueOverdue, QueueSubmitted, QueueNoTaxInvoice}
+var DocumentQueues = []DocumentQueue{QueueOpen, QueueOverdue, QueueAwaitingApproval, QueueSubmitted, QueueNoTaxInvoice}
 
-// UnowedQueues are the queues of a list whose documents are not owed: Menunggu Posting alone.
-var UnowedQueues = []DocumentQueue{QueueSubmitted}
+// UnowedQueues are the queues of a list whose documents are not owed: the two a Diajukan one waits in.
+var UnowedQueues = []DocumentQueue{QueueAwaitingApproval, QueueSubmitted}
 
 // ListSummary is what a list of documents that are owed adds up over every page of its filters.
 type ListSummary struct {
 	// Queues count the documents of each queue, whichever queue is shown.
 	All, Open, Overdue, Submitted, NoTaxInvoice int64
+	// AwaitingApproval counts QueueAwaitingApproval, which the list has only when ApprovalRequired.
+	ApprovalRequired bool
+	AwaitingApproval int64
 	// Posted, Total and Outstanding are of the POSTED documents of the queue shown.
 	Posted             int64
 	Total, Outstanding decimal.Decimal
@@ -53,6 +60,8 @@ func (s ListSummary) Shown(queue *DocumentQueue) int64 {
 		return s.Open
 	case QueueOverdue:
 		return s.Overdue
+	case QueueAwaitingApproval:
+		return s.AwaitingApproval
 	case QueueSubmitted:
 		return s.Submitted
 	case QueueNoTaxInvoice:

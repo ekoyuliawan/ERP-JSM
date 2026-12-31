@@ -5,12 +5,17 @@ import {
   dateBound,
   documentSearchSchema,
   listOrderFilters,
+  submittedQueues,
 } from './documentSearch';
 
 export const openingReceivableSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
-  ...listOrderFilters(['code', 'date', 'total', 'due_date'], ['', 'OPEN', 'OVERDUE', 'SUBMITTED']),
+  // Owed, so it has the queues of what is owed beside those of what waits.
+  ...listOrderFilters(
+    ['code', 'date', 'total', 'due_date'],
+    [...submittedQueues, 'OPEN', 'OVERDUE'],
+  ),
 });
 
 export type OpeningReceivableSearch = z.infer<typeof openingReceivableSearchSchema>;
