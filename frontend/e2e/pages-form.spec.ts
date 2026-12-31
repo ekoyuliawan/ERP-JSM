@@ -411,6 +411,16 @@ test.describe('form dokumen', () => {
         return next && own.bottom > next.top && own.top < next.bottom ? next.left - own.right : 16;
       });
       expect(room).toBeGreaterThanOrEqual(16);
+      // And the figures as far from the buttons.
+      const after = await saved.evaluate((said) => {
+        const end = said.closest('[role="group"]')?.lastElementChild;
+        const figures = end?.firstElementChild?.getBoundingClientRect();
+        const actions = end?.lastElementChild?.getBoundingClientRect();
+        return figures && actions && actions.top < figures.bottom
+          ? actions.left - figures.right
+          : 16;
+      });
+      expect(after).toBeGreaterThanOrEqual(16);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await expect(bar(page).getByRole('button', { name: shared.save })).toBeInViewport({
         ratio: 1,

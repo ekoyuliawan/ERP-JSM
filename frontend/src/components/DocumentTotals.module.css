@@ -72,6 +72,13 @@
   gap: var(--ant-margin-xxs) var(--ant-margin-md);
 }
 
+/* Nearer where the bar is narrowest beside the lines (FormBar, #658). */
+@media screen and (min-width: 1024px) and (max-width: 1239.98px) {
+  .figures {
+    column-gap: var(--ant-margin);
+  }
+}
+
 .figures .row {
   flex-direction: column;
   align-items: flex-end;

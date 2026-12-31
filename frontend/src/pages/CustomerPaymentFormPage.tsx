@@ -574,7 +574,7 @@ function typedColumn(
   return {
     key: name,
     title,
-    holds: name === 'cash' ? 'amount' : 'deduction',
+    holds: required ? 'amount' : 'deduction',
     Cell: (props) => <AmountCell {...props} name={name} label={title} required={required} />,
     Foot: (props) => <TypedSum {...props} label={sumLabel} total={total} />,
   };
