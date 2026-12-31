@@ -44,6 +44,8 @@ type generalLedger struct {
 	ClosingBalance balance             `json:"closing_balance"`
 	Items          []generalLedgerLine `json:"items"`
 	Total          int                 `json:"total"`
+	TotalDebit     string              `json:"total_debit"`
+	TotalCredit    string              `json:"total_credit"`
 }
 
 // ledgerSummary renders lines as "2026-02-10 JV/2026/02/0001 Jasa Februari/- DEBIT 2500000.5 = 12500000.5 DEBIT; ".
@@ -188,6 +190,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 	if got := whole.ClosingBalance.String(); got != "8500000.5 DEBIT" {
 		t.Errorf("closing balance = %s, want 8500000.5 DEBIT", got)
 	}
+	if got := whole.TotalDebit + " / " + whole.TotalCredit; got != "2500000.5 / 4000000" {
+		t.Errorf("total Debit / Kredit = %s, want 2500000.5 / 4000000", got)
+	}
 	if l := whole.Items[0]; l.SourceType != "MANUAL_JOURNAL" || l.SourceID == "" || l.EntryKind != "ORIGINAL" {
 		t.Errorf("first line source = %s %q %s, want an ORIGINAL entry of a MANUAL_JOURNAL", l.SourceType, l.SourceID, l.EntryKind)
 	}
@@ -199,6 +204,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 	}
 	if second.OpeningBalance.String() != "10000000 DEBIT" || second.ClosingBalance.String() != "8500000.5 DEBIT" {
 		t.Errorf("page 2 opening %s closing %s, want those of the whole range", second.OpeningBalance, second.ClosingBalance)
+	}
+	if got := second.TotalDebit + " / " + second.TotalCredit; got != "2500000.5 / 4000000" {
+		t.Errorf("page 2 total Debit / Kredit = %s, want those of the whole range", got)
 	}
 
 	// A Kredit-normal Account runs a Kredit balance from zero.

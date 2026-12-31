@@ -16,11 +16,13 @@ WHERE id = @id;
 
 -- name: LedgerBalances :one
 -- The opening balance (lines before date_from) and the movement in the range, with the
--- number of lines in the range.
+-- number of lines and the Debit and Kredit of the range.
 SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
                     FILTER (WHERE e.entry_date < @date_from), 0)::numeric AS opening,
        coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
                     FILTER (WHERE e.entry_date >= @date_from), 0)::numeric AS movement,
+       coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= @date_from AND l.side = 'DEBIT'), 0)::numeric AS debit,
+       coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= @date_from AND l.side = 'CREDIT'), 0)::numeric AS credit,
        count(*) FILTER (WHERE e.entry_date >= @date_from) AS lines
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id

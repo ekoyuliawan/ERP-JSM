@@ -29,11 +29,19 @@ type LedgerRow =
   | { key: string; kind: 'opening'; date: string; balance: Balance }
   | { key: string; kind: 'line'; line: GeneralLedgerLine }
   | { key: string; kind: 'empty' }
-  | { key: string; kind: 'closing'; balance: Balance };
+  | { key: string; kind: 'closing'; balance: Balance; totals: LedgerTotals };
+
+/** The Debit and Kredit of every line of the range, already written as amounts. */
+interface LedgerTotals {
+  debit: string;
+  credit: string;
+}
 
 const openingId = 'general-ledger-opening';
 const closingId = 'general-ledger-closing';
 const columnCount = 7;
+/** Where the words of the closing balance end: the Debit and Kredit stand under their columns. */
+const closingSpan = columnCount - 3;
 
 /** The words and the figure of the closing balance, the same in the foot and in a row. */
 const closingLabel = <span id={closingId}>{text.closingBalance}</span>;
@@ -47,18 +55,25 @@ function lineColumns(
   gap: number,
   printed: boolean,
 ): TableColumnsType<LedgerRow> {
-  const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) =>
-    row.kind === 'line' && row.line.side === side ? formatAmount(row.line.amount, minorUnit) : '';
+  const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) => {
+    if (row.kind === 'closing') {
+      return <strong>{side === 'DEBIT' ? row.totals.debit : row.totals.credit}</strong>;
+    }
+    return row.kind === 'line' && row.line.side === side
+      ? formatAmount(row.line.amount, minorUnit)
+      : '';
+  };
   // The words of an empty ledger and of its closing balance run across the table; the other
   // columns of their row give way.
   const spanned = (row: LedgerRow) => row.kind === 'empty' || row.kind === 'closing';
   const cell = (row: LedgerRow) => ({ colSpan: spanned(row) ? 0 : 1 });
+  const amountCell = (row: LedgerRow) => ({ colSpan: row.kind === 'empty' ? 0 : 1 });
   return [
     {
       title: text.dateLabel,
       key: 'date',
       onCell: (row) => ({
-        colSpan: row.kind === 'empty' ? columnCount : row.kind === 'closing' ? columnCount - 1 : 1,
+        colSpan: row.kind === 'empty' ? columnCount : row.kind === 'closing' ? closingSpan : 1,
       }),
       render: (_, row) => {
         switch (row.kind) {
@@ -155,14 +170,14 @@ function lineColumns(
       title: text.debit,
       key: 'debit',
       align: 'right',
-      onCell: cell,
+      onCell: amountCell,
       render: (_, row) => amountOn(row, 'DEBIT'),
     },
     {
       title: text.credit,
       key: 'credit',
       align: 'right',
-      onCell: cell,
+      onCell: amountCell,
       render: (_, row) => amountOn(row, 'CREDIT'),
     },
     {
@@ -216,15 +231,23 @@ export function GeneralLedgerTable({
       rowKey="key"
       paper={{ bordered: true }}
       columns={lineColumns(minorUnit, token.marginXS, printed)}
-      dataSource={ledger === undefined ? undefined : ledgerRows(ledger, before, closing === 'row')}
+      dataSource={
+        ledger === undefined ? undefined : ledgerRows(ledger, before, closing === 'row', minorUnit)
+      }
       loading={loading}
       rowClassName={(row) => (row.kind === 'opening' ? pinnedRowClass : '')}
       {...(ledger !== undefined &&
         closing === 'foot' && {
           summary: () => (
             <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={columnCount - 1}>
+              <Table.Summary.Cell index={0} colSpan={closingSpan}>
                 {closingLabel}
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={closingSpan} align="right">
+                {formatAmount(ledger.total_debit, minorUnit)}
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={closingSpan + 1} align="right">
+                {formatAmount(ledger.total_credit, minorUnit)}
               </Table.Summary.Cell>
               <Table.Summary.Cell index={columnCount - 1} align="right">
                 {closingFigure(ledger.closing_balance, minorUnit)}
@@ -236,7 +259,12 @@ export function GeneralLedgerTable({
   );
 }
 
-function ledgerRows(ledger: GeneralLedger, before: number, closed: boolean): LedgerRow[] {
+function ledgerRows(
+  ledger: GeneralLedger,
+  before: number,
+  closed: boolean,
+  minorUnit: number,
+): LedgerRow[] {
   const opening: LedgerRow = {
     key: 'opening',
     kind: 'opening',
@@ -253,7 +281,15 @@ function ledgerRows(ledger: GeneralLedger, before: number, closed: boolean): Led
     ...(lines.length === 0 ? [{ key: 'empty', kind: 'empty' as const }] : lines),
   ];
   if (closed) {
-    rows.push({ key: 'closing', kind: 'closing', balance: ledger.closing_balance });
+    rows.push({
+      key: 'closing',
+      kind: 'closing',
+      balance: ledger.closing_balance,
+      totals: {
+        debit: formatAmount(ledger.total_debit, minorUnit),
+        credit: formatAmount(ledger.total_credit, minorUnit),
+      },
+    });
   }
   return rows;
 }

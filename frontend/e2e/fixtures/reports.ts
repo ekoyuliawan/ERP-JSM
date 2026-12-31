@@ -116,6 +116,8 @@ export const generalLedger: Schemas['GeneralLedger'] = {
   date_to: '2026-04-30',
   opening_balance: balance,
   closing_balance: balance,
+  total_debit: '9999999999999.99',
+  total_credit: '9999999999999.99',
   total: 120,
   items: ledgerLines(50),
 };

@@ -196,7 +196,7 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 		"Tanggal | Nomor | Keterangan | Memo | Pusat Biaya | Debit | Kredit | Saldo | Posisi",
 		" |  | Saldo Awal |  |  |  |  | 0.00",
 		"05-03-2026 | JV/2026/03/0001 | Sewa Maret | Sewa kantor | BPO | 1,000,000.00 |  | 1,000,000.00 | Debit",
-		" |  | Saldo Akhir |  |  |  |  | 1,000,000.00 | Debit",
+		" |  | Saldo Akhir |  |  | 1,000,000.00 | 0.00 | 1,000,000.00 | Debit",
 	}
 	if got := rent.table(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -207,13 +207,13 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 
 	cash := mustExport(t, srv.URL, reader, "general-ledger/export?account_id="+b.cash.ID+"&date_from=2026-03-01&date_to=2026-03-31")
 	table := cash.table(t)
-	if got := table[len(table)-1]; got != " |  | Saldo Akhir |  |  |  |  | 8,499,795.50 | Debit" {
+	if got := table[len(table)-1]; got != " |  | Saldo Akhir |  |  | 0.00 | 4,000,205.00 | 8,499,795.50 | Debit" {
 		t.Errorf("cash closing row = %q", got)
 	}
 	bank := mustExport(t, srv.URL, reader, "general-ledger/export?account_id="+b.bank.ID+"&date_from=2026-03-01&date_to=2026-03-31")
 	table = bank.table(t)
 	// The header, the opening row, every line, and the closing row.
-	if len(table) != transfers+3 || table[len(table)-1] != " |  | Saldo Akhir |  |  |  |  | 205.00 | Debit" {
+	if len(table) != transfers+3 || table[len(table)-1] != " |  | Saldo Akhir |  |  | 205.00 | 0.00 | 205.00 | Debit" {
 		t.Errorf("bank ledger has %d rows ending %q, want %d ending at 205.00 Debit", len(table), table[len(table)-1], transfers+3)
 	}
 }

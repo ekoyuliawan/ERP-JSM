@@ -153,6 +153,12 @@ export const selectingListShortcuts: typeof listShortcuts = {
   hints: [...listShortcuts.hints, { keys: 'Spasi', does: text.rows.selectHint }],
 };
 
+/** Where Ctrl P opens the page's own print rather than printing the screen. */
+export const printShortcuts: ShortcutList = {
+  title: text.print.title,
+  shortcuts: [{ keys: [`${commandKey()} P`], does: text.print.whole }],
+};
+
 /** The key that moves to the search of a list that has one (#528). */
 export const searchListShortcuts: ShortcutList = {
   title: text.listSearch.title,

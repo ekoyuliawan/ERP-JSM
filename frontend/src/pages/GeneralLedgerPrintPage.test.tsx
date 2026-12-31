@@ -39,6 +39,8 @@ function ledgerOf(total: number, closing = String(total * 1000)): GeneralLedger 
     date_to: '2026-02-28',
     opening_balance: { amount: '0' },
     closing_balance: { amount: closing, side: 'DEBIT' },
+    total_debit: '0',
+    total_credit: '0',
     total,
     items: lines(total),
   };

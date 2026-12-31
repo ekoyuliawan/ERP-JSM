@@ -63,7 +63,10 @@ type GeneralLedger struct {
 	// Opening is the balance of every line before the range; Closing adds the whole range.
 	Opening Balance
 	Closing Balance
-	Items   []GeneralLedgerLine
+	// TotalDebit and TotalCredit add up every line in the range.
+	TotalDebit  decimal.Decimal
+	TotalCredit decimal.Decimal
+	Items       []GeneralLedgerLine
 	// Total counts every line in the range.
 	Total int64
 }
@@ -275,6 +278,7 @@ func (s *service) readLedger(
 		}
 		opening, movement := totals.Opening, totals.Movement
 		ledger.Opening, ledger.Closing, ledger.Total = balanceOf(opening), balanceOf(opening.Add(movement)), totals.Lines
+		ledger.TotalDebit, ledger.TotalCredit = totals.Debit, totals.Credit
 		return read(q, ledger, opening)
 	})
 }

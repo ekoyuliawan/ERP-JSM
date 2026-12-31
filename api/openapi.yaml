@@ -17215,7 +17215,7 @@ components:
     GeneralLedger:
       type: object
       additionalProperties: false
-      required: [account, currency, date_from, date_to, opening_balance, closing_balance, items, total]
+      required: [account, currency, date_from, date_to, opening_balance, closing_balance, total_debit, total_credit, items, total]
       properties:
         account:
           $ref: "#/components/schemas/AccountRef"
@@ -17239,6 +17239,14 @@ components:
           description: Saldo setelah baris terakhir dalam rentang
           allOf:
             - $ref: "#/components/schemas/Balance"
+        total_debit:
+          description: Jumlah Debit seluruh baris dalam rentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_credit:
+          description: Jumlah Kredit seluruh baris dalam rentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         items:
           type: array
           items:

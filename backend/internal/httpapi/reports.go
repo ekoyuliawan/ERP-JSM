@@ -67,6 +67,8 @@ func (s *Server) GetGeneralLedger(ctx context.Context, request gen.GetGeneralLed
 		DateTo:         openapi_types.Date{Time: ledger.Range.To},
 		OpeningBalance: toBalance(ledger.Opening),
 		ClosingBalance: toBalance(ledger.Closing),
+		TotalDebit:     ledger.TotalDebit,
+		TotalCredit:    ledger.TotalCredit,
 		Items:          items,
 		Total:          int(ledger.Total),
 	}

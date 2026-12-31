@@ -134,7 +134,7 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 				return err
 			}
 		}
-		if err := sheet.balanceRow("Saldo Akhir", ledger.Closing); err != nil {
+		if err := sheet.closingRow(ledger); err != nil {
 			return err
 		}
 		file, err = sheet.finish(rangeFilename("Buku-Besar", ledger.Range))
@@ -148,13 +148,30 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 	}, nil
 }
 
-// balanceRow is the opening or closing row of a ledger: its label and the balance.
+// balanceRow is the opening row of a ledger: its label and the balance.
 func (s *reportSheet) balanceRow(label string, b finance.Balance) error {
+	return s.ledgerRow(label, nil, nil, b)
+}
+
+// closingRow ends a ledger with the Debit and Kredit of the range beside its closing balance.
+func (s *reportSheet) closingRow(ledger finance.GeneralLedger) error {
+	debit, err := s.moneyCell(ledger.TotalDebit)
+	if err != nil {
+		return err
+	}
+	credit, err := s.moneyCell(ledger.TotalCredit)
+	if err != nil {
+		return err
+	}
+	return s.ledgerRow("Saldo Akhir", debit, credit, ledger.Closing)
+}
+
+func (s *reportSheet) ledgerRow(label string, debit, credit any, b finance.Balance) error {
 	amount, err := s.moneyCell(b.Amount)
 	if err != nil {
 		return err
 	}
-	cells := []any{nil, nil, label, nil, nil, nil, nil, amount}
+	cells := []any{nil, nil, label, nil, nil, debit, credit, amount}
 	if side := sideLabel(b.Side); side != "" {
 		cells = append(cells, side)
 	}

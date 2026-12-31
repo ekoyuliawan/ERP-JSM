@@ -136,12 +136,16 @@ describe('Invalidasi lintas entitas', () => {
       date_to: '2026-12-31',
       opening_balance: { amount: '2000000', side: 'DEBIT' },
       closing_balance: { amount: '2000000', side: 'DEBIT' },
+      total_debit: '0',
+      total_credit: '0',
       total: 0,
       items: [],
     };
     const afterPosting: GeneralLedger = {
       ...empty,
       closing_balance: { amount: '499999.5', side: 'DEBIT' },
+      total_debit: '0',
+      total_credit: '0',
       total: 1,
       items: [
         {
