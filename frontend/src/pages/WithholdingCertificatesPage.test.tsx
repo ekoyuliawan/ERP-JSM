@@ -589,6 +589,10 @@ describe('Bukti Potong', () => {
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
     expect(served.cancelled).toEqual([]);
     const confirm = await screen.findByRole('tooltip');
+    // A step back is not the next step's yellow.
+    expect(within(confirm).getByRole('button', { name: text.cancelReceipt })).toHaveClass(
+      'ant-btn-dangerous',
+    );
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
 
     await waitFor(() => {

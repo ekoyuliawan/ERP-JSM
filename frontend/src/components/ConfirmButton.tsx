@@ -26,7 +26,8 @@ interface ConfirmButtonProps extends Pick<
  * reaches the question and a second Enter does not act. However the question closes, the focus
  * goes back to the button, unless the User has moved elsewhere, or to the page's content once
  * the button leaves it; a page that says how the action went moves the focus on to that
- * message, which keeps it. A rejected action is the page's to show.
+ * message, which keeps it. A rejected action is the page's to show. A primary button stands as an
+ * ordinary one while its question is open, so that the answer is the one yellow button.
  */
 export function ConfirmButton({
   title,
@@ -43,6 +44,7 @@ export function ConfirmButton({
   const cancel = useFocusOnOpen();
   // Kept on the button as well: a question dismissed mid-request must not be asked again.
   const [sending, setSending] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const focusTrigger = () => {
     trigger.current?.focus();
@@ -90,12 +92,21 @@ export function ConfirmButton({
         // eslint-disable-next-line @typescript-eslint/no-misused-promises
         onConfirm={confirm}
         onCancel={focusTrigger}
-        onOpenChange={cancel.onOpenChange}
+        onOpenChange={(open) => {
+          cancel.onOpenChange(open);
+          setAsking(open);
+        }}
         destroyOnHidden
         cancelButtonProps={cancelProps}
         okButtonProps={{ danger: danger === true, onKeyDown: focusTriggerOnEscape }}
       >
-        <Button ref={trigger} danger={danger === true} loading={sending} {...button}>
+        <Button
+          ref={trigger}
+          danger={danger === true}
+          loading={sending}
+          {...button}
+          {...(asking && button.type === 'primary' && { type: 'default' })}
+        >
           {children}
         </Button>
       </Popconfirm>

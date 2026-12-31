@@ -244,6 +244,7 @@ function WithholdingCertificates() {
       {!none && <span>{text.selectedCount(chosen.length)}</span>}
       {!allReceived && !noneReceived && <span>{text.mixedState}</span>}
       <ConfirmButton
+        danger
         title={text.cancelReceiptTitle(chosen.length)}
         description={text.cancelConfirm(chosen.length)}
         confirmLabel={text.cancelReceipt}

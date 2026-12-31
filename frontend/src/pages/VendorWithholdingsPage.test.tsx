@@ -230,6 +230,10 @@ describe('Bukti Potong Vendor', () => {
     await askByKeyboard(user, cancelButton());
     expect(screen.getByText(text.cancelConfirm(1))).toBeInTheDocument();
     expect(served.cancelled).toEqual([]);
+    // A step back is not the next step's yellow.
+    expect(
+      within(screen.getByRole('tooltip')).getByRole('button', { name: text.cancelRecord }),
+    ).toHaveClass('ant-btn-dangerous');
     await approveByKeyboard(user);
 
     expect(await screen.findByText(text.cancelled(1))).toBeInTheDocument();
