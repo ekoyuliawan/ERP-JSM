@@ -82,10 +82,9 @@ for (const width of [1440, 1366]) {
   test(`pesan rekening tujuan yang sama berdiri lepas dari judul di bawahnya pada ${String(width)}px`, async ({
     page,
   }) => {
-    const { route, sameAccount, feeTitle } = {
-      route: '/cash-bank/transfers/$cashTransferId/edit',
-      ...messages.cashTransfers,
-    };
+    const { sameAccount, feeTitle } = messages.cashTransfers;
+    // Its data holds one Rekening on both sides.
+    const route = '/cash-bank/transfers/$cashTransferId/edit';
     const visit = visits.find((each) => each.route === route);
     if (visit === undefined) {
       throw new Error(`tidak ada kunjungan ${route}`);
