@@ -59,6 +59,7 @@ export interface TrackedRecord extends MasterRecord {
 
 /** The texts of a master's page, from its own messages. */
 export interface MasterPageText extends MasterDialogText {
+  statusLabel: string;
   codeLabel: string;
   codeFixed: string;
   nameLabel: string;
@@ -314,7 +315,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
           >
             <Card>
               <h2 className={own.heading}>{text.identity}</h2>
-              <Flex gap={token.marginSM}>
+              <Flex gap={token.marginSM} wrap>
                 <div className={own.code}>
                   {record === undefined ? (
                     <TextField
@@ -344,16 +345,19 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
                     required
                   />
                 </div>
+                {/* Beside the Nama, in the room the note under the Kode already takes: a line of
+                  its own pushed Penagihan out of a window of 1366 × 650 (#667). */}
+                {record !== undefined && (
+                  <CheckboxField
+                    control={shared}
+                    idPrefix={idPrefix}
+                    name="is_active"
+                    heading={page.text.statusLabel}
+                    label={page.text.activeLabel}
+                  />
+                )}
               </Flex>
               <Identity form={form} record={start} />
-              {record !== undefined && (
-                <CheckboxField
-                  control={shared}
-                  idPrefix={idPrefix}
-                  name="is_active"
-                  label={page.text.activeLabel}
-                />
-              )}
               {/* What the last isian keeps under it stands above the rule, and a card's own room
                 under it, as between two cards of Pengaturan. */}
               <Divider style={{ marginBlock: `0 ${String(token.margin)}px` }} />

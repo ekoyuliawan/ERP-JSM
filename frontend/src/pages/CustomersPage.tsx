@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Col, Row, theme } from 'antd';
 import { getRouteApi, linkOptions } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { CheckboxField } from '../components/CheckboxField';
+import { ChoiceLine } from '../components/ChoiceLine';
 import { CreditDialog, CustomerCreditButton } from '../components/CustomerCreditButton';
 import { CustomerDebts } from '../components/PartyDebts';
 import { nameColumn } from '../components/documentColumns';
@@ -73,11 +73,12 @@ function CustomerBilling({
   form: { control },
   record,
 }: MasterFieldsProps<Customer, CustomerValues>) {
-  const { token } = theme.useToken();
   const options = useCustomerFormOptions();
+  // On one line: on a line of its own Pemungut PPN lay below the fold of a laptop, where Simpan
+  // stays in sight, and a government Pelanggan could be saved as none (#667).
   return (
-    <Row gutter={token.marginSM}>
-      <Col span={10}>
+    <ChoiceLine
+      choices={[
         <SelectField
           control={control}
           idPrefix="customer"
@@ -88,9 +89,7 @@ function CustomerBilling({
           options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
           source={{ query: options, failedMessage: text.optionsFailed }}
           required
-        />
-      </Col>
-      <Col span={14}>
+        />,
         <CheckboxField
           control={control}
           idPrefix="customer"
@@ -98,9 +97,9 @@ function CustomerBilling({
           heading={messages.masterPage.tax}
           label={text.withholdsPph23Label}
           note={text.withholdsPph23Help}
-        />
-      </Col>
-      <Col span={10}>
+        />,
+      ]}
+      longest={
         <SelectField
           control={control}
           idPrefix="customer"
@@ -109,8 +108,8 @@ function CustomerBilling({
           extra={text.vatCollectorHelp}
           options={vatCollectorChoices}
         />
-      </Col>
-    </Row>
+      }
+    />
   );
 }
 

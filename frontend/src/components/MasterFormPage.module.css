@@ -3,13 +3,13 @@
   font-size: var(--ant-font-size-heading-5);
 }
 
-/* The Kode beside the Nama, which has twice its room. */
+/* The Kode beside the Nama, which has twice its room. What does not fit goes under them. */
 .code {
   flex: 1;
-  min-width: 0;
+  min-width: calc(var(--ant-control-height) * 3);
 }
 
 .name {
   flex: 2;
-  min-width: 0;
+  min-width: var(--ant-party-width);
 }

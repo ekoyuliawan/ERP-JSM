@@ -405,6 +405,35 @@ test.describe('master', () => {
   });
 });
 
+// Who collects the PPN decides what a Faktur bills, and Simpan is always in sight: the choice must
+// not be left under the bar at the foot, where a User saves without having seen it (#667).
+test.describe('Pemungut PPN pada jendela 1366 × 650', () => {
+  const { answers, short } = masterData;
+  for (const [name, path] of [
+    ['baru', '/sales/customers/new'],
+    ['ubah', `/sales/customers/${short.customers.items[0]?.id ?? ''}`],
+  ] as const) {
+    test(`tampak tanpa menggulir di halaman ${name} Pelanggan`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await open(page, path, answers(short));
+      const choice = page
+        .locator('.ant-select')
+        .filter({ has: page.getByLabel(messages.customers.vatCollectorLabel) });
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      // Neither corner of its foot lies under the bar of the form.
+      await expect
+        .poll(() =>
+          choice.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + 4, box.bottom - 2);
+            return top !== null && element.contains(top);
+          }),
+        )
+        .toBe(true);
+    });
+  }
+});
+
 // The four pages with an arrangement of their own (#285), on the shared page components.
 // A window of 1440 × 900 at a zoom of 200%.
 test.describe('master pada zoom 200%', () => {
