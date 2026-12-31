@@ -646,6 +646,20 @@ describe('Form Tagihan Vendor', () => {
     });
   });
 
+  it('menandai tanggal yang salah ketik begitu ditinggalkan, tanpa Enter', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const due = dateInput(text.dueDateLabel);
+
+    // Tab commits the date and leaves it in one go.
+    await user.type(due, 'abc');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(due).toBeInvalid();
+    });
+  });
+
   it('tidak menandai Tanggal Faktur Pajak yang belum diisi sebelum disimpan', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();

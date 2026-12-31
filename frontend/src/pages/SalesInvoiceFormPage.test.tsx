@@ -2054,6 +2054,21 @@ describe('Hal dan Periode jasa', () => {
     });
   });
 
+  it('tidak menandai bulan awal yang belum diisi sebelum disimpan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await typeDate(user, to(), 'feb 2026');
+    // A wrong value typed elsewhere shows the form has checked what was left.
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.tab();
+    await waitFor(() => {
+      expect(field(text.quantityLabel, 1)).toBeInvalid();
+    });
+
+    expect(from()).toBeValid();
+  });
+
   it('mengirim bulan awal saja bila bulan akhir kosong, dan tidak mengirim yang kosong', async () => {
     const bodies: SalesInvoiceInput[] = [];
     serveSave(bodies);

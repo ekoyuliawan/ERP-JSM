@@ -16,6 +16,17 @@ function holdsNothing(value: unknown): boolean {
   return value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 }
 
+/** The value a change brings, from an input's event or as given, as react-hook-form reads it. */
+function valueOf(change: unknown): unknown {
+  if (typeof change === 'object' && change !== null && 'target' in change) {
+    const { target } = change;
+    if (typeof target === 'object' && target !== null && 'value' in target) {
+      return target.value;
+    }
+  }
+  return change;
+}
+
 /**
  * react-hook-form's useController, except that leaving an isian nothing was ever in does not check
  * it: it is marked as missing only once a save is asked for. One typed wrong, or filled in and then
@@ -31,19 +42,21 @@ export function useController<
   const wasFilled = useRef(false);
   // Read where it is about to change or be left, so what a choice, a default, or the form itself
   // put there counts as much as what was typed.
-  const noteFilled = () => {
-    wasFilled.current ||= !holdsNothing(field.value);
+  const noteFilled = (value: unknown) => {
+    wasFilled.current ||= !holdsNothing(value);
   };
   return {
     ...controller,
     field: {
       ...field,
       onChange: (...event: unknown[]) => {
-        noteFilled();
+        noteFilled(field.value);
+        // What it is given too: a date is committed and left in one go, before the next render.
+        noteFilled(valueOf(event[0]));
         field.onChange(...event);
       },
       onBlur: () => {
-        noteFilled();
+        noteFilled(field.value);
         if (wasFilled.current) {
           field.onBlur();
         }
