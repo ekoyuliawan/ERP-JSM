@@ -89,14 +89,14 @@ const covered = (notes: Locator) =>
     );
   });
 
-/** How far the open panel stands under its button, and the lines its Catatan shows. */
+/** How far the open panel stands off its button, under it or beside it, and its Catatan's lines. */
 const stands = (notes: Locator) =>
   notes.evaluate((textarea) => {
     const panel = textarea.closest('[data-opens]');
-    const button = panel?.parentElement?.querySelector('button');
+    const at = panel?.getBoundingClientRect();
+    const button = panel?.parentElement?.querySelector('button')?.getBoundingClientRect();
     return {
-      under:
-        (panel?.getBoundingClientRect().top ?? 0) - (button?.getBoundingClientRect().bottom ?? 0),
+      off: Math.max((at?.top ?? 0) - (button?.bottom ?? 0), (at?.left ?? 0) - (button?.right ?? 0)),
       lines: Math.floor(textarea.clientHeight / parseFloat(getComputedStyle(textarea).lineHeight)),
     };
   });
@@ -619,11 +619,6 @@ test.describe('form dokumen', () => {
         }
         await expect(notes).toHaveCount(1);
         const beside = page.locator('form button[aria-expanded] + div [data-holds]');
-        // At 1024 a head can take three rows, and a lone Catatan's panel lies over the third while
-        // it is written in: what is held there is Lainnya, on one line.
-        if (width === 1024 && (await beside.count()) === 0) {
-          continue;
-        }
         // The form takes the focus through a timer as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
@@ -631,8 +626,8 @@ test.describe('form dokumen', () => {
         await expect(notes).toBeInViewport({ ratio: 1 });
         expect(await uncovered(notes)).toBe(true);
         expect(await covered(notes), `${String(width)}px`).toEqual([]);
-        const { under, lines } = await stands(notes);
-        expect(under).toBeGreaterThanOrEqual(4);
+        const { off, lines } = await stands(notes);
+        expect(off).toBeGreaterThanOrEqual(4);
         // Lainnya keeps its fields on one line; a Catatan alone shows two of its own.
         const tops = await beside.evaluateAll((fields) =>
           fields.map((field) => Math.round(field.getBoundingClientRect().top)),

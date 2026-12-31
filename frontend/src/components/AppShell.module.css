@@ -44,9 +44,11 @@
   margin-inline-start: auto;
 }
 
-/* Two lines of text: the name, and the Role under it. Its border takes no room of the bar's. */
+/* Two lines of text: the name, and the Role under it, off its edges once its menu colours it. Its
+   border takes no room of the bar's. */
 .tools .user {
   height: auto;
+  min-height: calc(var(--ant-control-height) + var(--ant-padding-xxs));
   margin-block: calc(var(--ant-line-width) * -1);
   padding-block: 0;
   padding-inline: var(--ant-padding-xxs);
@@ -63,7 +65,7 @@
   display: none;
   flex-direction: column;
   max-width: var(--ant-account-width);
-  line-height: var(--ant-line-height-sm);
+  line-height: var(--ant-account-line-height);
   text-align: start;
 }
 
@@ -71,6 +73,10 @@
 .userRoles {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.userName {
+  font-size: var(--ant-font-size-sm);
 }
 
 .userRoles {

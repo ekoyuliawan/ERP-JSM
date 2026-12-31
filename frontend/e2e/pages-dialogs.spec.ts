@@ -23,6 +23,8 @@ const windows = [
 /** The least a popup keeps from the edge of the window, and a dialog from its height in all. */
 const edge = 8;
 const dialogMargin = 48;
+/** The bar over every page: it takes no row from the table under it. */
+const barHeight = 48;
 
 const answersOf = (path: string) =>
   visits.find((visit) => visit.path === path && visit.state === undefined)?.instead ?? {};
@@ -191,7 +193,6 @@ const kinds: Kind[] = [
       await settled(panel);
       return { box: popoverBox(page) };
     },
-    left: ['tegak · div.ant-col>label | div.field · 2px'],
   },
   {
     name: 'menu Beranda',
@@ -312,6 +313,22 @@ for (const window of windows) {
         expect.soft([...new Set(await roomOfPopups(page))]).toEqual(kind.left ?? []);
       });
     }
+
+    // Open, the menu colours the button in the bar: its two lines then stand in a box.
+    test('nama dan Role User berjarak dari tepi tombolnya selama menunya terbuka', async ({
+      page,
+    }) => {
+      await arrive(page, {
+        path: '/sales/customers',
+        answers: masterData.answers(masterData.short),
+      });
+      await page.getByRole('banner').getByRole('button', { name: me.name }).click();
+      await settled(page.getByRole('menu'));
+      const found = await page.evaluate(measureRoom);
+      expect(found.filter(({ element }) => /userName|userRoles/.test(element))).toEqual([]);
+      const bar = await page.getByRole('banner').boundingBox();
+      expect(bar?.height).toBe(barHeight);
+    });
 
     test('Jurnal Pembalik terbaca seluruhnya dengan menggulir isi dialog Void', async ({
       page,

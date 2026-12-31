@@ -50,6 +50,13 @@
   inset-inline-end: 0;
 }
 
+/* Its isian on the line of the button, so two lines of Catatan take no more than the button's row
+   and the room under it. */
+.panel[data-opens='beside'] {
+  top: calc(-1 * var(--ant-padding-xxs));
+  inset-inline-start: calc(100% + var(--ant-margin-xxs));
+}
+
 /* The button right over it says what a Catatan alone is; its name is still read out. */
 .panel[data-opens]:not(:has([data-header-fields])) :global(.ant-form-item-label) {
   position: absolute;
