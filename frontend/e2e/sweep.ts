@@ -15,7 +15,6 @@ import { type Browser, type Page, chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 
 import config from '../playwright.config.ts';
-import { messages } from '../src/lib/messages/index.ts';
 import { answer, answerHealth, busy } from './browser.ts';
 import { today } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
@@ -168,10 +167,10 @@ async function use(page: Page, visit: Visit, { atRest, withFrame, say, roomLost,
   const targets = (await page.evaluate(() => window.probe.targets())).filter(
     ({ frame, look }) => (!frame || withFrame) && untried(look),
   );
-  const point = async (id: string, name: string, box: { x: number; y: number }) => {
+  const point = async (id: string, name: string, box: { x: number; y: number }, wait = 60) => {
     // What the one before it moved is back by then.
     await page.mouse.move(1, 1);
-    await page.waitForTimeout(60);
+    await page.waitForTimeout(wait);
     await page.evaluate((one) => {
       window.probe.rest();
       window.probe.watch(one);
@@ -188,7 +187,7 @@ async function use(page: Page, visit: Visit, { atRest, withFrame, say, roomLost,
     const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const first = await point(id, name, middle);
     // Seen twice, so what the page itself did meanwhile is not laid to the pointer.
-    const again = first.length === 0 ? [] : await point(id, name, middle);
+    const again = first.length === 0 ? [] : await point(id, name, middle, 400);
     await say(first.filter(({ kind }) => again.some((each) => each.kind === kind)));
   }
 
@@ -248,7 +247,7 @@ async function use(page: Page, visit: Visit, { atRest, withFrame, say, roomLost,
       await roomLost(atRest, `sesudah ${name} ditekan`);
     }
     const early = await page.locator('.ant-form-item-explain-error').allTextContents();
-    if (early.length > 0 && !name.includes(messages.documentForm.save)) {
+    if (early.length > 0 && !target.saves) {
       const detail = `"${early[0] ?? ''}" muncul sesudah ${name} ditekan, belum ada yang diisi`;
       await keep(page, { kind: 'salah sebelum diisi', element: early[0] ?? '', detail, ...at });
     }
@@ -373,7 +372,14 @@ const server =
       })
     : null;
 await server?.listen();
-const browser = await chromium.launch(config.use?.launchOptions);
+// Texts as wide as on the CI runner, as pages-spacing.spec.ts has them.
+const fonts = fileURLToPath(new URL('./fontconfig-cloud.conf', import.meta.url));
+const browser = await chromium.launch({
+  ...config.use?.launchOptions,
+  ...(process.env.CLAUDE_CODE_REMOTE === 'true' && {
+    env: { ...process.env, FONTCONFIG_FILE: fonts },
+  }),
+});
 try {
   const failed = await run(browser, given ?? server?.resolvedUrls?.local[0]);
   await writeFile(`${folder}laporan.md`, report(failed));

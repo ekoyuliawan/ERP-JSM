@@ -163,8 +163,11 @@ export function measureRoom(): Finding[] {
     }
     return 'rgb(255, 255, 255)';
   };
-  const floats = ({ boxShadow, backgroundColor }: CSSStyleDeclaration) =>
-    boxShadow !== 'none' && !boxShadow.includes('inset') && alphaOf(backgroundColor) > 0;
+  // AntD hangs the shadow of a popover on the box around the one that is drawn.
+  const floats = (element: Element, { boxShadow, backgroundColor }: CSSStyleDeclaration) =>
+    alphaOf(backgroundColor) > 0 &&
+    ((boxShadow !== 'none' && !boxShadow.includes('inset')) ||
+      element.matches('.ant-popover-container'));
   type Side = 'Left' | 'Right' | 'Top' | 'Bottom';
   // What reads as the edge of a box: a border on that side, or a background of its own. A row of a
   // table takes one when hovered or marked, which makes no box of it.
@@ -178,7 +181,7 @@ export function measureRoom(): Finding[] {
       return true;
     }
     // What floats over the page ends at its shadow, though its colour is that of the page.
-    if (style.backgroundImage.includes('gradient') || floats(style)) {
+    if (style.backgroundImage.includes('gradient') || floats(element, style)) {
       return true;
     }
     const color = style.backgroundColor;
@@ -376,6 +379,14 @@ export function measureRoom(): Finding[] {
     return hit !== null && !holder.contains(hit) && !hit.contains(holder);
   };
 
+  const surfaceOf = (element: Element) => {
+    let at: Element | null = element;
+    while (at !== null && !floats(at, styleOf(at))) {
+      at = at.parentElement;
+    }
+    return at;
+  };
+
   // A label and the value beside it: any two texts of their own on one line.
   const labels = (fragments: Fragment[]) => {
     const byLeft = fragments.filter((each) => !covered(each)).sort((a, b) => a.left - b.left);
@@ -392,6 +403,10 @@ export function measureRoom(): Finding[] {
       }
       // Between two columns of a table, their own measure holds.
       if (left.holder.closest('td, th') !== right.holder.closest('td, th')) {
+        continue;
+      }
+      // Nor is a word under what floats over the page the label of a word in it.
+      if (surfaceOf(left.holder) !== surfaceOf(right.holder)) {
         continue;
       }
       const gap = right.left - left.right;

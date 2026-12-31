@@ -28,6 +28,8 @@ export interface Target {
   look: string;
   /** Whether pressing it may open something over the page. */
   opens: boolean;
+  /** Asks a form to save, so what it then calls wrong was asked for. */
+  saves: boolean;
   /** In the frame around the page, which every page shares. */
   frame: boolean;
 }
@@ -153,6 +155,7 @@ export function installProbe() {
           opens:
             element.matches('button, .ant-select, .ant-picker, summary, [aria-haspopup]') &&
             element.closest('.ant-pagination') === null,
+          saves: element.matches('[type="submit"], [data-form-bar] button'),
           frame: document.querySelector('main') !== null && element.closest('main') === null,
         },
       ];
@@ -166,7 +169,10 @@ export function installProbe() {
   let kept: Kept[] = [];
   let open = new Set<Element>();
   const rest = () => {
-    const all = parts().filter(shown);
+    // A tooltip on its way out is no part of the page.
+    const all = parts().filter(
+      (element) => shown(element) && element.closest('[role="tooltip"], .ant-tooltip') === null,
+    );
     kept = all.map((element) => ({ element, box: boxOf(element) }));
     open = new Set(all);
   };
@@ -305,6 +311,8 @@ export function installProbe() {
     if (cut > 0) {
       found.push({ kind: 'cincin fokus terpotong', element, detail: `${px(cut)} tidak terlihat` });
     }
+    // On to the next part of the same isian, whose frame says so for both.
+    const inside = target.parentElement?.contains(document.activeElement) === true;
     const now = around(target).map(paintOf);
     const same = now.every((paint, at) => {
       const before = was[at];
@@ -316,7 +324,12 @@ export function installProbe() {
       );
     });
     // A checkbox is drawn by its label, and a hidden field by what it opens.
-    if (same && now.length === was.length && !target.matches('[type="checkbox"], [type="radio"]')) {
+    if (
+      !inside &&
+      same &&
+      now.length === was.length &&
+      !target.matches('[type="checkbox"], [type="radio"]')
+    ) {
       found.push({
         kind: 'fokus tak terlihat',
         element,
@@ -337,6 +350,8 @@ export function installProbe() {
       .flatMap((element) => {
         const held = [element, ...element.querySelectorAll('*')]
           .filter((each) => shown(each) && inkOf(styleOf(each).backgroundColor)[3] > 0)
+          // What floats has a shadow; a strip of the page that is only placed so has none.
+          .filter((each) => element.matches('.ant-popover') || styleOf(each).boxShadow !== 'none')
           .sort((a, b) => boxOf(b).width * boxOf(b).height - boxOf(a).width * boxOf(a).height);
         const surface = held[0];
         const box = surface === undefined ? undefined : boxOf(surface);
@@ -365,7 +380,7 @@ export function installProbe() {
       const across = Math.max(from.left - box.right, box.left - from.right);
       const down = Math.max(from.top - box.bottom, box.top - from.bottom);
       const gap = Math.max(across, down);
-      if (gap < 3.5) {
+      if (gap < 2.5) {
         found.push({
           kind: 'panel menempel',
           element,

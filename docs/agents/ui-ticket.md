@@ -33,7 +33,7 @@
 7. Text is 13px or larger, and its contrast at least 4.5:1.
 8. **Room**, at every window: the text of a box 8px or more from its sides (a key's name 5px) and 4px from its top and bottom; 16px between the contents of two columns; 8px between a label and the value beside it, and between two boxes; 4px between a line of text and the box over or under it; 6px between an icon and its word; 8px between an open menu or question and the edge of the window. A title stands nearer to what it names than to what comes before it. Left edges on a page are the same or 8px or more apart: 1 to 7px reads as a mistake. The foot of a list stands at the end of the window, also under three rows. What a button opens stands 4px or more from it, over or under it, and off the fields in the button's own row.
 9. Ctrl P gives every row and column, and no button. Look at the paper itself (`page.pdf()`): a page shown as print on screen shows neither a head over the wrong column nor a row lost at a page's end.
-10. A message of what is wrong names the field, in sight, and stands apart from what is always there, such as the keys that save. No field is called wrong before the User was in it or asked to save.
+10. A message of what is wrong names the field, in sight, and stands apart from what is always there, such as the keys that save. A field left empty is called wrong only once a save was asked for: a new form puts the focus on its first field, and a click anywhere else would light it red (31 December 2026).
 
 ### When the look is finished
 

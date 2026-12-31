@@ -71,3 +71,79 @@ for (const visit of forms) {
     }
   });
 }
+
+// The probe itself, on pages drawn for it: each fault the user found on 31 December 2026, and the
+// same part without it.
+test.describe('alat keadaan', () => {
+  const draw = async (page: Page, body: string) => {
+    await page.setViewportSize(size);
+    await page.setContent(`<style>body { margin: 0; font: 14px/20px sans-serif }</style>${body}`);
+    await page.evaluate(installProbe);
+  };
+  const pointedAt = async (page: Page) => {
+    const id = await page.evaluate(() => {
+      const target = window.probe.targets()[0];
+      window.probe.rest();
+      window.probe.watch(target?.id ?? '');
+      return target?.id ?? '';
+    });
+    await page.locator(`[data-probe="${id}"]`).hover();
+    await page.waitForTimeout(400);
+    const found = await page.evaluate(() => window.probe.watched('Ubah'));
+    return found.map(({ kind }) => kind);
+  };
+  const row = (hover: string) =>
+    `<style>button { border: 0; padding: 0; background: none; transition: border-color 160ms } button:hover { ${hover} }</style>
+     <table><tbody><tr><td>Aktif</td><td><button style="border-color: rgb(91, 52, 201)">Ubah</button></td><td>x</td></tr></tbody></table>`;
+
+  test('tombol yang melebar dan garisnya berkilat saat disorot dilaporkan', async ({ page }) => {
+    await draw(page, row('border: 1px solid transparent !important'));
+    expect(await pointedAt(page)).toEqual(['goyang', 'kilat']);
+  });
+
+  test('tombol yang hanya berganti warna tulisan saat disorot tidak dilaporkan', async ({
+    page,
+  }) => {
+    await draw(page, row('color: rgb(91, 52, 201)'));
+    expect(await pointedAt(page)).toEqual([]);
+  });
+
+  const folded = (place: string) =>
+    `<main style="position: relative; padding: 40px 40px 300px 400px">
+       <label style="position: absolute; left: 120px; top: 44px">Referensi</label>
+       <button aria-haspopup="true" onclick="panel.hidden = false">Catatan</button>
+       <div id="panel" hidden style="position: absolute; ${place}; width: 300px; height: 40px; background: #fff; box-shadow: 0 2px 8px #0004"></div>
+     </main>`;
+  const openedBy = async (page: Page) => {
+    const target = await page.evaluate(() => {
+      window.probe.rest();
+      return window.probe.targets()[0]?.id ?? '';
+    });
+    await page.getByRole('button').click();
+    const { found } = await page.evaluate((id) => window.probe.opened(id, 'Catatan'), target);
+    return found.map(({ kind }) => kind);
+  };
+
+  test('panel yang menempel di samping tombolnya dan menutupi isian dilaporkan', async ({
+    page,
+  }) => {
+    await draw(page, folded('left: 100px; top: 36px'));
+    expect(await openedBy(page)).toEqual(['panel menempel', 'panel menutupi barisnya']);
+  });
+
+  test('panel di bawah tombolnya dengan jarak tidak dilaporkan', async ({ page }) => {
+    await draw(page, folded('left: 400px; top: 72px'));
+    expect(await openedBy(page)).toEqual([]);
+  });
+
+  const message = (gap: number) =>
+    `<div style="margin: 40px"><div>1 isian perlu diperbaiki</div>
+     <kbd style="display: inline-block; margin-top: ${String(gap)}px; border: 1px solid #000; padding: 5px 8px">Ctrl S</kbd></div>`;
+
+  test('tulisan yang menempel ke kotak di bawahnya dilaporkan', async ({ page }) => {
+    await draw(page, message(0));
+    expect((await page.evaluate(measureRoom)).map(({ kind }) => kind)).toEqual(['tegak']);
+    await draw(page, message(4));
+    expect(await page.evaluate(measureRoom)).toEqual([]);
+  });
+});

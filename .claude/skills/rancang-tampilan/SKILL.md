@@ -60,7 +60,7 @@ node .claude/skills/rancang-tampilan/scripts/ukur.cjs <folder of boards> --akar 
 
 It takes about two seconds a board. It reports what a picture hides at the seven windows of the brief: rows in view, cut amounts, overlaps, controls out of reach, covered focus, contrast, axe, zoom 200% and text spacing. A capital kind (`ANGKA TERPOTONG`) is a defect until you have looked at it: a static board with an open list or dialog reports the focus it covers.
 
-**An application is used, not only looked at.** When what is judged is built, run `npm run sweep` in `frontend/` too (its header says how; the whole takes about half an hour, so give it the background): it points at, focuses and presses what a board only draws, and measures the page in each state. On 31 December 2026 the user found in minutes a table that shook under the pointer, a panel stuck to its button, a message run into the keys below it, and a number over a name, in an application scored 81 of 108: every tool and judge had seen it at rest, with short data.
+**An application is used, not only looked at.** When what is judged is built, run `npm run sweep` in `frontend/` too (its header says how; the whole takes about a quarter of an hour, so give it the background): it points at, focuses and presses what a board only draws, and measures the page in each state. On 31 December 2026 the user found in minutes a table that shook under the pointer, a panel stuck to its button, a message run into the keys below it, and a number over a name, in an application scored 81 of 108: every tool and judge had seen it at rest, with short data.
 
 ## 6. Audit
 
