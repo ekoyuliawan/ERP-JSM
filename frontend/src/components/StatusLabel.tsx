@@ -20,13 +20,15 @@ interface StatusLabelProps {
 export function StatusLabel({ Icon, tone, solid = false, status, children }: StatusLabelProps) {
   const colour = tone === undefined ? undefined : styles[tone];
   return (
-    <span className={styles.status} data-status={status}>
+    <span className={styles.status}>
       <Icon
         aria-hidden
         {...(solid && { weight: 'fill' as const })}
         className={`${styles.icon ?? ''} ${colour ?? ''}`}
       />
-      <span className={styles.name}>{children}</span>
+      <span className={styles.name} data-status={status}>
+        {children}
+      </span>
     </span>
   );
 }
