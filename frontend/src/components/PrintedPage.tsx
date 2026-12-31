@@ -99,6 +99,12 @@ export function PrintedPage({
       .printed-report h2 + .ant-alert,
       .printed-report h2 + .ant-typography { break-after: avoid; }
       .printed-report .ant-table-wrapper::before { display: none; }
+      /* A table's left rule belongs to its cells: drawn by the box around them, it runs on to the
+         foot of every sheet the table breaks over. */
+      .printed-report .ant-table-bordered > .ant-table-container { border-inline-start: 0 !important; }
+      .printed-report .ant-table-bordered tr > :first-child {
+        border-inline-start: ${String(token.lineWidth)}px ${token.lineType} ${token.colorBorderSecondary};
+      }
     }
   `;
   return (
