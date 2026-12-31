@@ -110,8 +110,14 @@ export function VoucherHeading({ items }: { items: readonly { label: string; val
   );
 }
 
+interface SignatureRowProps {
+  signers: readonly string[];
+  /** The role whose box names who approved the document; no name leaves the box for the pen. */
+  approval: { role: string; name: string | undefined };
+}
+
 /** The signature boxes closing a printed voucher, one per role, left to right. */
-export function SignatureRow({ signers }: { signers: readonly string[] }) {
+export function SignatureRow({ signers, approval }: SignatureRowProps) {
   const { token } = theme.useToken();
   return (
     <Flex
@@ -126,6 +132,19 @@ export function SignatureRow({ signers }: { signers: readonly string[] }) {
           {/* Room for the signature. */}
           <div style={{ height: SIGNING_ROOM }} />
           <div style={{ borderTop: `1px solid ${token.colorText}` }} />
+          {role === approval.role && approval.name !== undefined && (
+            // A long name wraps within its box instead of widening it.
+            <div
+              style={{
+                marginTop: token.marginXXS,
+                fontWeight: token.fontWeightStrong,
+                overflowWrap: 'anywhere',
+                textWrap: 'balance',
+              }}
+            >
+              {approval.name}
+            </div>
+          )}
         </div>
       ))}
     </Flex>

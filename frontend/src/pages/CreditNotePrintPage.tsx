@@ -104,7 +104,10 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
       {hasSignatureDetails(company) ? (
         <CompanySignature company={company} date={note.document_date} />
       ) : (
-        <SignatureRow signers={signers} />
+        <SignatureRow
+          signers={signers}
+          approval={{ role: text.approvedBy, name: note.trail.approved_by?.name }}
+        />
       )}
     </PrintedPage>
   );

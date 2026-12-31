@@ -77,6 +77,8 @@ interface CashMovementVoucherProps<Movement extends CashMovement> {
   counterparty: Counterparty<Movement>;
   /** Who signs the voucher, left to right. */
   signers: readonly string[];
+  /** Which of them approves in the application, so that their box can name who did. */
+  approver: string;
 }
 
 /** The Bukti Kas Keluar or Kas Masuk kept with the movement: A4 portrait, from the posted document. */
@@ -86,6 +88,7 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
   text,
   counterparty,
   signers,
+  approver,
 }: CashMovementVoucherProps<Movement>) {
   const { token } = theme.useToken();
   const minorUnit = movement.currency.minor_unit;
@@ -131,7 +134,10 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
           {text.inWords(terbilangRupiah(movement.net_total))}
         </p>
       )}
-      <SignatureRow signers={signers} />
+      <SignatureRow
+        signers={signers}
+        approval={{ role: approver, name: movement.trail.approved_by?.name }}
+      />
     </PrintedPage>
   );
 }

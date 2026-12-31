@@ -2,10 +2,10 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CreditNote } from '../lib/api/client';
+import type { CreditNote, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { company, creditNoteReader, signedInAs } from '../test/auth';
-import { creditNote } from '../test/documents';
+import { approvedBy, creditNote } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -16,9 +16,9 @@ const posted = creditNote.posted({
   notes: 'Disepakati dengan pembeli',
 });
 
-async function openPrint(document: CreditNote) {
+async function openPrint(document: CreditNote, me: Me = creditNoteReader) {
   server.use(
-    signedInAs(creditNoteReader),
+    signedInAs(me),
     http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(document)),
   );
   renderApp(`/print/sales/credit-notes/${document.id}`);
@@ -115,6 +115,29 @@ describe('Cetak Nota Kredit', () => {
       expect(screen.getByText(text.inWords('Lima juta rupiah'))).toBeInTheDocument();
     },
   );
+
+  it('mencetak nama penyetuju di kolom Disetujui oleh, dan hanya di situ', async () => {
+    await openPrint(approvedBy(posted, 'Ratna Wulandari'));
+
+    expect(screen.getByText(text.approvedBy).parentElement).toHaveTextContent('Ratna Wulandari');
+    expect(screen.getAllByText('Ratna Wulandari')).toHaveLength(1);
+  });
+
+  it('membiarkan kolom Disetujui oleh kosong tanpa persetujuan', async () => {
+    await openPrint(posted);
+
+    expect(screen.getByText(text.approvedBy).parentElement?.textContent).toBe(text.approvedBy);
+  });
+
+  it('tetap memakai penanda tangan perusahaan, tanpa nama penyetuju', async () => {
+    await openPrint(approvedBy(posted, 'Ratna Wulandari'), {
+      ...creditNoteReader,
+      company: { ...creditNoteReader.company, signatory_name: 'Budi Santoso' },
+    });
+
+    expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.queryByText('Ratna Wulandari')).not.toBeInTheDocument();
+  });
 
   it('menandai Nota Kredit yang di-void', async () => {
     await openPrint(creditNote.voided());

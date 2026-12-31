@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { VendorPayment } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, signedInAs } from '../test/auth';
-import { vendorPayment } from '../test/documents';
+import { approvedBy, vendorPayment } from '../test/documents';
 import { bankCharges } from '../test/fixtures';
 import { pageRule } from '../test/print';
 import { renderApp } from '../test/renderApp';
@@ -102,6 +102,19 @@ describe('Cetak Bukti Pembayaran Vendor', () => {
       [text.feeLabel, '6.500,00'],
       [text.outflowLabel, '10.688.500,00'],
     ]);
+  });
+
+  it('mencetak nama penyetuju di kolom Disetujui oleh, dan hanya di situ', async () => {
+    await openPrint(approvedBy(vendorPayment.posted(), 'Ratna Wulandari'));
+
+    expect(screen.getByText(text.approvedBy).parentElement).toHaveTextContent('Ratna Wulandari');
+    expect(screen.getAllByText('Ratna Wulandari')).toHaveLength(1);
+  });
+
+  it('membiarkan kolom Disetujui oleh kosong tanpa persetujuan', async () => {
+    await openPrint(vendorPayment.posted());
+
+    expect(screen.getByText(text.approvedBy).parentElement?.textContent).toBe(text.approvedBy);
   });
 
   it('menandai yang dibatalkan', async () => {
