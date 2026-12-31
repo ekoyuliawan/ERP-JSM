@@ -17,6 +17,7 @@ import {
   posted,
   submitted,
   unbroken,
+  user,
 } from './fixtures.ts';
 import {
   apBill,
@@ -565,6 +566,60 @@ function examinationVisits(): Visit[] {
   ];
 }
 
+/** A Diajukan Faktur that needs an Approval: as its approver sees it, and as who would post it. */
+function approvalVisits(): Visit[] {
+  const at = (id: string, state: string, permissions: Schemas['Me']['permissions']): Visit => {
+    const listed = `/api/v1/sales-invoices/${id}`;
+    const waiting: Schemas['SalesInvoice'] = {
+      ...submitted,
+      id,
+      number: undefined,
+      settlement: undefined,
+      approval_state: 'WAITING',
+      trail: {
+        ...submitted.trail,
+        submitted_by: { ...submitted.trail.updated_by, id: id, name: 'Dewi Anggraini' },
+        posted_at: undefined,
+        posted_by: undefined,
+        journal_entry: undefined,
+      },
+    };
+    const answers = {
+      '/api/v1/me': { ...everything, permissions },
+      [listed]: waiting,
+      [`${listed}/journal-preview`]: journalPreview,
+      [`${listed}/review`]: responses[`/api/v1/sales-invoices/${submitted.id}/review`],
+    };
+    return {
+      route: '/sales/invoices/$salesInvoiceId',
+      state,
+      path: `/sales/invoices/${id}`,
+      instead: answers,
+      worst: { ...answers, [listed]: { ...worstOf(waiting), id } },
+      checkedWorst: true,
+    };
+  };
+  return [
+    at('0190f1d2-0000-7000-8000-00000000f013', 'perlu disetujui', [
+      ...everything.permissions,
+      'sales_invoice.approve',
+    ]),
+    at('0190f1d2-0000-7000-8000-00000000f014', 'menunggu persetujuan', everything.permissions),
+  ];
+}
+
+const approvalSettings: Schemas['ApprovalSettings'] = {
+  version: 2,
+  required_document_types: ['SALES_INVOICE'],
+  approvable_document_types: ['SALES_INVOICE'],
+  updated_at: '2026-04-01T02:00:00Z',
+  updated_by: user,
+};
+const approvalAdmin: Schemas['Me'] = {
+  ...me,
+  permissions: [...me.permissions, 'approval_settings.read', 'approval_settings.update'],
+};
+
 /**
  * A Draf sent back, its reason above the detail and the form (#532). The worst is the longest name
  * one has, and a reason at the server's limit that opens with a word nothing can break.
@@ -1062,6 +1117,7 @@ function collectedNoteVisits(
 export const visits: Visit[] = [
   ...examinationVisits(),
   ...returnedVisits(),
+  ...approvalVisits(),
   ...incompleteVisits(),
   ...collectedVisits(),
   ...batchPrintVisits(),
@@ -1121,6 +1177,11 @@ export const visits: Visit[] = [
     checkedWorst: true,
   },
   { route: '/settings/health', path: '/settings/health' },
+  {
+    route: '/settings/approvals',
+    path: '/settings/approvals',
+    instead: { '/api/v1/me': approvalAdmin, '/api/v1/approval-settings': approvalSettings },
+  },
   {
     route: '/print/sales/unreceived-withholding-certificates',
     path: '/print/sales/unreceived-withholding-certificates',

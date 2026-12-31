@@ -6,7 +6,7 @@ export const approvalSettings = {
   reminders: [
     'Dokumen yang sudah Diajukan ikut terkena begitu jenisnya dicentang.',
     'Bila centangnya dilepas, dokumen yang Diajukan langsung boleh diposting.',
-    'Pengaju tidak bisa menyetujui ajuannya sendiri, juga Administrator. Pastikan ada User lain yang Rolenya punya izin Setujui.',
+    'Pengaju tidak bisa menyetujui ajuannya sendiri, juga Administrator. Pastikan ada User lain yang Role-nya punya izin Setujui.',
   ],
   submit: 'Simpan',
   saved: 'Perubahan tersimpan.',

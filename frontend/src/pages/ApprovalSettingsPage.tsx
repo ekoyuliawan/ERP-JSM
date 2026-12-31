@@ -147,7 +147,7 @@ function ApprovalSettingsForm({
                 </Checkbox.Group>
               )}
             />
-            <ul>
+            <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
               {text.reminders.map((reminder) => (
                 <li key={reminder}>
                   <Typography.Text type="secondary">{reminder}</Typography.Text>
