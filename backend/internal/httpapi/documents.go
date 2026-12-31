@@ -98,6 +98,8 @@ func toDocumentTrail(t finance.DocumentTrail) gen.DocumentTrail {
 		UpdatedBy:            *toUserRef(t.UpdatedBy),
 		SubmittedAt:          t.SubmittedAt,
 		SubmittedBy:          optionalUserRef(t.SubmittedBy),
+		ApprovedAt:           t.ApprovedAt,
+		ApprovedBy:           optionalUserRef(t.ApprovedBy),
 		PostedAt:             t.PostedAt,
 		PostedBy:             optionalUserRef(t.PostedBy),
 		JournalEntry:         optionalJournalEntry(t.JournalEntry),

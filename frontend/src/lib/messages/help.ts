@@ -69,6 +69,11 @@ export const help = {
         'Pilih Kembalikan ke Draf dan tulis alasannya. Sesudah diperbaiki, dokumennya diajukan lagi.',
     },
     {
+      question: 'Kapan perlu Setujui?',
+      answer:
+        'Bila jenis dokumennya dicentang di Persetujuan Dokumen: orang lain harus memilih Setujui sebelum bisa diposting. Persetujuan gugur bila dikembalikan ke Draf.',
+    },
+    {
       question: 'Bisa dibatalkan sesudah Posting?',
       answer: 'Hanya dengan Void. Dokumennya tidak bisa diubah atau kembali ke Draf.',
     },

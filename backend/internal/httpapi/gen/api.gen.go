@@ -120,6 +120,39 @@ func (e AgingBucket) Valid() bool {
 	}
 }
 
+// Defines values for ApprovableDocumentType.
+const (
+	ApprovableSalesInvoice ApprovableDocumentType = "SALES_INVOICE"
+)
+
+// Valid indicates whether the value is a known member of the ApprovableDocumentType enum.
+func (e ApprovableDocumentType) Valid() bool {
+	switch e {
+	case ApprovableSalesInvoice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApprovalState.
+const (
+	ApprovalStateApproved ApprovalState = "APPROVED"
+	ApprovalStateWaiting  ApprovalState = "WAITING"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalState enum.
+func (e ApprovalState) Valid() bool {
+	switch e {
+	case ApprovalStateApproved:
+		return true
+	case ApprovalStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BalanceSheetRowKind.
 const (
 	BalanceSheetRowKindCurrentYearProfit BalanceSheetRowKind = "CURRENT_YEAR_PROFIT"
@@ -345,6 +378,9 @@ const (
 	ErrorCodeAccountMappingLocked            ErrorCode = "ACCOUNT_MAPPING_LOCKED"
 	ErrorCodeAccountMappingMissing           ErrorCode = "ACCOUNT_MAPPING_MISSING"
 	ErrorCodeAccountNotPostable              ErrorCode = "ACCOUNT_NOT_POSTABLE"
+	ErrorCodeApprovalNotRequired             ErrorCode = "APPROVAL_NOT_REQUIRED"
+	ErrorCodeApprovalOwnSubmission           ErrorCode = "APPROVAL_OWN_SUBMISSION"
+	ErrorCodeApprovalRequired                ErrorCode = "APPROVAL_REQUIRED"
 	ErrorCodeCashBalanceNegative             ErrorCode = "CASH_BALANCE_NEGATIVE"
 	ErrorCodeCompanySettingsVersionConflict  ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
@@ -390,6 +426,12 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountMappingMissing:
 		return true
 	case ErrorCodeAccountNotPostable:
+		return true
+	case ErrorCodeApprovalNotRequired:
+		return true
+	case ErrorCodeApprovalOwnSubmission:
+		return true
+	case ErrorCodeApprovalRequired:
 		return true
 	case ErrorCodeCashBalanceNegative:
 		return true
@@ -720,6 +762,8 @@ const (
 	PermissionAccountMappingUpdate               Permission = "account_mapping.update"
 	PermissionAccountRead                        Permission = "account.read"
 	PermissionAccountUpdate                      Permission = "account.update"
+	PermissionApprovalSettingsRead               Permission = "approval_settings.read"
+	PermissionApprovalSettingsUpdate             Permission = "approval_settings.update"
 	PermissionBankReconciliationCreate           Permission = "bank_reconciliation.create"
 	PermissionBankReconciliationPost             Permission = "bank_reconciliation.post"
 	PermissionBankReconciliationRead             Permission = "bank_reconciliation.read"
@@ -804,6 +848,7 @@ const (
 	PermissionRoleCreate                         Permission = "role.create"
 	PermissionRoleRead                           Permission = "role.read"
 	PermissionRoleUpdate                         Permission = "role.update"
+	PermissionSalesInvoiceApprove                Permission = "sales_invoice.approve"
 	PermissionSalesInvoiceCreate                 Permission = "sales_invoice.create"
 	PermissionSalesInvoicePost                   Permission = "sales_invoice.post"
 	PermissionSalesInvoiceRead                   Permission = "sales_invoice.read"
@@ -856,6 +901,10 @@ func (e Permission) Valid() bool {
 	case PermissionAccountRead:
 		return true
 	case PermissionAccountUpdate:
+		return true
+	case PermissionApprovalSettingsRead:
+		return true
+	case PermissionApprovalSettingsUpdate:
 		return true
 	case PermissionBankReconciliationCreate:
 		return true
@@ -1024,6 +1073,8 @@ func (e Permission) Valid() bool {
 	case PermissionRoleRead:
 		return true
 	case PermissionRoleUpdate:
+		return true
+	case PermissionSalesInvoiceApprove:
 		return true
 	case PermissionSalesInvoiceCreate:
 		return true
@@ -1515,7 +1566,7 @@ type APBill struct {
 	// Example: 1250000.5000
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail            DocumentTrail `json:"trail"`
 	Vendor           VendorRef     `json:"vendor"`
 	VendorBillNumber string        `json:"vendor_bill_number"`
@@ -1988,6 +2039,26 @@ type AgingInvoice struct {
 	Outstanding Decimal4 `json:"outstanding"`
 }
 
+// ApprovableDocumentType Jenis Source Document yang siklusnya mendukung persetujuan
+type ApprovableDocumentType string
+
+// ApprovalSettings defines model for ApprovalSettings.
+type ApprovalSettings struct {
+	// ApprovableDocumentTypes Jenis dokumen yang bisa diwajibkan disetujui
+	ApprovableDocumentTypes []ApprovableDocumentType `json:"approvable_document_types"`
+
+	// RequiredDocumentTypes Jenis dokumen yang wajib disetujui sebelum Posting
+	RequiredDocumentTypes []ApprovableDocumentType `json:"required_document_types"`
+
+	// UpdatedAt Kapan terakhir diubah; tidak ada bila belum pernah
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	UpdatedBy *UserRef   `json:"updated_by,omitempty"`
+	Version   int        `json:"version"`
+}
+
+// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+type ApprovalState string
+
 // Balance Saldo menurut arahnya. `side` tidak ada bila saldonya nol.
 type Balance struct {
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -2333,7 +2404,7 @@ type CashDisbursement struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -2534,7 +2605,7 @@ type CashReceipt struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -2645,7 +2716,7 @@ type CashTransfer struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3066,7 +3137,7 @@ type CreditNote struct {
 	TotalDpp Decimal4 `json:"total_dpp"`
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail DocumentTrail `json:"trail"`
 
 	// VatCollector Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan
@@ -3362,7 +3433,7 @@ type CustomerDeposit struct {
 	// Total Nominal + PPN; 0 pada Draf yang belum lengkap
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail DocumentTrail `json:"trail"`
 
 	// VatCollector Jenis pemungut Pelanggan; dibekukan saat diajukan, sebelumnya menurut Pelanggan sekarang
@@ -3535,7 +3606,7 @@ type CustomerPayment struct {
 	// TotalSettled Σ Dilunasi alokasi
 	TotalSettled Decimal4 `json:"total_settled"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3710,7 +3781,7 @@ type CustomerRefund struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3856,10 +3927,13 @@ type DocumentReturnRequest struct {
 // DocumentStatus Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 type DocumentStatus string
 
-// DocumentTrail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+// DocumentTrail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 type DocumentTrail struct {
-	CreatedAt time.Time `json:"created_at"`
-	CreatedBy UserRef   `json:"created_by"`
+	// ApprovedAt Kapan disetujui; tidak ada bila belum, dan selama DRAFT
+	ApprovedAt *time.Time `json:"approved_at,omitempty"`
+	ApprovedBy *UserRef   `json:"approved_by,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	CreatedBy  UserRef    `json:"created_by"`
 
 	// JournalEntry Entri Jurnal yang diposting dokumen; hanya ada sejak POSTED
 	JournalEntry *JournalEntry `json:"journal_entry,omitempty"`
@@ -4438,7 +4512,7 @@ type ManualJournal struct {
 	// Example: 1250000.5000
 	TotalDebit Decimal4 `json:"total_debit"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -4751,7 +4825,7 @@ type OpeningPayable struct {
 	// Total Σ sisa tagihan baris
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -4869,7 +4943,7 @@ type OpeningReceivable struct {
 	// Total Σ sisa piutang baris
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -5376,6 +5450,9 @@ type RoleList struct {
 
 // SalesInvoice defines model for SalesInvoice.
 type SalesInvoice struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// BilledCustomer Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur.
 	BilledCustomer    *BilledCustomer `json:"billed_customer,omitempty"`
 	Currency          Currency        `json:"currency"`
@@ -5460,7 +5537,7 @@ type SalesInvoice struct {
 	// Example: 1250000.5000
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail DocumentTrail `json:"trail"`
 
 	// VatCollector Pemungut PPN Pelanggan seperti yang dibekukan saat diajukan; pada DRAFT, seperti Pelanggan sekarang
@@ -5615,6 +5692,9 @@ type SalesInvoiceReview struct {
 
 // SalesInvoiceSummary defines model for SalesInvoiceSummary.
 type SalesInvoiceSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// AwaitingTaxInvoice `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false`
 	AwaitingTaxInvoice bool        `json:"awaiting_tax_invoice"`
 	Currency           Currency    `json:"currency"`
@@ -6034,6 +6114,15 @@ type UpdateAccountRequest struct {
 	ReportLine *ReportLineCode `json:"report_line,omitempty"`
 
 	// Version `version` dari Akun yang sedang diubah
+	Version int `json:"version"`
+}
+
+// UpdateApprovalSettingsRequest defines model for UpdateApprovalSettingsRequest.
+type UpdateApprovalSettingsRequest struct {
+	// RequiredDocumentTypes Seluruh jenis yang wajib disetujui; kosong berarti tidak ada
+	RequiredDocumentTypes []string `json:"required_document_types"`
+
+	// Version `version` yang dibaca pengirim
 	Version int `json:"version"`
 }
 
@@ -6867,7 +6956,7 @@ type VendorDeposit struct {
 	// Total Total tagihan = Nominal + PPN
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail            DocumentTrail `json:"trail"`
 	Vendor           VendorRef     `json:"vendor"`
 	VendorBillNumber string        `json:"vendor_bill_number"`
@@ -7032,7 +7121,7 @@ type VendorPayment struct {
 	// TotalDiscount Total Potongan, jumlah Potongan alokasi
 	TotalDiscount Decimal4 `json:"total_discount"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail  DocumentTrail `json:"trail"`
 	Vendor VendorRef     `json:"vendor"`
 
@@ -9081,6 +9170,9 @@ type RecordAPBillTaxInvoiceJSONRequestBody = TaxInvoiceInput
 // VoidAPBillJSONRequestBody defines body for VoidAPBill for application/json ContentType.
 type VoidAPBillJSONRequestBody = DocumentVoidRequest
 
+// UpdateApprovalSettingsJSONRequestBody defines body for UpdateApprovalSettings for application/json ContentType.
+type UpdateApprovalSettingsJSONRequestBody = UpdateApprovalSettingsRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -9345,6 +9437,9 @@ type CreateSalesInvoiceJSONRequestBody = SalesInvoiceInput
 // UpdateSalesInvoiceJSONRequestBody defines body for UpdateSalesInvoice for application/json ContentType.
 type UpdateSalesInvoiceJSONRequestBody = UpdateSalesInvoiceRequest
 
+// ApproveSalesInvoiceJSONRequestBody defines body for ApproveSalesInvoice for application/json ContentType.
+type ApproveSalesInvoiceJSONRequestBody = DocumentTransitionRequest
+
 // PostSalesInvoiceJSONRequestBody defines body for PostSalesInvoice for application/json ContentType.
 type PostSalesInvoiceJSONRequestBody = DocumentTransitionRequest
 
@@ -9497,6 +9592,12 @@ type ServerInterface interface {
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+	// (GET /api/v1/approval-settings)
+	GetApprovalSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+	// (PUT /api/v1/approval-settings)
+	UpdateApprovalSettings(w http.ResponseWriter, r *http.Request)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -10136,6 +10237,9 @@ type ServerInterface interface {
 	// UpdateSalesInvoice Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/sales-invoices/{salesInvoiceId})
 	UpdateSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
+	// ApproveSalesInvoice Menyetujui Faktur Penjualan SUBMITTED sebelum diposting
+	// (POST /api/v1/sales-invoices/{salesInvoiceId}/approve)
+	ApproveSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
 	// PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
 	// (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
 	PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
@@ -10435,6 +10539,18 @@ func (_ Unimplemented) RecordAPBillTaxInvoice(w http.ResponseWriter, r *http.Req
 // VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 // (POST /api/v1/ap-bills/{apBillId}/void)
 func (_ Unimplemented) VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+// (GET /api/v1/approval-settings)
+func (_ Unimplemented) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+// (PUT /api/v1/approval-settings)
+func (_ Unimplemented) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11716,6 +11832,12 @@ func (_ Unimplemented) UpdateSalesInvoice(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveSalesInvoice Menyetujui Faktur Penjualan SUBMITTED sebelum diposting
+// (POST /api/v1/sales-invoices/{salesInvoiceId}/approve)
+func (_ Unimplemented) ApproveSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
 // (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
 func (_ Unimplemented) PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
@@ -12925,6 +13047,34 @@ func (siw *ServerInterfaceWrapper) VoidAPBill(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VoidAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApprovalSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApprovalSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateApprovalSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateApprovalSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22013,6 +22163,32 @@ func (siw *ServerInterfaceWrapper) UpdateSalesInvoice(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveSalesInvoice operation middleware
+func (siw *ServerInterfaceWrapper) ApproveSalesInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "salesInvoiceId" -------------
+	var salesInvoiceId SalesInvoiceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "salesInvoiceId", chi.URLParam(r, "salesInvoiceId"), &salesInvoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "salesInvoiceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveSalesInvoice(w, r, salesInvoiceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewSalesInvoiceJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -24474,6 +24650,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/company-settings", wrapper.UpdateCompanySettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/approval-settings", wrapper.GetApprovalSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/approval-settings", wrapper.UpdateApprovalSettings)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/company-settings/logo", wrapper.DeleteCompanyLogo)
 	})
 	r.Group(func(r chi.Router) {
@@ -24751,6 +24933,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice", wrapper.RecordSalesInvoiceTaxInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/approve", wrapper.ApproveSalesInvoice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft", wrapper.ReturnSalesInvoiceToDraft)
@@ -27230,6 +27415,161 @@ func (response VoidAPBill422ApplicationProblemPlusJSONResponse) VisitVoidAPBillR
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettingsRequestObject struct {
+}
+
+type GetApprovalSettingsResponseObject interface {
+	VisitGetApprovalSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetApprovalSettings200JSONResponse ApprovalSettings
+
+func (response GetApprovalSettings200JSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetApprovalSettings401ApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetApprovalSettings403ApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettingsRequestObject struct {
+	Body *UpdateApprovalSettingsJSONRequestBody
+}
+
+type UpdateApprovalSettingsResponseObject interface {
+	VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateApprovalSettings200JSONResponse ApprovalSettings
+
+func (response UpdateApprovalSettings200JSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings400ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings401ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings403ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings409ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings422ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -47422,6 +47762,125 @@ func (response UpdateSalesInvoice422ApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ApproveSalesInvoiceRequestObject struct {
+	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
+	Body           *ApproveSalesInvoiceJSONRequestBody
+}
+
+type ApproveSalesInvoiceResponseObject interface {
+	VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error
+}
+
+type ApproveSalesInvoice200JSONResponse SalesInvoice
+
+func (response ApproveSalesInvoice200JSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice400ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice401ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice403ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice404ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice409ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveSalesInvoice422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveSalesInvoice422ApplicationProblemPlusJSONResponse) VisitApproveSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewSalesInvoiceJournalRequestObject struct {
 	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
 }
@@ -53089,6 +53548,12 @@ type StrictServerInterface interface {
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(ctx context.Context, request VoidAPBillRequestObject) (VoidAPBillResponseObject, error)
+	// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+	// (GET /api/v1/approval-settings)
+	GetApprovalSettings(ctx context.Context, request GetApprovalSettingsRequestObject) (GetApprovalSettingsResponseObject, error)
+	// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+	// (PUT /api/v1/approval-settings)
+	UpdateApprovalSettings(ctx context.Context, request UpdateApprovalSettingsRequestObject) (UpdateApprovalSettingsResponseObject, error)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -53728,6 +54193,9 @@ type StrictServerInterface interface {
 	// UpdateSalesInvoice Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/sales-invoices/{salesInvoiceId})
 	UpdateSalesInvoice(ctx context.Context, request UpdateSalesInvoiceRequestObject) (UpdateSalesInvoiceResponseObject, error)
+	// ApproveSalesInvoice Menyetujui Faktur Penjualan SUBMITTED sebelum diposting
+	// (POST /api/v1/sales-invoices/{salesInvoiceId}/approve)
+	ApproveSalesInvoice(ctx context.Context, request ApproveSalesInvoiceRequestObject) (ApproveSalesInvoiceResponseObject, error)
 	// PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
 	// (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
 	PreviewSalesInvoiceJournal(ctx context.Context, request PreviewSalesInvoiceJournalRequestObject) (PreviewSalesInvoiceJournalResponseObject, error)
@@ -54523,6 +54991,61 @@ func (sh *strictHandler) VoidAPBill(w http.ResponseWriter, r *http.Request, apBi
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidAPBillResponseObject); ok {
 		if err := validResponse.VisitVoidAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetApprovalSettings operation middleware
+func (sh *strictHandler) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetApprovalSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApprovalSettings(ctx, request.(GetApprovalSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApprovalSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetApprovalSettingsResponseObject); ok {
+		if err := validResponse.VisitGetApprovalSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateApprovalSettings operation middleware
+func (sh *strictHandler) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateApprovalSettingsRequestObject
+
+	var body UpdateApprovalSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateApprovalSettings(ctx, request.(UpdateApprovalSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateApprovalSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateApprovalSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateApprovalSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -60580,6 +61103,39 @@ func (sh *strictHandler) UpdateSalesInvoice(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSalesInvoiceResponseObject); ok {
 		if err := validResponse.VisitUpdateSalesInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveSalesInvoice operation middleware
+func (sh *strictHandler) ApproveSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	var request ApproveSalesInvoiceRequestObject
+
+	request.SalesInvoiceId = salesInvoiceId
+
+	var body ApproveSalesInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveSalesInvoice(ctx, request.(ApproveSalesInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveSalesInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveSalesInvoiceResponseObject); ok {
+		if err := validResponse.VisitApproveSalesInvoiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

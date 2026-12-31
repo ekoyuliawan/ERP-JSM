@@ -35,6 +35,7 @@ import { PercentIcon } from '@phosphor-icons/react/dist/csr/Percent';
 import { PiggyBankIcon } from '@phosphor-icons/react/dist/csr/PiggyBank';
 import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { ScalesIcon } from '@phosphor-icons/react/dist/csr/Scales';
+import { SealCheckIcon } from '@phosphor-icons/react/dist/csr/SealCheck';
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck';
 import { ShoppingCartIcon } from '@phosphor-icons/react/dist/csr/ShoppingCart';
 import { StorefrontIcon } from '@phosphor-icons/react/dist/csr/Storefront';
@@ -409,6 +410,13 @@ export const navModules: readonly NavModule[] = [
         nav.roles,
         linkOptions({ to: '/settings/roles' }),
         'role.read',
+      ),
+      page(
+        'company',
+        SealCheckIcon,
+        nav.approvalSettings,
+        linkOptions({ to: '/settings/approvals' }),
+        'approval_settings.read',
       ),
       page('company', HeartbeatIcon, nav.health, linkOptions({ to: '/settings/health' })),
     ],

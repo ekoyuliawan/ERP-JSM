@@ -26,6 +26,7 @@ export const queryKeys = {
   search: entityKeys('search'),
   health: entityKeys('health'),
   companySettings: entityKeys('company-settings'),
+  approvalSettings: entityKeys('approval-settings'),
   accounts: entityKeys('accounts'),
   reportLines: entityKeys('report-lines'),
   accountMappings: entityKeys('account-mappings'),

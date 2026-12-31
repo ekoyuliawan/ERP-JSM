@@ -73,7 +73,9 @@ type SalesInvoice struct {
 	// Number is nil until the invoice is POSTED.
 	Number *string
 	// Status is DRAFT → SUBMITTED → POSTED → VOIDED; only a DRAFT may be changed or deleted.
-	Status            finance.DocumentStatus
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState     finance.ApprovalState
 	Customer          CustomerRef
 	InvoiceDate       time.Time
 	DueDate           time.Time
@@ -507,9 +509,14 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		toCancel []store.ListInvoiceLinesToCancelRow
 		deposits []store.ListSalesInvoiceDepositsRow
 		balance  *DepositBalance
+		required bool
 	)
-	trail, err := s.readWithTrail(ctx, s.doc.noun, func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, s.doc.noun, func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var err error
+		q := s.q.WithTx(tx)
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: id, Kind: s.doc.kind()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return finance.DocumentTrailRecord{}, s.doc.notFound
@@ -581,6 +588,7 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 	return SalesInvoice{
 		Provisional:       isProvisional(finance.DocumentStatus(row.Status), lines),
 		ID:                row.ID,
+		ApprovalState:     finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,
 		Status:            finance.DocumentStatus(row.Status),
@@ -855,11 +863,13 @@ type SalesInvoiceSummary struct {
 	// Provisional says a DRAFT is not complete yet, so its Total is that of its complete lines.
 	Provisional bool
 	// Returned marks a Draf sent back and not submitted since.
-	Returned         bool
-	ID               uuid.UUID
-	DraftCode        string
-	Number           *string
-	Status           finance.DocumentStatus
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState    finance.ApprovalState
 	Customer         CustomerRef
 	InvoiceDate      time.Time
 	DueDate          time.Time
@@ -924,6 +934,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		params.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	var required bool
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListSalesInvoicesRow, error) {
 			rows, err := s.q.WithTx(tx).ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
@@ -955,7 +966,8 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			if err != nil {
 				return summary, fmt.Errorf("summarize %s: %w", s.doc.noun, err)
 			}
-			return summary, nil
+			required, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -975,6 +987,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			DraftCode:          row.DraftCode,
 			Number:             row.Number,
 			Status:             finance.DocumentStatus(row.Status),
+			ApprovalState:      finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:           CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			InvoiceDate:        row.InvoiceDate,
 			DueDate:            row.DueDate,
@@ -1041,6 +1054,7 @@ func invoiceTrailRecord(row store.GetSalesInvoiceRow) finance.DocumentTrailRecor
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

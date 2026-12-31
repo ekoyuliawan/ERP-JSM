@@ -43,6 +43,7 @@ export const nav = {
   creditNotes: 'Nota Kredit',
   withholdingCertificates: 'Bukti Potong',
   companySettings: 'Pengaturan Perusahaan',
+  approvalSettings: 'Persetujuan Dokumen',
   users: 'User',
   roles: 'Role',
   finance: 'Keuangan',

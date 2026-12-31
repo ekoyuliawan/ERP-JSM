@@ -178,6 +178,9 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   CUSTOMER_DEPOSIT_USED: validation,
   CREDIT_NOTE_LINE_EXCEEDED: validation,
   CREDIT_NOTE_TAX_INCOMPLETE: validation,
+  APPROVAL_REQUIRED: validation,
+  APPROVAL_OWN_SUBMISSION: validation,
+  APPROVAL_NOT_REQUIRED: validation,
   RECEIVABLE_SUBLEDGER_MISMATCH: (problem, fallback) =>
     problem.receivable_mismatch === undefined
       ? fallback()

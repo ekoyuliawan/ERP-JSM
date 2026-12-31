@@ -151,6 +151,15 @@ const companySettingsRoute = createRoute({
   component: lazyRouteComponent(() => import('./pages/CompanySettingsPage'), 'CompanySettingsPage'),
 });
 
+const approvalSettingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/approvals',
+  component: lazyRouteComponent(
+    () => import('./pages/ApprovalSettingsPage'),
+    'ApprovalSettingsPage',
+  ),
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/users',
@@ -1131,6 +1140,7 @@ const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,
+    approvalSettingsRoute,
     usersRoute,
     rolesRoute,
     newRoleRoute,

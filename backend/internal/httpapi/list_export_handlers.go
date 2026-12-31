@@ -145,6 +145,9 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 			if i.Provisional {
 				return incompleteLabel
 			}
+			if i.ApprovalState == finance.ApprovalApproved {
+				return approvedLabel
+			}
 			return statusCell(i.Status, i.Settlement)
 		}),
 		taxInvoiceColumn(taxInvoiceStillDue, func(i row) (*string, bool) { return i.TaxInvoiceNumber, i.AwaitingTaxInvoice }),

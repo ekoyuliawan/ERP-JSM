@@ -18,6 +18,8 @@ export const sourceDocument = (label: string) => ({
   createdLabel: 'Dibuat',
   updatedLabel: 'Terakhir diubah',
   submittedLabel: 'Diajukan',
+  /** A step of the Document Trail, and the status of a Diajukan one that has its Approval. */
+  approvedLabel: 'Disetujui',
   postedLabel: 'Diposting',
   voidedLabel: 'Dibatalkan',
   voidDateLabel: 'Tanggal void',
@@ -38,6 +40,18 @@ export const sourceDocument = (label: string) => ({
   returnOwnHelp:
     'Anda mengajukannya sendiri, jadi alasan boleh dikosongkan. Bila diisi, tampil di atas form sampai diajukan lagi.',
   returnReasonNote: 'Tercatat di Jejak Dokumen.',
+  approve: 'Setujui',
+  approveConfirm: (code: string) => `Setujui ${label} ${code}?`,
+  approveHelp:
+    'Sesudah disetujui, dokumen bisa diposting. Persetujuan gugur bila dikembalikan ke Draf.',
+  confirmApprove: `Setujui ${label}`,
+  approved: `${label} sudah disetujui.`,
+  approveRejected: `${label} belum dapat disetujui`,
+  approveFailed: `${label} gagal disetujui. Coba lagi beberapa saat lagi.`,
+  /** In place of Setujui, for the one who submitted it. */
+  ownApprovalNote: 'Ajuan Anda sendiri perlu disetujui orang lain.',
+  /** In place of Posting, while it has no Approval. */
+  waitingApprovalNote: 'Menunggu persetujuan sebelum bisa diposting.',
   post: 'Posting',
   postConfirm: (code: string) => `Posting ${label} ${code}?`,
   postHelp:

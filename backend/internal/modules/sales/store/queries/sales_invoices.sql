@@ -38,7 +38,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address,
        i.term_net_days, i.term_discount_percent, i.term_discount_days,
-       i.submitted_at, i.submitted_by_user_id,
+       i.submitted_at, i.submitted_by_user_id, i.approved_at, i.approved_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
        i.returned_at, i.returned_by_user_id, i.return_reason,
@@ -68,7 +68,7 @@ FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL AND il.amount IS NOT NULL;
 
 -- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date,
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at, tax_invoice_number, tax_invoice_first_date,
        ppn_collected_by_customer, coalesce(customer_vat_collector, 'NONE')::text AS vat_collector
 FROM sls_sales_invoices
 WHERE id = @id AND kind = @kind
@@ -112,7 +112,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i
        i.outstanding, i.settled, i.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_sales_invoices back
-               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_sales_invoices signed
+               WHERE signed.id = i.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_invoice_list i
 WHERE i.kind = @kind
   AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
@@ -243,6 +245,15 @@ UPDATE sls_sales_invoices SET
     version              = version + 1
 WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
+-- name: ApproveSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    approved_at          = sqlc.arg(now)::timestamptz,
+    approved_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'SUBMITTED';
+
 -- name: ReturnSalesInvoiceToDraft :execrows
 -- The frozen Customer and Payment Term are dropped and taken again on the next submit.
 UPDATE sls_sales_invoices SET
@@ -258,6 +269,8 @@ UPDATE sls_sales_invoices SET
     term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = sqlc.arg(now)::timestamptz,
     returned_by_user_id  = sqlc.arg(by)::uuid,
     return_reason        = sqlc.narg(return_reason),
