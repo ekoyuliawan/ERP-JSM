@@ -568,7 +568,7 @@ export function measureRoom(): Finding[] {
         }
         const across = Math.min(upper.right, lower.right) - Math.max(upper.left, lower.left);
         const down = Math.min(upper.bottom, lower.bottom) - lower.top;
-        if (upper.node === lower.node || across <= 2 || down < 6) {
+        if (upper.node === lower.node || across <= 2 || down < 1.5) {
           continue;
         }
         const between = document.createRange();
@@ -581,7 +581,10 @@ export function measureRoom(): Finding[] {
         const { commonAncestorContainer: shared } = between;
         const common = shared instanceof Element ? shared : shared.parentElement;
         if (common !== null && !coversIn(upper.holder, common) && !coversIn(lower.holder, common)) {
-          report('timpa', `${said(upper)} | ${said(lower)}`, -down, lower.holder);
+          // Lines that only touch, such as a message hard on the words under it, are drawn whole but
+          // read as one; half through each other they cannot be read.
+          const kind = down < 6 ? 'tegak' : 'timpa';
+          report(kind, `${said(upper)} | ${said(lower)}`, -down, lower.holder);
         }
       }
     });
