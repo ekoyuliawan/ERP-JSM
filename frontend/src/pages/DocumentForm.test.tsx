@@ -38,7 +38,7 @@ import {
 } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { reconnect } from '../test/reconnect';
-import { findMainMenu, visit } from '../test/menu';
+import { findMainMenu, openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import {
@@ -1540,6 +1540,78 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     });
     expect(writes[1]?.body).toMatchObject({ version: 3 });
     expect(reference()).toHaveFocus();
+  });
+
+  describe('diminta lagi di alamatnya sendiri (#660)', () => {
+    const ways = {
+      'Ctrl K': async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.keyboard('{Control>}k{/Control}');
+        await user.type(
+          screen.getByRole('combobox', { name: messages.search.title }),
+          `${messages.manualJournals.create}{Enter}`,
+        );
+      },
+      'tombol + di menu': async (user: ReturnType<typeof userEvent.setup>) => {
+        const panel = await openModule(user, messages.nav.finance);
+        await user.click(within(panel).getByRole('link', { name: messages.manualJournals.create }));
+      },
+    };
+
+    describe.each(Object.entries(ways))('lewat %s', (_, askAgain) => {
+      it('membuka form kosong sesudah Ctrl+S, dan simpan berikutnya membuat Draf baru', async () => {
+        const user = await openChanged();
+        const writes = serveNewSaves();
+        await user.keyboard('{Control>}s{/Control}');
+        await screen.findByText(savedNote);
+
+        await askAgain(user);
+
+        await waitFor(() => {
+          expect(reference()).toHaveValue('');
+        });
+        expectNoQuestion();
+        expect(screen.queryByText(savedNote)).not.toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByLabelText(messages.manualJournals.descriptionLabel)).toHaveFocus();
+        });
+        expect(window.location.pathname).toBe(`${list}/new`);
+        await user.type(reference(), 'REF-2');
+        await user.keyboard('{Control>}s{/Control}');
+        await waitFor(() => {
+          expect(writes.map(({ method }) => method)).toEqual(['POST', 'POST']);
+        });
+      });
+
+      it('bertanya dulu bila belum disimpan, dan baru mengosongkan sesudah Buang', async () => {
+        const user = await openChanged();
+
+        await askAgain(user);
+        await answer(user, 'stay');
+
+        await waitFor(expectNoQuestion);
+        expect(reference()).toHaveValue('REF-1');
+
+        await askAgain(user);
+        await answer(user, 'discard');
+
+        await waitFor(() => {
+          expect(reference()).toHaveValue('');
+        });
+      });
+    });
+
+    it('menyimpan Draf dari pertanyaannya, lalu membuka form kosong', async () => {
+      const user = await openChanged();
+      const writes = serveNewSaves();
+
+      await ways['Ctrl K'](user);
+      await answer(user, 'save');
+
+      await waitFor(() => {
+        expect(reference()).toHaveValue('');
+      });
+      expect(writes.map(({ method }) => method)).toEqual(['POST']);
+    });
   });
 
   it('tidak bertanya sesudah Ctrl+S, dan bertanya lagi sesudah diketik lagi', async () => {

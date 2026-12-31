@@ -16,6 +16,7 @@ import { useScrollKeys } from '../hooks/useScrollKeys';
 import { useSessionExpiry } from '../hooks/useSessionExpiry';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { useSignOut } from '../hooks/useSignOut';
+import { useStartOver, useStartOverKey } from '../hooks/useStartOver';
 import { UnauthenticatedError } from '../lib/api/client';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
@@ -65,6 +66,8 @@ function Shell() {
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
   const failure = useLoadFailure(me);
+  const startOver = useStartOver();
+  const pageKey = useStartOverKey();
   useScrollKeys(shell, content);
   // Without the User there is nothing to search or list: a key pressed then must not open a
   // dialog over the failure, nor once the Session is read after all.
@@ -134,7 +137,7 @@ function Shell() {
     setOpenedBySearch((count) => count + 1);
     const from = pathname;
     const chosenPath = router.buildLocation(chosen).pathname;
-    void navigate(chosen).then(() => {
+    void navigate(startOver(chosen)).then(() => {
       // Told to stay, the router resolves this only at a later navigation, such as a filter or
       // the one after a save: the focus is moved only for the page chosen.
       const to = router.state.location.pathname;
@@ -325,7 +328,7 @@ function Shell() {
                           <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
                         </Page>
                       ) : (
-                        <Outlet />
+                        <Outlet key={pageKey} />
                       )}
                     </ScreenShortcutsContext>
                   </PageHelpContext>
