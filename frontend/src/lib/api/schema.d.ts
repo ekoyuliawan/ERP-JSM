@@ -1063,6 +1063,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-deposits/{customerDepositId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Uang Muka Pelanggan SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCustomerDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-deposits/{customerDepositId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1671,6 +1691,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ap-bills/{apBillId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Tagihan Vendor SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ap-bills/{apBillId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1682,7 +1722,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `ap_bill.submit` atau `ap_bill.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `ap_bill.submit`, `ap_bill.approve`, atau `ap_bill.post`. Persetujuannya gugur. Identitas Vendor dan Termin yang dibekukan dilepas.
      */
     post: operations['returnAPBillToDraft'];
     delete?: never;
@@ -1885,6 +1925,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-deposits/{vendorDepositId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Uang Muka Vendor SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveVendorDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-deposits/{vendorDepositId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1896,7 +1956,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `vendor_deposit.submit` atau `vendor_deposit.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `vendor_deposit.submit`, `vendor_deposit.approve`, atau `vendor_deposit.post`. Persetujuannya gugur. Identitas Vendor dan Termin yang dibekukan dilepas.
      */
     post: operations['returnVendorDepositToDraft'];
     delete?: never;
@@ -2062,6 +2122,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-receivables/{openingReceivableId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Saldo Awal Piutang SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveOpeningReceivable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-receivables/{openingReceivableId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -2073,7 +2153,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `opening_receivable.submit` atau `opening_receivable.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `opening_receivable.submit`, `opening_receivable.approve`, atau `opening_receivable.post`. Persetujuannya gugur.
      */
     post: operations['returnOpeningReceivableToDraft'];
     delete?: never;
@@ -2239,6 +2319,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-payables/{openingPayableId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Saldo Awal Utang SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-payables/{openingPayableId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -2250,7 +2350,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `opening_payable.submit` atau `opening_payable.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `opening_payable.submit`, `opening_payable.approve`, atau `opening_payable.post`. Persetujuannya gugur.
      */
     post: operations['returnOpeningPayableToDraft'];
     delete?: never;
@@ -2456,6 +2556,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-payments/{customerPaymentId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Penerimaan Pelanggan SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-payments/{customerPaymentId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -2467,7 +2587,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_payment.submit` atau `customer_payment.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `customer_payment.submit`, `customer_payment.approve`, atau `customer_payment.post`. Persetujuannya gugur.
      */
     post: operations['returnCustomerPaymentToDraft'];
     delete?: never;
@@ -2670,6 +2790,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-payments/{vendorPaymentId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Pembayaran Vendor SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveVendorPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-payments/{vendorPaymentId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -2681,7 +2821,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `vendor_payment.submit` atau `vendor_payment.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `vendor_payment.submit`, `vendor_payment.approve`, atau `vendor_payment.post`. Persetujuannya gugur.
      */
     post: operations['returnVendorPaymentToDraft'];
     delete?: never;
@@ -2864,6 +3004,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-refunds/{customerRefundId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Pengembalian Dana Pelanggan SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-refunds/{customerRefundId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -2875,7 +3035,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_refund.submit` atau `customer_refund.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `customer_refund.submit`, `customer_refund.approve`, atau `customer_refund.post`. Persetujuannya gugur.
      */
     post: operations['returnCustomerRefundToDraft'];
     delete?: never;
@@ -3078,6 +3238,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/credit-notes/{creditNoteId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Nota Kredit SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/credit-notes/{creditNoteId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -3089,7 +3269,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Nota Kredit SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `credit_note.submit` atau `credit_note.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `credit_note.submit`, `credit_note.approve`, atau `credit_note.post`. Persetujuannya gugur.
      */
     post: operations['returnCreditNoteToDraft'];
     delete?: never;
@@ -3486,6 +3666,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Kas Keluar SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCashDisbursement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements/{cashDisbursementId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -3497,7 +3697,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Kas Keluar SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `cash_disbursement.submit` atau `cash_disbursement.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `cash_disbursement.submit`, `cash_disbursement.approve`, atau `cash_disbursement.post`. Persetujuannya gugur.
      */
     post: operations['returnCashDisbursementToDraft'];
     delete?: never;
@@ -3680,6 +3880,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-receipts/{cashReceiptId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Kas Masuk SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCashReceipt'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-receipts/{cashReceiptId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -3691,7 +3911,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Kas Masuk SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `cash_receipt.submit` atau `cash_receipt.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `cash_receipt.submit`, `cash_receipt.approve`, atau `cash_receipt.post`. Persetujuannya gugur.
      */
     post: operations['returnCashReceiptToDraft'];
     delete?: never;
@@ -3874,6 +4094,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-transfers/{cashTransferId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Transfer Kas/Bank SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-transfers/{cashTransferId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -3885,7 +4125,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `cash_transfer.submit` atau `cash_transfer.post`.
+     * @description Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `cash_transfer.submit`, `cash_transfer.approve`, atau `cash_transfer.post`. Persetujuannya gugur.
      */
     post: operations['returnCashTransferToDraft'];
     delete?: never;
@@ -4052,6 +4292,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Jurnal Umum SUBMITTED sebelum diposting
+     * @description Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/manual-journals/{manualJournalId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -4063,7 +4323,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
-     * @description Ditarik oleh pembuatnya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `manual_journal.submit` atau `manual_journal.post`.
+     * @description Ditarik oleh pembuatnya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `manual_journal.submit`, `manual_journal.approve`, atau `manual_journal.post`. Persetujuannya gugur.
      */
     post: operations['returnManualJournalToDraft'];
     delete?: never;
@@ -4597,6 +4857,7 @@ export interface components {
       | 'manual_journal.create'
       | 'manual_journal.read'
       | 'manual_journal.submit'
+      | 'manual_journal.approve'
       | 'manual_journal.post'
       | 'manual_journal.void'
       | 'journal_entry.read'
@@ -4638,46 +4899,55 @@ export interface components {
       | 'customer_deposit.create'
       | 'customer_deposit.read'
       | 'customer_deposit.submit'
+      | 'customer_deposit.approve'
       | 'customer_deposit.post'
       | 'customer_deposit.void'
       | 'ap_bill.create'
       | 'ap_bill.read'
       | 'ap_bill.submit'
+      | 'ap_bill.approve'
       | 'ap_bill.post'
       | 'ap_bill.void'
       | 'vendor_deposit.create'
       | 'vendor_deposit.read'
       | 'vendor_deposit.submit'
+      | 'vendor_deposit.approve'
       | 'vendor_deposit.post'
       | 'vendor_deposit.void'
       | 'vendor_payment.create'
       | 'vendor_payment.read'
       | 'vendor_payment.submit'
+      | 'vendor_payment.approve'
       | 'vendor_payment.post'
       | 'vendor_payment.void'
       | 'opening_receivable.create'
       | 'opening_receivable.read'
       | 'opening_receivable.submit'
+      | 'opening_receivable.approve'
       | 'opening_receivable.post'
       | 'opening_receivable.void'
       | 'opening_payable.create'
       | 'opening_payable.read'
       | 'opening_payable.submit'
+      | 'opening_payable.approve'
       | 'opening_payable.post'
       | 'opening_payable.void'
       | 'customer_payment.create'
       | 'customer_payment.read'
       | 'customer_payment.submit'
+      | 'customer_payment.approve'
       | 'customer_payment.post'
       | 'customer_payment.void'
       | 'credit_note.create'
       | 'credit_note.read'
       | 'credit_note.submit'
+      | 'credit_note.approve'
       | 'credit_note.post'
       | 'credit_note.void'
       | 'customer_refund.create'
       | 'customer_refund.read'
       | 'customer_refund.submit'
+      | 'customer_refund.approve'
       | 'customer_refund.post'
       | 'customer_refund.void'
       | 'withholding_certificate.read'
@@ -4685,16 +4955,19 @@ export interface components {
       | 'cash_disbursement.create'
       | 'cash_disbursement.read'
       | 'cash_disbursement.submit'
+      | 'cash_disbursement.approve'
       | 'cash_disbursement.post'
       | 'cash_disbursement.void'
       | 'cash_receipt.create'
       | 'cash_receipt.read'
       | 'cash_receipt.submit'
+      | 'cash_receipt.approve'
       | 'cash_receipt.post'
       | 'cash_receipt.void'
       | 'cash_transfer.create'
       | 'cash_transfer.read'
       | 'cash_transfer.submit'
+      | 'cash_transfer.approve'
       | 'cash_transfer.post'
       | 'cash_transfer.void'
       | 'faktur_pajak.update'
@@ -5822,6 +6095,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       vendor: components['schemas']['VendorRef'];
       vendor_bill_number: string;
       /** Format: date */
@@ -5965,6 +6239,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       vendor: components['schemas']['VendorRef'];
       vendor_bill_number: string;
       /** Format: date */
@@ -6095,6 +6370,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       vendor: components['schemas']['VendorRef'];
       vendor_bank?: components['schemas']['VendorBankAccount'];
       cash_account: components['schemas']['CashMovementCashAccount'];
@@ -6155,6 +6431,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       vendor: components['schemas']['VendorRef'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -6241,6 +6518,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       vendor: components['schemas']['VendorRef'];
       vendor_bill_number: string;
       /** Format: date */
@@ -6320,6 +6598,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       /** Format: date */
       invoice_date: string;
@@ -6862,6 +7141,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       /** Format: date */
       document_date: string;
       currency: components['schemas']['Currency'];
@@ -6885,6 +7165,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       /** Format: date */
       document_date: string;
       notes?: string;
@@ -6960,6 +7241,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       /** Format: date */
       document_date: string;
       currency: components['schemas']['Currency'];
@@ -6981,6 +7263,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       /** Format: date */
       document_date: string;
       notes?: string;
@@ -7178,6 +7461,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -7201,6 +7485,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -7265,6 +7550,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -7299,6 +7585,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -7395,6 +7682,7 @@ export interface components {
       /** @description Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
       invoice_tax: components['schemas']['CreditNoteInvoiceTax'];
@@ -7443,6 +7731,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
       /** Format: date */
@@ -7629,6 +7918,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
       document_date: string;
@@ -7653,6 +7943,7 @@ export interface components {
       /** @description Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
       document_date: string;
@@ -7702,6 +7993,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
       document_date: string;
@@ -7919,6 +8211,7 @@ export interface components {
       /** @description Nomor resmi `BKM/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
       document_date: string;
@@ -7998,6 +8291,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       source_cash_account: components['schemas']['CashMovementCashAccount'];
       destination_cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -8021,6 +8315,7 @@ export interface components {
       /** @description Nomor resmi `TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       source_cash_account: components['schemas']['CashMovementCashAccount'];
       destination_cash_account: components['schemas']['CashMovementCashAccount'];
       /** Format: date */
@@ -8302,7 +8597,21 @@ export interface components {
      * @description Jenis Source Document yang siklusnya mendukung persetujuan
      * @enum {string}
      */
-    ApprovableDocumentType: 'SALES_INVOICE';
+    ApprovableDocumentType:
+      | 'SALES_INVOICE'
+      | 'CUSTOMER_DEPOSIT'
+      | 'CUSTOMER_PAYMENT'
+      | 'CREDIT_NOTE'
+      | 'CUSTOMER_REFUND'
+      | 'OPENING_RECEIVABLE'
+      | 'AP_BILL'
+      | 'VENDOR_DEPOSIT'
+      | 'VENDOR_PAYMENT'
+      | 'OPENING_PAYABLE'
+      | 'CASH_RECEIPT'
+      | 'CASH_DISBURSEMENT'
+      | 'CASH_TRANSFER'
+      | 'MANUAL_JOURNAL';
     /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
     DocumentTrail: {
       /** Format: date-time */
@@ -8426,6 +8735,7 @@ export interface components {
       description: string;
       external_reference?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       currency: components['schemas']['Currency'];
       total_debit: components['schemas']['Decimal4'];
       total_credit: components['schemas']['Decimal4'];
@@ -8442,6 +8752,7 @@ export interface components {
       description: string;
       external_reference?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       currency: components['schemas']['Currency'];
       /** @description Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency */
       exchange_rate: components['schemas']['Decimal6'];
@@ -11402,6 +11713,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnCustomerDepositToDraft: {
     parameters: {
       query?: never;
@@ -12551,6 +12894,38 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  approveAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnAPBillToDraft: {
     parameters: {
       query?: never;
@@ -12997,6 +13372,38 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  approveVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnVendorDepositToDraft: {
     parameters: {
       query?: never;
@@ -13370,6 +13777,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnOpeningReceivableToDraft: {
     parameters: {
       query?: never;
@@ -13727,6 +14166,38 @@ export interface operations {
     };
     responses: {
       /** @description Saldo Awal Utang yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  approveOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang yang sudah disetujui */
       200: {
         headers: {
           [name: string]: unknown;
@@ -14174,6 +14645,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnCustomerPaymentToDraft: {
     parameters: {
       query?: never;
@@ -14605,6 +15108,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnVendorPaymentToDraft: {
     parameters: {
       query?: never;
@@ -14992,6 +15527,38 @@ export interface operations {
     };
     responses: {
       /** @description Pengembalian Dana Pelanggan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  approveCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang sudah disetujui */
       200: {
         headers: {
           [name: string]: unknown;
@@ -15419,6 +15986,38 @@ export interface operations {
     };
     responses: {
       /** @description Nota Kredit yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  approveCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit yang sudah disetujui */
       200: {
         headers: {
           [name: string]: unknown;
@@ -16137,6 +16736,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnCashDisbursementToDraft: {
     parameters: {
       query?: never;
@@ -16520,6 +17151,38 @@ export interface operations {
     };
     responses: {
       /** @description Kas Masuk yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashReceipt'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  approveCashReceipt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashReceiptId: components['parameters']['CashReceiptId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Masuk yang sudah disetujui */
       200: {
         headers: {
           [name: string]: unknown;
@@ -16935,6 +17598,38 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  approveCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   returnCashTransferToDraft: {
     parameters: {
       query?: never;
@@ -17334,6 +18029,38 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  approveManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
     };
   };

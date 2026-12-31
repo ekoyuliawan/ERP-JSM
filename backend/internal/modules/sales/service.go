@@ -28,8 +28,8 @@ func New(pool *pgxpool.Pool, coreService core.Service, financeService finance.Se
 }
 
 // readWithTrail is finance.ReadWithTrail with the sales queries of its snapshot.
-func (s *service) readWithTrail(ctx context.Context, what string, read func(q *store.Queries) (finance.DocumentTrailRecord, error)) (finance.DocumentTrail, error) {
+func (s *service) readWithTrail(ctx context.Context, what string, read func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error)) (finance.DocumentTrail, error) {
 	return finance.ReadWithTrail(ctx, s.pool, s.finance, what, func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
-		return read(s.q.WithTx(tx))
+		return read(tx, s.q.WithTx(tx))
 	})
 }

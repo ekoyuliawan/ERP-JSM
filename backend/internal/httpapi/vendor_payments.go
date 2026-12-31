@@ -77,7 +77,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 	items := mapSlice(page.Items, func(d procurement.VendorPaymentSummary) gen.VendorPaymentSummary {
 		return gen.VendorPaymentSummary{
 			Returned: d.Returned,
-			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 			Vendor: toVendorRef(d.Vendor), CashAccount: toCashMovementCashAccount(d.CashAccount),
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency), TotalCash: d.TotalCash,
 		}
@@ -125,6 +125,12 @@ func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsReq
 func (s *Server) SubmitVendorPayment(ctx context.Context, request gen.SubmitVendorPaymentRequestObject) (gen.SubmitVendorPaymentResponseObject, error) {
 	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().Submit, func(d procurement.VendorPayment) gen.SubmitVendorPaymentResponseObject {
 		return gen.SubmitVendorPayment200JSONResponse(toVendorPayment(d))
+	})
+}
+
+func (s *Server) ApproveVendorPayment(ctx context.Context, request gen.ApproveVendorPaymentRequestObject) (gen.ApproveVendorPaymentResponseObject, error) {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.VendorPayments().Approve, func(d procurement.VendorPayment) gen.ApproveVendorPaymentResponseObject {
+		return gen.ApproveVendorPayment200JSONResponse(toVendorPayment(d))
 	})
 }
 
@@ -204,6 +210,7 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 		DraftCode:     d.DraftCode,
 		Number:        d.Number,
 		Status:        gen.DocumentStatus(d.Status),
+		ApprovalState: approvalStateOf(d.ApprovalState),
 		Vendor:        toVendorRef(d.Vendor),
 		VendorBank:    bank,
 		CashAccount:   toCashMovementCashAccount(d.CashAccount),

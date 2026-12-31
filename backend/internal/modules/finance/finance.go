@@ -26,7 +26,7 @@ type Service interface {
 	// ApprovalSettings are the kinds that need an Approval before Posting (ADR 0026).
 	ApprovalSettings(ctx context.Context) (ApprovalSettings, error)
 	// UpdateApprovalSettings replaces the required kinds, provided change.Version is still current;
-	// otherwise it fails with ErrVersionConflict. A kind that takes no Approval is a
+	// otherwise it fails with ErrVersionConflict. A type that is no Source Document is a
 	// *core.ValidationError.
 	UpdateApprovalSettings(ctx context.Context, by uuid.UUID, change ApprovalSettingsChange) (ApprovalSettings, error)
 	// ApprovalRequiredIn says whether documents of kind t need an Approval, as read inside tx.
@@ -430,9 +430,11 @@ type ManualJournal struct {
 	Description       string
 	ExternalReference string
 	Status            DocumentStatus
-	Currency          Currency
-	ExchangeRate      decimal.Decimal
-	Lines             []ManualJournalLine
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState ApprovalState
+	Currency      Currency
+	ExchangeRate  decimal.Decimal
+	Lines         []ManualJournalLine
 	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
 	Provisional bool
 	TotalDebit  decimal.Decimal
@@ -513,9 +515,11 @@ type ManualJournalSummary struct {
 	Description       string
 	ExternalReference string
 	Status            DocumentStatus
-	Currency          Currency
-	TotalDebit        decimal.Decimal
-	TotalCredit       decimal.Decimal
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState ApprovalState
+	Currency      Currency
+	TotalDebit    decimal.Decimal
+	TotalCredit   decimal.Decimal
 }
 
 var manualJournalSortKeys = []string{"code", "date", "total"}

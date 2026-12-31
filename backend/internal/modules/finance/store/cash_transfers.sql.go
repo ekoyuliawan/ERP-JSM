@@ -13,11 +13,44 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveCashTransfer = `-- name: ApproveCashTransfer :execrows
+UPDATE fin_cash_transfers SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveCashTransferParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveCashTransfer(ctx context.Context, arg ApproveCashTransferParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveCashTransfer,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const changeCashTransferStatus = `-- name: ChangeCashTransferStatus :execrows
 UPDATE fin_cash_transfers SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
+    -- Neither a submit nor a return leaves an Approval (ADR 0026).
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
     returned_at          = COALESCE($4, returned_at),
     returned_by_user_id  = COALESCE($5, returned_by_user_id),
@@ -110,7 +143,8 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
        t.created_at, t.created_by_user_id, t.updated_at, t.updated_by_user_id,
        t.submitted_at, t.submitted_by_user_id, t.posted_at, t.posted_by_user_id, t.journal_entry_id,
        t.voided_at, t.voided_by_user_id, t.void_date, t.void_reason, t.reversal_journal_entry_id,
-       t.returned_at, t.returned_by_user_id, t.return_reason
+       t.returned_at, t.returned_by_user_id, t.return_reason,
+       t.approved_at, t.approved_by_user_id
 FROM fin_cash_transfers t
 LEFT JOIN fin_accounts fa ON fa.id = t.fee_account_id
 WHERE t.id = $1
@@ -153,6 +187,8 @@ type GetCashTransferRow struct {
 	ReturnedAt               *time.Time
 	ReturnedByUserID         *uuid.UUID
 	ReturnReason             *string
+	ApprovedAt               *time.Time
+	ApprovedByUserID         *uuid.UUID
 }
 
 func (q *Queries) GetCashTransfer(ctx context.Context, id uuid.UUID) (GetCashTransferRow, error) {
@@ -195,6 +231,8 @@ func (q *Queries) GetCashTransfer(ctx context.Context, id uuid.UUID) (GetCashTra
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -259,7 +297,9 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
        t.document_date, t.reference, t.currency_code, t.amount,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_cash_transfers back
-               WHERE back.id = t.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = t.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM fin_cash_transfers signed
+               WHERE signed.id = t.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_transfer_list t
 WHERE ($1::text IS NULL OR t.status = $1::text)
   AND ($2::uuid IS NULL
@@ -315,6 +355,7 @@ type ListCashTransfersRow struct {
 	CurrencyCode             string
 	Amount                   decimal.Decimal
 	Returned                 bool
+	Approved                 bool
 }
 
 // cash_account_id keeps the transfers that leave from it or arrive at it.
@@ -353,6 +394,7 @@ func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersPa
 			&i.CurrencyCode,
 			&i.Amount,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -400,7 +442,7 @@ func (q *Queries) ListFeeAccountRefs(ctx context.Context) ([]ListFeeAccountRefsR
 }
 
 const lockCashTransfer = `-- name: LockCashTransfer :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM fin_cash_transfers
 WHERE id = $1
 FOR UPDATE
@@ -411,6 +453,7 @@ type LockCashTransferRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockCashTransfer(ctx context.Context, id uuid.UUID) (LockCashTransferRow, error) {
@@ -421,6 +464,7 @@ func (q *Queries) LockCashTransfer(ctx context.Context, id uuid.UUID) (LockCashT
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }

@@ -90,6 +90,12 @@ func (s *Server) SubmitCustomerDeposit(ctx context.Context, request gen.SubmitCu
 	})
 }
 
+func (s *Server) ApproveCustomerDeposit(ctx context.Context, request gen.ApproveCustomerDepositRequestObject) (gen.ApproveCustomerDepositResponseObject, error) {
+	return transition(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().Approve, func(i sales.SalesInvoice) gen.ApproveCustomerDepositResponseObject {
+		return gen.ApproveCustomerDeposit200JSONResponse(toCustomerDeposit(i))
+	})
+}
+
 func (s *Server) ReturnCustomerDepositToDraft(ctx context.Context, request gen.ReturnCustomerDepositToDraftRequestObject) (gen.ReturnCustomerDepositToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnCustomerDepositToDraftResponseObject {
 		return gen.ReturnCustomerDepositToDraft200JSONResponse(toCustomerDeposit(i))
@@ -187,6 +193,7 @@ func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
 		DraftCode:         i.DraftCode,
 		Number:            i.Number,
 		Status:            gen.DocumentStatus(i.Status),
+		ApprovalState:     approvalStateOf(i.ApprovalState),
 		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
 		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
 		DueDate:           openapi_types.Date{Time: i.DueDate},

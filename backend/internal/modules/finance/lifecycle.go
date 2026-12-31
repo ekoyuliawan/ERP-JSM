@@ -110,7 +110,7 @@ type LockedDocument struct {
 	JournalEntryID *uuid.UUID
 	// SubmittedByUserID is who submitted a document that has left DRAFT; nil in DRAFT.
 	SubmittedByUserID *uuid.UUID
-	// Approved says the document holds an Approval; false for a kind without MarkApproved.
+	// Approved says the document holds an Approval.
 	Approved bool
 }
 
@@ -227,9 +227,8 @@ type SourceDocument struct {
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
-	// MarkApproved, optional until every kind takes an Approval (ADR 0026), records the Approval of a
-	// SUBMITTED document, and its Lock reads Approved. A kind without it cannot be required in the
-	// Approval Settings. MarkDraft of a kind with it drops the Approval.
+	// MarkApproved records the Approval of a SUBMITTED document (ADR 0026), and Lock reads it as
+	// Approved. MarkDraft drops it.
 	MarkApproved func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	// CheckVoid, optional, checks what voiding the locked POSTED document id as void asks needs
 	// besides its reversal. It runs before the reversal; a document without it voids on the
@@ -262,7 +261,7 @@ func (d SourceDocument) missingParts() []string {
 	}
 	for name, isNil := range map[string]bool{
 		"Lock": d.Lock == nil, "Check": d.Check == nil, "MarkSubmitted": d.MarkSubmitted == nil, "MarkDraft": d.MarkDraft == nil,
-		"MarkPosted": d.MarkPosted == nil, "MarkVoided": d.MarkVoided == nil, "Delete": d.Delete == nil,
+		"MarkApproved": d.MarkApproved == nil, "MarkPosted": d.MarkPosted == nil, "MarkVoided": d.MarkVoided == nil, "Delete": d.Delete == nil,
 	} {
 		if isNil {
 			missing = append(missing, name)

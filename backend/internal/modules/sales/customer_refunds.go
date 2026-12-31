@@ -35,16 +35,18 @@ type CustomerRefund struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the document is POSTED.
-	Number       *string
-	Status       finance.DocumentStatus
-	Customer     CustomerRef
-	CashAccount  finance.CashAccountRef
-	DocumentDate time.Time
-	Amount       decimal.Decimal
-	Reference    string
-	Notes        string
-	Currency     finance.Currency
-	ExchangeRate decimal.Decimal
+	Number *string
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Customer      CustomerRef
+	CashAccount   finance.CashAccountRef
+	DocumentDate  time.Time
+	Amount        decimal.Decimal
+	Reference     string
+	Notes         string
+	Currency      finance.Currency
+	ExchangeRate  decimal.Decimal
 	// CreditSources are the sources of Customer Credit a POSTED refund drew, oldest first.
 	CreditSources []RefundCreditSource
 	Version       int32
@@ -82,16 +84,18 @@ type CustomerRefundFilter struct {
 // CustomerRefundSummary is one row of the Customer Refund list.
 type CustomerRefundSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	Customer     CustomerRef
-	CashAccount  finance.CashAccountRef
-	DocumentDate time.Time
-	Currency     finance.Currency
-	Amount       decimal.Decimal
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Customer      CustomerRef
+	CashAccount   finance.CashAccountRef
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	Amount        decimal.Decimal
 }
 
 // CustomerRefundPage counts every match of the filter, not just this page.
@@ -237,11 +241,15 @@ func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.
 // Get reads one; ErrCustomerRefundNotFound when there is none.
 func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund, error) {
 	var (
-		row   store.GetCustomerRefundRow
-		draws []store.ListCreditDrawnByRefundRow
+		row      store.GetCustomerRefundRow
+		draws    []store.ListCreditDrawnByRefundRow
+		required bool
 	)
-	trail, err := s.readWithTrail(ctx, "customer refund", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := s.readWithTrail(ctx, "customer refund", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceCustomerRefund); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetCustomerRefund(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return finance.DocumentTrailRecord{}, ErrCustomerRefundNotFound
@@ -274,7 +282,7 @@ func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund,
 		sources = append(sources, RefundCreditSource{Kind: finance.JournalSourceType(d.Kind), DocumentID: d.SourceID, Number: d.SourceNumber, Amount: d.Amount})
 	}
 	return CustomerRefund{
-		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
 		Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Amount: row.Amount,
 		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
@@ -309,6 +317,7 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "customer refunds",
 		(*store.Queries).ListCustomerRefunds, store.ListCustomerRefundsParams{
@@ -319,6 +328,7 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
 		(*store.Queries).SummarizeCustomerRefunds, match,
+		s.approvalOfKind(ctx, JournalSourceCustomerRefund, &required),
 	)
 	if err != nil {
 		return CustomerRefundPage{}, fmt.Errorf("read customer refund page: %w", err)
@@ -343,7 +353,7 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 		}
 		items = append(items, CustomerRefundSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, Amount: row.Amount,
 		})
@@ -370,6 +380,7 @@ func refundTrailRecord(row store.GetCustomerRefundRow) finance.DocumentTrailReco
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

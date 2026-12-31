@@ -74,20 +74,31 @@ const uncovered = (part: Locator) =>
     return top !== null && (element === top || element.contains(top));
   });
 
-/** The names of the isian below Catatan, in the window, that its open panel lies over. */
-const coveredBelow = (notes: Locator) =>
+/** The names of the isian, in the window, that the open panel of Catatan lies over. */
+const covered = (notes: Locator) =>
   notes.evaluate((textarea) => {
     const panel = textarea.closest('[data-opens]');
-    const from = panel?.parentElement?.querySelector('button')?.getBoundingClientRect().bottom ?? 0;
     return [...(textarea.closest('form')?.querySelectorAll('input, textarea') ?? [])].flatMap(
       (isian) => {
         const box = isian.getBoundingClientRect();
         const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-        return box.top >= from && panel?.contains(top) === true && !panel.contains(isian)
+        return panel?.contains(top) === true && !panel.contains(isian)
           ? [isian.getAttribute('aria-label') ?? isian.id]
           : [];
       },
     );
+  });
+
+/** How far the open panel stands under its button, and the lines its Catatan shows. */
+const stands = (notes: Locator) =>
+  notes.evaluate((textarea) => {
+    const panel = textarea.closest('[data-opens]');
+    const button = panel?.parentElement?.querySelector('button');
+    return {
+      under:
+        (panel?.getBoundingClientRect().top ?? 0) - (button?.getBoundingClientRect().bottom ?? 0),
+      lines: Math.floor(textarea.clientHeight / parseFloat(getComputedStyle(textarea).lineHeight)),
+    };
   });
 
 /** Scrolls the lines until `part` stands half under their foot, where the strip and the bar are. */
@@ -355,6 +366,30 @@ test.describe('form dokumen', () => {
     await expect.poll(() => uncovered(quantity)).toBe(true);
   });
 
+  // Stacked with no room between them, what was wrong and the keys that save read as one thing.
+  test('bilah memisahkan keadaan form dari tombol pintasnya, dan hanya menyebut yang salah saat simpan ditolak', async ({
+    page,
+  }) => {
+    await openForm(page, 1440, longDraft.id);
+    const standing = bar(page).locator('[class*="_standing_"]');
+    const [said, keys] = [
+      standing.locator('[class*="_said_"]'),
+      standing.locator('[class*="_keys_"]'),
+    ];
+    await expect(keys).toBeVisible();
+    const above = await said.boundingBox();
+    const below = await keys.boundingBox();
+    expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(4);
+
+    await page
+      .getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1), exact: true })
+      .fill('0');
+    await bar(page).getByRole('button', { name: shared.save }).click();
+
+    await expect(bar(page).getByRole('alert')).toHaveText(shared.errorCount(1));
+    await expect(keys).toHaveCount(0);
+  });
+
   // The bar with its figures, the names of the columns, and an isian high or low in the window.
   test('isian yang difokus tidak tertutup, dan kisi tidak bergeser, saat fokus berpindah', async ({
     page,
@@ -561,14 +596,17 @@ test.describe('form dokumen', () => {
   const withoutCatatan =
     /manual-journals|invoice-handovers|sales\/customers\/|purchasing\/vendors\/|settings\/roles/;
   // Enter from the isian before it lands on Catatan, which opens its panel: the next click is for
-  // what stands below it, the first line above all (#620).
+  // what stands below it, the first line above all (#620). Beside the button it covered the isian
+  // before it, against which it also stood with no room between them.
   for (const visit of visits.filter((each) => /\/(new|edit)$/.test(each.route))) {
-    test(`Catatan yang terbuka tidak menutupi isian di bawahnya: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
+    test(`Catatan yang terbuka di bawah tombolnya tidak menutupi isian: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
       page,
     }) => {
       for (const [width, height] of [
         [1440, 900],
         [1366, 650],
+        [1200, 700],
+        [1024, 768],
       ] as const) {
         await page.setViewportSize({ width, height });
         // An ordinary day, with a Catatan of one line at most: a longer one grows down as it must.
@@ -580,13 +618,30 @@ test.describe('form dokumen', () => {
           return;
         }
         await expect(notes).toHaveCount(1);
+        const beside = page.locator('form button[aria-expanded] + div [data-holds]');
+        // At 1024 a head can take three rows, and a lone Catatan's panel lies over the third while
+        // it is written in: what is held there is Lainnya, on one line.
+        if (width === 1024 && (await beside.count()) === 0) {
+          continue;
+        }
         // The form takes the focus through a timer as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
 
         await expect(notes).toBeInViewport({ ratio: 1 });
         expect(await uncovered(notes)).toBe(true);
-        expect(await coveredBelow(notes)).toEqual([]);
+        expect(await covered(notes), `${String(width)}px`).toEqual([]);
+        const { under, lines } = await stands(notes);
+        expect(under).toBeGreaterThanOrEqual(4);
+        // Lainnya keeps its fields on one line; a Catatan alone shows two of its own.
+        const tops = await beside.evaluateAll((fields) =>
+          fields.map((field) => Math.round(field.getBoundingClientRect().top)),
+        );
+        if (tops.length === 0) {
+          expect(lines).toBeGreaterThanOrEqual(2);
+        } else {
+          expect(new Set(tops).size, `${String(width)}px`).toBe(1);
+        }
       }
     });
   }
@@ -2020,15 +2075,25 @@ test.describe('form Tagihan Vendor', () => {
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     await expect(date).toBeFocused();
 
-    // What is wrong with one of them does not lie over the name of the next.
+    // What is wrong with one of them does not lie over the name of another.
     await number.fill('123');
     await date.focus();
     await expect(number).toHaveAttribute('aria-invalid', 'true');
     const said = page.getByText(text.taxInvoiceNumberInvalid, { exact: true });
-    const next = page.locator('label', { hasText: text.notesLabel });
-    await expect
-      .poll(async () => (await boxOf(next)).y - (await boxOf(said)).y - (await boxOf(said)).height)
-      .toBeGreaterThanOrEqual(0);
+    for (const other of [text.taxInvoiceDateLabel, text.notesLabel]) {
+      const name = page.locator('[data-opens] label', { hasText: other });
+      await expect
+        .poll(async () => {
+          const [wrong, at] = [await boxOf(said), await boxOf(name)];
+          return (
+            at.x >= wrong.x + wrong.width ||
+            wrong.x >= at.x + at.width ||
+            at.y >= wrong.y + wrong.height ||
+            wrong.y >= at.y + at.height
+          );
+        })
+        .toBe(true);
+    }
   });
 
   // Deducted, the bar says more and grows: the row must not end up under it (#658).

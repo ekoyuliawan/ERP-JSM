@@ -13,10 +13,18 @@ interface CutTextProps {
   focusable?: boolean;
   /** The whole says more than the row does, so the pointer is shown it also while nothing is cut. */
   more?: boolean;
+  /** Cut at the start: of a document's number, the end is what tells it from the next. */
+  keepsEnd?: boolean;
 }
 
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
-export function CutText({ whole, children = whole, focusable = false, more }: CutTextProps) {
+export function CutText({
+  whole,
+  children = whole,
+  focusable = false,
+  more,
+  keepsEnd = false,
+}: CutTextProps) {
   const { ref, cut, open, onOpenChange } = useCutText(focusable ? whole : undefined, more);
   const shown = (
     <Tooltip
@@ -30,10 +38,11 @@ export function CutText({ whole, children = whole, focusable = false, more }: Cu
       <span
         ref={ref}
         className={styles.cut}
+        {...(keepsEnd && { 'data-keeps-end': true })}
         {...(cut && { tabIndex: 0, 'data-own-words': true })}
         {...(more && { 'aria-hidden': true })}
       >
-        {children}
+        {keepsEnd ? <bdi dir="ltr">{children}</bdi> : children}
       </span>
     </Tooltip>
   );

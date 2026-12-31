@@ -34,6 +34,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 			Description:       j.Description,
 			ExternalReference: optionalString(j.ExternalReference),
 			Status:            gen.DocumentStatus(j.Status),
+			ApprovalState:     approvalStateOf(j.ApprovalState),
 			Currency:          toCurrency(j.Currency),
 			TotalDebit:        j.TotalDebit,
 			TotalCredit:       j.TotalCredit,
@@ -132,6 +133,12 @@ func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJo
 	})
 }
 
+func (s *Server) ApproveManualJournal(ctx context.Context, request gen.ApproveManualJournalRequestObject) (gen.ApproveManualJournalResponseObject, error) {
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.ManualJournals().Approve, func(j finance.ManualJournal) gen.ApproveManualJournalResponseObject {
+		return gen.ApproveManualJournal200JSONResponse(toManualJournal(j))
+	})
+}
+
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.ManualJournalId, request.Body, s.finance.ManualJournals().ReturnToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
 		return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(j))
@@ -182,6 +189,7 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		Description:       j.Description,
 		ExternalReference: optionalString(j.ExternalReference),
 		Status:            gen.DocumentStatus(j.Status),
+		ApprovalState:     approvalStateOf(j.ApprovalState),
 		Currency:          toCurrency(j.Currency),
 		ExchangeRate:      j.ExchangeRate,
 		Lines:             lines,

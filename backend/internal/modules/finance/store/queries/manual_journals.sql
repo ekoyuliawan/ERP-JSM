@@ -29,7 +29,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -42,7 +43,7 @@ WHERE l.manual_journal_id = @manual_journal_id
 ORDER BY l.line_no;
 
 -- name: LockManualJournal :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM fin_manual_journals
 WHERE id = @id
 FOR UPDATE;
@@ -54,6 +55,9 @@ UPDATE fin_manual_journals SET
     status               = @to_status,
     submitted_at         = sqlc.narg(submitted_at),
     submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    -- Neither a submit nor a return leaves an Approval (ADR 0026).
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
     returned_at          = COALESCE(sqlc.narg(returned_at), returned_at),
     returned_by_user_id  = COALESCE(sqlc.narg(returned_by_user_id), returned_by_user_id),
@@ -63,6 +67,15 @@ UPDATE fin_manual_journals SET
     updated_by_user_id   = @by,
     version              = version + 1
 WHERE id = @id AND version = @version AND status = @from_status;
+
+-- name: ApproveManualJournal :execrows
+UPDATE fin_manual_journals SET
+    approved_at         = sqlc.arg(now)::timestamptz,
+    approved_by_user_id = sqlc.arg(by)::uuid,
+    updated_at          = sqlc.arg(now)::timestamptz,
+    updated_by_user_id  = sqlc.arg(by)::uuid,
+    version             = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostManualJournal :execrows
 -- A SUBMITTED journal gets its official number and the Journal Entry posting made.
@@ -118,7 +131,9 @@ SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_r
        j.status, j.currency_code, j.total_debit, j.total_credit, j.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_manual_journals back
-               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM fin_manual_journals signed
+               WHERE signed.id = j.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_manual_journal_list j
 WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)

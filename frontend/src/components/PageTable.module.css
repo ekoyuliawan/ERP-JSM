@@ -84,10 +84,11 @@
 }
 
 /* As high as a line of text, so a row with buttons is no higher than one without. */
+/* AntD writes the border anew for the pointer on it, and the pixel moves its column. */
 .table .action {
   height: auto;
   padding: 0;
-  border: 0;
+  border: 0 !important;
   font-weight: inherit;
 }
 

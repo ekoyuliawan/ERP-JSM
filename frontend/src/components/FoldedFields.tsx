@@ -15,7 +15,7 @@ interface FoldedFieldsProps {
 }
 
 /**
- * Fields of a form folded behind a button. They stay on the page while folded, and open beside the
+ * Fields of a form folded behind a button. They stay on the page while folded, and open under the
  * button once one has the focus: Enter and Tab reach them as any other, so does a refused save, and
  * nothing on the form moves.
  */

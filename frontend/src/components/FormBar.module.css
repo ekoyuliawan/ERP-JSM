@@ -30,13 +30,21 @@
 /* How a document's form stands: its mark, what is said, and the keys that save it under that. */
 .standing {
   display: flex;
-  align-items: center;
+  /* The mark is of the first line, not of the lines together. */
+  align-items: flex-start;
   gap: var(--ant-margin-xs);
   min-width: 0;
 }
 
+.standing > div {
+  display: grid;
+  gap: var(--ant-margin-xxs);
+}
+
 .mark {
   flex: none;
+  /* Level with the middle of that line. */
+  margin-top: calc((var(--ant-line-height) * var(--ant-font-size) - var(--ant-font-size)) / 2);
   color: var(--ant-color-text-secondary);
 }
 

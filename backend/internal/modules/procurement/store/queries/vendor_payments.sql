@@ -27,7 +27,8 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_cod
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
        p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id,
-       p.returned_at, p.returned_by_user_id, p.return_reason
+       p.returned_at, p.returned_by_user_id, p.return_reason,
+       p.approved_at, p.approved_by_user_id
 FROM prc_vendor_payments p
 JOIN prc_vendors v ON v.id = p.vendor_id
 WHERE p.id = @id;
@@ -50,7 +51,7 @@ WHERE a.vendor_payment_id = @vendor_payment_id
 ORDER BY a.line_no;
 
 -- name: LockVendorPayment :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM prc_vendor_payments
 WHERE id = @id
 FOR UPDATE;
@@ -94,7 +95,9 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, p.vendor_code, p.ven
        p.cash_account_id, p.document_date, p.currency_code, p.total_cash,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_vendor_payments back
-               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM prc_vendor_payments signed
+               WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_vendor_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR p.vendor_id = sqlc.narg(vendor_id)::uuid)
@@ -176,12 +179,23 @@ UPDATE prc_vendor_payments SET
     vendor_bank_account_holder = NULL,
     submitted_at               = NULL,
     submitted_by_user_id       = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = sqlc.arg(now)::timestamptz,
     returned_by_user_id  = sqlc.arg(by)::uuid,
     return_reason        = sqlc.narg(return_reason),
     updated_at                 = @now,
     updated_by_user_id         = @by,
     version                    = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: ApproveVendorPayment :execrows
+UPDATE prc_vendor_payments SET
+    approved_at         = sqlc.arg(now)::timestamptz,
+    approved_by_user_id = sqlc.arg(by)::uuid,
+    updated_at          = sqlc.arg(now)::timestamptz,
+    updated_by_user_id  = sqlc.arg(by)::uuid,
+    version             = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostVendorPayment :execrows

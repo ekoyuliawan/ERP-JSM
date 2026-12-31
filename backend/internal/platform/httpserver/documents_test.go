@@ -156,45 +156,47 @@ type documentTrail struct {
 // documentKind is one Source Document as the HTTP tests drive it: its client, a draft that passes
 // every check, and the request names of its date range filter.
 type documentKind struct {
-	name               string
-	client             documentClient
+	name   string
+	client documentClient
+	// resource is that of its Permissions; in capitals it is the type the Approval Settings name.
+	resource           string
 	draft              func(t *testing.T, w world) map[string]any
 	fromField, toField string
 }
 
 var documentKinds = []documentKind{
 	{
-		name: "Jurnal Umum", client: manualJournals, fromField: "date_from", toField: "date_to",
+		name: "Jurnal Umum", client: manualJournals, resource: "manual_journal", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return journalBody("2026-03-15", "Gaji", line(w.salaries, "DEBIT", "1000"), line(w.cash, "CREDIT", "1000"))
 		},
 	},
 	{
-		name: "Faktur Penjualan", client: salesInvoices, fromField: "invoice_date_from", toField: "invoice_date_to",
+		name: "Faktur Penjualan", client: salesInvoices, resource: "sales_invoice", fromField: "invoice_date_from", toField: "invoice_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return w.invoiceBody("2026-03-15", "2026-04-14", invoiceLine(w.jasa, "1", "1000", nil))
 		},
 	},
 	{
-		name: "Uang Muka Pelanggan", client: customerDeposits, fromField: "invoice_date_from", toField: "invoice_date_to",
+		name: "Uang Muka Pelanggan", client: customerDeposits, resource: "customer_deposit", fromField: "invoice_date_from", toField: "invoice_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return w.customerDepositBody("2026-03-15", "1000", nil)
 		},
 	},
 	{
-		name: "Tagihan Vendor", client: apBills, fromField: "posting_date_from", toField: "posting_date_to",
+		name: "Tagihan Vendor", client: apBills, resource: "ap_bill", fromField: "posting_date_from", toField: "posting_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return apBillBody(w.pkpVendor(t), "INV-1", "2026-03-15", "2026-03-15", apLine(w.salaries, "Jasa", "1", "1000", nil))
 		},
 	},
 	{
-		name: "Uang Muka Vendor", client: vendorDeposits, fromField: "posting_date_from", toField: "posting_date_to",
+		name: "Uang Muka Vendor", client: vendorDeposits, resource: "vendor_deposit", fromField: "posting_date_from", toField: "posting_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return depositBody(createVendor(t, w.srv.URL, w.admin, vendorBody("UMV-01")), "DP-1", "2026-03-15", "1000", nil)
 		},
 	},
 	{
-		name: "Pembayaran Vendor", client: vendorPayments, fromField: "date_from", toField: "date_to",
+		name: "Pembayaran Vendor", client: vendorPayments, resource: "vendor_payment", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// A Cash Account and a Vendor of its own, as the cases around it claim theirs.
 			asset := w.createBankAsset(t, "1109", "Bank CIMB")
@@ -206,14 +208,14 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Saldo Awal Utang", client: openingPayables, fromField: "date_from", toField: "date_to",
+		name: "Saldo Awal Utang", client: openingPayables, resource: "opening_payable", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			v := createVendor(t, w.srv.URL, w.admin, vendorBody("SAU-01"))
 			return openingBody("2026-03-15", oldBillLine(v, "LAMA-1", "2026-02-15", "2026-04-14", "1000"))
 		},
 	},
 	{
-		name: "Kas Keluar", client: cashDisbursements, fromField: "date_from", toField: "date_to",
+		name: "Kas Keluar", client: cashDisbursements, resource: "cash_disbursement", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 			w.fundCash(t, "2026-01-01", enough)
@@ -221,13 +223,13 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Saldo Awal Piutang", client: openingReceivables, fromField: "date_from", toField: "date_to",
+		name: "Saldo Awal Piutang", client: openingReceivables, resource: "opening_receivable", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return openingBody("2026-03-15", openingLine(w.sinar, "FP-1", "2026-02-10", "2026-03-12", "1000", "0"))
 		},
 	},
 	{
-		name: "Kas Masuk", client: cashReceipts, fromField: "date_from", toField: "date_to",
+		name: "Kas Masuk", client: cashReceipts, resource: "cash_receipt", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// A Cash Account of its own: Kas Keluar's case above already claims BCA over w.cash.
 			bank := createCashAccount(t, w.served, bca("BRI", w.createBankAsset(t, "1104", "Bank BRI")))
@@ -235,7 +237,7 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Penerimaan Pelanggan", client: customerPayments, fromField: "date_from", toField: "date_to",
+		name: "Penerimaan Pelanggan", client: customerPayments, resource: "customer_payment", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// A Cash Account of its own over a new Account, as the cases around it claim theirs.
 			bank := createCashAccount(t, w.served, bca("BTN", w.createBankAsset(t, "1107", "Bank BTN")))
@@ -244,14 +246,14 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Nota Kredit", client: creditNotes, fromField: "date_from", toField: "date_to",
+		name: "Nota Kredit", client: creditNotes, resource: "credit_note", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			invoice := w.postedPlainInvoice(t, "2026-03-10", "1000")
 			return creditNoteBody(invoice, "2026-03-15", "Jasa dibatalkan", cancelLine(1, "1000"))
 		},
 	},
 	{
-		name: "Pengembalian Dana Pelanggan", client: customerRefunds, fromField: "date_from", toField: "date_to",
+		name: "Pengembalian Dana Pelanggan", client: customerRefunds, resource: "customer_refund", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// A Cash Account of its own over a new Account, as the cases around it claim theirs.
 			bank := createCashAccount(t, w.served, bca("BSI", w.createBankAsset(t, "1108", "Bank BSI")))
@@ -261,7 +263,7 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Transfer Kas/Bank", client: cashTransfers, fromField: "date_from", toField: "date_to",
+		name: "Transfer Kas/Bank", client: cashTransfers, resource: "cash_transfer", fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// Two Cash Accounts of their own, the source funded to give what the Transfer takes.
 			bniAsset := w.createBankAsset(t, "1105", "Bank BNI")

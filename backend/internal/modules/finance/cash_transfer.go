@@ -77,10 +77,12 @@ func (f CashTransferFeeDraft) isEmpty() bool {
 
 // CashTransfer is a Transfer once read.
 type CashTransfer struct {
-	ID                     uuid.UUID
-	DraftCode              string
-	Number                 *string
-	Status                 DocumentStatus
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState          ApprovalState
 	SourceCashAccount      CashAccountRef
 	DestinationCashAccount CashAccountRef
 	DocumentDate           time.Time
@@ -108,11 +110,13 @@ type CashTransferFee struct {
 // CashTransferSummary is a Transfer as a list shows it.
 type CashTransferSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned               bool
-	ID                     uuid.UUID
-	DraftCode              string
-	Number                 *string
-	Status                 DocumentStatus
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState          ApprovalState
 	SourceCashAccount      CashAccountRef
 	DestinationCashAccount CashAccountRef
 	DocumentDate           time.Time
@@ -420,10 +424,15 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 	if err != nil {
 		return CashTransfer{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
 	}
+	required, err := s.ApprovalRequiredIn(ctx, tx, JournalSourceCashTransfer)
+	if err != nil {
+		return CashTransfer{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
+	}
 	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
@@ -441,7 +450,7 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 		return CashTransfer{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
 	}
 	document := CashTransfer{
-		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.ApprovedAt != nil),
 		SourceCashAccount: source, DestinationCashAccount: destination, DocumentDate: row.DocumentDate, Amount: row.Amount,
 		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
 		Version: row.Version, Trail: trail,
@@ -488,9 +497,10 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		match.Queue = string(*filter.Queue)
 	}
 	var (
-		rows    []store.ListCashTransfersRow
-		summary store.SummarizeCashTransfersRow
-		refs    map[uuid.UUID]CashAccountRef
+		rows     []store.ListCashTransfersRow
+		summary  store.SummarizeCashTransfersRow
+		refs     map[uuid.UUID]CashAccountRef
+		required bool
 	)
 	// One snapshot for the queries, so the counts and totals always describe the listed items.
 	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
@@ -507,6 +517,9 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		}
 		if summary, err = q.SummarizeCashTransfers(ctx, match); err != nil {
 			return fmt.Errorf("summarize cash transfers: %w", err)
+		}
+		if required, err = m.s.ApprovalRequiredIn(ctx, tx, JournalSourceCashTransfer); err != nil {
+			return err
 		}
 		ids := make([]uuid.UUID, 0, 2*len(rows))
 		for _, r := range rows {
@@ -533,7 +546,7 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		}
 		items = append(items, CashTransferSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.Approved),
 			SourceCashAccount: refs[row.SourceCashAccountID], DestinationCashAccount: refs[row.DestinationCashAccountID],
 			DocumentDate: row.DocumentDate, Reference: db.TextOf(row.Reference), Currency: currency, Amount: row.Amount,
 		})

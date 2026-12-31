@@ -225,11 +225,57 @@ test.describe('daftar dokumen', () => {
     await page.setViewportSize({ width, height });
     await openAt(page, path, page.getByText(longName).first());
   };
-  /** The list of `path` with its rows at their worst: names of 100 letters, amounts of 13 digits. */
+  // A posted document's number holds its Rekening Kas/Bank's code, which runs to 12 letters.
+  const longNumber = 'PP/MANDIRIGIRO1/2026/12/0001';
+  const numberedByAccount = [
+    '/cash-bank/receipts',
+    '/cash-bank/disbursements',
+    '/cash-bank/transfers',
+    '/sales/customer-payments',
+    '/sales/customer-refunds',
+    '/purchasing/payments',
+  ];
+  /** Every other row of a list of drafts as if posted under such a number. */
+  const numberedLong = (answers: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(answers).map(([path, body]) => {
+        if (typeof body !== 'object' || body === null || !('items' in body)) {
+          return [path, body];
+        }
+        const { items } = body;
+        return [
+          path,
+          Array.isArray(items)
+            ? {
+                ...body,
+                items: items.map((item: unknown, index) =>
+                  typeof item === 'object' &&
+                  item !== null &&
+                  'draft_code' in item &&
+                  !('number' in item) &&
+                  index % 2 === 1
+                    ? { ...item, number: longNumber }
+                    : item,
+                ),
+              }
+            : body,
+        ];
+      }),
+    );
+  /**
+   * The list of `path` with its rows at their worst: names of 100 letters, amounts of 13 digits,
+   * numbers of 28 characters.
+   */
   const openWorst = async (page: Page, path: string, width: number, height: number) => {
     await page.setViewportSize({ width, height });
     const { worst = {} } = visits.find(({ route }) => route === path) ?? {};
-    await openAt(page, path, page.locator('tbody a').first(), sentBack(worst));
+    const rows = sentBack(worst);
+    await openAt(
+      page,
+      path,
+      page.locator('tbody a').first(),
+      numberedByAccount.includes(path) ? numberedLong(rows) : rows,
+    );
     await expect(page.locator(busy)).toHaveCount(0);
   };
   const box = async (part: Locator) => {
@@ -664,6 +710,16 @@ test.describe('daftar dokumen', () => {
               .map((cell) => cell.textContent),
           );
         expect(cut, `${String(width)}px`).toEqual([]);
+        // The code of a row is what it is known by: its column is as wide as it needs, but for a
+        // window too narrow for the list at all, where the pointer shows it whole.
+        const cutCodes = await page
+          .locator('main table tbody a > span')
+          .evaluateAll((codes) =>
+            codes.filter((code) => code.scrollWidth > code.clientWidth).map((c) => c.textContent),
+          );
+        if (width >= 1200) {
+          expect(cutCodes, `${String(width)}px`).toEqual([]);
+        }
         // A heading that sorts ends its words inside its cell, by a part of a pixel too, which the
         // cell's own width does not show.
         const headings = await page

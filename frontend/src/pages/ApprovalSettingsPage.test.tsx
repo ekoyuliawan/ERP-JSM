@@ -18,7 +18,22 @@ const changedAt = '2026-12-01T02:00:00Z';
 const off: ApprovalSettings = {
   version: 1,
   required_document_types: [],
-  approvable_document_types: ['SALES_INVOICE'],
+  approvable_document_types: [
+    'SALES_INVOICE',
+    'CUSTOMER_DEPOSIT',
+    'CUSTOMER_PAYMENT',
+    'CREDIT_NOTE',
+    'CUSTOMER_REFUND',
+    'OPENING_RECEIVABLE',
+    'AP_BILL',
+    'VENDOR_DEPOSIT',
+    'VENDOR_PAYMENT',
+    'OPENING_PAYABLE',
+    'CASH_RECEIPT',
+    'CASH_DISBURSEMENT',
+    'CASH_TRANSFER',
+    'MANUAL_JOURNAL',
+  ],
   updated_at: changedAt,
 };
 
@@ -65,6 +80,52 @@ describe('Persetujuan Dokumen', () => {
     expect(
       screen.getByText(text.updatedBy(formatDateTime(changedAt), admin.name)),
     ).toBeInTheDocument();
+  });
+
+  it('menampilkan setiap jenis per modul menurut urutan menu, dengan saran awal', async () => {
+    await open();
+
+    expect(screen.getByText(text.typesHelp)).toBeInTheDocument();
+    expect(screen.getByText(text.suggestion)).toBeInTheDocument();
+    const modules = within(screen.getByRole('group', { name: text.typesSection }))
+      .getAllByRole('group')
+      .map((module) => [
+        module.getAttribute('aria-label'),
+        within(module)
+          .getAllByRole('checkbox')
+          .map((box) => box.closest('label')?.textContent),
+      ]);
+    expect(modules).toEqual([
+      [
+        nav.sales,
+        [
+          nav.salesInvoices,
+          nav.customerDeposits,
+          nav.customerPayments,
+          nav.creditNotes,
+          nav.customerRefunds,
+          nav.openingReceivables,
+        ],
+      ],
+      [nav.purchasing, [nav.apBills, nav.vendorDeposits, nav.vendorPayments, nav.openingPayables]],
+      [nav.cashAndBank, [nav.cashReceipts, nav.cashDisbursements, nav.cashTransfers]],
+      [nav.finance, [nav.manualJournals]],
+    ]);
+    // Nothing is ticked by itself.
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+  });
+
+  it('tidak menghitung centang yang dilepas lalu dipasang lagi sebagai perubahan', async () => {
+    const { user, box } = await open({
+      ...off,
+      required_document_types: ['SALES_INVOICE', 'AP_BILL'],
+    });
+
+    await user.click(box);
+    expect(screen.queryByText(messages.masterPage.unchanged)).not.toBeInTheDocument();
+    await user.click(box);
+
+    expect(screen.getByText(messages.masterPage.unchanged)).toBeInTheDocument();
   });
 
   it('bertanya sebelum centang yang belum disimpan hilang', async () => {

@@ -33,6 +33,7 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 		MarkDraft:      func(context.Context, pgx.Tx, finance.ReturnedWrite) (int64, error) { return 1, nil },
 		MarkPosted:     func(context.Context, pgx.Tx, finance.PostedWrite) (int64, error) { return 1, nil },
 		MarkVoided:     func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) { return 1, nil },
+		MarkApproved:   write,
 		Delete:         write,
 		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil },
 	}
@@ -93,6 +94,7 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 		{"a whole document", []finance.SourceDocument{completeDocument(testDocument)}, ""},
 		{"no Check", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Check = nil })}, "missing Check"},
 		{"no status write", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.MarkVoided = nil })}, "missing MarkVoided"},
+		{"no Approval write", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.MarkApproved = nil })}, "missing MarkApproved"},
 		{"no Lock", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Lock = nil })}, "missing Lock"},
 		{"no Delete", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Delete = nil })}, "missing Delete"},
 		{"no Document Sequence", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Sequence = "" })}, "missing Sequence"},

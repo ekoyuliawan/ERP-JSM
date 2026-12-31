@@ -1,11 +1,13 @@
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
-import { Button } from 'antd';
+import { Button, theme } from 'antd';
 import { useId, useMemo } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useBulkSubmit } from '../hooks/useBulkSubmit';
+import { useListCellPadding } from '../hooks/useContentTheme';
 import { useListSelection } from '../hooks/useListSelection';
+import { useTextWidth } from '../hooks/useTextWidth';
 import { useExcelExport } from '../hooks/useReportExports';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
@@ -53,7 +55,7 @@ import {
   isPrintable,
   isPrintedType,
 } from '../lib/sourceDocuments';
-import type { ListColumnWidth } from '../theme';
+import { listCodeMost, type ListColumnWidth } from '../theme';
 import { ChoiceFilter, type RefFilter, RefFilterSelect, refFilterValue } from './ChoiceFilter';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { type ListColumn, overdueColumn } from './documentColumns';
@@ -223,6 +225,8 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
   overdue: boolean,
   /** Whether a Draf sent back is among the rows, whose status takes more room. */
   sentBack: boolean,
+  /** What the longest number on the page needs. */
+  codeRoom: number,
 ): readonly ListColumn<Summary>[] {
   const cycle = cycleText(document);
   const codeWidth: ListColumnWidth = longCode ? 'longCode' : 'code';
@@ -231,6 +235,7 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       key: 'code',
       title: cycle.codeLabel,
       width: codeWidth,
+      least: codeRoom,
       always: true,
       sortKey: 'code',
       render: ({ id, number, draft_code }) => (
@@ -301,7 +306,20 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const { notice, forget } = useArrivalNotice();
   const rows = valid ? (query.data?.items ?? []) : [];
   const sentBack = rows.some(({ returned }) => returned === true);
-  const columns = useMemo(() => listColumns(list, overdue, sentBack), [list, overdue, sentBack]);
+  // A number holds its Rekening Kas/Bank's code, which the User writes: the column is as wide as
+  // the longest of them, so none runs into the name beside it.
+  const { token } = theme.useToken();
+  const cellPadding = useListCellPadding();
+  const numberWidth = useTextWidth(
+    rows.map((row) => row.number ?? row.draft_code),
+    `${String(token.fontWeightStrong)} ${String(token.fontSize)}px ${token.fontFamily}`,
+  );
+  const codeRoom =
+    numberWidth === 0 ? 0 : Math.min(listCodeMost, numberWidth + 2 * cellPadding + 2);
+  const columns = useMemo(
+    () => listColumns(list, overdue, sentBack, codeRoom),
+    [list, overdue, sentBack, codeRoom],
+  );
   // The choice is of the rows on the page: another page, queue, or filter has none.
   const selection = useListSelection(JSON.stringify(askedSearch(search)), rows);
   const { submit, at, result } = useBulkSubmit(document);

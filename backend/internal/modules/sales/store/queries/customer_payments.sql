@@ -23,7 +23,8 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
        p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id,
-       p.returned_at, p.returned_by_user_id, p.return_reason
+       p.returned_at, p.returned_by_user_id, p.return_reason,
+       p.approved_at, p.approved_by_user_id
 FROM sls_customer_payments p
 JOIN sls_customers c ON c.id = p.customer_id
 WHERE p.id = @id;
@@ -44,7 +45,7 @@ WHERE a.customer_payment_id = @customer_payment_id
 ORDER BY a.line_no;
 
 -- name: LockCustomerPayment :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_customer_payments
 WHERE id = @id
 FOR UPDATE;
@@ -79,7 +80,9 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p
        p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_customer_payments back
-               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_customer_payments signed
+               WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
@@ -148,12 +151,23 @@ UPDATE sls_customer_payments SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = sqlc.arg(now)::timestamptz,
     returned_by_user_id  = sqlc.arg(by)::uuid,
     return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: ApproveCustomerPayment :execrows
+UPDATE sls_customer_payments SET
+    approved_at         = sqlc.arg(now)::timestamptz,
+    approved_by_user_id = sqlc.arg(by)::uuid,
+    updated_at          = sqlc.arg(now)::timestamptz,
+    updated_by_user_id  = sqlc.arg(by)::uuid,
+    version             = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostCustomerPayment :execrows

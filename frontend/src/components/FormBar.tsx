@@ -107,7 +107,9 @@ export function FormBar({
                   {note}
                 </div>
               ))}
-            <div className={styles.keys}>{hints}</div>
+            {/* While something is wrong that is all there is to say: beside it the keys that
+                save would read as part of it. */}
+            {counted === null && <div className={styles.keys}>{hints}</div>}
           </div>
         </div>
       )}

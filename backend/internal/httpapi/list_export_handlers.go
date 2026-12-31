@@ -72,6 +72,15 @@ func statusColumn[T any](of func(T) string) listColumn[T] {
 	return textColumn("Status", 16, of)
 }
 
+// approvedCell is the status cell of a document as its list shows it, label unless it holds its
+// Approval (ADR 0026).
+func approvedCell(state finance.ApprovalState, label string) string {
+	if state == finance.ApprovalApproved {
+		return approvedLabel
+	}
+	return label
+}
+
 // draftStatusCell is the status of a document as its list shows it: an incomplete Draf says so.
 func draftStatusCell(status finance.DocumentStatus, provisional bool) string {
 	if provisional {
@@ -98,7 +107,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 			codeColumn("Kode", func(j row) (*string, string) { return j.Number, j.DraftCode }),
 			dateColumnOf("Tanggal", func(j row) time.Time { return j.JournalDate }),
 			textColumn("Deskripsi", 40, func(j row) string { return j.Description }),
-			statusColumn(func(j row) string { return draftStatusCell(j.Status, j.Provisional) }),
+			statusColumn(func(j row) string { return approvedCell(j.ApprovalState, draftStatusCell(j.Status, j.Provisional)) }),
 			amountOf("Total Debit", debit).summed(debit),
 			amountOf("Total Kredit", credit).summed(credit),
 		},
@@ -145,10 +154,7 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 			if i.Provisional {
 				return incompleteLabel
 			}
-			if i.ApprovalState == finance.ApprovalApproved {
-				return approvedLabel
-			}
-			return statusCell(i.Status, i.Settlement)
+			return approvedCell(i.ApprovalState, statusCell(i.Status, i.Settlement))
 		}),
 		taxInvoiceColumn(taxInvoiceStillDue, func(i row) (*string, bool) { return i.TaxInvoiceNumber, i.AwaitingTaxInvoice }),
 		amountOf("Total", total).totalled(total),
@@ -219,7 +225,7 @@ func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments
 			if b.Provisional {
 				return incompleteLabel
 			}
-			return statusCell(b.Status, b.Settlement)
+			return approvedCell(b.ApprovalState, statusCell(b.Status, b.Settlement))
 		}),
 		taxInvoiceColumn(taxInvoiceStillExpected, func(b row) (*string, bool) { return b.TaxInvoiceNumber, b.AwaitingTaxInvoice }),
 		amountOf("Total tagihan", total).totalled(total),
@@ -307,7 +313,7 @@ func (s *Server) exportCashMovements(ctx context.Context, kind cashMovementKindA
 			textColumn(counterparty, 36, func(m row) string { return m.Counterparty }),
 			dateColumnOf("Tanggal", func(m row) time.Time { return m.DocumentDate }),
 			textColumn("Rekening Kas/Bank", 28, func(m row) string { return m.CashAccount.Name }),
-			statusColumn(func(m row) string { return draftStatusCell(m.Status, m.Provisional) }),
+			statusColumn(func(m row) string { return approvedCell(m.ApprovalState, draftStatusCell(m.Status, m.Provisional)) }),
 			amountOf("Total bersih", total).totalled(total),
 		},
 		ids:    ids,
@@ -366,7 +372,7 @@ func (s *Server) ExportCashTransfers(ctx context.Context, request gen.ExportCash
 			dateColumnOf("Tanggal", func(t row) time.Time { return t.DocumentDate }),
 			textColumn("Rekening asal", 28, func(t row) string { return t.SourceCashAccount.Name }),
 			textColumn("Rekening tujuan", 28, func(t row) string { return t.DestinationCashAccount.Name }),
-			statusColumn(func(t row) string { return documentStatusLabels[t.Status] }),
+			statusColumn(func(t row) string { return approvedCell(t.ApprovalState, documentStatusLabels[t.Status]) }),
 			amountOf("Nominal", amount).totalled(amount),
 		},
 		ids:    request.Params.Ids,
@@ -409,7 +415,7 @@ func (s *Server) ExportCustomerPayments(ctx context.Context, request gen.ExportC
 			textColumn("Pelanggan", 36, func(p row) string { return p.Customer.Name }),
 			dateColumnOf("Tanggal", func(p row) time.Time { return p.DocumentDate }),
 			textColumn("Rekening Kas/Bank", 28, func(p row) string { return p.CashAccount.Name }),
-			statusColumn(func(p row) string { return documentStatusLabels[p.Status] }),
+			statusColumn(func(p row) string { return approvedCell(p.ApprovalState, documentStatusLabels[p.Status]) }),
 			amountOf("Tunai diterima", received).totalled(received),
 			amountOf("Total dilunasi", func(p row) decimal.Decimal { return p.TotalSettled }),
 		},
@@ -456,7 +462,7 @@ func (s *Server) ExportCustomerRefunds(ctx context.Context, request gen.ExportCu
 			textColumn("Pelanggan", 36, func(r row) string { return r.Customer.Name }),
 			dateColumnOf("Tanggal", func(r row) time.Time { return r.DocumentDate }),
 			textColumn("Rekening Kas/Bank", 28, func(r row) string { return r.CashAccount.Name }),
-			statusColumn(func(r row) string { return documentStatusLabels[r.Status] }),
+			statusColumn(func(r row) string { return approvedCell(r.ApprovalState, documentStatusLabels[r.Status]) }),
 			amountOf("Nominal", amount).totalled(amount),
 		},
 		ids:    request.Params.Ids,
@@ -495,7 +501,7 @@ func (s *Server) ExportCreditNotes(ctx context.Context, request gen.ExportCredit
 			textColumn("Pelanggan", 36, func(n row) string { return n.Customer.Name }),
 			dateColumnOf("Tanggal Nota Kredit", func(n row) time.Time { return n.DocumentDate }),
 			textColumn("Faktur Penjualan", 22, func(n row) string { return n.SalesInvoice.Number }),
-			statusColumn(func(n row) string { return draftStatusCell(n.Status, n.Provisional) }),
+			statusColumn(func(n row) string { return approvedCell(n.ApprovalState, draftStatusCell(n.Status, n.Provisional)) }),
 			amountOf("Total", total).totalled(total),
 		},
 		ids:    request.Params.Ids,
@@ -529,7 +535,7 @@ func (s *Server) ExportOpeningPayables(ctx context.Context, request gen.ExportOp
 			codeColumn("Kode", func(d row) (*string, string) { return d.Number, d.DraftCode }),
 			dateColumnOf("Tanggal saldo awal", func(d row) time.Time { return d.DocumentDate }),
 			countColumn("Jumlah tagihan", func(d row) int64 { return d.LineCount }),
-			statusColumn(func(d row) string { return documentStatusLabels[d.Status] }),
+			statusColumn(func(d row) string { return approvedCell(d.ApprovalState, documentStatusLabels[d.Status]) }),
 			amountOf("Total", total).totalled(total),
 		},
 		ids:    request.Params.Ids,
@@ -564,7 +570,7 @@ func (s *Server) ExportOpeningReceivables(ctx context.Context, request gen.Expor
 	}
 	columns = append(columns, overdueColumn(params.Queue, func(d row) *int { return d.DaysOverdue })...)
 	columns = append(columns,
-		statusColumn(func(d row) string { return documentStatusLabels[d.Status] }),
+		statusColumn(func(d row) string { return approvedCell(d.ApprovalState, documentStatusLabels[d.Status]) }),
 		amountOf("Total", total).totalled(total),
 	)
 	file, err := exportDocuments(ctx, s, documentExport[row]{
@@ -612,7 +618,7 @@ func (s *Server) ExportVendorPayments(ctx context.Context, request gen.ExportVen
 			textColumn("Vendor", 36, func(p row) string { return p.Vendor.Name }),
 			dateColumnOf("Tanggal pembayaran", func(p row) time.Time { return p.DocumentDate }),
 			textColumn("Rekening Kas/Bank", 28, func(p row) string { return p.CashAccount.Name }),
-			statusColumn(func(p row) string { return documentStatusLabels[p.Status] }),
+			statusColumn(func(p row) string { return approvedCell(p.ApprovalState, documentStatusLabels[p.Status]) }),
 			amountOf("Total Tunai", cash).totalled(cash),
 		},
 		ids:    request.Params.Ids,

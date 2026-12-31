@@ -178,7 +178,7 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 		ErrNotFound: ErrManualJournalNotFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
 			row, err := q.WithTx(tx).LockManualJournal(ctx, id)
-			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 		},
 		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ CheckStage) (DocumentCheck, error) {
 			request, description, missing, err := journalRequestOf(ctx, q.WithTx(tx), id)
@@ -201,6 +201,9 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 			change := statusChange(DocumentSubmitted, DocumentDraft, w.DocumentWrite)
 			change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
 			return q.WithTx(tx).ChangeManualJournalStatus(ctx, change)
+		},
+		MarkApproved: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			return q.WithTx(tx).ApproveManualJournal(ctx, store.ApproveManualJournalParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 		},
 		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
 			return q.WithTx(tx).PostManualJournal(ctx, store.PostManualJournalParams{
@@ -430,10 +433,15 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 	}
+	required, err := s.ApprovalRequiredIn(ctx, tx, JournalSourceManualJournal)
+	if err != nil {
+		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
+	}
 	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
@@ -459,12 +467,12 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
 		ExternalReference: db.TextOf(row.ExternalReference),
-		Status:            DocumentStatus(row.Status),
-		Currency:          currency,
-		ExchangeRate:      row.ExchangeRate,
-		Lines:             make([]ManualJournalLine, 0, len(rows)),
-		Version:           row.Version,
-		Trail:             trail,
+		Status:            DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.ApprovedAt != nil),
+		Currency:     currency,
+		ExchangeRate: row.ExchangeRate,
+		Lines:        make([]ManualJournalLine, 0, len(rows)),
+		Version:      row.Version,
+		Trail:        trail,
 	}
 	for _, l := range rows {
 		line := ManualJournalLine{
@@ -524,6 +532,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListManualJournalsRow, error) {
@@ -543,7 +552,8 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 			if err != nil {
 				return summary, fmt.Errorf("summarize manual journals: %w", err)
 			}
-			return summary, nil
+			required, err = s.ApprovalRequiredIn(ctx, tx, JournalSourceManualJournal)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -551,7 +561,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	}
 	items := make([]ManualJournalSummary, 0, len(rows))
 	for _, row := range rows {
-		item, err := toManualJournalSummary(row)
+		item, err := toManualJournalSummary(required, row)
 		if err != nil {
 			return ManualJournalPage{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 		}
@@ -563,7 +573,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	return ManualJournalPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
-func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSummary, error) {
+func toManualJournalSummary(required bool, row store.ListManualJournalsRow) (ManualJournalSummary, error) {
 	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return ManualJournalSummary{}, err
@@ -577,9 +587,9 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
 		ExternalReference: db.TextOf(row.ExternalReference),
-		Status:            DocumentStatus(row.Status),
-		Currency:          currency,
-		TotalDebit:        row.TotalDebit,
-		TotalCredit:       row.TotalCredit,
+		Status:            DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.Approved),
+		Currency:    currency,
+		TotalDebit:  row.TotalDebit,
+		TotalCredit: row.TotalCredit,
 	}, nil
 }

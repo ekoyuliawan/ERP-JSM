@@ -13,6 +13,38 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveCashMovement = `-- name: ApproveCashMovement :execrows
+UPDATE fin_cash_movements SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE kind = $3 AND id = $4 AND version = $5 AND status = 'SUBMITTED'
+`
+
+type ApproveCashMovementParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	Kind    string
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveCashMovement(ctx context.Context, arg ApproveCashMovementParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveCashMovement,
+		arg.Now,
+		arg.By,
+		arg.Kind,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cashAccountHasCashMovements = `-- name: CashAccountHasCashMovements :one
 SELECT EXISTS (
     SELECT 1 FROM fin_cash_movements WHERE cash_account_id = $1
@@ -41,6 +73,9 @@ UPDATE fin_cash_movements SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
+    -- Neither a submit nor a return leaves an Approval (ADR 0026).
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
     returned_at          = COALESCE($4, returned_at),
     returned_by_user_id  = COALESCE($5, returned_by_user_id),
@@ -152,7 +187,8 @@ SELECT id, draft_code, number, status, cash_account_id, document_date, counterpa
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM fin_cash_movements
 WHERE kind = $1 AND id = $2
 `
@@ -193,6 +229,8 @@ type GetCashMovementRow struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }
 
 func (q *Queries) GetCashMovement(ctx context.Context, arg GetCashMovementParams) (GetCashMovementRow, error) {
@@ -229,6 +267,8 @@ func (q *Queries) GetCashMovement(ctx context.Context, arg GetCashMovementParams
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -369,7 +409,9 @@ SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash
        d.currency_code, d.net_total, d.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_cash_movements back
-               WHERE back.id = d.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = d.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM fin_cash_movements signed
+               WHERE signed.id = d.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_movement_list d
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
@@ -438,6 +480,7 @@ type ListCashMovementsRow struct {
 	NetTotal        decimal.Decimal
 	Provisional     bool
 	Returned        bool
+	Approved        bool
 }
 
 // The filters are those of SummarizeCashMovements: change both.
@@ -485,6 +528,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 			&i.NetTotal,
 			&i.Provisional,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -497,7 +541,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 }
 
 const lockCashMovement = `-- name: LockCashMovement :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM fin_cash_movements
 WHERE kind = $1 AND id = $2
 FOR UPDATE
@@ -513,6 +557,7 @@ type LockCashMovementRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockCashMovement(ctx context.Context, arg LockCashMovementParams) (LockCashMovementRow, error) {
@@ -523,6 +568,7 @@ func (q *Queries) LockCashMovement(ctx context.Context, arg LockCashMovementPara
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }

@@ -32,7 +32,7 @@ func cashMovementDocument(s *service, kind cashMovementKind) SourceDocument {
 		ErrNotFound:    kind.notFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
 			row, err := q.WithTx(tx).LockCashMovement(ctx, store.LockCashMovementParams{Kind: k, ID: id})
-			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 		},
 		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error) {
 			return s.checkCashMovement(ctx, tx, kind, id, stage)
@@ -46,6 +46,9 @@ func cashMovementDocument(s *service, kind cashMovementKind) SourceDocument {
 			change := statusChange(DocumentSubmitted, DocumentDraft, w.DocumentWrite)
 			change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
 			return q.WithTx(tx).ChangeCashMovementStatus(ctx, change)
+		},
+		MarkApproved: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			return q.WithTx(tx).ApproveCashMovement(ctx, store.ApproveCashMovementParams{Kind: k, Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 		},
 		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
 			return q.WithTx(tx).PostCashMovement(ctx, store.PostCashMovementParams{

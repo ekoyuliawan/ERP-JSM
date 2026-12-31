@@ -5,6 +5,12 @@
   white-space: nowrap;
 }
 
+/* The line runs from the end, so the ellipsis takes the start; the words stay in their order. */
+.cut[data-keeps-end] {
+  direction: rtl;
+  text-align: left;
+}
+
 .cut:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
   outline-offset: var(--ant-line-width);
@@ -46,6 +52,10 @@
     opacity: 1;
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  .cut[data-keeps-end] {
+    direction: ltr;
   }
 
   .cut {
