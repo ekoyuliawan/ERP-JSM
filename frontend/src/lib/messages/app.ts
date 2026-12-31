@@ -20,7 +20,7 @@ export const unsavedChanges = {
   discardTitle: (on: string) => `Buang perubahan di “${on}”?`,
   saveTitle: (code: string) => `Simpan perubahan ${code}?`,
   saveNewTitle: (label: string) => `Simpan ${label} baru?`,
-  body: 'Isian yang sudah diketik akan hilang.',
+  body: 'Bila dibuang, isian yang sudah diketik hilang.',
   stay: 'Lanjut mengisi',
   discard: 'Buang perubahan',
 } as const;

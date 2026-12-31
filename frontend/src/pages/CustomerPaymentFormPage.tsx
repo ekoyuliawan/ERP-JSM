@@ -86,6 +86,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
+import { openStanding } from '../lib/openStanding';
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   customerDeposits,
@@ -504,12 +505,16 @@ function RemainingCell(props: CellProps) {
   );
 }
 
-/** A figure of a row that differs from what was expected of it: told, never refused. */
+/**
+ * A row whose invoice is no longer open, which Ajukan refuses, and a figure that differs from
+ * what was expected of it: told, never refused.
+ */
 function CustomerLineWarnings({
   form,
   currency,
   row,
   index,
+  isListed,
 }: CellShared & { row: InvoiceRow; index: number }) {
   const line = useLine(form.control, index);
   const invoice = row.candidate?.invoice;
@@ -518,6 +523,7 @@ function CustomerLineWarnings({
   const termDiscount = invoice && expectedDiscount(invoice, line);
   return (
     <LineWarnings
+      refusal={isListed && invoice === undefined ? messages.documentForm.notOpen : null}
       warnings={[
         termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
@@ -796,7 +802,7 @@ function DocumentTotal({ form, currency }: PartProps) {
  * Refused by Ajukan, and said in red under the table or in the Sisa of a row. What it does not
  * refuse is what the payment does: whether the Tunai are all on rows, and how many it pays off.
  */
-function usePaymentStanding({ form }: PartProps) {
+function usePaymentStanding({ form, currency }: PartProps) {
   const { control } = form;
   const [customerId, date, received, lines] = useWatch({
     control,
@@ -804,20 +810,33 @@ function usePaymentStanding({ form }: PartProps) {
   });
   const available = useCustomerCredit(customerId, date).data?.available;
   const open = useOpenInvoices(customerId, date).data;
-  const remaining = lines.flatMap((line) => {
-    const invoice = open?.find(({ id }) => id === line.invoice_id);
-    return invoice === undefined ? [] : [remainingOf(invoice, line)];
+  const { remaining, lacking, isUnjudged } = openStanding({
+    lines,
+    open,
+    idOf: (line) => line.invoice_id,
+    nameOf: invoiceName,
+    remainingOf,
+    minorUnit: currency.minor_unit,
   });
   const difference = cashDifference(received, lines);
-  const blocks =
-    compareAmounts(difference, '0') < 0 ||
-    (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
-    remaining.some((left) => compareAmounts(left, '0') < 0);
+  const creditExcess =
+    available === undefined ? '0' : subtractAmounts(creditUsedTotal(lines), available);
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  // Each is said under the table or on its row too; the bar names the first.
+  const refused =
+    lacking ??
+    (compareAmounts(difference, '0') < 0
+      ? messages.documentForm.cashShortOf(format(subtractAmounts('0', difference)))
+      : isPositive(creditExcess)
+        ? messages.documentForm.creditOver(format(creditExcess))
+        : undefined);
+  const blocks = refused !== undefined || isUnjudged;
   const allAllocated =
     !blocks && lines.length > 0 && parseAmount(received) !== null && !isPositive(difference);
   const paidOff = remaining.filter((left) => compareAmounts(left, '0') === 0).length;
   return {
     blocks,
+    ...(refused !== undefined && { lacking: refused }),
     ...(allAllocated && { said: text.allocatedAll }),
     ...(paidOff > 0 && { notes: [text.paidOff(paidOff)] }),
   };
