@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -108,5 +108,23 @@ describe('Detail Jurnal Umum', () => {
       'aria-expanded',
       'true',
     );
+  });
+
+  it('mencetak baris Entri Jurnal yang terlipat di layar, tanpa tombolnya', async () => {
+    await openDetail(manualJournal.posted());
+    const entry = within(screen.getByRole('region', { name: cycle.journalEntryTitle }));
+
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+
+    expect(entry.getAllByRole('table')).not.toHaveLength(0);
+    expect(
+      entry.queryByRole('button', { name: messages.journalEntry.showLines }),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
   });
 });

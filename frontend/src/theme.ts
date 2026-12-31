@@ -272,7 +272,7 @@ export const dialogWidth = 480;
 export const wideDialogWidth = 960;
 
 /** For the table of a Kredit Pelanggan: its seven columns with amounts of 13 digits (#667). */
-export const creditDialogWidth = 1200;
+export const creditDialogWidth = 1240;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
