@@ -103,11 +103,9 @@ func (s *Server) PostCustomerDeposit(ctx context.Context, request gen.PostCustom
 }
 
 func (s *Server) VoidCustomerDeposit(ctx context.Context, request gen.VoidCustomerDepositRequestObject) (gen.VoidCustomerDepositResponseObject, error) {
-	voided, err := voidInvoice(ctx, s.sales.CustomerDeposits(), request.CustomerDepositId, request.Body)
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidCustomerDeposit200JSONResponse(toCustomerDeposit(voided)), nil
+	return voidDocument(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().Void, func(i sales.SalesInvoice) gen.VoidCustomerDepositResponseObject {
+		return gen.VoidCustomerDeposit200JSONResponse(toCustomerDeposit(i))
+	})
 }
 
 func (s *Server) RecordCustomerDepositTaxInvoice(ctx context.Context, request gen.RecordCustomerDepositTaxInvoiceRequestObject) (gen.RecordCustomerDepositTaxInvoiceResponseObject, error) {

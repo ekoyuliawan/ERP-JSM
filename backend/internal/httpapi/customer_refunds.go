@@ -6,7 +6,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -18,7 +17,7 @@ func (s *Server) CreateCustomerRefund(ctx context.Context, request gen.CreateCus
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CreateCustomerRefund(ctx, user.ID, customerRefundDraftOf(*request.Body))
+	created, err := s.sales.CustomerRefunds().Create(ctx, user.ID, customerRefundDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +25,7 @@ func (s *Server) CreateCustomerRefund(ctx context.Context, request gen.CreateCus
 }
 
 func (s *Server) GetCustomerRefund(ctx context.Context, request gen.GetCustomerRefundRequestObject) (gen.GetCustomerRefundResponseObject, error) {
-	document, err := s.sales.CustomerRefund(ctx, request.CustomerRefundId)
+	document, err := s.sales.CustomerRefunds().Get(ctx, request.CustomerRefundId)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +45,7 @@ func (s *Server) UpdateCustomerRefund(ctx context.Context, request gen.UpdateCus
 		CustomerId: body.CustomerId, CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate,
 		Amount: body.Amount, Reference: body.Reference, Notes: body.Notes,
 	})
-	updated, err := s.sales.UpdateCustomerRefund(ctx, user.ID, request.CustomerRefundId, draft, body.Version)
+	updated, err := s.sales.CustomerRefunds().Update(ctx, user.ID, request.CustomerRefundId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +57,7 @@ func (s *Server) DeleteCustomerRefund(ctx context.Context, request gen.DeleteCus
 	if err != nil {
 		return nil, err
 	}
-	if err := s.sales.DeleteCustomerRefund(ctx, user.ID, request.CustomerRefundId, request.Params.Version); err != nil {
+	if err := s.sales.CustomerRefunds().Delete(ctx, user.ID, request.CustomerRefundId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteCustomerRefund204Response{}, nil
@@ -70,7 +69,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CustomerRefunds(ctx, customerRefundFilter(ctx, params), window)
+	page, err := s.sales.CustomerRefunds().List(ctx, customerRefundFilter(ctx, params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +87,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 }
 
 func (s *Server) GetCustomerRefundFormOptions(ctx context.Context, _ gen.GetCustomerRefundFormOptionsRequestObject) (gen.GetCustomerRefundFormOptionsResponseObject, error) {
-	options, err := s.sales.CustomerRefundFormOptions(ctx)
+	options, err := s.sales.CustomerRefunds().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +97,7 @@ func (s *Server) GetCustomerRefundFormOptions(ctx context.Context, _ gen.GetCust
 }
 
 func (s *Server) GetCustomerRefundFilterOptions(ctx context.Context, _ gen.GetCustomerRefundFilterOptionsRequestObject) (gen.GetCustomerRefundFilterOptionsResponseObject, error) {
-	options, err := s.sales.CustomerRefundFilterOptions(ctx)
+	options, err := s.sales.CustomerRefunds().FilterOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -108,38 +107,27 @@ func (s *Server) GetCustomerRefundFilterOptions(ctx context.Context, _ gen.GetCu
 }
 
 func (s *Server) SubmitCustomerRefund(ctx context.Context, request gen.SubmitCustomerRefundRequestObject) (gen.SubmitCustomerRefundResponseObject, error) {
-	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.SubmitCustomerRefund, func(d sales.CustomerRefund) gen.SubmitCustomerRefundResponseObject {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().Submit, func(d sales.CustomerRefund) gen.SubmitCustomerRefundResponseObject {
 		return gen.SubmitCustomerRefund200JSONResponse(toCustomerRefund(d))
 	})
 }
 
 func (s *Server) ReturnCustomerRefundToDraft(ctx context.Context, request gen.ReturnCustomerRefundToDraftRequestObject) (gen.ReturnCustomerRefundToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.CustomerRefundId, request.Body, s.sales.ReturnCustomerRefundToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
+	return returnToDraft(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().ReturnToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
 		return gen.ReturnCustomerRefundToDraft200JSONResponse(toCustomerRefund(d))
 	})
 }
 
 func (s *Server) PostCustomerRefund(ctx context.Context, request gen.PostCustomerRefundRequestObject) (gen.PostCustomerRefundResponseObject, error) {
-	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.PostCustomerRefund, func(d sales.CustomerRefund) gen.PostCustomerRefundResponseObject {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().Post, func(d sales.CustomerRefund) gen.PostCustomerRefundResponseObject {
 		return gen.PostCustomerRefund200JSONResponse(toCustomerRefund(d))
 	})
 }
 
 func (s *Server) VoidCustomerRefund(ctx context.Context, request gen.VoidCustomerRefundRequestObject) (gen.VoidCustomerRefundResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.sales.VoidCustomerRefund(ctx, user.ID, request.CustomerRefundId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().Void, func(d sales.CustomerRefund) gen.VoidCustomerRefundResponseObject {
+		return gen.VoidCustomerRefund200JSONResponse(toCustomerRefund(d))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidCustomerRefund200JSONResponse(toCustomerRefund(voided)), nil
 }
 
 func customerRefundDraftOf(body gen.CustomerRefundInput) sales.CustomerRefundDraft {

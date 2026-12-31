@@ -95,7 +95,15 @@ func (d arDocument) pricingViolations(i int, violations []core.FieldError) []cor
 // InvoiceDocuments is one kind of bill to a Customer, Faktur Penjualan or Uang Muka Pelanggan, as
 // Service gives it out (SalesInvoices, CustomerDeposits). Both speak SalesInvoice: a Uang Muka
 // Pelanggan is one with a single line, its Nominal, and no Item or Revenue Account.
+//
+// Submit moves a DRAFT to SUBMITTED once what it names is active, it has a Total above zero, its
+// Account Mappings are made and its journal passes every Posting Engine rule; nothing is written to
+// the ledger. The Customer is frozen on it, and each line takes its Item's Revenue Account again.
+// ReturnToDraft drops the frozen Customer. Post runs every submit check again, takes the gapless
+// number by the document's date and writes the Journal Entry. Void reverses it on void.Date, unless
+// a Customer Payment or Credit Note took something off the document.
 type InvoiceDocuments interface {
+	finance.DocumentSteps[SalesInvoice]
 	// List is the documents matching filter, latest date first, one page at a time.
 	List(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error)
 	// Get reads one with its lines; the kind's not found error if none.
@@ -111,18 +119,6 @@ type InvoiceDocuments interface {
 	Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error)
 	// Delete removes a DRAFT at version, with its lines.
 	Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// Submit moves a DRAFT to SUBMITTED once what it names is active, it has a Total above zero, its
-	// Account Mappings are made and its journal passes every Posting Engine rule; nothing is written to
-	// the ledger. The Customer is frozen on it, and each line takes its Item's Revenue Account again.
-	Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// ReturnToDraft sends a SUBMITTED document back to DRAFT, dropping the frozen Customer.
-	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (SalesInvoice, error)
-	// Post moves a SUBMITTED document to POSTED: every submit check runs again, it takes its gapless
-	// number by its date, and the Posting Engine writes its Journal Entry.
-	Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// Void reverses the Journal Entry of a POSTED document on void.Date, unless a Customer Payment or
-	// Credit Note took something off it.
-	Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error)
 	// RecordTaxInvoice records, or replaces, the Faktur Pajak of a POSTED document, a number of 17 digits
 	// that no other document of either kind holds, without changing its status, version or journal.
 	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (SalesInvoice, error)
@@ -130,11 +126,18 @@ type InvoiceDocuments interface {
 
 type invoiceDocuments struct {
 	*service
+	finance.DocumentSteps[SalesInvoice]
 	doc arDocument
 }
 
-func (s *service) SalesInvoices() InvoiceDocuments { return invoiceDocuments{s, salesInvoiceDocument} }
+func (s *service) SalesInvoices() InvoiceDocuments { return s.invoiceDocuments(salesInvoiceDocument) }
 
 func (s *service) CustomerDeposits() InvoiceDocuments {
-	return invoiceDocuments{s, customerDepositDocument}
+	return s.invoiceDocuments(customerDepositDocument)
+}
+
+func (s *service) invoiceDocuments(doc arDocument) invoiceDocuments {
+	docs := invoiceDocuments{service: s, doc: doc}
+	docs.DocumentSteps = finance.StepsOf(s.finance, doc.source, docs.Get)
+	return docs
 }

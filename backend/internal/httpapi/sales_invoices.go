@@ -410,22 +410,9 @@ func (s *Server) PostSalesInvoice(ctx context.Context, request gen.PostSalesInvo
 }
 
 func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvoiceRequestObject) (gen.VoidSalesInvoiceResponseObject, error) {
-	voided, err := voidInvoice(ctx, s.sales.SalesInvoices(), request.SalesInvoiceId, (*gen.DocumentVoidRequest)(request.Body))
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidSalesInvoice200JSONResponse(toSalesInvoice(voided)), nil
-}
-
-func voidInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID, body *gen.DocumentVoidRequest) (sales.SalesInvoice, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return sales.SalesInvoice{}, err
-	}
-	if body == nil {
-		return sales.SalesInvoice{}, errMissingBody
-	}
-	return docs.Void(ctx, user.ID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
+	return voidDocument(ctx, request.SalesInvoiceId, (*gen.DocumentVoidRequest)(request.Body), s.sales.SalesInvoices().Void, func(i sales.SalesInvoice) gen.VoidSalesInvoiceResponseObject {
+		return gen.VoidSalesInvoice200JSONResponse(toSalesInvoice(i))
+	})
 }
 
 // salesInvoiceFilter is what the list and its export keep.

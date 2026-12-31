@@ -26,7 +26,7 @@ var openingReceivable = sourceDocument{
 	table:        "sls_opening_receivables",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		document, err := in.Sales.CreateOpeningReceivable(context.Background(), in.By(), in.openingDraft(date, freshOldInvoiceNumber()))
+		document, err := in.Sales.OpeningReceivables().Create(context.Background(), in.By(), in.openingDraft(date, freshOldInvoiceNumber()))
 		if err != nil {
 			t.Fatalf("create opening receivable: %v", err)
 		}
@@ -34,23 +34,23 @@ var openingReceivable = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		document, err := in.Sales.OpeningReceivable(context.Background(), id)
+		document, err := in.Sales.OpeningReceivables().Get(context.Background(), id)
 		return openingReceivableState(document), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		document, err := in.Sales.OpeningReceivable(context.Background(), id)
+		document, err := in.Sales.OpeningReceivables().Get(context.Background(), id)
 		return document.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
 		draft := in.openingDraft(date(time.March, 15), freshOldInvoiceNumber())
 		draft.Lines[0].OutstandingAmount = decimal.NewFromInt(2000)
-		_, err := in.Sales.UpdateOpeningReceivable(context.Background(), in.By(), id, draft, version)
+		_, err := in.Sales.OpeningReceivables().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
 		draft := in.openingDraft(date(time.March, 15), freshOldInvoiceNumber())
 		draft.Lines[0].OutstandingAmount = decimal.NewFromInt(-1)
-		_, err := in.Sales.UpdateOpeningReceivable(context.Background(), in.By(), id, draft, version)
+		_, err := in.Sales.OpeningReceivables().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -149,11 +149,11 @@ func TestTwoOpeningReceivablesPostingTheSameOldInvoiceNumberOfOneCustomerPostExa
 	doc := openingReceivable
 	var submitted [2]documentState
 	for i := range submitted {
-		draft, err := in.Sales.CreateOpeningReceivable(ctx, in.By(), in.openingDraft(date(time.March, 15), "FP-1"))
+		draft, err := in.Sales.OpeningReceivables().Create(ctx, in.By(), in.openingDraft(date(time.March, 15), "FP-1"))
 		if err != nil {
 			t.Fatalf("create opening receivable %d: %v", i, err)
 		}
-		if submitted[i], err = openingState(in.Sales.SubmitOpeningReceivable(ctx, in.By(), draft.ID, int(draft.Version))); err != nil {
+		if submitted[i], err = openingState(in.Sales.OpeningReceivables().Submit(ctx, in.By(), draft.ID, int(draft.Version))); err != nil {
 			t.Fatalf("submit opening receivable %d: %v", i, err)
 		}
 	}

@@ -34,7 +34,7 @@ func TestTwoCreditNotesPostedTogetherCorrectNoMorePPh23ThanTheCustomerWithheld(t
 	}
 	var corrections []string
 	for _, s := range []documentState{first, second} {
-		note, err := in.Sales.CreditNote(ctx, s.ID)
+		note, err := in.Sales.CreditNotes().Get(ctx, s.ID)
 		if err != nil || note.PPh23Correction == nil {
 			t.Fatalf("read credit note %s: %v %+v", s.ID, err, note.PPh23Correction)
 		}
@@ -195,7 +195,7 @@ func (in instance) twoServicesInvoice(t *testing.T) documentState {
 // pph23 withheld.
 func (in instance) withholdingPayment(t *testing.T, invoiceID uuid.UUID, cash, pph23 int64) documentState {
 	t.Helper()
-	payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), sales.CustomerPaymentDraft{
+	payment, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), sales.CustomerPaymentDraft{
 		CustomerID: in.Customer.ID, CashAccountID: in.cashAccount(t).ID, DocumentDate: date(time.March, 12), CashReceived: decimal.NewFromInt(cash),
 		Allocations: []sales.AllocationInput{{InvoiceKind: sales.InvoiceKindSales, InvoiceID: invoiceID, Cash: decimal.NewFromInt(cash), PPh23Withheld: decimal.NewFromInt(pph23)}},
 	})
@@ -211,12 +211,12 @@ func (in instance) submittedServiceNote(t *testing.T, invoiceID uuid.UUID, lineN
 	ctx := context.Background()
 	note := in.creditNoteDraft(invoiceID, date(time.March, 15), decimal.NewFromInt(5000))
 	note.Lines[0].InvoiceLineNo = lineNo
-	created, err := in.Sales.CreateCreditNote(ctx, in.By(), note)
+	created, err := in.Sales.CreditNotes().Create(ctx, in.By(), note)
 	if err != nil {
 		t.Fatalf("create credit note: %v", err)
 	}
 	state := creditNoteState(created)
-	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), state.ID, state.Version); err != nil {
+	if _, err := in.Sales.CreditNotes().Submit(ctx, in.By(), state.ID, state.Version); err != nil {
 		t.Fatalf("submit credit note: %v", err)
 	}
 	return creditNote.read(t, in, state.ID)
@@ -224,14 +224,14 @@ func (in instance) submittedServiceNote(t *testing.T, invoiceID uuid.UUID, lineN
 
 func (in instance) postNote(s documentState) func() error {
 	return func() error {
-		_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
+		_, err := in.Sales.CreditNotes().Post(context.Background(), in.By(), s.ID, s.Version)
 		return err
 	}
 }
 
 func (in instance) wantCorrection(t *testing.T, noteID uuid.UUID, want int64) {
 	t.Helper()
-	note, err := in.Sales.CreditNote(context.Background(), noteID)
+	note, err := in.Sales.CreditNotes().Get(context.Background(), noteID)
 	if err != nil || note.PPh23Correction == nil || !note.PPh23Correction.Equal(decimal.NewFromInt(want)) {
 		t.Errorf("the Nota Kredit corrected %v (%v), want %d", note.PPh23Correction, err, want)
 	}
@@ -331,7 +331,7 @@ func TestTheVoidOfACreditNoteAlongsideAPaymentDrawingItsCreditDoesNotDeadlock(t 
 		if err := voidOn(in, date(time.March, 16))(ref(customerPayment, paid.ID, paid.Version)); err != nil {
 			t.Fatalf("void the payment: %v", err)
 		}
-		created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), sales.CustomerPaymentDraft{
+		created, err := in.Sales.CustomerPayments().Create(ctx, in.By(), sales.CustomerPaymentDraft{
 			CustomerID: in.Customer.ID, CashAccountID: in.cashAccount(t).ID, DocumentDate: date(time.March, 18),
 			Allocations: []sales.AllocationInput{{InvoiceKind: sales.InvoiceKindSales, InvoiceID: invoice.ID, CreditUsed: decimal.NewFromInt(5000)}},
 		})

@@ -25,7 +25,7 @@ var customerRefund = sourceDocument{
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		in.postedOverpayment(t, date, decimal.NewFromInt(500))
-		refund, err := in.Sales.CreateCustomerRefund(context.Background(), in.By(), in.refundDraft(in.cashAccount(t).ID, date, decimal.NewFromInt(400)))
+		refund, err := in.Sales.CustomerRefunds().Create(context.Background(), in.By(), in.refundDraft(in.cashAccount(t).ID, date, decimal.NewFromInt(400)))
 		if err != nil {
 			t.Fatalf("create customer refund: %v", err)
 		}
@@ -33,25 +33,25 @@ var customerRefund = sourceDocument{
 	},
 	dateField: "document_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		refund, err := in.Sales.CustomerRefund(context.Background(), id)
+		refund, err := in.Sales.CustomerRefunds().Get(context.Background(), id)
 		return customerRefundState(refund), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		refund, err := in.Sales.CustomerRefund(context.Background(), id)
+		refund, err := in.Sales.CustomerRefunds().Get(context.Background(), id)
 		return refund.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		current, err := in.Sales.CustomerRefund(context.Background(), id)
+		current, err := in.Sales.CustomerRefunds().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
 		draft := in.refundDraft(current.CashAccount.ID, current.DocumentDate, decimal.NewFromInt(300))
 		draft.Notes = "Diubah"
-		_, err = in.Sales.UpdateCustomerRefund(context.Background(), in.By(), id, draft, version)
+		_, err = in.Sales.CustomerRefunds().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateCustomerRefund(context.Background(), in.By(), id, sales.CustomerRefundDraft{DocumentDate: date(time.March, 15)}, version)
+		_, err := in.Sales.CustomerRefunds().Update(context.Background(), in.By(), id, sales.CustomerRefundDraft{DocumentDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -82,7 +82,7 @@ func (in instance) postedOverpayment(t *testing.T, date time.Time, credit decima
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
 	overpaid := in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000))
 	overpaid.CashReceived = overpaid.CashReceived.Add(credit)
-	payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), overpaid)
+	payment, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), overpaid)
 	if err != nil {
 		t.Fatalf("create the overpaid payment: %v", err)
 	}
@@ -107,19 +107,19 @@ func TestTwoCustomerRefundsPostedTogetherThatPayBackMoreCreditThanIsAvailablePay
 	in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
 	// Each of two refunds pays back 300 of the 500.
 	submitted := func() documentState {
-		draft, err := in.Sales.CreateCustomerRefund(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
+		draft, err := in.Sales.CustomerRefunds().Create(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
 		if err != nil {
 			t.Fatalf("create customer refund: %v", err)
 		}
 		state := customerRefundState(draft)
-		if _, err := in.Sales.SubmitCustomerRefund(ctx, in.By(), state.ID, state.Version); err != nil {
+		if _, err := in.Sales.CustomerRefunds().Submit(ctx, in.By(), state.ID, state.Version); err != nil {
 			t.Fatalf("submit customer refund: %v", err)
 		}
 		return customerRefund.read(t, in, state.ID)
 	}
 	post := func(s documentState) func() error {
 		return func() error {
-			_, err := in.Sales.PostCustomerRefund(ctx, in.By(), s.ID, s.Version)
+			_, err := in.Sales.CustomerRefunds().Post(ctx, in.By(), s.ID, s.Version)
 			return err
 		}
 	}
@@ -160,11 +160,11 @@ func TestPostingARefundAndVoidingTheSourceOfItsCreditTogetherNeverDeadlockAndOne
 	ctx := context.Background()
 	cash := in.cashAccount(t).ID
 	source := in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
-	draft, err := in.Sales.CreateCustomerRefund(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
+	draft, err := in.Sales.CustomerRefunds().Create(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
 	if err != nil {
 		t.Fatalf("create customer refund: %v", err)
 	}
-	if _, err := in.Sales.SubmitCustomerRefund(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
+	if _, err := in.Sales.CustomerRefunds().Submit(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
 		t.Fatalf("submit customer refund: %v", err)
 	}
 	submitted := customerRefund.read(t, in, draft.ID)

@@ -27,31 +27,8 @@ func refundRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: JournalSourceCustomerRefund, ID: id, Version: version}
 }
 
-// refundAfter is the document id read again once the action that answered err committed, or err.
-func (s *service) refundAfter(ctx context.Context, id uuid.UUID, err error) (CustomerRefund, error) {
-	if err != nil {
-		return CustomerRefund{}, err
-	}
-	return s.CustomerRefund(ctx, id)
-}
-
-func (s *service) SubmitCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error) {
-	return s.refundAfter(ctx, id, s.finance.SubmitDocument(ctx, by, refundRef(id, version)))
-}
-
-func (s *service) PostCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error) {
-	return s.refundAfter(ctx, id, s.finance.PostDocument(ctx, by, refundRef(id, version)))
-}
-
-func (s *service) VoidCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerRefund, error) {
-	return s.refundAfter(ctx, id, s.finance.VoidDocument(ctx, by, refundRef(id, version), void))
-}
-
-func (s *service) ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerRefund, error) {
-	return s.refundAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, refundRef(id, version), reason))
-}
-
-func (s *service) DeleteCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete removes a DRAFT, provided version is still current.
+func (s customerRefunds) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, refundRef(id, version))
 }
 

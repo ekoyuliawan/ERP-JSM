@@ -19,7 +19,7 @@ func paidCustomerDeposit(t *testing.T, in instance) (deposit, payment documentSt
 	deposit = inStatusOn(t, in, customerDeposit, "POSTED", date(time.March, 10))
 	draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 10), deposit.ID, decimal.NewFromInt(1000))
 	draft.Allocations[0].InvoiceKind = sales.InvoiceKindDeposit
-	created, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), draft)
+	created, err := in.Sales.CustomerPayments().Create(context.Background(), in.By(), draft)
 	if err != nil {
 		t.Fatalf("create customer payment: %v", err)
 	}

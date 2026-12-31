@@ -26,31 +26,8 @@ func creditNoteRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: JournalSourceCreditNote, ID: id, Version: version}
 }
 
-// creditNoteAfter is the document id read again once the action that answered err committed, or err.
-func (s *service) creditNoteAfter(ctx context.Context, id uuid.UUID, err error) (CreditNote, error) {
-	if err != nil {
-		return CreditNote{}, err
-	}
-	return s.CreditNote(ctx, id)
-}
-
-func (s *service) SubmitCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
-	return s.creditNoteAfter(ctx, id, s.finance.SubmitDocument(ctx, by, creditNoteRef(id, version)))
-}
-
-func (s *service) PostCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
-	return s.creditNoteAfter(ctx, id, s.finance.PostDocument(ctx, by, creditNoteRef(id, version)))
-}
-
-func (s *service) VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CreditNote, error) {
-	return s.creditNoteAfter(ctx, id, s.finance.VoidDocument(ctx, by, creditNoteRef(id, version), void))
-}
-
-func (s *service) ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CreditNote, error) {
-	return s.creditNoteAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, creditNoteRef(id, version), reason))
-}
-
-func (s *service) DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete removes a DRAFT with its lines, provided version is still current.
+func (s creditNotes) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, creditNoteRef(id, version))
 }
 

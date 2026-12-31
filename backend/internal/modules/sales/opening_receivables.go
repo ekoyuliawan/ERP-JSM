@@ -127,7 +127,30 @@ type OpeningReceivableFormOptions struct {
 	Customers []CustomerRef
 }
 
-func (s *service) CreateOpeningReceivable(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error) {
+// OpeningReceivables are the Saldo Awal Piutang, as Service gives them out. Submit moves a DRAFT to
+// SUBMITTED once it has a row, each Customer is active, no old invoice number is one a POSTED
+// Opening Receivable already holds for the Customer, AR_TRADE and OPENING_BALANCE_EQUITY are mapped,
+// and its journal passes every Posting Engine rule; any failure is one *finance.PostingRejectedError
+// naming them all. Post runs every submit check again with the Customers locked, takes the
+// SAP/{YYYY}/{SEQ:4} number and writes the Journal Entry.
+type OpeningReceivables interface {
+	finance.DocumentKind[OpeningReceivable, OpeningReceivableFilter, OpeningReceivablePage, OpeningReceivableFormOptions, OpeningReceivableDraft]
+}
+
+type openingReceivables struct {
+	*service
+	finance.DocumentSteps[OpeningReceivable]
+}
+
+func (s *service) OpeningReceivables() OpeningReceivables {
+	docs := openingReceivables{service: s}
+	docs.DocumentSteps = finance.StepsOf(s.finance, JournalSourceOpeningReceivable, docs.Get)
+	return docs
+}
+
+// Create saves draft as a new DRAFT with a temporary DRAFT-xxxx code, in the Base Currency at
+// rate 1, its total worked out by the server.
+func (s openingReceivables) Create(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -161,10 +184,12 @@ func (s *service) CreateOpeningReceivable(ctx context.Context, by uuid.UUID, dra
 	if err != nil {
 		return OpeningReceivable{}, fmt.Errorf("create opening receivable: %w", err)
 	}
-	return s.OpeningReceivable(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningReceivableDraft, version int) (OpeningReceivable, error) {
+// Update replaces the header and every line of a DRAFT, provided version is still current;
+// otherwise it fails with ErrVersionConflict, before draft is validated.
+func (s openingReceivables) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningReceivableDraft, version int) (OpeningReceivable, error) {
 	// The draft is validated once the document is locked at its current version, so a stale edit
 	// is a version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, openingRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -190,7 +215,10 @@ func (s *service) UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id 
 		}
 		return rows, insertOpeningLines(ctx, q, id, draft.Lines)
 	})
-	return s.openingAfter(ctx, id, err)
+	if err != nil {
+		return OpeningReceivable{}, err
+	}
+	return s.Get(ctx, id)
 }
 
 func insertOpeningLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []OpeningReceivableLineInput) error {
@@ -328,7 +356,8 @@ func openingAmountViolations(l *OpeningReceivableLineInput, currency finance.Cur
 	return fields
 }
 
-func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningReceivable, error) {
+// Get reads one with its lines; ErrOpeningReceivableNotFound if none.
+func (s openingReceivables) Get(ctx context.Context, id uuid.UUID) (OpeningReceivable, error) {
 	var (
 		row  store.GetOpeningReceivableRow
 		rows []store.ListOpeningReceivableLinesRow
@@ -395,7 +424,9 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 	}, nil
 }
 
-func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error) {
+// List is the Opening Receivables matching filter, latest document date first, one page at a
+// time.
+func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error) {
 	pattern, amount := finance.Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil
@@ -421,7 +452,7 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := readList(ctx, s, "opening receivables",
+	rows, summary, err := readList(ctx, s.service, "opening receivables",
 		(*store.Queries).ListOpeningReceivables, store.ListOpeningReceivablesParams{
 			Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 			SearchAmount: match.SearchAmount,
@@ -463,7 +494,8 @@ func daysPastDue(days int32) *int {
 	return &n
 }
 
-func (s *service) OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error) {
+// FormOptions lists what an Opening Receivable form may choose.
+func (s openingReceivables) FormOptions(ctx context.Context) (OpeningReceivableFormOptions, error) {
 	var (
 		currency  finance.Currency
 		customers []store.ListActiveCustomerRefsRow
