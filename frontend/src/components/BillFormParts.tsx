@@ -118,7 +118,10 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           name="tax_invoice_number"
           label={text.taxInvoiceNumberLabel}
           placeholder={text.taxInvoicePlaceholder}
-          revalidates={['tax_invoice_date']}
+          // Only while the date shows an error: a date not reached yet is not missing until saved.
+          revalidates={
+            form.formState.errors.tax_invoice_date === undefined ? [] : ['tax_invoice_date']
+          }
         />
       </HeaderField>
       <HeaderField>

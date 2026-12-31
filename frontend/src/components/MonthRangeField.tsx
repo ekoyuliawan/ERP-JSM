@@ -2,9 +2,12 @@ import {
   type Control,
   type FieldPathByValue,
   type FieldValues,
-  useController,
+  get,
+  useFormState,
+  useWatch,
 } from 'react-hook-form';
 
+import { useController } from '../lib/formController';
 import { DateInput } from './DateInput';
 import styles from './DateFilter.module.css';
 import { RangeBox } from './RangeBox';
@@ -36,8 +39,14 @@ export function MonthRangeField<
   Values extends FieldValues,
   Name extends FieldPathByValue<Values, string>,
 >({ control, idPrefix, label, from, to }: MonthRangeFieldProps<Values, Name>) {
-  const start = useMonthEnd(control, idPrefix, from, to.name);
-  const end = useMonthEnd(control, idPrefix, to, from.name);
+  const values = useWatch({ control, name: [from.name, to.name] });
+  const { errors } = useFormState({ control, name: [from.name, to.name] });
+  // An end nothing was put in and nothing is said of is not checked with the other: it is not
+  // missing until a save is asked for.
+  const checked = ({ name }: MonthEnd<Name>, value: unknown) =>
+    value !== '' || get(errors, name) !== undefined ? [name] : [];
+  const start = useMonthEnd(control, idPrefix, from, checked(to, values[1]));
+  const end = useMonthEnd(control, idPrefix, to, checked(from, values[0]));
   const ends = [start, end];
   const helpId = `${start.id}-help`;
   return (
@@ -75,12 +84,12 @@ function useMonthEnd<Values extends FieldValues, Name extends FieldPathByValue<V
   control: Control<Values>,
   idPrefix: string,
   end: MonthEnd<Name>,
-  other: Name,
+  deps: Name[],
 ) {
   const { field, fieldState } = useController({
     control,
     name: end.name,
-    rules: { deps: [other] },
+    rules: { deps },
   });
   return { id: `${idPrefix}-${end.name}`, field, end, error: fieldState.error?.message };
 }

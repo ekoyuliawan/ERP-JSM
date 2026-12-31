@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Card, Form, Input, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import { type Control, Controller } from 'react-hook-form';
+import { type Control } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
 import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
@@ -22,6 +22,7 @@ import {
   toFormValues,
 } from '../lib/companySettingsForm';
 import { formatDateTime } from '../lib/dates';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';

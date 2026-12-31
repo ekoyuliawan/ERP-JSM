@@ -1940,8 +1940,7 @@ describe('Form Penerimaan Pelanggan: pesan atas isian yang diisi form', () => {
 
   it('menghilangkan "Tunai diterima wajib diisi" begitu Muat faktur terbuka mengisinya', async () => {
     const user = await start();
-    await user.click(cashReceivedField());
-    await user.tab();
+    await user.click(screen.getByRole('button', { name: shared.save }));
     expect(await screen.findByText(text.cashReceivedRequired)).toBeInTheDocument();
 
     await user.click(load());
