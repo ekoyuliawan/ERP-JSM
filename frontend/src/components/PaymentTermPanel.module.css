@@ -66,9 +66,15 @@
     container-type: inline-size;
   }
 
-  /* There the room under an isian is 24px (shortHeadTheme). */
+  /* There the room under an isian is 24px (shortHeadTheme), and every pixel is a row's: the line
+     steps down no further than it stays off what follows. */
   .line {
     margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
+    padding-bottom: var(--ant-padding-sm);
+  }
+
+  :global([data-header-fields]):has(:global(.ant-form-item-explain)) ~ .panel > .line {
+    transform: translateY(calc(var(--ant-padding-xs) + 2 * var(--ant-line-width)));
   }
 
   /* On a row of its own it stands close under the fields, as in a tall window. Beside them it is

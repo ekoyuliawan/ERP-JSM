@@ -2698,7 +2698,7 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
       await expect(customer).toHaveAttribute('aria-invalid', 'true');
       const message = page.getByText(messages.salesInvoices.customerRequired, { exact: true });
       await expect(message.first()).toBeVisible();
-      await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(19);
+      await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
       // Nothing else moves.
       expect((await edges()).table).toBe(calm.table);
     });

@@ -196,6 +196,10 @@
   .fields + .note {
     margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
   }
+
+  .note {
+    padding-bottom: var(--ant-padding-sm);
+  }
 }
 
 /* In a short window the Termin stands beside the last row of isian (DocumentFormPage). */
