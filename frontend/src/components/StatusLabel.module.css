@@ -6,7 +6,8 @@
   white-space: nowrap;
   /* Its icon would otherwise set the baseline and make the row taller than one line of text. */
   vertical-align: top;
-  max-width: 100%;
+  /* It may reach into the room its cell keeps at the end, as its longest names do at 1200px. */
+  max-width: calc(100% + var(--ant-padding-xs));
 }
 
 /* With wider letters it ends within its column, and not over the next one (WCAG 1.4.12). */
