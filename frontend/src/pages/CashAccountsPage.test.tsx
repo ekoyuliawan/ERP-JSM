@@ -151,7 +151,11 @@ describe('Rekening Kas/Bank', () => {
     ).toBeInTheDocument();
     const bank = within(row('BCA'));
     expect(bank.getByText(text.kind.BANK)).toBeInTheDocument();
-    expect(bank.getByText('Bank Central Asia 1234567890 a.n. PT Jasa Mitra')).toBeInTheDocument();
+    const number = bank.getByText('Bank Central Asia 1234567890');
+    await userEvent.setup().hover(number);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Bank Central Asia 1234567890 a.n. PT Jasa Mitra',
+    );
     expect(row('BCA')).toHaveTextContent('-250,00');
     expect(bank.getByText(text.inactive)).toBeInTheDocument();
     expect(

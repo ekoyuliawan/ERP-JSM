@@ -14,7 +14,7 @@ const rest = 150;
  *
  * `measured` also tells whether that text is cut now, for one that takes the focus only then.
  */
-export function useCutText(measured?: string) {
+export function useCutText(measured?: string, more = false) {
   const text = useRef<HTMLElement>(null);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -81,7 +81,7 @@ export function useCutText(measured?: string) {
     cut,
     open: pointed || focused,
     onOpenChange: (open: boolean) => {
-      setPointed(open && isCut());
+      setPointed(open && (more || isCut()));
     },
   };
 }

@@ -125,9 +125,9 @@ function userMaster(ownId: string | undefined, rowActions: UserMaster['rowAction
         text.lastLoginLabel,
         ({ last_login_at }) =>
           last_login_at === undefined ? text.neverLoggedIn : formatDateTime(last_login_at),
-        { width: 'moment', yields: 2 },
+        { width: 'time', yields: 2 },
       ),
-      nameColumn<User>('updated', text.updatedLabel, lastChange, { width: 'moment', yields: 1 }),
+      nameColumn<User>('updated', text.updatedLabel, lastChange, { width: 'change', yields: 1 }),
     ],
     ...(rowActions === undefined ? {} : { rowActions }),
     resolver: () => zodResolver(userSchema),

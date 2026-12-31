@@ -145,6 +145,13 @@ export function accountChoices(options: CashAccountFormOptions | undefined, acco
   }));
 }
 
+/** The bank and the number, which a list has room for; `bankLineOf` says in whose name too. */
+export function bankNumberOf({ bank_name, account_number }: CashAccount): string {
+  return bank_name === undefined || account_number === undefined
+    ? ''
+    : text.bankNumber(bank_name, account_number);
+}
+
 export function bankLineOf({ bank_name, account_number, account_holder }: CashAccount): string {
   return bank_name === undefined || account_number === undefined || account_holder === undefined
     ? ''

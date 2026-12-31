@@ -6,7 +6,17 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { busy, fewOf, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
+import {
+  busy,
+  clippedText,
+  fewOf,
+  onScreen,
+  openAt,
+  pageOverflow,
+  wcag,
+  widths,
+  worstOf,
+} from './browser.ts';
 import { draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
@@ -1203,6 +1213,26 @@ test.describe('Antrean dan total di daftar Pembelian, Penjualan, dan Kas dengan 
             ).toBeLessThanOrEqual(2);
           }
         }
+      });
+    }
+  }
+});
+
+// Ordinary names and numbers: a list that ends one in an ellipsis looks broken on every row. The
+// Rekening list has three columns of names, which fit from 1366px.
+test.describe('daftar master dengan data biasa', () => {
+  for (const [route, column, widths] of [
+    ['/settings/users', messages.users.updatedLabel, [1280, 1366]],
+    ['/cash-bank/accounts', messages.cashAccounts.bankColumn, [1366, 1440]],
+  ] as const) {
+    for (const width of widths) {
+      test(`${route} tidak memotong teks pada ${String(width)}px`, async ({ page }) => {
+        const { path = '', instead } = visits.find((visit) => visit.route === route) ?? {};
+        await page.setViewportSize({ width, height: 650 });
+        await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), instead);
+
+        await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+        expect(await clippedText(page)).toEqual([]);
       });
     }
   }
