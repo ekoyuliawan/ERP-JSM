@@ -1,4 +1,5 @@
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import { Empty, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
@@ -104,6 +105,8 @@ interface NoDataProps {
    * letter and gives a table no width of its own, which would push the columns off the page.
    */
   quoting?: boolean;
+  /** A search found nothing: the magnifier of a list's search, with what to do about it. */
+  searched?: { hint: string; action: ReactNode };
   children?: ReactNode;
 }
 
@@ -115,13 +118,18 @@ export function NoData({
   filtered = false,
   small = false,
   quoting = false,
+  searched,
   children,
 }: NoDataProps) {
   const { token } = theme.useToken();
-  const Icon = filtered ? FunnelIcon : TrayIcon;
+  const Icon = searched ? MagnifyingGlassIcon : filtered ? FunnelIcon : TrayIcon;
   // What says why there is nothing looks as it does in place of the rows of a list.
   if (!small && children !== undefined) {
-    const said = <CenteredNotice Icon={Icon}>{children}</CenteredNotice>;
+    const said = (
+      <CenteredNotice Icon={Icon} {...searched}>
+        {children}
+      </CenteredNotice>
+    );
     return quoting ? <div className={styles.quoting}>{said}</div> : said;
   }
   return (

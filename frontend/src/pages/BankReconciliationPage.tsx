@@ -5,6 +5,7 @@ import {
   Checkbox,
   ConfigProvider,
   Input,
+  Space,
   Table,
   type TableColumnsType,
   theme,
@@ -35,6 +36,7 @@ import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -53,12 +55,13 @@ import {
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, subtractAmounts } from '../lib/money';
-import { workScrollerId } from '../lib/pageScroller';
+import { scrollWorkToTop } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { listBarTheme } from '../theme';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations/$bankReconciliationId');
+const searchId = 'reconciliation-line-search';
 
 export function BankReconciliationPage() {
   const { bankReconciliationId } = route.useParams();
@@ -127,6 +130,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const [editedBalance, setEditedBalance] = useState<string>();
   const ticked = editedTicks ?? tickedIdsOf(reconciliation.lines);
   const [word, setWord] = useState('');
+  // A button that widens or clears the search leaves with the focus, which goes to the search.
+  const keepFocusInSearch = useKeepFocusInPage(searchId);
   // A line ticked or unticked stays on screen until a tab is chosen again, so no row moves under
   // the User and a wrong tick is undone where it was made.
   const [view, setView] = useState<{ tab: LineView; touched: ReadonlySet<string> }>({
@@ -144,42 +149,57 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const found = reconciliation.lines.filter((line) => isLineFound(line, word));
   const shown = found.filter(isInTab);
   const sought = word.trim();
-  // A new choice is read from its top, wherever the last one was scrolled to.
-  const scrollToTop = () => {
-    const sheet = document.getElementById(workScrollerId);
-    if (sheet !== null) {
-      sheet.scrollTop = 0;
-    }
-  };
   const chooseTab = (tab: LineView) => {
     setView({ tab, touched: new Set() });
-    scrollToTop();
+    scrollWorkToTop();
+  };
+  // Why no line is shown, the same on screen and to a screen reader.
+  const whyNone = () => {
+    if (reconciliation.lines.length === 0) {
+      return text.noLines;
+    }
+    if (sought === '') {
+      return view.tab === 'matched' ? text.noneMatched : text.allMatched;
+    }
+    return view.tab === 'all'
+      ? messages.documentList.noMatch(sought)
+      : text.noMatchInTab(sought, text.views[view.tab]);
   };
   const emptyLines = () => {
     if (reconciliation.lines.length === 0) {
-      return <NoData>{text.noLines}</NoData>;
+      return <NoData>{whyNone()}</NoData>;
     }
     if (sought === '') {
-      return (
-        <NoData filtered>{view.tab === 'matched' ? text.noneMatched : text.allMatched}</NoData>
-      );
+      return <NoData filtered>{whyNone()}</NoData>;
     }
     return (
-      <NoData filtered quoting>
-        {messages.documentList.noMatch(sought)}
-        {found.length > 0 && (
-          <>
-            {' '}
-            <Button
-              type="link"
-              onClick={() => {
-                chooseTab('all');
-              }}
-            >
-              {text.searchAll}
-            </Button>
-          </>
-        )}
+      <NoData
+        quoting
+        searched={{
+          hint: messages.documentList.noMatchHint,
+          action: (
+            <Space wrap ref={keepFocusInSearch}>
+              {found.length > 0 && (
+                <Button
+                  onClick={() => {
+                    chooseTab('all');
+                  }}
+                >
+                  {text.searchAll}
+                </Button>
+              )}
+              <Button
+                onClick={() => {
+                  setWord('');
+                }}
+              >
+                {messages.documentList.clearSearch}
+              </Button>
+            </Space>
+          ),
+        }}
+      >
+        {whyNone()}
       </NoData>
     );
   };
@@ -218,6 +238,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       width: 80,
       render: (_, { id, source_number, amount }) => (
         <Checkbox
+          // Where ↓ goes from the search.
+          data-row-stop={id}
           aria-label={text.tickLine(source_number, format(amount))}
           checked={ticked.has(id)}
           disabled={!editable || change.isPending}
@@ -238,6 +260,31 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     },
     ...reconciliationLineColumns(format, wholeClass),
   ];
+  // Each column is held at what its longest value in any line needs, so none moves as the tab or
+  // the search changes which lines are shown. A minimum only: a longer value still widens it.
+  const longest = (values: string[]) => Math.max(0, ...values.map((value) => value.length));
+  const amountOn = (side: BankReconciliationLine['side']) =>
+    longest(
+      reconciliation.lines.filter((line) => line.side === side).map((line) => format(line.amount)),
+    );
+  const heldCharacters: Record<string, number> = {
+    date: longest(reconciliation.lines.map((line) => formatDate(line.entry_date))),
+    number: longest(reconciliation.lines.map((line) => line.source_number)),
+    receipt: amountOn('DEBIT'),
+    payment: amountOn('CREDIT'),
+  };
+  const heldColumns = columns.map((column) => {
+    const characters = heldCharacters[String(column.key)];
+    const { title } = column;
+    return characters === undefined || typeof title !== 'string'
+      ? column
+      : {
+          ...column,
+          title: (
+            <span style={{ display: 'block', minWidth: `${String(characters)}ch` }}>{title}</span>
+          ),
+        };
+  });
 
   // Selesai or Buka kembali went through, and the page still shows what it made of it.
   const transitioned =
@@ -379,20 +426,22 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       <ConfigProvider theme={listBarTheme}>
         <PageBar
           choices={[
+            // The bar at the foot keeps its words off paper.
+            text.matched(matched, reconciliation.lines.length),
             view.tab !== 'all' &&
               messages.documentList.filterValue(text.viewsLabel, text.views[view.tab]),
             sought !== '' && messages.documentList.filterValue(text.searchLabel, sought),
           ]}
           end={
             <ListSearch
-              id="reconciliation-line-search"
+              id={searchId}
               list={text.title}
               label={text.searchLabel}
               placeholder={text.searchPlaceholder}
               word={word}
               onSearch={(typed) => {
                 setWord(typed);
-                scrollToTop();
+                scrollWorkToTop();
               }}
             />
           }
@@ -418,7 +467,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         <Table<BankReconciliationLine>
           aria-label={text.linesTitle}
           rowKey="id"
-          columns={columns}
+          columns={heldColumns}
           dataSource={shown}
           locale={{ emptyText: emptyLines() }}
           scroll={{ x: true }}
@@ -433,8 +482,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           isFetching: false,
           isPlaceholderData: false,
         }}
-        total={text.found}
-        empty={messages.documentList.noMatch(sought)}
+        total={(total) => text.found(total, text.views[view.tab], sought)}
+        empty={whyNone()}
       />
       <SheetBar
         message={

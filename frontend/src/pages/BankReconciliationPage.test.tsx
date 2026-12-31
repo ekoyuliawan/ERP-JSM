@@ -297,6 +297,7 @@ describe('Rekonsiliasi Bank', () => {
       .map((box) => box.getAttribute('aria-label'));
   const bar = () => screen.getByRole('group', { name: messages.documentForm.barLabel });
   const searchBox = () => screen.getByRole('searchbox', { name: text.searchLabel });
+  const announced = () => document.querySelector('[data-result-count]');
 
   const depositTick = text.tickLine('JV/2026/03/0001', '2.000.000,00');
   const rentTick = text.tickLine('JV/2026/03/0002', '1.000.000,00');
@@ -341,7 +342,9 @@ describe('Rekonsiliasi Bank', () => {
     const { user } = await openReconciliationAs();
 
     await user.click(tabLabel(text.views.matched));
+    // Said on screen and to a screen reader, in the same words.
     expect(screen.getByText(text.noneMatched)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(text.noneMatched);
 
     await user.click(tabLabel(text.views.all));
     await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
@@ -349,6 +352,7 @@ describe('Rekonsiliasi Bank', () => {
     await user.click(tickBox('JV/2026/03/0002', '500.000,50'));
     await user.click(tabLabel(text.views.unmatched));
     expect(screen.getByText(text.allMatched)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(text.allMatched);
   });
 
   it.each([
@@ -406,14 +410,53 @@ describe('Rekonsiliasi Bank', () => {
 
     await user.type(searchBox(), 'setoran');
     const widen = await screen.findByRole('button', { name: text.searchAll });
-    expect(screen.getByText(messages.documentList.noMatch('setoran'))).toBeInTheDocument();
+    const sentence = text.noMatchInTab('setoran', text.views.matched);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(sentence);
+    expect(screen.getByText(messages.documentList.noMatchHint)).toBeInTheDocument();
     await user.click(widen);
 
     expect(lineTab(text.views.all)).toBeChecked();
     expect(shownTicks()).toEqual([depositTick]);
+    // The button left with the focus, which goes on to the search.
+    expect(searchBox()).toHaveFocus();
   });
 
-  it('menyebut tab dan kata yang dicari pada cetakan Ctrl P', async () => {
+  it('menghapus pencarian yang tidak menemukan apa pun, dengan fokus kembali ke kotaknya', async () => {
+    const { user } = await openReconciliationAs();
+
+    await user.type(searchBox(), 'tidak ada');
+    await user.click(
+      await screen.findByRole('button', { name: messages.documentList.clearSearch }),
+    );
+
+    expect(searchBox()).toHaveValue('');
+    expect(searchBox()).toHaveFocus();
+    expect(shownTicks()).toEqual([depositTick, rentTick, chequeTick]);
+  });
+
+  it('mengumumkan lagi jumlah yang sama bila tabnya lain', async () => {
+    const { user } = await openReconciliationAs();
+    expect(announced()).toHaveTextContent(text.found(3, text.views.all, ''));
+
+    await user.click(tabLabel(text.views.unmatched));
+
+    expect(announced()).toHaveTextContent(text.found(3, text.views.unmatched, ''));
+  });
+
+  it('pindah dari kotak cari ke centang baris pertama dengan panah bawah', async () => {
+    const { user } = await openReconciliationAs();
+    await user.type(searchBox(), 'sewa');
+    await waitFor(() => {
+      expect(shownTicks()).toEqual([rentTick, chequeTick]);
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(tickBox('JV/2026/03/0002', '1.000.000,00')).toHaveFocus();
+  });
+
+  it('menyebut jumlah cocok, tab, dan kata yang dicari pada cetakan Ctrl P', async () => {
     const { user } = await openReconciliationAs();
     await user.click(tabLabel(text.views.unmatched));
     await user.type(searchBox(), 'sewa{Enter}');
@@ -421,6 +464,7 @@ describe('Rekonsiliasi Bank', () => {
     expect(
       screen.getByText(
         [
+          text.matched(0, 3),
           messages.documentList.filterValue(text.viewsLabel, text.views.unmatched),
           messages.documentList.filterValue(text.searchLabel, 'sewa'),
         ].join(' · '),

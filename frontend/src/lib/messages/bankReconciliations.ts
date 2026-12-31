@@ -49,7 +49,10 @@ export const bankReconciliations = {
   allMatched: 'Semua baris sudah cocok.',
   noneMatched: 'Belum ada baris yang cocok.',
   searchAll: 'Cari di semua baris',
-  found: (total: number) => `${count(total)} baris`,
+  /** Said to a screen reader; another tab or word is heard even where the number stays. */
+  found: (total: number, tab: string, word: string) =>
+    `${count(total)} baris di tab ${tab}${word === '' ? '' : ` untuk “${word}”`}`,
+  noMatchInTab: (word: string, tab: string) => `“${word}” tidak ditemukan di tab ${tab}.`,
   summaryTitle: 'Ringkasan selisih',
   bookBalanceLabel: 'Saldo buku',
   receiptsInTransitLabel: 'Penerimaan dalam perjalanan',
