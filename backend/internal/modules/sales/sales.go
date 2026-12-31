@@ -247,6 +247,8 @@ type CustomerFilter struct {
 	IsActive *bool
 	// Search, when not blank, keeps Customers whose code, name or NPWP contains it.
 	Search string
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // Total counts every match of the filter, not just this page.

@@ -197,12 +197,16 @@ const listTaxCodes = `-- name: ListTaxCodes :many
 SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active, version, updated_at, updated_by_user_id
 FROM fin_tax_codes
 WHERE $1::boolean IS NULL OR is_active = $1
-ORDER BY lower(code), id
-LIMIT $3::integer OFFSET $2::bigint
+ORDER BY CASE WHEN $2::text = 'name' THEN lower(name) END,
+         CASE WHEN $2::text = '-name' THEN lower(name) END DESC,
+         CASE WHEN $2::text = '-code' THEN lower(code) END DESC,
+         lower(code), id
+LIMIT $4::integer OFFSET $3::bigint
 `
 
 type ListTaxCodesParams struct {
 	IsActive   *bool
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -223,7 +227,12 @@ type ListTaxCodesRow struct {
 
 // Case-insensitive, like the uniqueness of codes.
 func (q *Queries) ListTaxCodes(ctx context.Context, arg ListTaxCodesParams) ([]ListTaxCodesRow, error) {
-	rows, err := q.db.Query(ctx, listTaxCodes, arg.IsActive, arg.PageOffset, arg.PageSize)
+	rows, err := q.db.Query(ctx, listTaxCodes,
+		arg.IsActive,
+		arg.Sort,
+		arg.PageOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

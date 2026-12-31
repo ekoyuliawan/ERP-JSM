@@ -48,6 +48,9 @@ function row(code: string): HTMLElement {
   return tr;
 }
 
+// The column headings of the list are named like the fields of its dialog.
+const field = { selector: 'input' };
+
 describe('Master record', () => {
   it('setelah konflik versi, membuka ulang dialog memakai data dan version terbaru', async () => {
     const sent: unknown[] = [];
@@ -129,7 +132,7 @@ describe('Fokus dialog master', () => {
     await user.click(add());
 
     await waitFor(() => {
-      expect(screen.getByLabelText(text.codeLabel)).toHaveFocus();
+      expect(screen.getByLabelText(text.codeLabel, field)).toHaveFocus();
     });
   });
 
@@ -139,7 +142,7 @@ describe('Fokus dialog master', () => {
     await user.click(edit());
 
     await waitFor(() => {
-      expect(screen.getByLabelText(text.nameLabel)).toHaveFocus();
+      expect(screen.getByLabelText(text.nameLabel, field)).toHaveFocus();
     });
   });
 
@@ -160,7 +163,7 @@ describe('Fokus dialog master', () => {
     async ({ close }) => {
       const user = await openList();
       await user.click(add());
-      await screen.findByLabelText(text.codeLabel);
+      await screen.findByLabelText(text.codeLabel, field);
 
       await close(user);
 
@@ -197,7 +200,7 @@ describe('Fokus dialog master', () => {
   it('mengembalikan fokus ke tombol Tambah sesudah perubahan dibuang', async () => {
     const user = await openList();
     await user.click(add());
-    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN baru');
+    await user.type(await screen.findByLabelText(text.nameLabel, field), 'PPN baru');
     await user.keyboard('{Escape}');
 
     await answer(user, 'discard');
@@ -388,9 +391,9 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
 describe('Dialog master yang sudah diubah', () => {
   type User = ReturnType<typeof userEvent.setup>;
 
-  const name = () => screen.getByLabelText(text.nameLabel);
+  const name = () => screen.getByLabelText(text.nameLabel, field);
   const dialogGone = () => {
-    expect(screen.queryByLabelText(text.nameLabel)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(text.nameLabel, field)).not.toBeInTheDocument();
   };
 
   async function openAdd() {
@@ -399,7 +402,7 @@ describe('Dialog master yang sudah diubah', () => {
     renderApp('/finance/tax-codes');
     await screen.findByText('PPN12', { selector: 'td span' });
     await user.click(screen.getByRole('button', { name: text.add }));
-    await screen.findByLabelText(text.nameLabel);
+    await screen.findByLabelText(text.nameLabel, field);
     return user;
   }
 
@@ -470,7 +473,7 @@ describe('Dialog master yang sudah diubah', () => {
         name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
-    await screen.findByLabelText(text.nameLabel);
+    await screen.findByLabelText(text.nameLabel, field);
     await user.click(name());
     await user.tab();
     await user.tab();
@@ -507,7 +510,7 @@ describe('Dialog master yang sudah diubah', () => {
         name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
-    await user.type(await screen.findByLabelText(text.nameLabel), ' baru');
+    await user.type(await screen.findByLabelText(text.nameLabel, field), ' baru');
     await user.click(screen.getByRole('button', { name: text.submit }));
     const finish = async () => {
       held.resolve();
@@ -537,7 +540,7 @@ describe('Dialog master yang sudah diubah', () => {
     await user.click(screen.getByRole('button', { name: text.cancel }));
     await answer(user, 'discard');
     await user.click(screen.getByRole('button', { name: text.add }));
-    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN lain');
+    await user.type(await screen.findByLabelText(text.nameLabel, field), 'PPN lain');
 
     await finish();
 
@@ -557,7 +560,7 @@ describe('Dialog master yang sudah diubah', () => {
     renderApp('/finance/cost-centers');
     await visit(user, messages.nav.finance, messages.nav.taxCodes);
     await user.click(await screen.findByRole('button', { name: text.add }));
-    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN baru');
+    await user.type(await screen.findByLabelText(text.nameLabel, field), 'PPN baru');
 
     window.history.back();
     await answer(user, 'stay');

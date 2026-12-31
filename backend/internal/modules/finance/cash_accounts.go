@@ -67,6 +67,8 @@ type CashAccount struct {
 type CashAccountFilter struct {
 	// IsActive, when set, keeps only Cash Accounts with that status.
 	IsActive *bool
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // Total counts every match of the filter, not just this page.
@@ -106,6 +108,9 @@ func (s *service) today() time.Time {
 }
 
 func (s *service) CashAccounts(ctx context.Context, filter CashAccountFilter, page core.Page) (CashAccountPage, error) {
+	if err := core.CheckSort(filter.Sort, core.CodeAndName); err != nil {
+		return CashAccountPage{}, err
+	}
 	var rows []store.GetCashAccountRow
 	var balances map[uuid.UUID]decimal.Decimal
 	var total int64
@@ -117,6 +122,7 @@ func (s *service) CashAccounts(ctx context.Context, filter CashAccountFilter, pa
 		q := s.q.WithTx(tx)
 		listed, err := q.ListCashAccounts(ctx, store.ListCashAccountsParams{
 			IsActive:   filter.IsActive,
+			Sort:       filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})

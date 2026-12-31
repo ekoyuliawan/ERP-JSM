@@ -65,6 +65,8 @@ type PaymentTermFilter struct {
 	IsActive *bool
 	// Search, when not blank, keeps terms whose name contains it.
 	Search string
+	// Sort is name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // PaymentTermPage is one page of Payment Terms; Total counts every match of the filter, not just
@@ -96,12 +98,16 @@ type PaymentTermChange struct {
 }
 
 func (s *service) PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error) {
+	if err := core.CheckSort(filter.Sort, core.NameOnly); err != nil {
+		return PaymentTermPage{}, err
+	}
 	search := db.SearchPattern(filter.Search)
 	listed, total, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListPaymentTermsRow, error) {
 			return s.q.WithTx(tx).ListPaymentTerms(ctx, store.ListPaymentTermsParams{
 				IsActive:   filter.IsActive,
 				Search:     search,
+				Sort:       filter.Sort,
 				PageOffset: page.Offset(),
 				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})

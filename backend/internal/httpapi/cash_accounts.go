@@ -12,7 +12,7 @@ func (s *Server) ListCashAccounts(ctx context.Context, request gen.ListCashAccou
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.finance.CashAccounts(ctx, finance.CashAccountFilter{IsActive: request.Params.IsActive}, window)
+	page, err := s.finance.CashAccounts(ctx, finance.CashAccountFilter{IsActive: request.Params.IsActive, Sort: valueOr(request.Params.Sort)}, window)
 	if err != nil {
 		return nil, err
 	}

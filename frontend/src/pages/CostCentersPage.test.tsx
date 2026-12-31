@@ -343,3 +343,37 @@ describe('Pusat Biaya', () => {
     expect(sent).toEqual([{ code: 'GA', name: '🏢'.repeat(100) }]);
   });
 });
+
+describe('urutan daftar Pusat Biaya', () => {
+  const head = (name: string) => screen.getByRole('columnheader', { name });
+
+  it('menurut Kode bawaannya, dan menurut Nama atau turun dengan menekan kepala kolomnya', async () => {
+    const { user, queries } = await openCostCentersAs();
+    expect(head(text.codeLabel)).toHaveAttribute('aria-sort', 'ascending');
+    expect(queries.at(-1)?.has('sort')).toBe(false);
+
+    await user.click(head(text.nameLabel));
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('sort')).toBe('name');
+    });
+    expect(head(text.nameLabel)).toHaveAttribute('aria-sort', 'ascending');
+    expect(head(text.codeLabel)).not.toHaveAttribute('aria-sort');
+
+    await user.click(head(text.nameLabel));
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('sort')).toBe('-name');
+    });
+
+    // Its own order is left out of what is asked, as out of the address.
+    await user.click(head(text.codeLabel));
+    await waitFor(() => {
+      expect(queries.at(-1)?.has('sort')).toBe(false);
+    });
+  });
+
+  it('mengabaikan urutan yang tidak ada di alamatnya', async () => {
+    const { queries } = await openCostCentersAs(admin, '/finance/cost-centers?sort=npwp');
+
+    expect(queries.at(-1)?.has('sort')).toBe(false);
+  });
+});

@@ -69,6 +69,8 @@ export interface MasterSearch {
   page: number;
   status: RecordStatus;
   q?: string;
+  /** What the rows are sorted by, "-" before it for downwards; empty is the list's own order. */
+  sort: string;
 }
 
 /** A resource whose records are read, created, and updated under Permissions of their own. */
@@ -135,6 +137,14 @@ export function MasterList<Record extends ListedRecord>({
   const widths = useListWidths();
   usePageHelp(messages.help.master);
   const columns = columnsOf(master, detail, open);
+  // A list is by Kode where it has one apart from the name, and by Nama where not.
+  const own = text.codeLabel !== undefined && text.nameLabel !== undefined ? 'code' : 'name';
+  const sort = {
+    value: search.sort === '' ? own : search.sort,
+    onChange: (next: string) => {
+      onSearch({ sort: next === own ? '' : next, page: 1 });
+    },
+  };
   const listView = useListView(
     `master-${master.idPrefix}`,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
@@ -256,6 +266,7 @@ export function MasterList<Record extends ListedRecord>({
                 loading={loading}
                 columns={columns.filter(({ key }) => listView.shows(key))}
                 rowHeight={listView.rows}
+                sort={sort}
                 detail={detail}
                 open={open}
                 muted={(record) => !record.is_active}
@@ -339,6 +350,7 @@ function columnsOf<Record extends ListedRecord>(
       key: 'code',
       title: text.codeLabel,
       // A code that is the record's name takes what a name takes.
+      sortKey: text.nameLabel === undefined ? 'name' : 'code',
       width: text.nameLabel === undefined ? 'name' : 'code',
       always: true,
       render: (record) => opening(record, record.code ?? ''),
@@ -349,6 +361,7 @@ function columnsOf<Record extends ListedRecord>(
     shown.push({
       key: 'name',
       title: text.nameLabel,
+      sortKey: 'name',
       width: 'name',
       always: true,
       render: (record) => (first ? opening(record, record.name) : <CutText whole={record.name} />),

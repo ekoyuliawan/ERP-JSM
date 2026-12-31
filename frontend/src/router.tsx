@@ -15,6 +15,8 @@ import { PrintSurface } from './components/PrintSurface';
 import { printBatchSearchSchema } from './lib/printBatch';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import {
+  namedStatusAndTextSearchSchema,
+  namedStatusSearchSchema,
   statusSearchDefaults,
   statusSearchSchema,
   statusAndTextSearchDefaults,
@@ -152,7 +154,7 @@ const companySettingsRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/users',
-  validateSearch: statusAndTextSearchSchema,
+  validateSearch: namedStatusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: lazyRouteComponent(() => import('./pages/UsersPage'), 'UsersPage'),
 });
@@ -371,7 +373,7 @@ const editVendorPaymentRoute = createRoute({
 const paymentTermsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/payment-terms',
-  validateSearch: statusSearchSchema,
+  validateSearch: namedStatusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
   component: lazyRouteComponent(() => import('./pages/PaymentTermsPage'), 'PaymentTermsPage'),
 });

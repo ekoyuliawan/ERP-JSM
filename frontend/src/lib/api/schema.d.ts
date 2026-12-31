@@ -265,7 +265,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar User berhalaman, diurutkan menurut nama */
+    /** Daftar User berhalaman, bawaannya menurut nama */
     get: operations['listUsers'];
     put?: never;
     /**
@@ -369,7 +369,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Pusat Biaya berhalaman, diurutkan menurut kode */
+    /** Daftar Pusat Biaya berhalaman, bawaannya menurut kode */
     get: operations['listCostCenters'];
     put?: never;
     /** Membuat Pusat Biaya baru yang langsung aktif */
@@ -404,7 +404,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Kode Pajak berhalaman, diurutkan menurut kode */
+    /** Daftar Kode Pajak berhalaman, bawaannya menurut kode */
     get: operations['listTaxCodes'];
     put?: never;
     /** Membuat Kode Pajak baru yang langsung aktif; rasio DPP dan tarifnya tidak dapat diubah setelahnya */
@@ -439,7 +439,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini */
+    /** Daftar Rekening Kas/Bank berhalaman, bawaannya menurut kode, dengan saldo Akunnya per hari ini */
     get: operations['listCashAccounts'];
     put?: never;
     /** Membuat Rekening Kas/Bank baru yang langsung aktif dan tanpa cerukan; kodenya tidak dapat diubah setelahnya */
@@ -722,7 +722,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Pelanggan berhalaman, diurutkan menurut kode */
+    /** Daftar Pelanggan berhalaman, bawaannya menurut kode */
     get: operations['listCustomers'];
     put?: never;
     /** Membuat Pelanggan baru yang langsung aktif; kodenya tidak dapat diubah setelahnya */
@@ -795,7 +795,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Vendor berhalaman, diurutkan menurut kode */
+    /** Daftar Vendor berhalaman, bawaannya menurut kode */
     get: operations['listVendors'];
     put?: never;
     /** Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya */
@@ -848,7 +848,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Termin pembayaran berhalaman, diurutkan menurut nama */
+    /** Daftar Termin pembayaran berhalaman, bawaannya menurut nama */
     get: operations['listPaymentTerms'];
     put?: never;
     /** Membuat Termin pembayaran baru yang langsung aktif */
@@ -883,7 +883,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya */
+    /** Daftar Barang & Jasa berhalaman, bawaannya menurut kode, beserta pengaturan penjualannya */
     get: operations['listItems'];
     put?: never;
     /** Membuat Barang/Jasa bertipe jasa yang langsung aktif beserta Akun Pendapatan dan Kode Pajak default-nya, dalam satu transaksi; kodenya tidak dapat diubah setelahnya */
@@ -8914,6 +8914,10 @@ export interface components {
     DocumentSearch: string;
     /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
     DocumentSort: string;
+    /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+    RecordSort: string;
+    /** @description Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422) */
+    NameSort: string;
     /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
     DocumentQueueFilter: components['schemas']['DocumentQueue'];
     /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
@@ -9444,6 +9448,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['NameSort'];
         /** @description Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
         /** @description Bagian dari nama atau email, tanpa membedakan huruf besar/kecil */
@@ -9712,6 +9718,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
       };
@@ -9803,6 +9811,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
       };
@@ -9894,6 +9904,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya rekening aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
       };
@@ -10444,6 +10456,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya Pelanggan aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
         /** @description Hanya Pelanggan yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil) */
@@ -10614,6 +10628,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
         /** @description Hanya Vendor yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil) */
@@ -10755,6 +10771,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['NameSort'];
         /** @description Hanya Termin aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
         /** @description Hanya Termin yang namanya memuat teks ini (tanpa membedakan huruf besar/kecil) */
@@ -10848,6 +10866,8 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
+        /** @description Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422) */
+        sort?: components['parameters']['RecordSort'];
         /** @description Hanya Barang/Jasa aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
         is_active?: boolean;
         /** @description Hanya Barang/Jasa yang kode atau namanya memuat teks ini (tanpa membedakan huruf besar/kecil) */

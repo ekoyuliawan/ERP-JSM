@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   api,
@@ -23,6 +23,8 @@ export function useUsers(search: StatusAndTextSearch) {
   return useQuery({
     queryKey: queryKeys.users.list(search),
     queryFn: () => fetchUsers(search),
+    // The rows stay while another page or order of them is on its way.
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }

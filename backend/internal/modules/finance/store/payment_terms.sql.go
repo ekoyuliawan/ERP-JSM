@@ -189,13 +189,14 @@ SELECT id, name, net_days, discount_percent, discount_days, is_active, version, 
 FROM fin_payment_terms
 WHERE ($1::boolean IS NULL OR is_active = $1)
   AND ($2::text IS NULL OR name ILIKE '%' || $2 || '%')
-ORDER BY lower(name), id
-LIMIT $4::integer OFFSET $3::bigint
+ORDER BY CASE WHEN $3::text = '-name' THEN lower(name) END DESC, lower(name), id
+LIMIT $5::integer OFFSET $4::bigint
 `
 
 type ListPaymentTermsParams struct {
 	IsActive   *bool
 	Search     *string
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -217,6 +218,7 @@ func (q *Queries) ListPaymentTerms(ctx context.Context, arg ListPaymentTermsPara
 	rows, err := q.db.Query(ctx, listPaymentTerms,
 		arg.IsActive,
 		arg.Search,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)

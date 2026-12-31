@@ -18,15 +18,12 @@ func (s *Server) ListPaymentTerms(ctx context.Context, request gen.ListPaymentTe
 	page, err := s.finance.PaymentTerms(ctx, finance.PaymentTermFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
+		Sort:     valueOr(request.Params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.PaymentTerm, 0, len(page.Items))
-	for _, term := range page.Items {
-		items = append(items, toPaymentTerm(term))
-	}
-	return gen.ListPaymentTerms200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListPaymentTerms200JSONResponse{Items: mapSlice(page.Items, toPaymentTerm), Total: int(page.Total)}, nil
 }
 
 func (s *Server) CreatePaymentTerm(ctx context.Context, request gen.CreatePaymentTermRequestObject) (gen.CreatePaymentTermResponseObject, error) {

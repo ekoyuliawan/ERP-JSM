@@ -152,7 +152,10 @@ FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE sqlc.narg(is_active)::boolean IS NULL OR cc.is_active = sqlc.narg(is_active)
 -- Case-insensitive, like the uniqueness of codes.
-ORDER BY lower(cc.code), cc.id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = 'name' THEN lower(cc.name) END,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(cc.name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-code' THEN lower(cc.code) END DESC,
+         lower(cc.code), cc.id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountCostCenters :one
@@ -248,7 +251,10 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR i.is_active = sqlc.narg(is_activ
        OR i.code ILIKE '%' || sqlc.narg(search) || '%'
        OR i.name ILIKE '%' || sqlc.narg(search) || '%')
 -- Case-insensitive, like the uniqueness of codes.
-ORDER BY lower(i.code), i.id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = 'name' THEN lower(i.name) END,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(i.name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-code' THEN lower(i.code) END DESC,
+         lower(i.code), i.id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountItems :one
@@ -361,7 +367,8 @@ LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR u.is_active = sqlc.narg(is_active))
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower(@search::text)) > 0 OR strpos(lower(u.email), lower(@search::text)) > 0)
-ORDER BY lower(u.name), lower(u.email)
+ORDER BY CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(u.name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(u.email) END DESC, lower(u.name), lower(u.email)
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountUsers :one

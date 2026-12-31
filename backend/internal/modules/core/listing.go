@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,7 +12,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// The filter and page of a master list query. Every list query's sqlc params have these
+// The filter, order and page of a master list query. Every list query's sqlc params have these
 // fields, so each converts from them.
 type (
 	ListFilter struct {
@@ -20,6 +22,7 @@ type (
 	ListParams struct {
 		IsActive   *bool
 		Search     *string
+		Sort       string
 		PageOffset int64
 		PageSize   int32
 	}
@@ -40,9 +43,9 @@ type Listing[Q, ListRow, Row, Item any] struct {
 }
 
 // Read takes the page and its total from a single snapshot, so the two agree. A blank search
-// matches everything.
+// matches everything, and an empty sort is the list's own order.
 func (l Listing[Q, ListRow, Row, Item]) Read(
-	ctx context.Context, pool *pgxpool.Pool, isActive *bool, text string, page Page,
+	ctx context.Context, pool *pgxpool.Pool, isActive *bool, text, sort string, page Page,
 ) ([]Item, int64, error) {
 	filter := ListFilter{IsActive: isActive, Search: db.SearchPattern(text)}
 	listed, total, err := db.ReadPage(ctx, pool,
@@ -50,6 +53,7 @@ func (l Listing[Q, ListRow, Row, Item]) Read(
 			return l.List(ctx, l.Queries(tx), ListParams{
 				IsActive:   filter.IsActive,
 				Search:     filter.Search,
+				Sort:       sort,
 				PageOffset: page.Offset(),
 				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
@@ -69,6 +73,22 @@ func (l Listing[Q, ListRow, Row, Item]) Read(
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// The keys a master list sorts by.
+var (
+	CodeAndName = []string{"code", "name"}
+	NameOnly    = []string{"name"}
+)
+
+// CheckSort rejects a sort that is not one of keys, ascending, or with "-" before it, descending;
+// an empty sort is the list's own order.
+func CheckSort(sort string, keys []string) error {
+	if sort == "" || slices.Contains(keys, strings.TrimPrefix(sort, "-")) {
+		return nil
+	}
+	message := "harus " + strings.Join(keys, ", ") + `, boleh diawali "-"`
+	return &ValidationError{Fields: []FieldError{{Field: "sort", Message: message}}}
 }
 
 // OptionalText is what a nullable text column holds for s: nothing when it is blank.

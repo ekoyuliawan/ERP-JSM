@@ -260,13 +260,17 @@ WHERE ($1::boolean IS NULL OR v.is_active = $1)
        OR v.code ILIKE '%' || $2 || '%'
        OR v.name ILIKE '%' || $2 || '%'
        OR v.npwp LIKE '%' || $2 || '%')
-ORDER BY lower(v.code), v.id
-LIMIT $4::integer OFFSET $3::bigint
+ORDER BY CASE WHEN $3::text = 'name' THEN lower(v.name) END,
+         CASE WHEN $3::text = '-name' THEN lower(v.name) END DESC,
+         CASE WHEN $3::text = '-code' THEN lower(v.code) END DESC,
+         lower(v.code), v.id
+LIMIT $5::integer OFFSET $4::bigint
 `
 
 type ListVendorsParams struct {
 	IsActive   *bool
 	Search     *string
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -297,6 +301,7 @@ func (q *Queries) ListVendors(ctx context.Context, arg ListVendorsParams) ([]Lis
 	rows, err := q.db.Query(ctx, listVendors,
 		arg.IsActive,
 		arg.Search,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)

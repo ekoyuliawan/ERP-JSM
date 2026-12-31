@@ -18,7 +18,10 @@ import (
 const customerCodeKey = "sls_customers_code_key"
 
 func (s *service) Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error) {
-	items, total, err := s.customerListing().Read(ctx, s.pool, filter.IsActive, filter.Search, page)
+	if err := core.CheckSort(filter.Sort, core.CodeAndName); err != nil {
+		return CustomerPage{}, err
+	}
+	items, total, err := s.customerListing().Read(ctx, s.pool, filter.IsActive, filter.Search, filter.Sort, page)
 	return CustomerPage{Items: items, Total: total}, err
 }
 

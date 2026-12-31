@@ -367,3 +367,18 @@ describe('Termin pembayaran', () => {
     expect(sent).toEqual([{ name: 'n'.repeat(100), net_days: 30 }]);
   });
 });
+
+describe('urutan daftar Termin pembayaran', () => {
+  it('menurut Nama bawaannya, dan turun dengan menekan kepalanya', async () => {
+    const { user, queries } = await openPaymentTermsAs();
+    const head = () => screen.getByRole('columnheader', { name: text.codeLabel });
+    expect(head()).toHaveAttribute('aria-sort', 'ascending');
+
+    await user.click(head());
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('sort')).toBe('-name');
+    });
+    expect(head()).toHaveAttribute('aria-sort', 'descending');
+  });
+});

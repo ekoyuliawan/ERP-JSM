@@ -30,6 +30,8 @@ type CostCenterRef struct {
 type CostCenterFilter struct {
 	// IsActive, when set, keeps only Cost Centers with that status.
 	IsActive *bool
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // Total counts every match of the filter, not just this page.
