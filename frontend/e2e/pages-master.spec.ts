@@ -320,11 +320,16 @@ test.describe('master', () => {
 
       expect(await violations(page)).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-      // Seven columns do not fit a dialog of 680 (#638): the table scrolls inside it, by keyboard
-      // too, and the dialog itself does not.
-      await expect(
-        page.getByRole('group', { name: messages.customers.creditAction }),
-      ).toHaveAttribute('tabindex', '0');
+      // Seven columns do not fit a narrow dialog (#638): the table scrolls inside it, by keyboard
+      // too, and the dialog itself does not. From 1200px the dialog holds them whole (#667).
+      const table = page.getByRole('dialog').locator('.ant-table-content');
+      if (width < 1200) {
+        await expect(
+          page.getByRole('group', { name: messages.customers.creditAction }),
+        ).toHaveAttribute('tabindex', '0');
+      } else {
+        expect(await table.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);
+      }
       const outside = await page
         .getByRole('dialog')
         .locator('.ant-modal-body')
