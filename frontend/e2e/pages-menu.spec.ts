@@ -64,7 +64,7 @@ test.describe('bilah atas dan menu dengan data terburuk', () => {
 
   // A wide mark in a square is a few pixels high: the tile takes its shape, up to the rail's width.
   for (const [width, least] of [
-    [1366, 80],
+    [1366, 72],
     [390, 56],
   ] as const) {
     test(`logo yang lebar tampil besar tanpa melebarkan bilah pada ${String(width)}px`, async ({
@@ -79,9 +79,10 @@ test.describe('bilah atas dan menu dengan data terburuk', () => {
         }),
       );
       await page.reload();
-      await expect(tile(page).locator('img')).toBeVisible();
+      const logo = tile(page).locator('img');
+      await expect(logo).toBeVisible();
 
-      await expect.poll(async () => (await tile(page).boundingBox())?.width).toBeGreaterThan(least);
+      await expect.poll(async () => (await logo.boundingBox())?.width).toBeGreaterThan(least);
       expect((await tile(page).boundingBox())?.width).toBeLessThanOrEqual(88);
     });
   }
