@@ -16,6 +16,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { useContentTheme } from '../hooks/useContentTheme';
+import { useStartOver } from '../hooks/useStartOver';
 import type { Me } from '../lib/api/client';
 import { whenFollowedHere } from '../lib/followedHere';
 import { messages } from '../lib/messages';
@@ -62,6 +63,7 @@ function ModulePages({
   current,
   onFollow,
 }: Omit<MenuProps, 'modules'> & { module: NavModule }) {
+  const startOver = useStartOver();
   const shown = [
     ...groupOrder.map((group) => ({
       title: nav.groups[group],
@@ -90,7 +92,7 @@ function ModulePages({
             </Link>
             {page.create !== undefined && (
               <ButtonLink
-                {...page.create.to}
+                {...startOver(page.create.to)}
                 variant="text"
                 color="default"
                 className={styles.create ?? ''}
