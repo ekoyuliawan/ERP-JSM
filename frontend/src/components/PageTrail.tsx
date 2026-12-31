@@ -17,7 +17,7 @@ interface PageTrailProps {
 
 /** Where the page stands: its module, then the list a form or detail belongs to; Beranda has today. */
 export function PageTrail({ home, here, onOpenModule }: PageTrailProps) {
-  const asLeft = useListAsLeft(here === undefined ? '' : String(here.page.to.to));
+  const asLeft = useListAsLeft(here === undefined ? '' : here.page.to.to);
   if (home) {
     return <span className={styles.today}>{formatWeekdayDate(today())}</span>;
   }
