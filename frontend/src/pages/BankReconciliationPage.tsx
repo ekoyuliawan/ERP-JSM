@@ -14,12 +14,16 @@ import { useState } from 'react';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
+import { QueueTabs } from '../components/ListBar';
+import { ListSearch } from '../components/ListSearch';
 import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
 import { ListNotices } from '../components/MasterList';
 import { NoData, Page } from '../components/Page';
+import { PageBar } from '../components/PageBar';
 import { pageTableLook, wholeClass } from '../components/pageTable';
 import { PrintLink } from '../components/PrintLink';
 import { RequiredMark } from '../components/RequiredMark';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
 import { ReportSheet } from '../components/ReportSheet';
@@ -38,6 +42,9 @@ import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/
 import { VersionConflictError } from '../lib/api/errors';
 import {
   figuresOf,
+  isLineFound,
+  type LineView,
+  lineViews,
   orderedTicks,
   parseSignedAmount,
   sameTicks,
@@ -46,6 +53,7 @@ import {
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, subtractAmounts } from '../lib/money';
+import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { listBarTheme } from '../theme';
 
@@ -118,6 +126,63 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const [editedTicks, setEditedTicks] = useState<ReadonlySet<string>>();
   const [editedBalance, setEditedBalance] = useState<string>();
   const ticked = editedTicks ?? tickedIdsOf(reconciliation.lines);
+  const [word, setWord] = useState('');
+  // A line ticked or unticked stays on screen until a tab is chosen again, so no row moves under
+  // the User and a wrong tick is undone where it was made.
+  const [view, setView] = useState<{ tab: LineView; touched: ReadonlySet<string> }>({
+    tab: 'all',
+    touched: new Set(),
+  });
+  const matched = reconciliation.lines.filter((line) => ticked.has(line.id)).length;
+  const counts: Record<LineView, number> = {
+    all: reconciliation.lines.length,
+    unmatched: reconciliation.lines.length - matched,
+    matched,
+  };
+  const isInTab = ({ id }: BankReconciliationLine) =>
+    view.tab === 'all' || view.touched.has(id) || ticked.has(id) === (view.tab === 'matched');
+  const found = reconciliation.lines.filter((line) => isLineFound(line, word));
+  const shown = found.filter(isInTab);
+  const sought = word.trim();
+  // A new choice is read from its top, wherever the last one was scrolled to.
+  const scrollToTop = () => {
+    const sheet = document.getElementById(workScrollerId);
+    if (sheet !== null) {
+      sheet.scrollTop = 0;
+    }
+  };
+  const chooseTab = (tab: LineView) => {
+    setView({ tab, touched: new Set() });
+    scrollToTop();
+  };
+  const emptyLines = () => {
+    if (reconciliation.lines.length === 0) {
+      return <NoData>{text.noLines}</NoData>;
+    }
+    if (sought === '') {
+      return (
+        <NoData filtered>{view.tab === 'matched' ? text.noneMatched : text.allMatched}</NoData>
+      );
+    }
+    return (
+      <NoData filtered quoting>
+        {messages.documentList.noMatch(sought)}
+        {found.length > 0 && (
+          <>
+            {' '}
+            <Button
+              type="link"
+              onClick={() => {
+                chooseTab('all');
+              }}
+            >
+              {text.searchAll}
+            </Button>
+          </>
+        )}
+      </NoData>
+    );
+  };
   const balanceText = editedBalance ?? formatAmount(reconciliation.statement_balance, minorUnit);
 
   const statementBalance = parseSignedAmount(balanceText);
@@ -157,6 +222,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           checked={ticked.has(id)}
           disabled={!editable || change.isPending}
           onChange={(event) => {
+            setView(({ tab, touched }) => ({ tab, touched: new Set(touched).add(id) }));
             setEditedTicks((current) => {
               const next = new Set(current ?? ticked);
               if (event.target.checked) {
@@ -308,28 +374,81 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           />
         </FigureGroup>
       </WorkStrip>
+      {/* The search stands with the tabs: beside this title, which holds the account's name, it
+          would take a line of its own from the rows. */}
+      <ConfigProvider theme={listBarTheme}>
+        <PageBar
+          choices={[
+            view.tab !== 'all' &&
+              messages.documentList.filterValue(text.viewsLabel, text.views[view.tab]),
+            sought !== '' && messages.documentList.filterValue(text.searchLabel, sought),
+          ]}
+          end={
+            <ListSearch
+              id="reconciliation-line-search"
+              list={text.title}
+              label={text.searchLabel}
+              placeholder={text.searchPlaceholder}
+              word={word}
+              onSearch={(typed) => {
+                setWord(typed);
+                scrollToTop();
+              }}
+            />
+          }
+        >
+          <QueueTabs
+            label={text.viewsLabel}
+            value={view.tab}
+            options={lineViews.map((value) => ({
+              value,
+              label: text.views[value],
+              count: counts[value],
+            }))}
+            onChange={(chosen) => {
+              const tab = lineViews.find((each) => each === chosen);
+              if (tab !== undefined) {
+                chooseTab(tab);
+              }
+            }}
+          />
+        </PageBar>
+      </ConfigProvider>
       <ReportSheet label={text.linesTitle}>
         <Table<BankReconciliationLine>
           aria-label={text.linesTitle}
           rowKey="id"
           columns={columns}
-          dataSource={reconciliation.lines}
-          locale={{ emptyText: <NoData>{text.noLines}</NoData> }}
+          dataSource={shown}
+          locale={{ emptyText: emptyLines() }}
           scroll={{ x: true }}
           pagination={false}
           {...pageTableLook}
         />
       </ReportSheet>
+      <ResultAnnouncement
+        query={{
+          data: { total: shown.length },
+          isError: false,
+          isFetching: false,
+          isPlaceholderData: false,
+        }}
+        total={text.found}
+        empty={messages.documentList.noMatch(sought)}
+      />
       <SheetBar
         message={
-          dirty ? (
-            // Said at once when it appears.
-            <Typography.Text type="secondary" role="alert">
-              {text.unsaved}
-            </Typography.Text>
-          ) : (
-            isDraft && <Typography.Text type="secondary">{text.differenceHelp}</Typography.Text>
-          )
+          <>
+            <div>{text.matched(matched, reconciliation.lines.length)}</div>
+            {dirty ? (
+              // Said at once when it appears.
+              <Typography.Text type="secondary" role="alert">
+                {text.unsaved}
+              </Typography.Text>
+            ) : (
+              isDraft && <Typography.Text type="secondary">{text.differenceHelp}</Typography.Text>
+            )}
+          </>
         }
         figures={
           <>

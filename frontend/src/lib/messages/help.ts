@@ -153,6 +153,11 @@ export const help = {
       question: 'Ada baris yang belum tampil di rekening koran?',
       answer: 'Biarkan tidak dicentang. Baris itu terbawa ke rekonsiliasi berikutnya.',
     },
+    {
+      question: 'Baris yang dicentang masih tampil di Belum cocok?',
+      answer:
+        'Baris tidak pindah selama tab itu terbuka, supaya salah centang bisa langsung dibatalkan. Buka tab Semua, lalu Belum cocok lagi.',
+    },
   ],
   master: [
     {
