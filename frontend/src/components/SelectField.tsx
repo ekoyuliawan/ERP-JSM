@@ -1,8 +1,9 @@
 import { Form, theme } from 'antd';
-import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+import { type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { Controller } from '../lib/formController';
 import { LoadFailed } from './LoadFailed';
 import type { FailableQuery } from './LoadedContent';
 import { type SelectChoice, SelectInput } from './SelectInput';

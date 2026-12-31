@@ -1,9 +1,10 @@
 import { Checkbox, Spin, Table, type TableColumnsType, Typography } from 'antd';
-import { useController, type Control } from 'react-hook-form';
+import { type Control } from 'react-hook-form';
 
 import { useDropUnoffered } from '../hooks/useDropUnoffered';
 import type { InvoiceHandoverFormOptions } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import { useController } from '../lib/formController';
 import type { HandoverValues } from '../lib/invoiceHandover';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';

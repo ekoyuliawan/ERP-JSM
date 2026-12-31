@@ -1,5 +1,4 @@
 import { Card, Checkbox, Col, Flex, Form, Row, theme, Typography } from 'antd';
-import { Controller } from 'react-hook-form';
 
 import { CardColumns, CardSection, cardFormClass } from '../components/CardColumns';
 import { RequirePermission } from '../components/RequirePermission';
@@ -11,6 +10,7 @@ import { useSettingsForm } from '../hooks/useSettingsForm';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { ApprovableDocumentType, ApprovalSettings } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import { navModules } from '../lib/navigation';
 import { can } from '../lib/permissions';

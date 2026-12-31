@@ -16,7 +16,7 @@ import {
 } from 'antd';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { type CSSProperties, type ReactNode, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { CenteredNotice } from '../components/CenteredNotice';
@@ -66,6 +66,7 @@ import {
   periodName,
 } from '../lib/fiscalPeriods';
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import { cycleText, documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';

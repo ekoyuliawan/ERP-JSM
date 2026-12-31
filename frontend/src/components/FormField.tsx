@@ -1,13 +1,8 @@
 import { Form } from 'antd';
 import { type ReactNode, useContext, useState } from 'react';
-import {
-  type Control,
-  Controller,
-  type FieldPath,
-  type FieldValues,
-  type RefCallBack,
-} from 'react-hook-form';
+import { type Control, type FieldPath, type FieldValues, type RefCallBack } from 'react-hook-form';
 
+import { Controller } from '../lib/formController';
 import { CopyAbove, InGrid } from '../lib/lineCells';
 import { withCommand } from '../lib/shortcuts';
 

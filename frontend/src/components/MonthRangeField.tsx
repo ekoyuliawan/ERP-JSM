@@ -1,10 +1,6 @@
-import {
-  type Control,
-  type FieldPathByValue,
-  type FieldValues,
-  useController,
-} from 'react-hook-form';
+import { type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
+import { useController } from '../lib/formController';
 import { DateInput } from './DateInput';
 import styles from './DateFilter.module.css';
 import { RangeBox } from './RangeBox';

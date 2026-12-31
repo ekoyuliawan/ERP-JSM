@@ -2,12 +2,12 @@ import { Form, Input } from 'antd';
 import type { ReactNode } from 'react';
 import {
   type Control,
-  Controller,
   type FieldPath,
   type FieldPathByValue,
   type FieldValues,
 } from 'react-hook-form';
 
+import { Controller } from '../lib/formController';
 import { FoldedTextArea } from './FoldedTextArea';
 
 interface TextFieldProps<

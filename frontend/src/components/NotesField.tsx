@@ -1,11 +1,7 @@
 import { NoteIcon } from '@phosphor-icons/react/dist/csr/Note';
-import {
-  type Control,
-  type FieldPathByValue,
-  type FieldValues,
-  useController,
-} from 'react-hook-form';
+import { type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
+import { useController } from '../lib/formController';
 import { FoldedFields } from './FoldedFields';
 import { TextField } from './TextField';
 

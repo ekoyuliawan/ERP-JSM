@@ -251,6 +251,30 @@ describe('Form Faktur Penjualan', () => {
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
   });
 
+  it('tidak menandai isian kosong yang ditinggalkan sebelum disimpan, tetapi menandai salah ketik', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const customer = screen.getByRole('combobox', { name: text.customerLabel });
+    await waitFor(() => {
+      expect(customer).toHaveFocus();
+    });
+
+    // The first isian takes the focus and is left empty.
+    await user.click(field(text.unitPriceLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(field(text.quantityLabel, 1)).toBeInvalid();
+    });
+    expect(customer).toBeValid();
+    expect(field(text.unitPriceLabel, 1)).toBeValid();
+    expect(screen.queryByText(text.customerRequired)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();
+  });
+
   it('menolak angka yang salah tanpa memanggil server, tetapi tidak isian yang kosong', async () => {
     let posts = 0;
     server.use(
