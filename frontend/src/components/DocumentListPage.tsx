@@ -7,6 +7,7 @@ import { useMe } from '../hooks/useAuth';
 import { useBulkSubmit } from '../hooks/useBulkSubmit';
 import { useListCellPadding } from '../hooks/useContentTheme';
 import { useListSelection } from '../hooks/useListSelection';
+import { useTextWidth } from '../hooks/useTextWidth';
 import { useExcelExport } from '../hooks/useReportExports';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
@@ -42,7 +43,6 @@ import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { settlementStatuses } from '../lib/settlementSearch';
-import { textWidth } from '../lib/textWidth';
 import {
   type SourceDocumentAdapter,
   cycleText,
@@ -292,7 +292,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   // the longest of them, so none runs into the name beside it.
   const { token } = theme.useToken();
   const cellPadding = useListCellPadding();
-  const numberWidth = textWidth(
+  const numberWidth = useTextWidth(
     rows.map((row) => row.number ?? row.draft_code),
     `${String(token.fontWeightStrong)} ${String(token.fontSize)}px ${token.fontFamily}`,
   );

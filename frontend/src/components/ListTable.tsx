@@ -88,9 +88,16 @@ function sorting<Row>(
   };
 }
 
-/** A code too long for its column ends in an ellipsis, rather than running into the next. */
+/**
+ * A code too long for its column is cut with an ellipsis, rather than running into the next. A
+ * document's number, whose parts a slash divides, is cut at its start.
+ */
 const cutInCell = (children: ReactNode) =>
-  typeof children === 'string' ? <CutText whole={children} /> : children;
+  typeof children === 'string' ? (
+    <CutText whole={children} keepsEnd={children.includes('/')} />
+  ) : (
+    children
+  );
 
 /** The Kode of a row, a link to its document and the row's one stop of the Tab key. */
 export function RowLink({

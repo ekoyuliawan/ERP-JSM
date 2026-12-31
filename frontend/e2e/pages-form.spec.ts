@@ -605,6 +605,8 @@ test.describe('form dokumen', () => {
       for (const [width, height] of [
         [1440, 900],
         [1366, 650],
+        [1200, 700],
+        [1024, 768],
       ] as const) {
         await page.setViewportSize({ width, height });
         // An ordinary day, with a Catatan of one line at most: a longer one grows down as it must.
@@ -616,18 +618,29 @@ test.describe('form dokumen', () => {
           return;
         }
         await expect(notes).toHaveCount(1);
+        const beside = page.locator('form button[aria-expanded] + div [data-holds]');
+        // At 1024 a head can take three rows, and a lone Catatan's panel lies over the third while
+        // it is written in: what is held there is Lainnya, on one line.
+        if (width === 1024 && (await beside.count()) === 0) {
+          continue;
+        }
         // The form takes the focus through a timer as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
 
         await expect(notes).toBeInViewport({ ratio: 1 });
         expect(await uncovered(notes)).toBe(true);
-        expect(await covered(notes)).toEqual([]);
+        expect(await covered(notes), `${String(width)}px`).toEqual([]);
         const { under, lines } = await stands(notes);
         expect(under).toBeGreaterThanOrEqual(4);
         // Lainnya keeps its fields on one line; a Catatan alone shows two of its own.
-        if ((await page.locator('form [data-opens] [data-header-fields]').count()) === 0) {
+        const tops = await beside.evaluateAll((fields) =>
+          fields.map((field) => Math.round(field.getBoundingClientRect().top)),
+        );
+        if (tops.length === 0) {
           expect(lines).toBeGreaterThanOrEqual(2);
+        } else {
+          expect(new Set(tops).size, `${String(width)}px`).toBe(1);
         }
       }
     });

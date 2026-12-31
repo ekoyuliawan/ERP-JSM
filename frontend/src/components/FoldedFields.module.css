@@ -76,6 +76,20 @@
   row-gap: var(--ant-margin-xs);
 }
 
+/* Three fields are on one line at every width a form is used at: a second row would cover the
+   first line of the grid. The Catatan, which grows as it is written, is what gives way. A fourth,
+   of a Faktur Pajak Pengganti, has no such room. */
+@media (min-width: 768px) {
+  .panel[data-opens] [data-header-fields]:not(:has(> :nth-child(4))) {
+    flex-wrap: nowrap;
+  }
+
+  .panel[data-opens] [data-header-fields]:not(:has(> :nth-child(4))) > [data-holds='name'] {
+    flex-basis: 0;
+    min-width: 0;
+  }
+}
+
 /* What is wrong with one of several pushes the next down: the panel floats, so it moves nothing of
    the form, and lying over them it would hide their names. !important: a field of the head lays its
    message over what follows (HeaderFields). */
