@@ -12,7 +12,7 @@ ERP digunakan terlebih dahulu untuk operasional internal PT Jaring Synergi Mandi
 ## Alternatif yang ditolak
 - **Multi-Tenant SaaS (`tenant_id`):** Menambah overhead indeks/filter di setiap query dan risiko kebocoran data keuangan lintas perusahaan.
 - **Generate Nomor Resmi saat `DRAFT`:** Menyebabkan nomor urut faktur/dokumen resmi bolong ketika draft dibatalkan.
-- **Multi-Level Approval Matrix berdasarkan nominal Rupiah:** Menambah kompleksitas workflow di MVP (ditunda ke Fase 2).
+- **Multi-Level Approval Matrix berdasarkan nominal Rupiah:** Menambah kompleksitas workflow di MVP (ditunda ke Fase 2). Persetujuan satu tingkat tanpa batas nominal kemudian ditambahkan di ADR 0026.
 
 ## Konsekuensi
 Skema database bersih dan siap di-deploy ulang ke klien B2B baru cukup dengan mengganti seed konfigurasi, dengan syarat kode aplikasi dilarang keras melakukan hardcode atribut spesifik JSM.
