@@ -104,6 +104,27 @@ function compare(found: readonly string[], listed: readonly string[], file: stri
     .toEqual([]);
 }
 
+// WCAG 1.4.12: with the spacing a reader may set, nothing is drawn through what stands beside it.
+for (const route of ['/sales/invoices', '/sales/withholding-certificates']) {
+  test(`${route} tidak bertumpuk saat jarak huruf dilebarkan`, async ({ page }) => {
+    const visit = visits.find((each) => each.route === route);
+    if (visit === undefined) {
+      throw new Error(`${route} is not among the visits`);
+    }
+    await openWhole(page, visit, visit.instead ?? {});
+    await page.addStyleTag({
+      content:
+        '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+    });
+
+    const found = await page.evaluate(measureRoom);
+    expect(found.filter(({ kind }) => kind === 'timpa')).toEqual([]);
+    const search = page.getByRole('button', { name: messages.search.button });
+    const beyond = await search.evaluate((button) => button.scrollWidth - button.clientWidth);
+    expect(beyond, 'tombol pintasannya di dalam kotak cari').toBeLessThanOrEqual(0);
+  });
+}
+
 for (const visit of visits) {
   const name = pageOf(visit);
   test(`${name} berjarak cukup`, async ({ page }, info) => {

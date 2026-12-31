@@ -26,7 +26,7 @@ export function StatusLabel({ Icon, tone, solid = false, status, children }: Sta
         {...(solid && { weight: 'fill' as const })}
         className={`${styles.icon ?? ''} ${colour ?? ''}`}
       />
-      {children}
+      <span className={styles.name}>{children}</span>
     </span>
   );
 }
