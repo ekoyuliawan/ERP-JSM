@@ -107,6 +107,18 @@
   flex-basis: var(--ant-field-subject-width);
 }
 
+/* Narrow among many fields, it is as wide as a name while typed in, over what follows it, so what
+   is typed can be read back (#667). */
+@media screen and (min-width: 1024px) {
+  .field[data-holds='subject'] input:focus {
+    position: relative;
+    z-index: 4;
+    width: max(100%, var(--ant-field-party-width));
+    /* Towards the start: its end stays, so nothing runs past the window. */
+    margin-inline-start: min(0px, 100% - var(--ant-field-party-width));
+  }
+}
+
 /* As wide as its box of two inputs. */
 .field[data-holds='range'] {
   flex-basis: auto;

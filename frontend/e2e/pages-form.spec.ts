@@ -257,6 +257,21 @@ test.describe('form dokumen', () => {
     expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
   });
 
+  // Hal is narrow among the fields: typed in, it is wide enough to be read back (#667).
+  for (const width of [1366, 1200]) {
+    test(`Hal yang sedang diketik terbaca utuh tanpa menggeser halaman pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, undefined, 700);
+      const subject = page.getByRole('textbox', { name: text.subjectLabel });
+
+      await subject.fill('Jasa pengamanan gedung April 2026');
+
+      expect(await subject.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
