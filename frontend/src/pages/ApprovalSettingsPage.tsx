@@ -1,6 +1,5 @@
 import { Card, Checkbox, Flex, Form, theme, Typography } from 'antd';
-import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
 
 import { CardColumns, CardSection, cardFormClass } from '../components/CardColumns';
 import { RequirePermission } from '../components/RequirePermission';
@@ -8,6 +7,7 @@ import { SettingsPage, SettingsSaveBar } from '../components/SettingsPage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useApprovalSettings, useUpdateApprovalSettings } from '../hooks/useApprovalSettings';
 import { useMe } from '../hooks/useAuth';
+import { useSettingsForm } from '../hooks/useSettingsForm';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { ApprovableDocumentType, ApprovalSettings } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
@@ -75,27 +75,17 @@ function ApprovalSettingsForm({
   }) => Promise<ApprovalSettings>;
 }) {
   const { token } = theme.useToken();
-  // What the boxes on screen started from, its version included, so that a save over someone
-  // else's change is reported as a conflict (as Pengaturan Perusahaan does).
-  const [start, setStart] = useState(settings);
-  const { control, handleSubmit, formState, getValues, reset } = useForm<ApprovalSettingsValues>({
-    values: toValues(start),
-    resetOptions: { keepDirtyValues: true },
-  });
-  if (!formState.isDirty && start.version !== settings.version) {
-    setStart(settings);
-  }
+  const { control, handleSubmit, formState, start, saveThrough } = useSettingsForm<
+    ApprovalSettings,
+    ApprovalSettingsValues
+  >(settings, toValues);
   const unsaved = useUnsavedChanges(formState.isDirty, { savedInPlace });
 
   const onSubmit = handleSubmit(async ({ required }) => {
-    const sent = JSON.stringify(getValues());
     try {
-      const saved = await onSave({ version: start.version, required_document_types: required });
-      // Nothing ticked meanwhile: the form shows what was saved.
-      if (JSON.stringify(getValues()) === sent) {
-        reset(toValues(saved), { keepDirtyValues: false });
-      }
-      setStart(saved);
+      await saveThrough(() =>
+        onSave({ version: start.version, required_document_types: required }),
+      );
     } catch {
       // Shown above the form by the page.
     }
@@ -147,13 +137,13 @@ function ApprovalSettingsForm({
                 </Checkbox.Group>
               )}
             />
-            <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
+            <Flex vertical gap={token.marginXS}>
               {text.reminders.map((reminder) => (
-                <li key={reminder}>
-                  <Typography.Text type="secondary">{reminder}</Typography.Text>
-                </li>
+                <Typography.Text key={reminder} type="secondary">
+                  {reminder}
+                </Typography.Text>
               ))}
-            </ul>
+            </Flex>
           </CardSection>
         </CardColumns>
         {editable && (

@@ -468,12 +468,12 @@ export interface CycleActions {
   returnable: boolean;
   /** Waits for an Approval this User may give: never their own submission (ADR 0026). */
   approvable: boolean;
-  /** This User checks Diajukan ones before Posting, so theirs stands in a queue. */
-  checks: boolean;
+  /** This User posts them, so a Diajukan one stands in the queue of those waiting. */
+  queued: boolean;
   /** May be posted now: one that waits for its Approval may not. */
   postable: boolean;
   /** Why it is not offered the next step it waits for, if it waits for an Approval. */
-  awaitsApproval?: 'own' | 'other';
+  awaitsApproval?: 'own' | 'waiting';
   /** Only a Diposting document is voided, and only once. */
   voidable: boolean;
 }
@@ -501,10 +501,10 @@ export function cycleActions(
     submittable: draft && may('submit'),
     returnable: submitted && (may('submit') || may('approve') || may('post')),
     approvable,
-    checks: submitted && may('post'),
+    queued: submitted && may('post'),
     postable: submitted && !waiting && may('post'),
     voidable: current.status === 'POSTED' && may('void'),
-    ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'other' }),
+    ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'waiting' }),
   };
 }
 

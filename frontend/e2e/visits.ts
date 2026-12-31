@@ -1181,6 +1181,14 @@ export const visits: Visit[] = [
     route: '/settings/approvals',
     path: '/settings/approvals',
     instead: { '/api/v1/me': approvalAdmin, '/api/v1/approval-settings': approvalSettings },
+    worst: {
+      '/api/v1/me': approvalAdmin,
+      '/api/v1/approval-settings': {
+        ...approvalSettings,
+        updated_by: { ...user, name: unbroken },
+      },
+    },
+    checkedWorst: true,
   },
   {
     route: '/print/sales/unreceived-withholding-certificates',

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Card, Form, Input, Typography } from 'antd';
-import { type ReactNode, useState } from 'react';
-import { type Control, Controller, useForm } from 'react-hook-form';
+import type { ReactNode } from 'react';
+import { type Control, Controller } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
 import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
@@ -12,6 +12,7 @@ import { SettingsPage, SettingsSaveBar } from '../components/SettingsPage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
+import { useSettingsForm } from '../hooks/useSettingsForm';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { CompanySettings } from '../lib/api/client';
 import {
@@ -107,33 +108,19 @@ function CompanySettingsForm({
   onSave,
   aside,
 }: CompanySettingsFormProps) {
-  // What the input on screen started from, its version included. Newer data takes its place only
-  // while nothing is unsaved: a save then sends the version the edit started from, so what someone
-  // else saved meanwhile is reported as a conflict instead of being overwritten.
-  const [start, setStart] = useState(settings);
-  const { control, handleSubmit, setError, formState, getValues, reset } =
-    useForm<CompanySettingsFormValues>({
-      resolver: zodResolver(companySettingsFormSchema),
-      // Validate as soon as a field is left, then on every keystroke while it is invalid.
-      mode: 'onTouched',
-      values: toFormValues(start),
-      // What was typed while a save ran stays, over the values it saved.
-      resetOptions: { keepDirtyValues: true },
-    });
-  if (!formState.isDirty && start.version !== settings.version) {
-    setStart(settings);
-  }
+  const { control, handleSubmit, setError, formState, saveThrough } = useSettingsForm<
+    CompanySettings,
+    CompanySettingsFormValues
+  >(settings, toFormValues, {
+    resolver: zodResolver(companySettingsFormSchema),
+    // Validate as soon as a field is left, then on every keystroke while it is invalid.
+    mode: 'onTouched',
+  });
   const unsaved = useUnsavedChanges(formState.isDirty, { savedInPlace });
 
   const onSubmit = handleSubmit(async (values) => {
-    const sent = JSON.stringify(getValues());
     try {
-      const saved = await onSave(values);
-      // Nothing typed meanwhile: the form shows what was saved, as the server trimmed it.
-      if (JSON.stringify(getValues()) === sent) {
-        reset(toFormValues(saved), { keepDirtyValues: false });
-      }
-      setStart(saved);
+      await saveThrough(() => onSave(values));
     } catch (error) {
       // Other failures are shown above the form by the page.
       placeServerErrors(error, editableFields, setError);

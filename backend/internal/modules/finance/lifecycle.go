@@ -413,7 +413,8 @@ func (s *service) PreviewDocument(ctx context.Context, t JournalSourceType, id u
 	if err != nil {
 		return JournalPreview{}, fmt.Errorf("begin preview of %s: %w", t, err)
 	}
-	// Never committed: it takes the locks a Posting takes, in the same order, and keeps nothing.
+	// Never committed: it takes the Posting Engine's locks of a Posting, in the same order, and keeps
+	// nothing. It asks for no Approval, so it leaves the Approval Settings alone.
 	defer func() { _ = tx.Rollback(ctx) }()
 	locked, err := doc.Lock(ctx, tx, id)
 	if errors.Is(err, pgx.ErrNoRows) {

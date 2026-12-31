@@ -97,6 +97,29 @@ describe('Persetujuan pada Faktur Penjualan', () => {
     expect(trailStep(cycle.approvedLabel)).toHaveTextContent(head.name);
   });
 
+  it('mengatakan mengapa server menolak Setujui', async () => {
+    const reason = 'Faktur Penjualan tidak diwajibkan disetujui di Persetujuan Dokumen';
+    const { user } = await openAs(head);
+    server.use(
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/approve', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'APPROVAL_NOT_REQUIRED',
+          errors: [{ field: 'status', message: reason }],
+        }),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: cycle.approve }));
+    const question = within(await screen.findByRole('tooltip'));
+    await user.click(question.getByRole('button', { name: cycle.confirmApprove }));
+
+    expect(await screen.findByText(cycle.approveRejected)).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
   it('mengatakan kepada pengaju bahwa ajuannya sendiri disetujui orang lain', async () => {
     await openAs(submitter);
 

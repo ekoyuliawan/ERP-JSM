@@ -136,6 +136,12 @@ func TestAnInvoiceThatNeedsApprovalIsNotPostedUntilSomeoneElseApprovesIt(t *test
 		t.Errorf("approve twice: status %d body %s, want 409", res.status, res.body)
 	}
 
+	// The export names it as the list does (spec #675, 23).
+	rows := mustExportList(t, url, w.admin, "/api/v1/sales-invoices", "").tableRows(t)
+	if !slices.Contains(rows[1], "Disetujui") {
+		t.Errorf("exported row = %v, want it Disetujui", rows[1])
+	}
+
 	posted := approvalOf(t, salesInvoices.mustTransition(t, url, w.poster, "post", submitted.ID, approved.Version))
 	// The refused post took no number.
 	if posted.Status != "POSTED" || valueOf(posted.Number) != "INV/2026/03/0001" {

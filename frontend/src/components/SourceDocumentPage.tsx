@@ -245,7 +245,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const queryClient = useQueryClient();
   const noticeId = useId();
   // The User checks it before Posting, so it waits in a queue with the others Diajukan.
-  const queue = useSubmittedQueue(document, actions.checks);
+  const queue = useSubmittedQueue(document, actions.queued);
   // Between a Posting and where it leads, its own message waits.
   const [movingOn, setMovingOn] = useState(false);
   const [finished, setFinished] = useState<string>();
@@ -625,9 +625,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         facts={facts}
         // Nothing is started on the posted document while the next one is being found.
         actions={
-          movingOn && !actions.checks ? undefined : (
+          movingOn && !actions.queued ? undefined : (
             <>
-              {actions.checks && queue.data !== undefined && at >= 0 && (
+              {actions.queued && queue.data !== undefined && at >= 0 && (
                 <QueueNav
                   at={at + 1}
                   of={queue.data.length}
