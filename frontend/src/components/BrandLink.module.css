@@ -6,6 +6,8 @@
   place-items: center;
   box-sizing: border-box;
   min-width: var(--ant-control-height);
+  /* No wider than in the rail: a very wide logo would take the bar of a narrow window. */
+  max-width: calc(var(--ant-rail-width) - 2 * var(--ant-padding-xxs));
   height: var(--ant-control-height);
   overflow: hidden;
   background: var(--ant-color-bg-container);
