@@ -249,6 +249,20 @@ describe('Daftar "Perlu diperiksa"', () => {
     expect(screen.getByRole('row', { name: /Baris uji 14/ })).toHaveFocus();
   });
 
+  it.each([
+    { what: 'jumlah catatannya', lines: freeAndOld, count: 2 },
+    { what: 'tidak apa-apa bila tidak ada catatan', lines: {}, count: 0 },
+  ])('pertanyaan Posting, yang menutupinya, menyebut $what', async ({ lines, count }) => {
+    const user = await open(invoice(salesInvoice.submitted(lines)));
+
+    await user.click(screen.getByRole('button', { name: cycle.post }));
+
+    const question = within(await screen.findByRole('tooltip'));
+    expect(
+      question.queryAllByText(/catatan di Perlu diperiksa/).map((each) => each.textContent),
+    ).toEqual(count === 0 ? [] : [text.stillToCheck(count)]);
+  });
+
   it('tidak menahan Posting', async () => {
     const posted: string[] = [];
     server.use(

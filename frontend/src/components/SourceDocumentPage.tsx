@@ -37,7 +37,7 @@ import {
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
-import { DocumentChecks, type DocumentReview, noReview } from './DocumentChecks';
+import { DocumentChecks, documentNotes, type DocumentReview, noReview } from './DocumentChecks';
 import { type DocumentFacts, DocumentSheet, type DocumentAbout } from './DocumentSheet';
 import { DocumentStatusLabel, IncompleteLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
@@ -360,6 +360,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     { label: text.recapDateLabel, value: formatDate(date) },
     ...totals,
   ];
+  // The question covers the card that lists them, so it says how many there are to go back to.
+  const notes = actions.postable
+    ? documentNotes({
+        date,
+        lines: arrangement.lineChecks?.(current) ?? {},
+        usesCostCenters: props.usesCostCenters,
+        review,
+      }).length
+    : 0;
 
   const incomplete = arrangement.incomplete?.(current) === true;
   const submitButton = actions.submittable && (
@@ -379,7 +388,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     // second click on the same spot must not send it.
     <ConfirmButton
       title={text.postConfirm(current.draft_code)}
-      description={<PostingRecap rows={recap} help={text.postHelp} />}
+      description={
+        <PostingRecap
+          rows={recap}
+          warning={notes === 0 ? undefined : messages.documentChecks.stillToCheck(notes)}
+          help={text.postHelp}
+        />
+      }
       confirmLabel={text.confirmPost}
       cancelLabel={text.cancel}
       onConfirm={onPost}

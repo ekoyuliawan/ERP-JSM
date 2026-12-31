@@ -35,7 +35,7 @@ export interface DocumentReview {
 
 export const noReview: DocumentReview = { notes: [], passed: [] };
 
-interface DocumentChecksProps {
+interface DocumentNotesOf {
   /** The date the document is booked on. */
   date: string;
   lines: LineChecks;
@@ -44,16 +44,13 @@ interface DocumentChecksProps {
   review?: DocumentReview;
 }
 
-/**
- * What is odd about a Diajukan document but not forbidden, for whoever is about to post it, and
- * what was found in order; it holds nothing back. Nothing while there is nothing to say.
- */
-export function DocumentChecks({
+/** Each thing the card says is odd, in the order it says it. */
+export function documentNotes({
   date,
   lines,
   usesCostCenters,
   review = noReview,
-}: DocumentChecksProps) {
+}: DocumentNotesOf): DocumentReview['notes'] {
   // API dates start with their year and month.
   const oddDate = date.slice(0, 7) !== today().slice(0, 7);
   const found = [
@@ -65,7 +62,7 @@ export function DocumentChecks({
     { label: text.pph23Individual, numbers: lines.pph23Individual ?? [] },
   ].filter(({ numbers }) => numbers.length > 0);
   const uncentredFee = usesCostCenters && lines.uncentredFee === true;
-  const notes: DocumentReview['notes'] = [
+  return [
     ...review.notes.filter(({ isUrgent }) => isUrgent === true),
     ...(oddDate ? [{ key: 'date', note: text.oddDate(formatDate(date)) }] : []),
     ...found.map(({ label, numbers }) => ({
@@ -75,6 +72,15 @@ export function DocumentChecks({
     ...(uncentredFee ? [{ key: 'fee', note: text.uncentredFee }] : []),
     ...review.notes.filter(({ isUrgent }) => isUrgent !== true),
   ];
+}
+
+/**
+ * What is odd about a Diajukan document but not forbidden, for whoever is about to post it, and
+ * what was found in order; it holds nothing back. Nothing while there is nothing to say.
+ */
+export function DocumentChecks(props: DocumentNotesOf) {
+  const { review = noReview } = props;
+  const notes = documentNotes(props);
   if (
     notes.length === 0 &&
     review.passed.length === 0 &&

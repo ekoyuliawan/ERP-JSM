@@ -1,3 +1,4 @@
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { Fragment, type ReactNode } from 'react';
 
 import styles from './PostingRecap.module.css';
@@ -7,8 +8,15 @@ export interface RecapRow {
   value: ReactNode;
 }
 
+interface PostingRecapProps {
+  rows: readonly RecapRow[];
+  /** What is left to look at, said again because the question covers where it stands. */
+  warning?: string | undefined;
+  help: string;
+}
+
 /** What a question about Posting reads back of the document, then what saying yes does. */
-export function PostingRecap({ rows, help }: { rows: readonly RecapRow[]; help: string }) {
+export function PostingRecap({ rows, warning, help }: PostingRecapProps) {
   return (
     <div className={styles.recap}>
       <dl className={styles.facts}>
@@ -19,6 +27,12 @@ export function PostingRecap({ rows, help }: { rows: readonly RecapRow[]; help: 
           </Fragment>
         ))}
       </dl>
+      {warning !== undefined && (
+        <p className={styles.warning}>
+          <WarningIcon aria-hidden weight="fill" className={styles.mark} />
+          <span>{warning}</span>
+        </p>
+      )}
       <div>{help}</div>
     </div>
   );
