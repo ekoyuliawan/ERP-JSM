@@ -194,7 +194,8 @@ describe('Detail Faktur Penjualan', () => {
     expect(service.getByText(amountText('229.168,96'))).toBeInTheDocument();
     expect(service.getByText(amountText('27.500,28'))).toBeInTheDocument();
     expect(service.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
-    expect(service.getByText('BPO — Business Process')).toBeInTheDocument();
+    expect(service.getByText('BPO')).toBeInTheDocument();
+    expect(service.getByText('Business Process')).toBeInTheDocument();
     const shipping = within(lineRow('Biaya kirim'));
     expect(shipping.getByText(text.noTax)).toBeInTheDocument();
     expect(shipping.getByText(amountText('33.333,335'))).toBeInTheDocument();

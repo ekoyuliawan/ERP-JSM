@@ -87,19 +87,31 @@ export function LineTax({
 function TaxCode({ code, name }: { code: string; name: string }) {
   return (
     <LineCode>
-      <Tooltip title={name} trigger={['hover', 'focus']} placement="bottomLeft" arrow={false}>
-        <span tabIndex={0} data-own-words className={styles.taxCode}>
-          {code}
-        </span>
-      </Tooltip>
-      <span className={`${styles.note ?? ''} ${styles.taxName ?? ''}`}>{name}</span>
+      <NamedCode code={code} whole={name} />
     </LineCode>
   );
 }
 
 /**
- * A line's Pusat Biaya, its code and name in one line; empty while it has none. `roomy` where the
- * table has few figures, so the name has room beside them.
+ * A code that says its name to whom points at it or rests the keyboard on it. The name is read out
+ * with it, and printed: paper has no pointer. A code too long for its column ends in an ellipsis.
+ */
+function NamedCode({ code, whole, name = whole }: { code: string; whole: string; name?: string }) {
+  return (
+    <>
+      <Tooltip title={whole} trigger={['hover', 'focus']} placement="bottomLeft" arrow={false}>
+        <span tabIndex={0} data-own-words className={styles.namedCode}>
+          {code}
+        </span>
+      </Tooltip>
+      <span className={`${styles.note ?? ''} ${styles.codeName ?? ''}`}>{name}</span>
+    </>
+  );
+}
+
+/**
+ * A line's Pusat Biaya, as its code; empty while it has none. `roomy` where the table has few
+ * figures, so the name has room beside the code, in one line.
  */
 export function LineCostCenter({
   costCenter,
@@ -112,9 +124,14 @@ export function LineCostCenter({
   if (costCenter === undefined) {
     return <div className={className} />;
   }
+  const whole = messages.documentForm.refLabel(costCenter.code, costCenter.name);
   return (
     <div className={className}>
-      <CutText whole={messages.documentForm.refLabel(costCenter.code, costCenter.name)} focusable />
+      {roomy ? (
+        <CutText whole={whole} focusable />
+      ) : (
+        <NamedCode code={costCenter.code} whole={whole} name={costCenter.name} />
+      )}
     </div>
   );
 }
