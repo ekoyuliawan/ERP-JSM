@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CustomerPayment } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { company, customerPaymentReader, signedInAs } from '../test/auth';
-import { customerPayment } from '../test/documents';
+import { approvedBy, customerPayment } from '../test/documents';
 import { pageRule } from '../test/print';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -178,6 +178,19 @@ describe('Cetak Bukti Penerimaan Pelanggan', () => {
     expect(
       screen.getByText(text.inWords('Satu juta seratus lima puluh ribu rupiah')),
     ).toBeInTheDocument();
+  });
+
+  it('mencetak nama penyetuju di kolom Disetujui oleh, dan hanya di situ', async () => {
+    await openPrint(approvedBy(customerPayment.posted(), 'Ratna Wulandari'));
+
+    expect(screen.getByText(text.approvedBy).parentElement).toHaveTextContent('Ratna Wulandari');
+    expect(screen.getAllByText('Ratna Wulandari')).toHaveLength(1);
+  });
+
+  it('membiarkan kolom Disetujui oleh kosong tanpa persetujuan', async () => {
+    await openPrint(customerPayment.posted());
+
+    expect(screen.getByText(text.approvedBy).parentElement?.textContent).toBe(text.approvedBy);
   });
 
   it('menandai Penerimaan Pelanggan yang di-void', async () => {

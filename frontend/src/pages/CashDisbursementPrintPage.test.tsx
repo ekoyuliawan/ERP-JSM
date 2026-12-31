@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CashDisbursement } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { company, cashDisbursementReader, signedInAs } from '../test/auth';
-import { cashDisbursement } from '../test/documents';
+import { approvedBy, cashDisbursement } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -73,6 +73,19 @@ describe('Cetak Bukti Kas Keluar', () => {
     await user.click(screen.getByRole('button', { name: messages.reports.print }));
     expect(print).toHaveBeenCalledOnce();
     print.mockRestore();
+  });
+
+  it('mencetak nama penyetuju di kolom Disetujui oleh, dan hanya di situ', async () => {
+    await openPrint(approvedBy(cashDisbursement.posted(), 'Ratna Wulandari'));
+
+    expect(screen.getByText(text.approvedBy).parentElement).toHaveTextContent('Ratna Wulandari');
+    expect(screen.getAllByText('Ratna Wulandari')).toHaveLength(1);
+  });
+
+  it('membiarkan kolom Disetujui oleh kosong tanpa persetujuan', async () => {
+    await openPrint(cashDisbursement.posted());
+
+    expect(screen.getByText(text.approvedBy).parentElement?.textContent).toBe(text.approvedBy);
   });
 
   it('menandai Kas Keluar yang di-void', async () => {

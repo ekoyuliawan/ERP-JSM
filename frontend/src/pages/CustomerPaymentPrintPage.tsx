@@ -119,7 +119,10 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
           {text.inWords(terbilangRupiah(payment.cash_received))}
         </p>
       )}
-      <SignatureRow signers={signers} />
+      <SignatureRow
+        signers={signers}
+        approval={{ role: text.approvedBy, name: payment.trail.approved_by?.name }}
+      />
     </PrintedPage>
   );
 }

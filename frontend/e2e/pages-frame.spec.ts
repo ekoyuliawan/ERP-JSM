@@ -32,6 +32,7 @@ import { me, posted, submitted, unbroken, user } from './fixtures.ts';
 import { visits } from './visits.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as printedData from './fixtures/printed.ts';
+import { sheetsOf } from './pdf.ts';
 import * as reportData from './fixtures/reports.ts';
 
 test.describe('halaman login', () => {
@@ -1244,6 +1245,61 @@ test.describe('setiap halaman', () => {
 
       expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     });
+  }
+
+  // The name under "Disetujui oleh" (#679), at its longest, on every voucher that has the column.
+  for (const [at, api, param] of [
+    ['/purchasing/payments', 'vendor-payments', 'vendorPaymentId'],
+    ['/cash-bank/disbursements', 'cash-disbursements', 'cashDisbursementId'],
+    ['/cash-bank/receipts', 'cash-receipts', 'cashReceiptId'],
+    ['/sales/customer-payments', 'customer-payments', 'customerPaymentId'],
+    ['/sales/credit-notes', 'credit-notes', 'creditNoteId'],
+  ] as const) {
+    for (const name of [unbroken.slice(0, 60), 'Raden Ajeng Kartika '.repeat(3)]) {
+      test(`${at}: nama penyetuju 60 karakter ${name.includes(' ') ? 'berspasi' : 'tanpa spasi'} tetap di kolomnya pada A4`, async ({
+        page,
+      }) => {
+        const print = visits.find((visit) => visit.route === `/print${at}/$${param}`);
+        expect(print).toBeDefined();
+        const [address, document] =
+          Object.entries(print?.instead ?? {}).find(([key]) => key.startsWith(`/api/v1/${api}/`)) ??
+          [];
+        const { trail } = document as { trail: object };
+        await page.setViewportSize({ width: paper.portrait, height: 800 });
+        await open(page, print?.path ?? '', {
+          ...print?.instead,
+          [address ?? '']: {
+            ...(document as object),
+            trail: {
+              ...trail,
+              approved_at: '2026-12-11T03:00:00Z',
+              approved_by: { ...user, name },
+            },
+          },
+        });
+        const printed = page.getByText(name.trim(), { exact: true });
+        await expect(printed).toBeVisible();
+        await printInArial(page);
+
+        // The boxes stay as wide as each other, and the name within its own.
+        const boxes = await printed.evaluate((element) => {
+          const box = element.parentElement;
+          const row = box?.parentElement;
+          return {
+            widths: [...(row?.children ?? [])].map((each) => each.getBoundingClientRect().width),
+            spilled: element.scrollWidth - element.clientWidth,
+            beyond: (row?.scrollWidth ?? 0) - (row?.clientWidth ?? 0),
+          };
+        });
+        expect(Math.max(...boxes.widths) - Math.min(...boxes.widths)).toBeLessThanOrEqual(1);
+        expect(boxes.spilled).toBeLessThanOrEqual(0);
+        expect(boxes.beyond).toBeLessThanOrEqual(0);
+
+        const sheets = await sheetsOf(await page.pdf({ preferCSSPageSize: true }));
+        expect(sheets).toHaveLength(1);
+        expect(sheets[0]?.replaceAll(/\s/g, '')).toContain(name.replaceAll(' ', ''));
+      });
+    }
   }
 
   // Fourteen and three ordinary rows once printed a fourth sheet with nothing on it, and other

@@ -27,6 +27,7 @@ export function CashReceiptPrint({ id }: { id: string }) {
           text={text}
           counterparty={payer}
           signers={signers}
+          approver={text.approvedBy}
         />
       )}
     </PrintedSourceDocument>

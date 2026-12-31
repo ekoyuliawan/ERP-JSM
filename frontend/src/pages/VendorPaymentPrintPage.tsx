@@ -150,7 +150,10 @@ function Proof({ payment, company }: { payment: VendorPayment; company: Me['comp
           {text.inWords(terbilangRupiah(payment.total_cash))}
         </p>
       )}
-      <SignatureRow signers={signers} />
+      <SignatureRow
+        signers={signers}
+        approval={{ role: text.approvedBy, name: payment.trail.approved_by?.name }}
+      />
     </PrintedPage>
   );
 }
