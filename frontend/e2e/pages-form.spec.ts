@@ -402,6 +402,25 @@ test.describe('form dokumen', () => {
       await expect(saved).toBeInViewport({ ratio: 1 });
       await expect(quantity).toBeFocused();
       expect(await place()).toEqual(before);
+      // It stands as far from the figures beside it as two columns do (#658).
+      const room = await saved.evaluate((said) => {
+        const figures = said.closest('[role="group"]')?.lastElementChild?.firstElementChild;
+        const own = said.getBoundingClientRect();
+        const next = figures?.getBoundingClientRect();
+        // Above them, on a line of its own, there is nothing beside it.
+        return next && own.bottom > next.top && own.top < next.bottom ? next.left - own.right : 16;
+      });
+      expect(room).toBeGreaterThanOrEqual(16);
+      // And the figures as far from the buttons.
+      const after = await saved.evaluate((said) => {
+        const end = said.closest('[role="group"]')?.lastElementChild;
+        const figures = end?.firstElementChild?.getBoundingClientRect();
+        const actions = end?.lastElementChild?.getBoundingClientRect();
+        return figures && actions && actions.top < figures.bottom
+          ? actions.left - figures.right
+          : 16;
+      });
+      expect(after).toBeGreaterThanOrEqual(16);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await expect(bar(page).getByRole('button', { name: shared.save })).toBeInViewport({
         ratio: 1,
@@ -1449,6 +1468,74 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     });
   }
 
+  // Amounts in the hundreds of millions, as a real list has them: no column is out of sight (#658).
+  const usual = {
+    ...instead,
+    '/api/v1/customer-payments/open-invoices': {
+      items: open.slice(0, 8).map((each) => ({ ...each, outstanding: '757075500' })),
+    },
+    '/api/v1/vendor-payments/open-bills': {
+      items: invoiceForms.openBills
+        .slice(0, 8)
+        .map((each) => ({ ...each, outstanding: '757075500' })),
+    },
+  };
+  const pickForms = [
+    [
+      'Penerimaan Pelanggan',
+      '/sales/customer-payments/new',
+      messages.customerPayments.customerLabel,
+    ],
+    ['Pembayaran Vendor', '/purchasing/payments/new', messages.vendorPayments.vendorLabel],
+  ] as const;
+  for (const [name, path, whoLabel] of pickForms) {
+    for (const width of [1200, 1280, 1366]) {
+      test(`${name}: semua kolom angka biasa tampak tanpa menggulir pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 600 });
+        await openAt(page, path, page.getByText(shared.save, { exact: true }), usual);
+        await page.getByRole('combobox', { name: whoLabel }).click();
+        await page.keyboard.press('Enter');
+        await expect(rows(page)).toHaveCount(8);
+        await rows(page).first().getByRole('checkbox').check();
+        if (path === '/sales/customer-payments/new') {
+          // A deduction of ten digits is read whole, in its line and in the sum under it.
+          const credit = page.getByRole('textbox', {
+            name: shared.inLine(messages.customerPayments.creditUsedLabel, 1),
+            exact: true,
+          });
+          await credit.fill('2500000000');
+          await credit.blur();
+        }
+        await page.evaluate(() => document.fonts.ready);
+
+        // A scrollbar as Windows draws it takes this much more of the window.
+        const hidden = await lines(page).evaluate((table) => {
+          let box = table.parentElement;
+          while (box !== null && getComputedStyle(box).overflowX === 'visible') {
+            box = box.parentElement;
+          }
+          if (box === null) {
+            return { box: 'none' };
+          }
+          box.style.width = `${String(box.clientWidth - 15)}px`;
+          return {
+            over: box.scrollWidth - box.clientWidth,
+            client: box.clientWidth,
+            columns: [...table.querySelectorAll('thead th')].map((each) => each.clientWidth),
+          };
+        });
+        expect(hidden.over).toBeLessThanOrEqual(0);
+        await expect.poll(() => cutFigures(page)).toEqual([]);
+        const spilled = await lines(page)
+          .locator('thead th')
+          .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+        expect(spilled).toBe(0);
+      });
+    }
+  }
+
   test('penerimaan untuk 4 faktur diisi dan disimpan hanya dengan papan ketik', async ({
     page,
   }) => {
@@ -1893,6 +1980,29 @@ test.describe('form Tagihan Vendor', () => {
     await expect
       .poll(async () => (await boxOf(next)).y - (await boxOf(said)).y - (await boxOf(said)).height)
       .toBeGreaterThanOrEqual(0);
+  });
+
+  // Deducted, the bar says more and grows: the row must not end up under it (#658).
+  test('baris uang muka yang baru dicentang tetap tampak pada 1280 × 600', async ({ page }) => {
+    await openUsual(page, 1280, 600);
+    await page.getByRole('button', { name: /^Potong uang muka/ }).click();
+    const group = page.getByRole('group', { name: text.depositsTitle });
+
+    await group.getByRole('checkbox').check();
+    // The frame after the bar has grown.
+    await page.clock.runFor(100);
+
+    const row = group.locator('tbody tr.ant-table-row');
+    await expect(row.getByRole('textbox')).toBeVisible();
+    // Whole, between the head of the lines and where the box around them ends.
+    const hidden = () =>
+      row.evaluate((element) => {
+        const box = element.closest('#baris')?.getBoundingClientRect();
+        const own = element.getBoundingClientRect();
+        return box ? Math.round(own.bottom - box.bottom) : 0;
+      });
+    await expect.poll(hidden).toBeLessThanOrEqual(0);
+    await expect(group.getByRole('checkbox')).toBeFocused();
   });
 
   test('isian uang muka setinggi baris kisi, dan judulnya 8px dari tabelnya, 16px dari atasnya', async ({

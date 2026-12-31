@@ -94,7 +94,14 @@ export function DepositDeductions<Values extends FieldValues>({
             if (!event.target.checked) {
               onRemove(row.chosen);
             } else if (row.open !== undefined) {
+              const { target } = event.nativeEvent;
+              const checked = target instanceof Element ? target.closest('tr') : null;
               onDeduct(row.id, proposedDeduction(row.open.remaining, lines, chosen, currency));
+              // Deducted, the bar says more and is higher. The row is brought out from under it
+              // once that is drawn: the focus it has asks for no scroll again.
+              requestAnimationFrame(() => {
+                checked?.scrollIntoView({ block: 'nearest' });
+              });
             }
           }}
         />

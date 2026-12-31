@@ -127,13 +127,9 @@ const shape = {
   notesWidth: 360,
   // Not AntD tokens: the buttons at the end of a line.
   lineButtonWidth: 28,
-  // Not AntD tokens: on a grid of rows to check, the document a row is about, which stays in sight
-  // when the amounts are scrolled sideways, and its due date.
-  pickNameColumnWidth: 152,
-  dueDateColumnWidth: 100,
   // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, which
   // holds 11 digits and the sen, and the column of a deduction, which holds an amount under
-  // 1.000.000.000 whole, and from 1440px one under 10.000.000.000.
+  // 1.000.000.000 whole, and wider one under 10.000.000.000.
   figureColumnWidth: 122,
   tightDeductionColumnWidth: 110,
   deductionColumnWidth: 124,
@@ -222,6 +218,13 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     gridFontSize: below1366 ? '13px' : '14px',
     gridCellPadding: gridPadding({ below1240, below1366 }),
     amountColumnWidth: below1240 ? 148 : below1366 ? 152 : 166,
+    // On a grid of rows to check: the document a row is about, which stays in sight when the
+    // amounts are scrolled sideways, its due date, and a deduction, such as a Diskon pelunasan.
+    // Below 1440px a deduction holds an amount under 10.000.000.000 whole, narrower than an
+    // amount's column, so a Penerimaan with its six columns of figures fits its window.
+    pickNameColumnWidth: below1240 ? 134 : 152,
+    dueDateColumnWidth: below1240 ? 92 : 100,
+    pickDeductionColumnWidth: below1240 ? 125 : below1366 ? 130 : below1440 ? 142 : 166,
     dateColumnWidth: below1240 ? 132 : 160,
     quantityColumnWidth: below1366 ? 80 : 88,
     codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,

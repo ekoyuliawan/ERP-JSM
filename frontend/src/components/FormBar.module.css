@@ -135,6 +135,14 @@
   margin-inline-start: auto;
 }
 
+/* Below 1240px the figures, and the buttons after them, stand as near as two columns do, so what is
+   said of a save, on the line beside them, keeps that room too (#658, DocumentTotals). */
+@media screen and (min-width: 1024px) and (max-width: 1239.98px) {
+  .end {
+    column-gap: var(--ant-margin);
+  }
+}
+
 .actions {
   display: flex;
   align-items: center;

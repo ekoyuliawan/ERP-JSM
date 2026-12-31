@@ -569,12 +569,12 @@ function typedColumn(
   title: string,
   sumLabel: string,
   total: (lines: readonly Line[]) => string,
-  required = false,
 ): PickColumn<CellShared, InvoiceRow> {
+  const required = name === 'cash';
   return {
     key: name,
     title,
-    holds: 'amount',
+    holds: required ? 'amount' : 'deduction',
     Cell: (props) => <AmountCell {...props} name={name} label={title} required={required} />,
     Foot: (props) => <TypedSum {...props} label={sumLabel} total={total} />,
   };
@@ -594,7 +594,7 @@ const invoiceColumns: readonly PickColumn<CellShared, InvoiceRow>[] = [
   typedColumn('discount', text.discountLabel, text.discountTotalLabel, discountTotal),
   typedColumn('pph23_withheld', text.pph23Label, text.pph23TotalLabel, withheldTotal),
   typedColumn('credit_used', text.creditUsedLabel, text.creditUsedTotalLabel, creditUsedTotal),
-  typedColumn('cash', text.cashLabel, text.allocatedLabel, allocatedCash, true),
+  typedColumn('cash', text.cashLabel, text.allocatedLabel, allocatedCash),
   {
     key: 'remaining',
     title: text.remainingAfterLabel,
