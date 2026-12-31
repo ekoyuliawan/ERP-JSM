@@ -167,6 +167,10 @@ func toListSummary(s finance.ListSummary) gen.DocumentListSummary {
 	var summary gen.DocumentListSummary
 	summary.Queues.All, summary.Queues.Open, summary.Queues.Overdue = int(s.All), int(s.Open), int(s.Overdue)
 	summary.Queues.Submitted, summary.Queues.NoTaxInvoice = int(s.Submitted), int(s.NoTaxInvoice)
+	if s.ApprovalRequired {
+		awaiting := int(s.AwaitingApproval)
+		summary.Queues.AwaitingApproval = &awaiting
+	}
 	summary.Posted.Count, summary.Posted.Total, summary.Posted.Outstanding = int(s.Posted), s.Total, s.Outstanding
 	return summary
 }

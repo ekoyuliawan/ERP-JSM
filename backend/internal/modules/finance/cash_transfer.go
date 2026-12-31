@@ -497,19 +497,21 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		match.Queue = string(*filter.Queue)
 	}
 	var (
-		rows     []store.ListCashTransfersRow
-		summary  store.SummarizeCashTransfersRow
-		refs     map[uuid.UUID]CashAccountRef
-		required bool
+		rows    []store.ListCashTransfersRow
+		summary store.SummarizeCashTransfersRow
+		refs    map[uuid.UUID]CashAccountRef
 	)
 	// One snapshot for the queries, so the counts and totals always describe the listed items.
 	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
 		q := m.s.q.WithTx(tx)
 		var err error
+		if match.ApprovalRequired, err = m.s.ApprovalRequiredIn(ctx, tx, JournalSourceCashTransfer); err != nil {
+			return err
+		}
 		rows, err = q.ListCashTransfers(ctx, store.ListCashTransfersParams{
 			Status: match.Status, CashAccountID: match.CashAccountID, DateFrom: match.DateFrom, DateTo: match.DateTo,
 			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
-			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort,
+			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, ApprovalRequired: match.ApprovalRequired, Sort: filter.Sort,
 			PageOffset: page.Offset(), PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
@@ -517,9 +519,6 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		}
 		if summary, err = q.SummarizeCashTransfers(ctx, match); err != nil {
 			return fmt.Errorf("summarize cash transfers: %w", err)
-		}
-		if required, err = m.s.ApprovalRequiredIn(ctx, tx, JournalSourceCashTransfer); err != nil {
-			return err
 		}
 		ids := make([]uuid.UUID, 0, 2*len(rows))
 		for _, r := range rows {
@@ -546,12 +545,13 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		}
 		items = append(items, CashTransferSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(match.ApprovalRequired, DocumentStatus(row.Status), row.Approved),
 			SourceCashAccount: refs[row.SourceCashAccountID], DestinationCashAccount: refs[row.DestinationCashAccountID],
 			DocumentDate: row.DocumentDate, Reference: db.TextOf(row.Reference), Currency: currency, Amount: row.Amount,
 		})
 	}
 	totals := ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return CashTransferPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

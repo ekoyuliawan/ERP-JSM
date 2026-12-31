@@ -304,50 +304,56 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
        EXISTS (SELECT 1 FROM sls_opening_receivables signed
                WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_opening_receivable_list o
-WHERE ($2::text IS NULL OR o.status = $2::text)
-  AND ($3::date IS NULL OR o.document_date >= $3::date)
-  AND ($4::date IS NULL OR o.document_date <= $4::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR o.status = $3::text)
+  AND ($4::date IS NULL OR o.document_date >= $4::date)
+  AND ($5::date IS NULL OR o.document_date <= $5::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($5::text IS NULL
-       OR o.search_text ILIKE $5::text
-       OR o.total = $6::numeric)
+  AND ($6::text IS NULL
+       OR o.search_text ILIKE $6::text
+       OR o.total = $7::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($7::uuid IS NULL AND NOT $8::boolean)
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
        OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
-                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
-                  AND (NOT $8::boolean
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $9::text
+  AND CASE $10::text
           WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
           WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < $1::date
-          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED'
+          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           ELSE true
       END
 ORDER BY
-    CASE WHEN $10::text = 'code' THEN o.code END,
-    CASE WHEN $10::text = '-code' THEN o.code END DESC,
-    CASE WHEN $10::text = 'date' THEN o.document_date END,
-    CASE WHEN $10::text = 'total' THEN o.total END,
-    CASE WHEN $10::text = '-total' THEN o.total END DESC,
-    CASE WHEN $10::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
-    CASE WHEN $10::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
+    CASE WHEN $11::text = 'code' THEN o.code END,
+    CASE WHEN $11::text = '-code' THEN o.code END DESC,
+    CASE WHEN $11::text = 'date' THEN o.document_date END,
+    CASE WHEN $11::text = 'total' THEN o.total END,
+    CASE WHEN $11::text = '-total' THEN o.total END DESC,
+    CASE WHEN $11::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
+    CASE WHEN $11::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
     o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $12::integer OFFSET $11::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListOpeningReceivablesParams struct {
-	Today         time.Time
-	Status        *string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	Today            time.Time
+	ApprovalRequired bool
+	Status           *string
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListOpeningReceivablesRow struct {
@@ -365,9 +371,11 @@ type ListOpeningReceivablesRow struct {
 }
 
 // The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningReceivablesParams) ([]ListOpeningReceivablesRow, error) {
 	rows, err := q.db.Query(ctx, listOpeningReceivables,
 		arg.Today,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
@@ -682,62 +690,72 @@ const summarizeOpeningReceivables = `-- name: SummarizeOpeningReceivables :one
 SELECT count(*) AS all_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.oldest_due < $1::date) AS overdue_count,
-       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown) AS posted_count,
        COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric AS posted_total,
        COALESCE(sum(o.outstanding) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric
            AS posted_outstanding
 FROM sls_opening_receivable_list o
 CROSS JOIN LATERAL (
-    SELECT CASE $2::text
+    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+CROSS JOIN LATERAL (
+    SELECT CASE $3::text
                WHEN 'OPEN' THEN o.outstanding > 0
                WHEN 'OVERDUE' THEN COALESCE(o.oldest_due < $1::date, false)
                WHEN 'SUBMITTED' THEN false
+               WHEN 'AWAITING_APPROVAL' THEN false
                ELSE true
            END AS is_shown
 ) shown
-WHERE ($3::text IS NULL OR o.status = $3::text)
-  AND ($4::date IS NULL OR o.document_date >= $4::date)
-  AND ($5::date IS NULL OR o.document_date <= $5::date)
+WHERE ($4::text IS NULL OR o.status = $4::text)
+  AND ($5::date IS NULL OR o.document_date >= $5::date)
+  AND ($6::date IS NULL OR o.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($6::text IS NULL
-       OR o.search_text ILIKE $6::text
-       OR o.total = $7::numeric)
+  AND ($7::text IS NULL
+       OR o.search_text ILIKE $7::text
+       OR o.total = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeOpeningReceivablesParams struct {
-	Today         time.Time
-	Queue         string
-	Status        *string
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Today            time.Time
+	ApprovalRequired bool
+	Queue            string
+	Status           *string
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeOpeningReceivablesRow struct {
-	AllCount          int64
-	OpenCount         int64
-	OverdueCount      int64
-	SubmittedCount    int64
-	PostedCount       int64
-	PostedTotal       decimal.Decimal
-	PostedOutstanding decimal.Decimal
+	AllCount              int64
+	OpenCount             int64
+	OverdueCount          int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
+	PostedOutstanding     decimal.Decimal
 }
 
 // The documents in each queue, and the Total and Sisa of the posted ones of the queue shown, on every
 // page. The filters are those of ListOpeningReceivables: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeOpeningReceivables(ctx context.Context, arg SummarizeOpeningReceivablesParams) (SummarizeOpeningReceivablesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeOpeningReceivables,
 		arg.Today,
+		arg.ApprovalRequired,
 		arg.Queue,
 		arg.Status,
 		arg.DateFrom,
@@ -753,6 +771,7 @@ func (q *Queries) SummarizeOpeningReceivables(ctx context.Context, arg Summarize
 		&i.OpenCount,
 		&i.OverdueCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 		&i.PostedOutstanding,

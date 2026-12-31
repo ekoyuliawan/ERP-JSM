@@ -124,6 +124,11 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
        EXISTS (SELECT 1 FROM fin_cash_transfers signed
                WHERE signed.id = t.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_transfer_list t
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND t.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL
        OR t.source_cash_account_id = sqlc.narg(cash_account_id)::uuid
@@ -140,7 +145,11 @@ WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
                   AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
+  AND CASE sqlc.arg(queue)::text
+          WHEN 'SUBMITTED' THEN t.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN t.code END,
     CASE WHEN sqlc.arg(sort)::text = '-code' THEN t.code END DESC,
@@ -154,11 +163,17 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 -- filters are those of ListCashTransfers: change both.
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE t.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE t.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text = '') AS posted_count,
+       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text = ''), 0)::numeric
            AS posted_total
 FROM fin_cash_transfer_list t
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND t.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL
        OR t.source_cash_account_id = sqlc.narg(cash_account_id)::uuid

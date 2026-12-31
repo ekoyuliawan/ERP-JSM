@@ -16,6 +16,7 @@ import { LoadFailed } from './LoadFailed';
 const text = messages.home;
 const groups = [
   { group: 'mine', heading: text.working },
+  { group: 'approval', heading: text.awaitingApproval },
   { group: 'posting', heading: text.awaitingPost },
   { group: 'tax', heading: text.tax },
 ] as const;

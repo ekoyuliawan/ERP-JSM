@@ -12,7 +12,7 @@ import { Page } from '../components/Page';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { PendingWork } from '../components/PendingWork';
 import { useMe } from '../hooks/useAuth';
-import { documentsInMenuOrder, readsWork } from '../hooks/usePendingWork';
+import { approvesWork, documentsInMenuOrder, readsWork } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { navModules } from '../lib/navigation';
@@ -50,6 +50,7 @@ function CreateDocument({ me }: { me: Me }) {
 export function HomePage() {
   const me = useMe().data;
   const waiting = me !== undefined && readsWork(me);
+  const approves = me !== undefined && approvesWork(me);
   const creates =
     me !== undefined &&
     documentsInMenuOrder.some((document) => can(me, documentPermission(document, 'create')));
@@ -62,10 +63,11 @@ export function HomePage() {
     const asked = messages.help.home;
     return [
       ...(waiting ? [asked.waiting] : []),
+      ...(approves ? [asked.approve] : []),
       ...(creates ? [asked.create] : []),
       ...(figures ? [asked.figures] : []),
     ];
-  }, [waiting, creates, figures]);
+  }, [waiting, approves, creates, figures]);
   usePageHelp(help);
   if (me === undefined) {
     return null;

@@ -21,6 +21,11 @@ export const help = {
       answer:
         'Bagian Menunggu Anda menghitung dokumen yang perlu dikerjakan. Pilih satu baris untuk melihat dokumennya.',
     },
+    approve: {
+      question: 'Menyetujui dokumen?',
+      answer:
+        'Pilih baris di Menunggu persetujuan, periksa dokumennya, lalu Setujui. Dokumen berikutnya langsung terbuka, dan Finance bisa memposting yang sudah disetujui.',
+    },
     create: {
       question: 'Membuat dokumen baru?',
       answer: 'Pilih Buat dokumen di kanan atas, atau cari nama halamannya lewat Buka atau cari.',

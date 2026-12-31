@@ -590,18 +590,18 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
+	listed := store.ListCreditNotesParams{
+		CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
+		SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
+		CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue,
+		Sort: filter.Sort, PageOffset: page.Offset(),
+		PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "credit notes",
-		(*store.Queries).ListCreditNotes, store.ListCreditNotesParams{
-			CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
-			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
-			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue,
-			Sort: filter.Sort, PageOffset: page.Offset(),
-			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		},
-		(*store.Queries).SummarizeCreditNotes, match,
-		s.approvalOfKind(ctx, JournalSourceCreditNote, &required),
+		(*store.Queries).ListCreditNotes, &listed,
+		(*store.Queries).SummarizeCreditNotes, &match,
+		s.approvalOfKind(ctx, JournalSourceCreditNote, &listed.ApprovalRequired, &match.ApprovalRequired),
 	)
 	if err != nil {
 		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)
@@ -614,13 +614,14 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 		}
 		items = append(items, CreditNoteSummary{
 			Returned: row.Returned, Provisional: row.Provisional,
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber)},
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return CreditNotePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

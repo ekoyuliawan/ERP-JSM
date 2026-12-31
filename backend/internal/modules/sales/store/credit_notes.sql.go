@@ -518,46 +518,55 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_num
        EXISTS (SELECT 1 FROM sls_credit_notes signed
                WHERE signed.id = n.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_credit_note_list n
-WHERE ($1::text IS NULL OR n.status = $1::text)
-  AND ($2::uuid IS NULL OR n.customer_id = $2::uuid)
-  AND ($3::date IS NULL OR n.document_date >= $3::date)
-  AND ($4::date IS NULL OR n.document_date <= $4::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND n.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR n.status = $2::text)
+  AND ($3::uuid IS NULL OR n.customer_id = $3::uuid)
+  AND ($4::date IS NULL OR n.document_date >= $4::date)
+  AND ($5::date IS NULL OR n.document_date <= $5::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($5::text IS NULL
-       OR n.search_text ILIKE $5::text
-       OR n.total = $6::numeric)
+  AND ($6::text IS NULL
+       OR n.search_text ILIKE $6::text
+       OR n.total = $7::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($7::uuid IS NULL AND NOT $8::boolean)
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
        OR EXISTS (SELECT 1 FROM sls_credit_notes own WHERE own.id = n.id
-                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
-                  AND (NOT $8::boolean
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($9::text <> 'SUBMITTED' OR n.status = 'SUBMITTED')
+  AND CASE $10::text
+          WHEN 'SUBMITTED' THEN n.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $10::text = 'code' THEN n.code END,
-    CASE WHEN $10::text = '-code' THEN n.code END DESC,
-    CASE WHEN $10::text = 'customer' THEN lower(n.customer_name) END,
-    CASE WHEN $10::text = '-customer' THEN lower(n.customer_name) END DESC,
-    CASE WHEN $10::text = 'date' THEN n.document_date END,
-    CASE WHEN $10::text = 'total' THEN n.total END,
-    CASE WHEN $10::text = '-total' THEN n.total END DESC,
+    CASE WHEN $11::text = 'code' THEN n.code END,
+    CASE WHEN $11::text = '-code' THEN n.code END DESC,
+    CASE WHEN $11::text = 'customer' THEN lower(n.customer_name) END,
+    CASE WHEN $11::text = '-customer' THEN lower(n.customer_name) END DESC,
+    CASE WHEN $11::text = 'date' THEN n.document_date END,
+    CASE WHEN $11::text = 'total' THEN n.total END,
+    CASE WHEN $11::text = '-total' THEN n.total END DESC,
     n.document_date DESC, n.created_at DESC, n.id DESC
-LIMIT $12::integer OFFSET $11::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListCreditNotesParams struct {
-	Status        *string
-	CustomerID    *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListCreditNotesRow struct {
@@ -579,8 +588,10 @@ type ListCreditNotesRow struct {
 }
 
 // The filters are those of SummarizeCreditNotes: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams) ([]ListCreditNotesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditNotes,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.DateFrom,
@@ -980,51 +991,60 @@ func (q *Queries) SubmitCreditNote(ctx context.Context, arg SubmitCreditNotePara
 
 const summarizeCreditNotes = `-- name: SummarizeCreditNotes :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE n.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE n.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE n.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE n.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM sls_credit_note_list n
-WHERE ($2::text IS NULL OR n.status = $2::text)
-  AND ($3::uuid IS NULL OR n.customer_id = $3::uuid)
-  AND ($4::date IS NULL OR n.document_date >= $4::date)
-  AND ($5::date IS NULL OR n.document_date <= $5::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND n.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR n.status = $3::text)
+  AND ($4::uuid IS NULL OR n.customer_id = $4::uuid)
+  AND ($5::date IS NULL OR n.document_date >= $5::date)
+  AND ($6::date IS NULL OR n.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($6::text IS NULL
-       OR n.search_text ILIKE $6::text
-       OR n.total = $7::numeric)
+  AND ($7::text IS NULL
+       OR n.search_text ILIKE $7::text
+       OR n.total = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_credit_notes own WHERE own.id = n.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCreditNotesParams struct {
-	Queue         string
-	Status        *string
-	CustomerID    *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeCreditNotesRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
 // filters are those of ListCreditNotes: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeCreditNotes(ctx context.Context, arg SummarizeCreditNotesParams) (SummarizeCreditNotesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCreditNotes,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.DateFrom,
@@ -1038,6 +1058,7 @@ func (q *Queries) SummarizeCreditNotes(ctx context.Context, arg SummarizeCreditN
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)

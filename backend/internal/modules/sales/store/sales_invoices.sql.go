@@ -674,54 +674,60 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i
        EXISTS (SELECT 1 FROM sls_sales_invoices signed
                WHERE signed.id = i.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_invoice_list i
-WHERE i.kind = $1
-  AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
-  AND ($3::text IS NULL OR i.status = $3::text)
-  AND ($4::date IS NULL OR i.invoice_date >= $4::date)
-  AND ($5::date IS NULL OR i.invoice_date <= $5::date)
-  AND ($6::date IS NULL OR i.due_date >= $6::date)
-  AND ($7::date IS NULL OR i.due_date <= $7::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND i.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_sales_invoices w WHERE w.id = i.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE i.kind = $2
+  AND ($3::uuid IS NULL OR i.customer_id = $3::uuid)
+  AND ($4::text IS NULL OR i.status = $4::text)
+  AND ($5::date IS NULL OR i.invoice_date >= $5::date)
+  AND ($6::date IS NULL OR i.invoice_date <= $6::date)
+  AND ($7::date IS NULL OR i.due_date >= $7::date)
+  AND ($8::date IS NULL OR i.due_date <= $8::date)
   -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
-  AND ($8::boolean IS NULL
-       OR ($8::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND i.awaiting_tax_invoice))
+  AND ($9::boolean IS NULL
+       OR ($9::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $9::boolean AND i.awaiting_tax_invoice))
   -- Pelunasan keeps POSTED invoices only.
-  AND ($9::text IS NULL
-       OR (i.status = 'POSTED' AND i.settlement_status = $9::text))
-  -- A searched word is part of one of the texts, or is the Total exactly.
   AND ($10::text IS NULL
-       OR i.search_text ILIKE $10::text
-       OR i.total = $11::numeric)
+       OR (i.status = 'POSTED' AND i.settlement_status = $10::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($11::text IS NULL
+       OR i.search_text ILIKE $11::text
+       OR i.total = $12::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($12::uuid IS NULL AND NOT $13::boolean)
+  AND (($13::uuid IS NULL AND NOT $14::boolean)
        OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
-                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
-                  AND (NOT $13::boolean
+                  AND ($13::uuid IS NULL OR own.created_by_user_id = $13::uuid)
+                  AND (NOT $14::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $14::text
+  AND CASE $15::text
           WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
-          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $15::date
-          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $16::date
+          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
           ELSE true
       END
 ORDER BY
-    CASE WHEN $16::text = 'code' THEN i.code END,
-    CASE WHEN $16::text = '-code' THEN i.code END DESC,
-    CASE WHEN $16::text = 'customer' THEN lower(i.customer_name) END,
-    CASE WHEN $16::text = '-customer' THEN lower(i.customer_name) END DESC,
-    CASE WHEN $16::text = 'date' THEN i.invoice_date END,
-    CASE WHEN $16::text = 'due_date' THEN i.due_date END,
-    CASE WHEN $16::text = '-due_date' THEN i.due_date END DESC,
-    CASE WHEN $16::text = 'total' THEN i.total END,
-    CASE WHEN $16::text = '-total' THEN i.total END DESC,
-    CASE WHEN $16::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
-    CASE WHEN $16::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
+    CASE WHEN $17::text = 'code' THEN i.code END,
+    CASE WHEN $17::text = '-code' THEN i.code END DESC,
+    CASE WHEN $17::text = 'customer' THEN lower(i.customer_name) END,
+    CASE WHEN $17::text = '-customer' THEN lower(i.customer_name) END DESC,
+    CASE WHEN $17::text = 'date' THEN i.invoice_date END,
+    CASE WHEN $17::text = 'due_date' THEN i.due_date END,
+    CASE WHEN $17::text = '-due_date' THEN i.due_date END DESC,
+    CASE WHEN $17::text = 'total' THEN i.total END,
+    CASE WHEN $17::text = '-total' THEN i.total END DESC,
+    CASE WHEN $17::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
+    CASE WHEN $17::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
     i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $18::integer OFFSET $17::bigint
+LIMIT $19::integer OFFSET $18::bigint
 `
 
 type ListSalesInvoicesParams struct {
+	ApprovalRequired   bool
 	Kind               string
 	CustomerID         *uuid.UUID
 	Status             *string
@@ -764,10 +770,12 @@ type ListSalesInvoicesRow struct {
 }
 
 // The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 // Each way of sorting is a pair of keys of which the others are all null; equal ones keep the default
 // order, newest first. What has no Sisa stands last either way.
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listSalesInvoices,
+		arg.ApprovalRequired,
 		arg.Kind,
 		arg.CustomerID,
 		arg.Status,
@@ -1073,49 +1081,56 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $1::date)
            AS overdue_count,
-       count(*) FILTER (WHERE i.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE i.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
        count(*) FILTER (WHERE i.awaiting_tax_invoice) AS no_tax_invoice_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND q.shown) AS posted_count,
        COALESCE(sum(i.total) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
        COALESCE(sum(i.outstanding) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
 FROM sls_invoice_list i
 CROSS JOIN LATERAL (
-    SELECT (CASE $2::text
+    SELECT ($2::boolean AND i.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_sales_invoices w WHERE w.id = i.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+CROSS JOIN LATERAL (
+    SELECT (CASE $3::text
                 WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
                 WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $1::date
-                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED' AND NOT approval.waits
+                WHEN 'AWAITING_APPROVAL' THEN approval.waits
                 WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
                 ELSE true
             END)::boolean AS shown
 ) q
-WHERE i.kind = $3
-  AND ($4::uuid IS NULL OR i.customer_id = $4::uuid)
-  AND ($5::text IS NULL OR i.status = $5::text)
-  AND ($6::date IS NULL OR i.invoice_date >= $6::date)
-  AND ($7::date IS NULL OR i.invoice_date <= $7::date)
-  AND ($8::date IS NULL OR i.due_date >= $8::date)
-  AND ($9::date IS NULL OR i.due_date <= $9::date)
+WHERE i.kind = $4
+  AND ($5::uuid IS NULL OR i.customer_id = $5::uuid)
+  AND ($6::text IS NULL OR i.status = $6::text)
+  AND ($7::date IS NULL OR i.invoice_date >= $7::date)
+  AND ($8::date IS NULL OR i.invoice_date <= $8::date)
+  AND ($9::date IS NULL OR i.due_date >= $9::date)
+  AND ($10::date IS NULL OR i.due_date <= $10::date)
   -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
-  AND ($10::boolean IS NULL
-       OR ($10::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $10::boolean AND i.awaiting_tax_invoice))
+  AND ($11::boolean IS NULL
+       OR ($11::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $11::boolean AND i.awaiting_tax_invoice))
   -- Pelunasan keeps POSTED invoices only.
-  AND ($11::text IS NULL
-       OR (i.status = 'POSTED' AND i.settlement_status = $11::text))
-  -- A searched word is part of one of the texts, or is the Total exactly.
   AND ($12::text IS NULL
-       OR i.search_text ILIKE $12::text
-       OR i.total = $13::numeric)
+       OR (i.status = 'POSTED' AND i.settlement_status = $12::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($13::text IS NULL
+       OR i.search_text ILIKE $13::text
+       OR i.total = $14::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($14::uuid IS NULL AND NOT $15::boolean)
+  AND (($15::uuid IS NULL AND NOT $16::boolean)
        OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
-                  AND ($14::uuid IS NULL OR own.created_by_user_id = $14::uuid)
-                  AND (NOT $15::boolean
+                  AND ($15::uuid IS NULL OR own.created_by_user_id = $15::uuid)
+                  AND (NOT $16::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeSalesInvoicesParams struct {
 	Today              time.Time
+	ApprovalRequired   bool
 	Queue              string
 	Kind               string
 	CustomerID         *uuid.UUID
@@ -1133,21 +1148,24 @@ type SummarizeSalesInvoicesParams struct {
 }
 
 type SummarizeSalesInvoicesRow struct {
-	AllCount          int64
-	OpenCount         int64
-	OverdueCount      int64
-	SubmittedCount    int64
-	NoTaxInvoiceCount int64
-	PostedCount       int64
-	PostedTotal       decimal.Decimal
-	PostedOutstanding decimal.Decimal
+	AllCount              int64
+	OpenCount             int64
+	OverdueCount          int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	NoTaxInvoiceCount     int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
+	PostedOutstanding     decimal.Decimal
 }
 
 // The documents in each queue of the list, and the posted ones of the queue shown added up, on every
 // page. The filters are those of ListSalesInvoices: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeSalesInvoices(ctx context.Context, arg SummarizeSalesInvoicesParams) (SummarizeSalesInvoicesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeSalesInvoices,
 		arg.Today,
+		arg.ApprovalRequired,
 		arg.Queue,
 		arg.Kind,
 		arg.CustomerID,
@@ -1169,6 +1187,7 @@ func (q *Queries) SummarizeSalesInvoices(ctx context.Context, arg SummarizeSales
 		&i.OpenCount,
 		&i.OverdueCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.NoTaxInvoiceCount,
 		&i.PostedCount,
 		&i.PostedTotal,

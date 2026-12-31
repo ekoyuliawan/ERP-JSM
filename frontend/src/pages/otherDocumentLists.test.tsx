@@ -4,9 +4,10 @@ import { http as anyHttp, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
+import { sourceDocuments } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { chooseQueue } from '../test/filters';
-import { bcaRef, idr, kasKecilRef, noListSummary, sinar } from '../test/fixtures';
+import { bcaRef, idr, kasKecilRef, mitra, noListSummary, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -21,6 +22,7 @@ const row = {
   number: 'DOK/2026/12/0530',
   status: 'POSTED',
   customer: sinar,
+  vendor: mitra,
   cash_account: bcaRef,
   source_cash_account: bcaRef,
   destination_cash_account: kasKecilRef,
@@ -35,6 +37,7 @@ const row = {
   amount: '100000',
   net_total: '100000',
   cash_received: '100000',
+  total_cash: '100000',
   total_settled: '100000',
   total_debit: '100000',
   total_credit: '100000',
@@ -164,4 +167,36 @@ describe('Cari, urut, antrean, dan total di daftar lainnya', () => {
       expect(last()).toMatchObject({ search: 'sau', sort: '-total' });
     });
   });
+});
+
+// Beranda links every kind to this address, and a list that did not know the queue opened whole.
+describe('Antrean Menunggu persetujuan di alamat daftar', () => {
+  it.each(Object.values(sourceDocuments))(
+    'diminta ke server di daftar $label',
+    async ({ routes }) => {
+      const asked: (string | null)[] = [];
+      server.use(
+        signedInAs(admin),
+        anyHttp.get('*/api/v1/:list/filter-options', () =>
+          HttpResponse.json({ customers: [], cash_accounts: [] }),
+        ),
+        anyHttp.get('*/api/v1/:list', ({ request }) => {
+          const query = new URL(request.url).searchParams;
+          // Only a page of the list: its filters may ask for other records.
+          if (query.get('page_size') === '50') {
+            asked.push(query.get('queue'));
+          }
+          return HttpResponse.json({
+            items: [row],
+            total: 1,
+            summary: { ...summary, queues: { ...summary.queues, awaiting_approval: 4 } },
+          });
+        }),
+      );
+      renderApp(`${routes.list.to}?queue=AWAITING_APPROVAL`);
+
+      expect(await screen.findByRole('radio', { name: `${list.approvalQueue} 4` })).toBeChecked();
+      expect(asked.at(-1)).toBe('AWAITING_APPROVAL');
+    },
+  );
 });

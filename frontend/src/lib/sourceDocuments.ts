@@ -11,6 +11,7 @@ import type {
 import {
   type DocumentAt,
   type QueueDateField,
+  type WaitingQueue,
   type SourceDocumentApi,
   type SourceDocumentPath,
   sourceDocumentApi,
@@ -468,8 +469,8 @@ export interface CycleActions {
   returnable: boolean;
   /** Waits for an Approval this User may give: never their own submission (ADR 0026). */
   approvable: boolean;
-  /** This User posts them, so a Diajukan one stands in the queue of those waiting. */
-  queued: boolean;
+  /** The queue this document stands in for the step of this User, their own submission too. */
+  queue?: WaitingQueue;
   /** May be posted now: one that waits for its Approval may not. */
   postable: boolean;
   /** Why it is not offered the next step it waits for, if it waits for an Approval. */
@@ -496,12 +497,18 @@ export function cycleActions(
   const own = current.trail.submitted_by?.id === me.id;
   const approvable = waiting && may('approve') && !own;
   const ownWaits = waiting && may('approve') && own;
+  let queue: WaitingQueue | undefined;
+  if (waiting) {
+    queue = may('approve') ? 'AWAITING_APPROVAL' : undefined;
+  } else if (submitted && may('post')) {
+    queue = 'SUBMITTED';
+  }
   return {
     editable: draft && may('create'),
     submittable: draft && may('submit'),
     returnable: submitted && (may('submit') || may('approve') || may('post')),
     approvable,
-    queued: submitted && may('post'),
+    ...(queue !== undefined && { queue }),
     postable: submitted && !waiting && may('post'),
     voidable: current.status === 'POSTED' && may('void'),
     ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'waiting' }),
@@ -533,7 +540,7 @@ export function isPrintedType(type: SourceDocumentType): type is PrintedType {
 /** One Permission of a document, e.g. its read Permission, which its pages require. */
 export function documentPermission(
   document: SourceDocumentAdapter<unknown>,
-  action: 'read' | 'create' | 'submit',
+  action: 'read' | 'create' | 'submit' | 'approve',
 ): Permission {
   const permission = `${document.permissions}.${action}` as const;
   return permission;

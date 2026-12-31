@@ -333,48 +333,57 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r
        EXISTS (SELECT 1 FROM sls_customer_refunds signed
                WHERE signed.id = r.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_refund_list r
-WHERE ($1::text IS NULL OR r.status = $1::text)
-  AND ($2::uuid IS NULL OR r.customer_id = $2::uuid)
-  AND ($3::uuid IS NULL OR r.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR r.document_date >= $4::date)
-  AND ($5::date IS NULL OR r.document_date <= $5::date)
+CROSS JOIN LATERAL (
+    SELECT ($1::boolean AND r.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($2::text IS NULL OR r.status = $2::text)
+  AND ($3::uuid IS NULL OR r.customer_id = $3::uuid)
+  AND ($4::uuid IS NULL OR r.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR r.document_date >= $5::date)
+  AND ($6::date IS NULL OR r.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($6::text IS NULL
-       OR r.search_text ILIKE $6::text
-       OR r.amount = $7::numeric)
+  AND ($7::text IS NULL
+       OR r.search_text ILIKE $7::text
+       OR r.amount = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND ($10::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
+  AND CASE $11::text
+          WHEN 'SUBMITTED' THEN r.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN r.code END,
-    CASE WHEN $11::text = '-code' THEN r.code END DESC,
-    CASE WHEN $11::text = 'customer' THEN lower(r.customer_name) END,
-    CASE WHEN $11::text = '-customer' THEN lower(r.customer_name) END DESC,
-    CASE WHEN $11::text = 'date' THEN r.document_date END,
-    CASE WHEN $11::text = 'total' THEN r.amount END,
-    CASE WHEN $11::text = '-total' THEN r.amount END DESC,
+    CASE WHEN $12::text = 'code' THEN r.code END,
+    CASE WHEN $12::text = '-code' THEN r.code END DESC,
+    CASE WHEN $12::text = 'customer' THEN lower(r.customer_name) END,
+    CASE WHEN $12::text = '-customer' THEN lower(r.customer_name) END DESC,
+    CASE WHEN $12::text = 'date' THEN r.document_date END,
+    CASE WHEN $12::text = 'total' THEN r.amount END,
+    CASE WHEN $12::text = '-total' THEN r.amount END DESC,
     r.document_date DESC, r.created_at DESC, r.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $14::integer OFFSET $13::bigint
 `
 
 type ListCustomerRefundsParams struct {
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
-	Queue         string
-	Sort          string
-	PageOffset    int64
-	PageSize      int32
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
+	Queue            string
+	Sort             string
+	PageOffset       int64
+	PageSize         int32
 }
 
 type ListCustomerRefundsRow struct {
@@ -394,8 +403,10 @@ type ListCustomerRefundsRow struct {
 }
 
 // The filters are those of SummarizeCustomerRefunds: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefundsParams) ([]ListCustomerRefundsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomerRefunds,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,
@@ -521,53 +532,62 @@ func (q *Queries) PostCustomerRefund(ctx context.Context, arg PostCustomerRefund
 
 const summarizeCustomerRefunds = `-- name: SummarizeCustomerRefunds :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE r.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE r.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE r.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE r.status = 'POSTED' AND $1::text = '') AS posted_count,
+       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND $1::text = ''), 0)::numeric
            AS posted_total
 FROM sls_customer_refund_list r
-WHERE ($2::text IS NULL OR r.status = $2::text)
-  AND ($3::uuid IS NULL OR r.customer_id = $3::uuid)
-  AND ($4::uuid IS NULL OR r.cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR r.document_date >= $5::date)
-  AND ($6::date IS NULL OR r.document_date <= $6::date)
+CROSS JOIN LATERAL (
+    SELECT ($2::boolean AND r.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
+WHERE ($3::text IS NULL OR r.status = $3::text)
+  AND ($4::uuid IS NULL OR r.customer_id = $4::uuid)
+  AND ($5::uuid IS NULL OR r.cash_account_id = $5::uuid)
+  AND ($6::date IS NULL OR r.document_date >= $6::date)
+  AND ($7::date IS NULL OR r.document_date <= $7::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($7::text IS NULL
-       OR r.search_text ILIKE $7::text
-       OR r.amount = $8::numeric)
+  AND ($8::text IS NULL
+       OR r.search_text ILIKE $8::text
+       OR r.amount = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCustomerRefundsParams struct {
-	Queue         string
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-	SearchPattern *string
-	SearchAmount  decimal.NullDecimal
-	CreatedBy     *uuid.UUID
-	OnlyReturned  bool
+	Queue            string
+	ApprovalRequired bool
+	Status           *string
+	CustomerID       *uuid.UUID
+	CashAccountID    *uuid.UUID
+	DateFrom         *time.Time
+	DateTo           *time.Time
+	SearchPattern    *string
+	SearchAmount     decimal.NullDecimal
+	CreatedBy        *uuid.UUID
+	OnlyReturned     bool
 }
 
 type SummarizeCustomerRefundsRow struct {
-	AllCount       int64
-	SubmittedCount int64
-	PostedCount    int64
-	PostedTotal    decimal.Decimal
+	AllCount              int64
+	SubmittedCount        int64
+	AwaitingApprovalCount int64
+	PostedCount           int64
+	PostedTotal           decimal.Decimal
 }
 
 // The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 // filters are those of ListCustomerRefunds: change both.
+// What waits for its Approval is apart from what may be posted (#678).
 func (q *Queries) SummarizeCustomerRefunds(ctx context.Context, arg SummarizeCustomerRefundsParams) (SummarizeCustomerRefundsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCustomerRefunds,
 		arg.Queue,
+		arg.ApprovalRequired,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,
@@ -582,6 +602,7 @@ func (q *Queries) SummarizeCustomerRefunds(ctx context.Context, arg SummarizeCus
 	err := row.Scan(
 		&i.AllCount,
 		&i.SubmittedCount,
+		&i.AwaitingApprovalCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)
