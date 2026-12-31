@@ -5,7 +5,8 @@
   gap: 0 var(--ant-margin);
   /* Close under the fields, in the room of their messages, as every sentence there (HeaderFields). */
   margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
-  padding-bottom: var(--ant-padding-sm);
+  /* Clear of what follows also where it has stepped down for a message. */
+  padding-bottom: var(--ant-padding);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   line-height: var(--ant-line-height-sm);
@@ -76,6 +77,14 @@
     :global([data-aside]) > .panel > .line {
       margin-top: 0;
       padding-bottom: var(--ant-padding-xxs);
+    }
+
+    /* No message is above it there. */
+    :global([data-aside])
+      > :global([data-header-fields]):has(:global(.ant-form-item-explain))
+      ~ .panel
+      > .line {
+      transform: none;
     }
   }
 

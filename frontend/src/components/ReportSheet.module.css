@@ -233,10 +233,8 @@
     width: auto;
   }
 
-  /* Its words are never broken in two for want of room. */
   .fitted {
     width: auto;
-    min-width: var(--ant-short-name-width);
     max-width: none;
   }
 

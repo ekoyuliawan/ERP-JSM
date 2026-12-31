@@ -811,6 +811,20 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect(notes).toBeFocused();
   });
 
+  // The head of a document stays in place too, and once lay over the panel's own.
+  test('Bantuan di halaman detail pada 1366px bisa ditutup dengan tombolnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const { path, instead } =
+      visits.find(({ route }) => route === '/sales/invoices/$salesInvoiceId') ?? {};
+    await openAt(page, path ?? '', page.getByRole('heading', { level: 1 }), instead);
+    await expect(page.locator(busy)).toHaveCount(0);
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    await list(page).getByRole('button', { name: messages.help.close }).click();
+
+    await expect(list(page)).toBeHidden();
+  });
+
   test('Bantuan pada 1920px berdiri di samping halaman', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 950 });
     await openList(page);

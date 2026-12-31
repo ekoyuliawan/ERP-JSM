@@ -2,21 +2,26 @@ import { useSyncExternalStore } from 'react';
 
 let printing = false;
 
+// Ahead of every listener below, and also while no component asks.
+window.addEventListener('beforeprint', () => {
+  printing = true;
+});
+window.addEventListener('afterprint', () => {
+  printing = false;
+});
+
 function subscribe(onChange: () => void) {
-  const begin = () => {
-    printing = true;
-    onChange();
-  };
-  const end = () => {
-    printing = false;
-    onChange();
-  };
-  window.addEventListener('beforeprint', begin);
-  window.addEventListener('afterprint', end);
+  window.addEventListener('beforeprint', onChange);
+  window.addEventListener('afterprint', onChange);
   return () => {
-    window.removeEventListener('beforeprint', begin);
-    window.removeEventListener('afterprint', end);
+    window.removeEventListener('beforeprint', onChange);
+    window.removeEventListener('afterprint', onChange);
   };
+}
+
+/** Whether the page is being drawn for paper, outside a component. */
+export function isPrinting(): boolean {
+  return printing;
 }
 
 /**

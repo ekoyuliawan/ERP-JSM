@@ -120,7 +120,7 @@
    messages, and clear of what follows. */
 .note {
   margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
-  padding-bottom: var(--ant-padding-sm);
+  padding-bottom: var(--ant-padding);
   color: var(--ant-color-text-secondary);
 }
 

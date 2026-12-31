@@ -300,6 +300,11 @@ test.describe('laporan', () => {
         .locator('table')
         .evaluate((table) => table.getBoundingClientRect().right);
       expect(edge).toBeLessThanOrEqual(1032);
+      // The name over a party's rows goes to the next sheet with them.
+      await expect(page.locator('tbody tr:has(> td[colspan])').first()).toHaveCSS(
+        'break-after',
+        'avoid',
+      );
       expect(await brokenFigures(page)).toEqual([]);
     });
   }
@@ -365,6 +370,31 @@ test.describe('laporan', () => {
       expect(numbers(50).filter((each) => times(paper, each) !== 1)).toEqual([]);
       expect(times(paper, text.closingBalance)).toBe(closings);
       expect(times(sheets.at(-1) ?? '', text.closingBalance)).toBe(closings);
+    });
+  }
+
+  // A laptop's window is lower than a sheet of paper. Its rows once grew to the size of a high
+  // window after Chrome had counted the sheets, and the last ones were left off the paper (#645).
+  for (const route of [
+    '/finance/general-ledger',
+    '/sales/receivables-aging',
+    '/cash-bank/reconciliations/$bankReconciliationId',
+  ]) {
+    test(`Ctrl P ${route} dari jendela 1366x650 memuat semua nomor di layar`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      await page.setViewportSize({ width: 1366, height: 650 });
+      const number = /[A-Z]{2,3}\/\d{4}\/\d{2}\/\d{4}/g;
+      const rows = page.getByRole('main').locator('tbody tr').filter({ hasText: number });
+      await openAt(page, visit?.path ?? '', rows.first(), visit?.instead);
+      await expect(page.locator(busy)).toHaveCount(0);
+      const shown = (await rows.allInnerTexts()).flatMap((words) => words.match(number) ?? []);
+      expect(shown.length).toBeGreaterThan(30);
+
+      await printInArial(page);
+      const sheets = await sheetsOf(await page.pdf({ format: 'A4', preferCSSPageSize: true }));
+
+      const paper = sheets.join('').replaceAll(/\s/g, '');
+      expect(shown.filter((each) => !paper.includes(each))).toEqual([]);
     });
   }
 

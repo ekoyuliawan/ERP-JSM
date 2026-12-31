@@ -80,8 +80,8 @@ function rowsOf(parties: AgingParty[], text: AgingText): AgingRow[] {
   ]);
 }
 
-/** The longest amount, in letters, that ten columns on A4 hold: 99.999.999.999,00. */
-const longestOnPaper = 17;
+/** The longest amount, in letters, that ten columns on A4 hold in any typeface: 9.999.999.999,00. */
+const longestOnPaper = 16;
 
 /** Which columns stand before the ages: without the documents' own dates where room is short. */
 const factCount = (dated: boolean) => (dated ? 4 : 3);

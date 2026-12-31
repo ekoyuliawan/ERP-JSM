@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
-import { HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { renderApp } from '../test/renderApp';
 import { openShell } from '../test/shell';
-import { http, server } from '../test/server';
+import { server } from '../test/server';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -17,7 +17,7 @@ describe('halaman yang tidak bisa ditampilkan', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // An answer no page expects, as an older page open during an update can get.
     const { router } = await openShell('/settings/company');
-    server.use(http.get('/api/v1/accounts', () => HttpResponse.json({ items: null } as never)));
+    server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ items: null })));
     await router.navigate({ to: '/finance/accounts' });
 
     expect(await screen.findByText(messages.brokenPage.title)).toBeInTheDocument();
