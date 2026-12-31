@@ -2,10 +2,16 @@
 .modules {
   display: block;
   width: 100%;
-  /* As high as the column head beside it, its words on the same line. */
-  padding: var(--ant-padding-xxs) var(--ant-padding-sm) var(--ant-padding-sm);
+  /* Its words on the same line as those of the column head beside it, lower in a short window. */
+  padding: var(--ant-padding-xs) var(--ant-padding-sm) var(--ant-padding-sm);
   text-align: start;
   color: var(--ant-color-text-secondary);
+}
+
+@media screen and (max-height: 760px) {
+  .modules {
+    padding-top: var(--ant-padding-xxs);
+  }
 }
 
 /* The head is as wide as the names, not centred over them. */

@@ -187,6 +187,8 @@ export function LineGrid<Shared extends object>({
           aria-label={label}
           onFocus={showWhole}
           onInput={forgetWhole}
+          // Ctrl D and the like fill an isian with no input of its own.
+          onKeyDownCapture={forgetWhole}
           // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
           data-marks-invalid
           data-lane={lane ? true : undefined}

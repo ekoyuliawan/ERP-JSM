@@ -1,9 +1,15 @@
 .place {
   position: relative;
-  /* At the end of its row, as the button of a head stands (#667). */
-  margin-inline-start: auto;
   /* As under an isian, for where it stands on a row of its own. */
   margin-bottom: var(--ant-margin-lg);
+}
+
+/* Where the isian of a head all but fill its row, the button ends it, not just short of the end
+   (#667). In a wider window it stands after them, and a narrower one wraps them anyway. */
+@media (min-width: 1240px) and (max-width: 1439.98px) {
+  .place {
+    margin-inline-start: auto;
+  }
 }
 
 /* Level with the isian beside it, whose labels stand above them. */

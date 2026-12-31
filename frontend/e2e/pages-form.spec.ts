@@ -258,7 +258,7 @@ test.describe('form dokumen', () => {
   });
 
   // Hal is narrow among the fields: typed in, it is wide enough to be read back (#667).
-  for (const width of [1366, 1200]) {
+  for (const width of [1366, 1280, 1200]) {
     test(`Hal yang sedang diketik terbaca utuh tanpa menggeser halaman pada ${String(width)}px`, async ({
       page,
     }) => {
@@ -1422,6 +1422,21 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
         await input.fill('999999999,99');
         await input.blur();
         await expect(input).toHaveValue('999.999.999,99');
+        expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+      }
+    });
+  }
+
+  // Invoices that add up to more than a column of deductions holds widen it (#667).
+  for (const width of [1366, 1200]) {
+    test(`potongan 10 miliar ke atas terbaca utuh pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width, forms[0][1]);
+
+      for (const label of deductionLabels) {
+        const input = deductionInput(page, label);
+        await input.fill('99999999999');
+        await input.blur();
+        await expect(input).toHaveValue('99.999.999.999,00');
         expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
       }
     });

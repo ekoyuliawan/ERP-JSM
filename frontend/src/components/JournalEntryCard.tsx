@@ -3,6 +3,7 @@ import { Button, Table, type TableColumnsType } from 'antd';
 import { type ReactNode, useId, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { usePrinting } from '../hooks/usePrinting';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { isForeignEntry } from '../lib/journal';
@@ -60,20 +61,23 @@ export function JournalCard({
   children: ReactNode;
 }) {
   const id = useId();
-  const [open, setOpen] = useState(!folded);
+  const [shown, setShown] = useState(!folded);
+  // Paper has every row and no button, folded on screen or not.
+  const printing = usePrinting();
+  const open = shown || printing;
   return (
     <section aria-labelledby={id} className={styles.card}>
       <div className={open ? styles.head : styles.foldedHead}>
         <h2 id={id} className={styles.title}>
           {title}
         </h2>
-        {folded && (
+        {folded && !printing && (
           <Button
             type="link"
             className={styles.toggle ?? ''}
             aria-expanded={open}
             onClick={() => {
-              setOpen(!open);
+              setShown(!shown);
             }}
           >
             {open ? text.hideLines : text.showLines}
