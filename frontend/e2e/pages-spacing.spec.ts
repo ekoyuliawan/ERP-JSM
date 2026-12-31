@@ -12,6 +12,7 @@ import { responses } from './fixtures/responses.ts';
 import { daftar } from './spacing/daftar.ts';
 import { detail } from './spacing/detail.ts';
 import { form } from './spacing/form.ts';
+import { grownUnderPointer } from './spacing/hover.ts';
 import { kerangka } from './spacing/kerangka.ts';
 import { laporan } from './spacing/laporan.ts';
 import { master } from './spacing/master.ts';
@@ -70,6 +71,10 @@ async function openWhole(page: Page, { route, path }: Visit, instead: Answers) {
 async function roomOf(page: Page, visit: Visit) {
   await openWhole(page, visit, visit.instead ?? {});
   const found = (await page.evaluate(measureRoom)).filter(({ kind }) => kind !== 'kaki');
+  // Here, on the page as it is measured, and not on the one with three rows below.
+  expect
+    .soft(await grownUnderPointer(page), 'membesar saat disorot, jadi yang di sekitarnya bergeser')
+    .toEqual([]);
   if ((await page.locator('[data-sheet="fill"] .ant-pagination').count()) === 0) {
     return found;
   }

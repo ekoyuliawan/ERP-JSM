@@ -35,27 +35,59 @@
   box-shadow: var(--ant-box-shadow-secondary);
 }
 
-/* Several fields stand side by side, a number and its date on one line, with room between their
-   lines and off the button. */
+/* Under the button, off it, over no isian beside it, and no taller than the room above the first
+   line, which the pointer goes for next (#620). A Catatan of several lines grows down as it is
+   written. */
+.panel[data-opens] {
+  top: calc(100% + var(--ant-margin-xxs));
+}
+
+.panel[data-opens='start'] {
+  inset-inline-start: 0;
+}
+
+.panel[data-opens='end'] {
+  inset-inline-end: 0;
+}
+
+/* The button right over it says what a Catatan alone is; its name is still read out. */
+.panel[data-opens]:not(:has([data-header-fields])) :global(.ant-form-item-label) {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+}
+
+/* Several fields stand side by side on one line, a number, its date and the Catatan. */
 .panel[data-opens]:has([data-header-fields]) {
   width: calc(
-    var(--ant-field-number-width) + var(--ant-field-date-width) + var(--ant-margin-sm) + 2 *
-      var(--ant-padding-sm)
+    var(--ant-field-number-width) + var(--ant-field-date-width) + var(--ant-field-name-width) + 2 *
+      var(--ant-margin-sm) + 2 * var(--ant-padding-sm)
   );
   max-width: 80vw;
-  padding-block: var(--ant-padding-xs);
 }
 
-.panel[data-opens='start']:has([data-header-fields]) {
-  margin-inline-start: var(--ant-margin-xs);
-}
-
-.panel[data-opens='end']:has([data-header-fields]) {
-  margin-inline-end: var(--ant-margin-xs);
+.panel[data-opens] [data-header-fields] > [data-holds='name'] {
+  flex: 1 1 var(--ant-field-name-width);
 }
 
 .panel[data-opens] [data-header-fields] {
   row-gap: var(--ant-margin-xs);
+}
+
+/* Three fields are on one line at every width a form is used at: a second row would cover the
+   first line of the grid. The Catatan, which grows as it is written, is what gives way. A fourth,
+   of a Faktur Pajak Pengganti, has no such room. */
+@media (min-width: 768px) {
+  .panel[data-opens] [data-header-fields]:not(:has(> :nth-child(4))) {
+    flex-wrap: nowrap;
+  }
+
+  .panel[data-opens] [data-header-fields]:not(:has(> :nth-child(4))) > [data-holds='name'] {
+    flex-basis: 0;
+    min-width: 0;
+  }
 }
 
 /* What is wrong with one of several pushes the next down: the panel floats, so it moves nothing of
@@ -65,38 +97,9 @@
   position: static !important;
 }
 
-/* Beside the button, level with it: what is below, the first line among it, stays in reach. Only a
-   Catatan of several lines grows down over it. */
-.panel[data-opens] {
-  top: 0;
-}
-
-.panel[data-opens='start'] {
-  inset-inline-start: 100%;
-}
-
-.panel[data-opens='end'] {
-  inset-inline-end: 100%;
-}
-
 /* Its message lies over what is under the panel, so one line of fields is no taller than the row. */
 .panel[data-opens] :global(.ant-form-item) {
   margin-bottom: 0;
-}
-
-/* In a window narrower than a tablet upright there is no room beside the button on either side. */
-@media (max-width: 767px) {
-  .panel[data-opens] {
-    top: 100%;
-  }
-
-  .panel[data-opens='start'] {
-    inset-inline-start: 0;
-  }
-
-  .panel[data-opens='end'] {
-    inset-inline-end: 0;
-  }
 }
 
 /* Folded it takes no room and is not seen, but the keyboard still reaches the isian. */
