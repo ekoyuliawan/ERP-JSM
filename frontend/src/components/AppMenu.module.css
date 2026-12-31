@@ -47,7 +47,7 @@
   color: var(--ant-color-rail-text-active);
 }
 
-/* Where the User is: a light tile on the dark rail, told from the others by more than a tint. */
+/* Where the User is: a lavender tile on the dark rail, told from the others by more than a tint. */
 .rail .item[aria-current] {
   background: var(--ant-color-rail-active);
   /* Unseen here, and drawn where the system's own colours take the tile's away (forced colors). */
@@ -60,6 +60,11 @@
   outline: var(--ant-line-width-focus) solid var(--ant-color-rail-focus);
   /* Around the entry: inside it, the ring would touch its longest names. */
   outline-offset: 0;
+}
+
+/* The ring is about as light as the tile: a line of the rail between them keeps it a ring. */
+.rail .item[aria-current]:focus-visible {
+  box-shadow: inset 0 0 0 var(--ant-line-width-bold) var(--ant-color-rail-top);
 }
 
 /* Over the page, from the rail on, as tall as the window. */

@@ -23,6 +23,7 @@ const purple = '#5b34c9';
 const purpleDeep = '#47279f';
 const purpleWash = '#f0ebfc';
 const purpleFaint = '#a99bdd';
+const purpleSoft = '#cfc3f5';
 const rowTint = '#f3effb';
 const yellow = '#ffc83d';
 const yellowDeep = '#f2b51c';
@@ -435,7 +436,8 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
 const railColors = {
   colorRailTop: '#221838',
   colorRailFoot: '#181028',
-  colorRailActive: paper,
+  // Not white: the company's tile above it is the one white thing on the rail.
+  colorRailActive: purpleSoft,
   colorRailHover: '#2f2350',
   colorRailTextActive: paper,
   colorRailTextCurrent: purpleDeep,

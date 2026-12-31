@@ -487,12 +487,19 @@ test.describe('kerangka halaman', () => {
     const open = menu(page).getByRole('button', { name: nav.sales });
     const other = menu(page).getByRole('button', { name: nav.purchasing });
 
-    // A light tile with purple on it, and no shape of another colour behind the icon.
-    await expect(open).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    // A lavender tile with purple on it, softer than the company's white one above it, and no
+    // shape of another colour behind the icon.
+    await expect(open).toHaveCSS('background-color', 'rgb(207, 195, 245)');
     await expect(open).toHaveCSS('color', 'rgb(71, 39, 159)');
     await expect(open.locator('svg')).toHaveCount(1);
     await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(other).toHaveCSS('color', 'rgb(207, 199, 224)');
+
+    // Focused from the keyboard, a dark line parts the yellow ring from the tile.
+    await other.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(open).toBeFocused();
+    await expect(open).toHaveCSS('box-shadow', 'rgb(34, 24, 56) 0px 0px 0px 2px inset');
   });
 
   test('remah roti membuka panel modulnya di halaman yang terbuka', async ({ page }) => {

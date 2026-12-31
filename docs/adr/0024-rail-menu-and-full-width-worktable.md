@@ -12,7 +12,7 @@ Demo pertama dinilai terlalu polos, dan tampilan Klasik tidak lagi menjadi kehar
 
 **Rapat, tetapi terbaca.** Baris tabel satu baris teks setinggi 36px, atau 30px bila jendela pendek (paling tinggi 760px). Nama yang panjang dipotong dengan elipsis dan terbaca utuh saat ditunjuk atau difokus. Nominal tidak pernah dipotong atau turun baris, dan kolomnya memuat 13 digit. Teks terkecil 13px.
 
-**Warna bermakna satu.** Kuning hanya untuk satu tombol langkah berikutnya di tiap layar. Ungu untuk yang dipilih, yang berfokus, dan tautan. Hijau, jingga, dan merah untuk keadaan. Modul yang sedang dibuka ditandai petak terang di rel, dengan ikon dan namanya ungu; segi enam berwarna modul di belakang ikonnya dibuang karena mengganggu mata (keluhan `ekoyuliawan`, 31 Desember 2026). Status selalu berupa ikon dan kata.
+**Warna bermakna satu.** Kuning hanya untuk satu tombol langkah berikutnya di tiap layar. Ungu untuk yang dipilih, yang berfokus, dan tautan. Hijau, jingga, dan merah untuk keadaan. Modul yang sedang dibuka ditandai petak lavender lembut di rel, dengan ikon dan namanya ungu, supaya petak logo tetap satu-satunya yang putih (`ekoyuliawan`, 31 Desember 2026); segi enam berwarna modul di belakang ikonnya dibuang karena mengganggu mata (keluhan `ekoyuliawan`, 31 Desember 2026). Status selalu berupa ikon dan kata.
 
 **Yang tidak dipakai lagi walau disukai**, karena audit menemukannya memperlambat kerja: foto di belakang judul, kotak ikon berwarna di tiap baris, angka kas raksasa, faktur berbentuk kertas sebagai panggung utama, dan ikon menu berwarna-warni.
 
