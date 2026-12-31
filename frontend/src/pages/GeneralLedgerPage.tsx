@@ -181,7 +181,6 @@ function LedgerSheet({ ledger, loading, page, onPage }: LedgerSheetProps) {
           <Pagination
             size="small"
             className={pagerClass}
-            align="end"
             current={page}
             pageSize={generalLedgerPageSize}
             total={ledger.total}

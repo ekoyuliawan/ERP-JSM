@@ -113,6 +113,15 @@ describe('Neraca Saldo', () => {
       '10.000.000,00',
     ]);
     expect(screen.getByText(text.cumulativeNote)).toBeInTheDocument();
+    // Each Account opens its Buku Besar of the same range.
+    const link = screen.getByRole('link', { name: text.refLabel('1101', 'Kas') });
+    const at = new URL(link.getAttribute('href') ?? '', window.location.origin);
+    expect(at.pathname).toBe('/finance/general-ledger');
+    expect(Object.fromEntries(at.searchParams.entries())).toMatchObject({
+      account_id: march.rows[0]?.account.id,
+      date_from: '2026-03-01',
+      date_to: '2026-03-31',
+    });
   });
 
   it('mengunduh Neraca Saldo rentang yang tampil sebagai Excel', async () => {

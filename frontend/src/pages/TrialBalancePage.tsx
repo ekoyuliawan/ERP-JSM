@@ -72,7 +72,7 @@ function TrialBalanceContent() {
         <LoadedContent fill message={text.loadFailed} query={report}>
           {(loading) => (
             <ReportSheet label={text.trialBalanceTitle}>
-              <TrialBalanceTable data={data} loading={loading} />
+              <TrialBalanceTable data={data} loading={loading} ledger={range} />
             </ReportSheet>
           )}
         </LoadedContent>

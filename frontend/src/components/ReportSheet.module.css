@@ -304,7 +304,6 @@
 /* The page of a long report, under its foot. */
 .pager {
   flex: none;
-  justify-content: flex-end;
   min-height: var(--ant-list-foot-height);
   padding: var(--ant-padding-xxs) var(--ant-page-padding);
   background: var(--ant-color-bg-layout);

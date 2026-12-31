@@ -336,8 +336,9 @@ test.describe('laporan', () => {
     expect(sheets[0]).toContain(text.openingBalance);
     expect(sheets.at(-1)).toContain(text.closingBalance);
     expect(sheets.at(-1)?.split(text.closingBalance)[1]).toContain(onScreen.replace('\u00a0', ' '));
-    // Every sheet heads its columns and says which of them it is.
+    // Every sheet heads its columns, says whose ledger it is, and which of them it is.
     for (const [index, sheet] of sheets.entries()) {
+      expect(sheet).toContain(generalLedger.account.name);
       expect(sheet).toContain(text.descriptionLabel);
       expect(sheet).toContain(`Halaman ${String(index + 1)} dari ${String(sheets.length)}`);
     }

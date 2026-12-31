@@ -27,6 +27,7 @@ function figuresOf(report: PayablesAging): AgingFigures {
       name: vendor.name,
       lines: bills.map((bill) => ({
         id: bill.id,
+        kind: bill.kind,
         label: billLabel(bill),
         // The Vendor's number is free text.
         freeText: true,

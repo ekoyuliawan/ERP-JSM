@@ -19,8 +19,14 @@ export interface PrintedPageProps {
   cannotPrint?: 'loading' | 'withheld' | undefined;
   /** Sets the rows close, for a table that runs to many sheets. */
   dense?: boolean | undefined;
+  /** Said at the top of every sheet after the first, which has lost the kop: what the sheets are of. */
+  running?: string | undefined;
   children: ReactNode;
 }
+
+/** `words` as a CSS string, whatever they hold. */
+const cssString = (words: string) =>
+  `"${words.replace(/["\\\n\r\f]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`;
 
 /** A document sets its lines close, so that an ordinary one and its signatures fit one sheet. */
 const closeLines = '.printed-report, .printed-report .ant-table { line-height: 1.35; }';
@@ -39,6 +45,7 @@ export function PrintedPage({
   company,
   cannotPrint,
   dense = false,
+  running,
   children,
 }: PrintedPageProps) {
   const { token } = theme.useToken();
@@ -67,7 +74,13 @@ export function PrintedPage({
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
       ${batch === undefined ? numbered : ''}
+      ${
+        running === undefined
+          ? ''
+          : `@top-left { content: ${cssString(running)}; font-family: ${token.fontFamily}; font-size: 9pt; }`
+      }
     }
+    ${running === undefined ? '' : `@page :first { @top-left { content: none; } }`}
     ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}

@@ -1,8 +1,10 @@
+import { Link } from '@tanstack/react-router';
 import { Table, type TableColumnsType } from 'antd';
 
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
+import { CutText } from './CutText';
 import { growClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
@@ -26,7 +28,16 @@ export function isBalanced(totals: Amounts): boolean {
   );
 }
 
-function columns(minorUnit: number): TableColumnsType<TrialBalanceRow> {
+/** The dates of the report, which the Buku Besar an Account links to is read for. */
+export interface TrialBalanceLedger {
+  date_from: string;
+  date_to: string;
+}
+
+function columns(
+  minorUnit: number,
+  ledger: TrialBalanceLedger | undefined,
+): TableColumnsType<TrialBalanceRow> {
   // A zero sits blank, so each balance stands out in the column of its side.
   const amount = (key: AmountKey) => (_: unknown, row: TrialBalanceRow) =>
     isPositive(row[key]) ? formatAmount(row[key], minorUnit) : '';
@@ -35,9 +46,24 @@ function columns(minorUnit: number): TableColumnsType<TrialBalanceRow> {
       title: text.accountLabel,
       key: 'account',
       className: growClass,
-      render: (_, { account }) => (
-        <ReportName>{text.refLabel(account.code, account.name)}</ReportName>
-      ),
+      render: (_, { account }) => {
+        const label = text.refLabel(account.code, account.name);
+        return (
+          <ReportName>
+            {ledger === undefined ? (
+              label
+            ) : (
+              // The link is around the cut text, so its focus ring is not cut off.
+              <Link
+                to="/finance/general-ledger"
+                search={{ account_id: account.id, ...ledger, cost_center_id: '', page: 1 }}
+              >
+                <CutText whole={label} />
+              </Link>
+            )}
+          </ReportName>
+        );
+      },
     },
     ...columnPairs.map(({ title, debit, credit }) => ({
       title,
@@ -55,10 +81,12 @@ interface TrialBalanceTableProps {
   data: TrialBalance | undefined;
   loading: boolean;
   printed?: boolean;
+  /** Where Accounts link to in the Buku Besar; without it they are plain text. */
+  ledger?: TrialBalanceLedger | undefined;
 }
 
 /** The Neraca Saldo: each Account's opening balance, movement, and closing balance, and their Total. */
-export function TrialBalanceTable({ data, loading, printed }: TrialBalanceTableProps) {
+export function TrialBalanceTable({ data, loading, printed, ledger }: TrialBalanceTableProps) {
   const minorUnit = data?.currency.minor_unit ?? 0;
   return (
     <ReportTable<TrialBalanceRow>
@@ -66,7 +94,7 @@ export function TrialBalanceTable({ data, loading, printed }: TrialBalanceTableP
       printed={printed}
       rowKey={(row) => row.account.id}
       paper={{ bordered: true }}
-      columns={columns(minorUnit)}
+      columns={columns(minorUnit, ledger)}
       dataSource={data?.rows}
       loading={loading}
       emptyText={text.trialBalanceEmpty}

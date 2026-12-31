@@ -326,6 +326,7 @@ export function StatementTable({
     <ReportTable<TableRow>
       label={title}
       printed={printed}
+      emptyText={text.statementEmpty}
       rowKey="key"
       columns={[
         {

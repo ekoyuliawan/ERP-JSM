@@ -2,12 +2,14 @@ import { ConfigProvider, Table, type TableColumnsType } from 'antd';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ageGroups, creditDeduction } from '../lib/aging';
-import type { AgingAmounts, AgingInvoice } from '../lib/api/client';
+import type { AgingAmounts, AgingBill, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
+import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
 import { longFiguresPaperTheme, windowQueries } from '../theme';
 import { CutText } from './CutText';
+import { DocumentNumber } from './DocumentNumber';
 import { wholeClass } from './pageTable';
 import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
@@ -15,6 +17,8 @@ import { ReportName, ReportTable } from './ReportTable';
 /** One open invoice or bill. */
 export interface AgingLine {
   id: string;
+  /** The kind of document it is, which its page is found by. */
+  kind: AgingInvoice['kind'] | AgingBill['kind'];
   /** How the row names it. */
   label: string;
   /** Whether the label holds free text, which may have to wrap on paper. */
@@ -114,9 +118,13 @@ function columns(
                 <strong>{row.label}</strong>
               </ReportName>
             );
-          case 'line':
+          case 'line': {
             if (!row.line.freeText) {
-              return row.line.label;
+              return printed ? (
+                row.line.label
+              ) : (
+                <LineLink line={row.line}>{row.line.label}</LineLink>
+              );
             }
             // A number typed by hand can be as long as a name: on screen it is cut at a bound.
             return printed ? (
@@ -126,9 +134,12 @@ function columns(
               </div>
             ) : (
               <div className={boundedClass}>
-                <CutText whole={row.line.label} />
+                <LineLink line={row.line}>
+                  <CutText whole={row.line.label} />
+                </LineLink>
               </div>
             );
+          }
           case 'credit':
             return text.creditLabel;
           case 'total':
@@ -191,6 +202,18 @@ function columns(
       },
     },
   ];
+}
+
+/** The row's document, linking to its page for a User who may open it. */
+function LineLink({ line, children }: { line: AgingLine; children: React.ReactNode }) {
+  const source = sourceDocumentOf(line.kind);
+  return source === undefined ? (
+    children
+  ) : (
+    <DocumentNumber page={documentPage(source, line.id)} className={wholeClass}>
+      {children}
+    </DocumentNumber>
+  );
 }
 
 interface AgingTableProps {

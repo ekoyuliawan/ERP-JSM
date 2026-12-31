@@ -46,6 +46,7 @@ export const reports = {
   change: 'Perubahan',
   // What stands where there is nothing to compare with.
   noValue: '–',
+  statementEmpty: 'Belum ada angka pada rentang ini.',
   totalOf: (label: string) => `Total ${label}`,
   // Beside the title: what the figures are of, and in which money.
   subtitle: (period: string, currency: string) =>
