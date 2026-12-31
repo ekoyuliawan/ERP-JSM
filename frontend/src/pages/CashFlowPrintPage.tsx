@@ -12,6 +12,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatLongRange, formatRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cashFlowQuery, fiscalYearToDate, isRangeValid } from '../lib/reportSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/cash-flow');
@@ -41,6 +42,7 @@ function CashFlowPrint() {
       period={formatLongRange(range)}
       currencyCode={data?.currency.code}
       orientation="portrait"
+      cannotPrint={printStanding(data, !rangeValid || report.error !== null)}
     >
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>

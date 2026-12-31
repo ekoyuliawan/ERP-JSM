@@ -111,6 +111,18 @@ describe('Halaman cetak yang gagal dimuat', () => {
     expect(requests).toBeGreaterThan(before);
   });
 
+  // The reports, whose Cetak stands over the page whatever it holds.
+  it.each(documents.slice(6))('$path tidak menawarkan Cetak yang hidup', async (page) => {
+    server.use(
+      signedInAs(admin),
+      http.get(page.api, ({ response }) => response.untyped(failed())),
+    );
+    renderApp(page.path);
+
+    await screen.findByText(page.message);
+    expect(screen.getByRole('button', { name: reports.print })).toBeDisabled();
+  });
+
   it.each(documents)('$path juga bila sesi tidak bisa dibaca', async (page) => {
     let requests = 0;
     server.use(

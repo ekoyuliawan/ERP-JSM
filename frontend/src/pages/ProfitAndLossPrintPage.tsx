@@ -12,6 +12,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatLongRange, formatRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { fiscalYearToDate, isRangeValid, profitAndLossQuery } from '../lib/reportSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/profit-and-loss');
@@ -44,7 +45,9 @@ function ProfitAndLossPrint() {
       period={formatLongRange(range)}
       costCenter={data?.cost_center}
       currencyCode={data?.currency.code}
-      orientation="portrait"
+      // Six columns of figures do not fit a sheet held upright.
+      orientation={search.compare ? 'landscape' : 'portrait'}
+      cannotPrint={printStanding(data, !rangeValid || report.error !== null)}
     >
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
@@ -52,6 +55,7 @@ function ProfitAndLossPrint() {
             <StatementTable
               title={text.profitAndLossTitle}
               printed
+              analysed
               rows={data?.rows}
               minorUnit={data?.currency.minor_unit ?? 0}
               amountTitle={formatRange(data ?? range)}

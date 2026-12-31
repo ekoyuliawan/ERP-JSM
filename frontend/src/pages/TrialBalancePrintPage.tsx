@@ -11,6 +11,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatLongRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { isRangeValid, reportRange } from '../lib/reportSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/trial-balance');
@@ -37,6 +38,7 @@ function TrialBalancePrint() {
       period={formatLongRange(range)}
       currencyCode={rangeValid ? report.data?.currency.code : undefined}
       orientation="landscape"
+      cannotPrint={printStanding(report.data, !rangeValid || report.error !== null)}
     >
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>

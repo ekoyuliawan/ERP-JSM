@@ -124,6 +124,7 @@ function parentKeys(rows: AccountRow[]): string[] {
 
 function ChartOfAccountsContent() {
   usePageHelp(messages.help.account);
+  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -322,11 +323,20 @@ function ChartOfAccountsContent() {
           </Flex>
         </PageBar>
       </ConfigProvider>
-      {failed.length > 0 && (
-        <ListNotices>
-          <LoadFailed message={text.loadFailed} retry={failed} />
-        </ListNotices>
-      )}
+      {/* With nothing to show it stands where a list's failure does, in the middle. */}
+      {failed.length > 0 &&
+        (complete ? (
+          <ListNotices>
+            <LoadFailed message={text.loadFailed} retry={failed} />
+          </ListNotices>
+        ) : (
+          <LoadFailed
+            centered
+            message={text.loadFailed}
+            retry={failed}
+            style={{ padding: token.paddingXS }}
+          />
+        ))}
       {(complete || failed.length === 0) && (
         <ReportSheet label={text.title}>
           <Table<AccountRow>

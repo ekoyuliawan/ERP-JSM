@@ -11,6 +11,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { monthYear } from '../lib/months';
 import { messages } from '../lib/messages';
 import { vatQuery } from '../lib/reportSearch';
+import { printStanding } from '../lib/printStanding';
 
 const text = messages.vatReport;
 const route = getRouteApi('/print/finance/vat-report');
@@ -38,6 +39,7 @@ function VATReportPrint() {
       period={text.printPeriod(monthYear(`${query.period}-01`))}
       currencyCode={data?.currency.code}
       orientation="landscape"
+      cannotPrint={printStanding(data, report.error !== null)}
     >
       <Typography.Paragraph>{text.note}</Typography.Paragraph>
       <LoadedContent message={messages.reports.loadFailed} query={report}>

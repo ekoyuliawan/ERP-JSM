@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { printStanding } from '../lib/printStanding';
 import { Forbidden } from './Forbidden';
 import { type FailableQuery, LoadedContent } from './LoadedContent';
 import { PrintedReport } from './PrintedReport';
@@ -34,6 +35,7 @@ export function AgingPrintPage({ title, asOf, currencyCode, report, table }: Agi
       period={messages.reports.printAsOf(formatLongDate(asOf))}
       currencyCode={currencyCode}
       orientation="landscape"
+      cannotPrint={printStanding(report.data, report.error !== null)}
     >
       <LoadedContent message={failure} query={report}>
         {table}

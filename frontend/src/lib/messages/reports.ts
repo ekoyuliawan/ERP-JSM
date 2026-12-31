@@ -2,7 +2,7 @@ import { count, refLabel } from './shared.ts';
 
 export const reports = {
   generalLedgerTitle: 'Buku Besar',
-  exportExcel: 'Excel',
+  exportExcel: 'Ekspor Excel',
   exportFailed: 'Ekspor Excel gagal. Coba lagi beberapa saat lagi.',
   exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
   print: 'Cetak',
