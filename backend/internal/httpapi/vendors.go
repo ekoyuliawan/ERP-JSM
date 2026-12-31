@@ -20,11 +20,7 @@ func (s *Server) ListVendors(ctx context.Context, request gen.ListVendorsRequest
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.Vendor, 0, len(page.Items))
-	for _, v := range page.Items {
-		items = append(items, toVendor(v))
-	}
-	return gen.ListVendors200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListVendors200JSONResponse{Items: mapSlice(page.Items, toVendor), Total: int(page.Total)}, nil
 }
 
 func (s *Server) GetVendor(ctx context.Context, request gen.GetVendorRequestObject) (gen.GetVendorResponseObject, error) {

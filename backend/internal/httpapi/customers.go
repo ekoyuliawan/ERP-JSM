@@ -20,11 +20,7 @@ func (s *Server) ListCustomers(ctx context.Context, request gen.ListCustomersReq
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.Customer, 0, len(page.Items))
-	for _, c := range page.Items {
-		items = append(items, toCustomer(c))
-	}
-	return gen.ListCustomers200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListCustomers200JSONResponse{Items: mapSlice(page.Items, toCustomer), Total: int(page.Total)}, nil
 }
 
 func (s *Server) GetCustomer(ctx context.Context, request gen.GetCustomerRequestObject) (gen.GetCustomerResponseObject, error) {

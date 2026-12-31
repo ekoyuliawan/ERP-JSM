@@ -22,11 +22,7 @@ func (s *Server) ListItems(ctx context.Context, request gen.ListItemsRequestObje
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.Item, 0, len(page.Items))
-	for _, item := range page.Items {
-		items = append(items, toItem(item))
-	}
-	return gen.ListItems200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListItems200JSONResponse{Items: mapSlice(page.Items, toItem), Total: int(page.Total)}, nil
 }
 
 func (s *Server) CreateItem(ctx context.Context, request gen.CreateItemRequestObject) (gen.CreateItemResponseObject, error) {
