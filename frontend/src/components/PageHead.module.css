@@ -6,3 +6,10 @@
   background: var(--ant-color-bg-layout);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
+
+/* In a short window a title alone is low: buttons in the head make it no higher (#667). */
+@media screen and (max-height: 760px) {
+  .head {
+    padding-block: var(--ant-padding-xxs);
+  }
+}

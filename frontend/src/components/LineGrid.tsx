@@ -6,6 +6,7 @@ import {
   type FunctionComponent,
   type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
   memo,
   useCallback,
   useId,
@@ -185,6 +186,9 @@ export function LineGrid<Shared extends object>({
           className={styles.grid}
           aria-label={label}
           onFocus={showWhole}
+          onInput={forgetWhole}
+          // Ctrl D and the like fill an isian with no input of its own.
+          onKeyDownCapture={forgetWhole}
           // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
           data-marks-invalid
           data-lane={lane ? true : undefined}
@@ -416,8 +420,25 @@ function showWhole({ target }: FocusEvent<HTMLElement>): void {
   }
   if (chosen instanceof HTMLElement && chosen.scrollWidth > chosen.clientWidth) {
     cell.dataset.whole = chosen.textContent;
+  } else if (isCutNumber(target)) {
+    cell.dataset.whole = target.value;
   } else {
     delete cell.dataset.whole;
+  }
+}
+
+function isCutNumber(target: Element): target is HTMLInputElement {
+  return (
+    target instanceof HTMLInputElement &&
+    target.inputMode === 'decimal' &&
+    target.scrollWidth > target.clientWidth
+  );
+}
+
+/** What was said whole is what the isian held; typed in, it is no longer. */
+function forgetWhole({ target }: SyntheticEvent): void {
+  if (target instanceof HTMLInputElement && target.inputMode === 'decimal') {
+    delete target.closest('td')?.dataset.whole;
   }
 }
 

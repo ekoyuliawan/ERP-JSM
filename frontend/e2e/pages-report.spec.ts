@@ -1054,6 +1054,20 @@ test.describe('Beranda', () => {
     expect(await problems(page)).toEqual(none);
   });
 
+  // Fourteen kinds under four headings: all of them in view, none under the edge (#667).
+  test('setiap pilihan Buat dokumen terlihat pada 1366 × 650', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const visit = visits.find(({ path }) => path === '/');
+    await openHome(page, visit?.instead);
+    await page.getByRole('button', { name: text.createDocument }).click();
+
+    const choices = page.getByRole('menuitem');
+    await expect(choices).toHaveCount(14);
+    for (const choice of await choices.all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   // The report it counts sits below a page of the list, which must not hide it.
   test('tautan Bukti Potong membuka laporan yang dihitungnya', async ({ page }) => {
     await openHome(page, {

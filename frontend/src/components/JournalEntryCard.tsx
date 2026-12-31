@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { Table, type TableColumnsType } from 'antd';
-import { type ReactNode, useId } from 'react';
+import { Button, Table, type TableColumnsType } from 'antd';
+import { type ReactNode, useId, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { usePrinting } from '../hooks/usePrinting';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { isForeignEntry } from '../lib/journal';
@@ -25,6 +26,8 @@ interface JournalEntryCardProps {
   entry: Pick<JournalEntry, 'entry_date' | 'lines'>;
   /** Decimals of the Base Currency, which every amount_base is in. */
   minorUnit: number;
+  /** Its lines say again what stands above it: they are shown when asked for. */
+  folded?: boolean;
 }
 
 /** The Account's General Ledger on the entry's date, where a line is recorded. */
@@ -49,22 +52,40 @@ interface NumberedLine extends JournalEntryLine {
 export function JournalCard({
   title,
   help,
+  folded = false,
   children,
 }: {
   title: string;
   help?: ReactNode;
+  folded?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
+  const [shown, setShown] = useState(!folded);
+  // Paper has every row and no button, folded on screen or not.
+  const printing = usePrinting();
+  const open = shown || printing;
   return (
     <section aria-labelledby={id} className={styles.card}>
-      <div className={styles.head}>
+      <div className={open ? styles.head : styles.foldedHead}>
         <h2 id={id} className={styles.title}>
           {title}
         </h2>
+        {folded && !printing && (
+          <Button
+            type="link"
+            className={styles.toggle ?? ''}
+            aria-expanded={open}
+            onClick={() => {
+              setShown(!shown);
+            }}
+          >
+            {open ? text.hideLines : text.showLines}
+          </Button>
+        )}
         {help}
       </div>
-      {children}
+      {open && children}
     </section>
   );
 }
@@ -81,6 +102,7 @@ export function JournalEntryCard({
   totalText,
   entry,
   minorUnit,
+  folded = false,
 }: JournalEntryCardProps) {
   const me = useMe();
   const reads =
@@ -95,6 +117,7 @@ export function JournalEntryCard({
   return (
     <JournalCard
       title={title}
+      folded={folded}
       help={
         <>
           {help !== undefined && (

@@ -3,7 +3,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useOneSave } from '../hooks/useOneSave';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { Button, Card, Divider, Flex, Form, Input, theme, Typography } from 'antd';
+import { Button, Card, ConfigProvider, Divider, Flex, Form, Input, theme, Typography } from 'antd';
 import { type ComponentType, useState } from 'react';
 import { type Path, useForm } from 'react-hook-form';
 
@@ -22,6 +22,7 @@ import { type MasterValues, codeAndStatusControl, pageControl } from '../lib/mas
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import type { Destination } from '../lib/sourceDocuments';
+import { masterPageTheme } from '../theme';
 import { CardColumns } from './CardColumns';
 import { CheckboxField } from './CheckboxField';
 import styles from './DocumentFormPage.module.css';
@@ -300,65 +301,67 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
         noValidate
         className={styles.form ?? ''}
       >
-        <CardColumns
-          aside={
-            record !== undefined && (
-              <>
-                {Figures !== undefined && <Figures record={record} />}
-                <History record={record} />
-              </>
-            )
-          }
-        >
-          <Card>
-            <h2 className={own.heading}>{text.identity}</h2>
-            <Flex gap={token.marginSM}>
-              <div className={own.code}>
-                {record === undefined ? (
+        <ConfigProvider theme={masterPageTheme}>
+          <CardColumns
+            aside={
+              record !== undefined && (
+                <>
+                  {Figures !== undefined && <Figures record={record} />}
+                  <History record={record} />
+                </>
+              )
+            }
+          >
+            <Card>
+              <h2 className={own.heading}>{text.identity}</h2>
+              <Flex gap={token.marginSM}>
+                <div className={own.code}>
+                  {record === undefined ? (
+                    <TextField
+                      control={shared}
+                      idPrefix={idPrefix}
+                      name="code"
+                      label={page.text.codeLabel}
+                      required
+                      extra={messages.masterRecords.codeLater}
+                    />
+                  ) : (
+                    <Form.Item
+                      label={page.text.codeLabel}
+                      htmlFor={codeId}
+                      extra={page.text.codeFixed}
+                    >
+                      <Input id={codeId} value={record.code} disabled />
+                    </Form.Item>
+                  )}
+                </div>
+                <div className={own.name}>
                   <TextField
-                    control={shared}
+                    control={pageControl(control)}
                     idPrefix={idPrefix}
-                    name="code"
-                    label={page.text.codeLabel}
+                    name="name"
+                    label={page.text.nameLabel}
                     required
-                    extra={messages.masterRecords.codeLater}
                   />
-                ) : (
-                  <Form.Item
-                    label={page.text.codeLabel}
-                    htmlFor={codeId}
-                    extra={page.text.codeFixed}
-                  >
-                    <Input id={codeId} value={record.code} disabled />
-                  </Form.Item>
-                )}
-              </div>
-              <div className={own.name}>
-                <TextField
-                  control={pageControl(control)}
+                </div>
+              </Flex>
+              <Identity form={form} record={start} />
+              {record !== undefined && (
+                <CheckboxField
+                  control={shared}
                   idPrefix={idPrefix}
-                  name="name"
-                  label={page.text.nameLabel}
-                  required
+                  name="is_active"
+                  label={page.text.activeLabel}
                 />
-              </div>
-            </Flex>
-            <Identity form={form} record={start} />
-            {record !== undefined && (
-              <CheckboxField
-                control={shared}
-                idPrefix={idPrefix}
-                name="is_active"
-                label={page.text.activeLabel}
-              />
-            )}
-            {/* What the last isian keeps under it stands above the rule, and a card's own room
+              )}
+              {/* What the last isian keeps under it stands above the rule, and a card's own room
                 under it, as between two cards of Pengaturan. */}
-            <Divider style={{ marginBlock: `0 ${String(token.margin)}px` }} />
-            <h2 className={own.heading}>{text.billing}</h2>
-            <Billing form={form} record={start} />
-          </Card>
-        </CardColumns>
+              <Divider style={{ marginBlock: `0 ${String(token.margin)}px` }} />
+              <h2 className={own.heading}>{text.billing}</h2>
+              <Billing form={form} record={start} />
+            </Card>
+          </CardColumns>
+        </ConfigProvider>
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}

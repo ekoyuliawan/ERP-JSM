@@ -236,6 +236,7 @@ function VendorWithholdings() {
   const actions = (
     <>
       {!none && <span>{text.selectedCount(chosen.length)}</span>}
+      {canUpdate && none && (query.data?.items.length ?? 0) > 0 && <span>{text.tickFirst}</span>}
       {!oneVendor && noneRecorded && <span>{text.oneVendor}</span>}
       {!allRecorded && !noneRecorded && <span>{text.mixedState}</span>}
       <ExcelExportButton
@@ -245,6 +246,7 @@ function VendorWithholdings() {
       {canUpdate && (
         <>
           <ConfirmButton
+            danger
             title={text.cancelRecordTitle(chosen.length)}
             description={text.cancelConfirm(chosen.length)}
             confirmLabel={text.cancelRecord}

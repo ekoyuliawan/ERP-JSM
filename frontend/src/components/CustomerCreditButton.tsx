@@ -31,7 +31,7 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
     {
       title: text.creditKindColumn,
       key: 'kind',
-      render: (_, { kind }) => text.creditSourceKind[kind],
+      render: (_, { kind }) => <span className={wholeClass}>{text.creditSourceKind[kind]}</span>,
     },
     {
       title: text.creditDateColumn,
@@ -142,7 +142,7 @@ export function CreditDialog({
   return (
     <Dialog
       open
-      wide
+      wide="credit"
       title={text.creditTitle(customer.name)}
       onCancel={onClose}
       footer={

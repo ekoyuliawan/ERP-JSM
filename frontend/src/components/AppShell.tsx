@@ -20,7 +20,7 @@ import { useStartOver, useStartOverKey } from '../hooks/useStartOver';
 import { UnauthenticatedError } from '../lib/api/client';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
-import { PageHelpContext } from '../lib/pageHelp';
+import { OpenHelpContext, PageHelpContext } from '../lib/pageHelp';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { contentId, narrowScreen } from '../lib/pageScroller';
 import { rolesSummary } from '../lib/roleForm';
@@ -114,6 +114,9 @@ function Shell() {
 
   const roles = rolesSummary(me.data?.roles ?? []);
 
+  const openHelp = () => {
+    setHelpOpen(true);
+  };
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });
   };
@@ -326,17 +329,19 @@ function Shell() {
                 }}
               >
                 <div className={styles.page}>
-                  <PageHelpContext value={addPageHelp}>
-                    <ScreenShortcutsContext value={addScreenShortcuts}>
-                      {me.data === undefined ? (
-                        <Page title={name ?? messages.appName}>
-                          <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
-                        </Page>
-                      ) : (
-                        <Outlet key={pageKey} />
-                      )}
-                    </ScreenShortcutsContext>
-                  </PageHelpContext>
+                  <OpenHelpContext value={openHelp}>
+                    <PageHelpContext value={addPageHelp}>
+                      <ScreenShortcutsContext value={addScreenShortcuts}>
+                        {me.data === undefined ? (
+                          <Page title={name ?? messages.appName}>
+                            <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
+                          </Page>
+                        ) : (
+                          <Outlet key={pageKey} />
+                        )}
+                      </ScreenShortcutsContext>
+                    </PageHelpContext>
+                  </OpenHelpContext>
                 </div>
               </Layout.Content>
               {helpOpen && !narrow && (

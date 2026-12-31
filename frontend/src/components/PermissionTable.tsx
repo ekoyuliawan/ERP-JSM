@@ -120,6 +120,8 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
       title: text.actions[action],
       key: action,
       align: 'center' as const,
+      // Every action as wide as the next, whatever its name is long.
+      width: '12%',
       onCell: (row: TableRow) => (row.section === undefined ? {} : { colSpan: 0 }),
       render: (_: unknown, row: TableRow) => {
         if (row.section !== undefined) {

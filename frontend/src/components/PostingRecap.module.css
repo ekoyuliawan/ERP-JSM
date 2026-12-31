@@ -10,6 +10,19 @@
   margin: 0 0 var(--ant-margin-xs);
 }
 
+.warning {
+  display: flex;
+  gap: var(--ant-margin-xs);
+  margin: 0 0 var(--ant-margin-xs);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.mark {
+  flex: none;
+  margin-top: var(--ant-margin-xxs);
+  color: var(--ant-color-warning);
+}
+
 .label {
   color: var(--ant-color-text-secondary);
 }

@@ -26,6 +26,8 @@ export const vendorWithholdings = {
   record: 'Catat Bukti Potong',
   cancelRecord: 'Batalkan pencatatan',
   selectedCount: (count: number) => `${String(count)} dipilih`,
+  /** Why the buttons above are off, while nothing is ticked. */
+  tickFirst: 'Centang baris dulu.',
   oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
   mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
   selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,

@@ -13,6 +13,8 @@ export const documentChecks = {
   line: (no: number) => `Baris ${String(no)}`,
   others: (count: number) => `dan ${String(count)} lainnya`,
   count: (count: number) => `${String(count)} catatan`,
+  /** Said in the Posting question, which covers the notes. */
+  stillToCheck: (count: number) => `${String(count)} catatan di Perlu diperiksa`,
   nonBlocking: 'Catatan tidak menghalangi Posting.',
   priceUp: (item: string, percent: string) => `Harga ${item} naik ${percent}`,
   priceDown: (item: string, percent: string) => `Harga ${item} turun ${percent}`,

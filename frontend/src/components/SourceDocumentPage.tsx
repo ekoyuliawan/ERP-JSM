@@ -37,7 +37,7 @@ import {
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
-import { DocumentChecks, type DocumentReview, noReview } from './DocumentChecks';
+import { DocumentChecks, documentNotes, type DocumentReview, noReview } from './DocumentChecks';
 import { type DocumentFacts, DocumentSheet, type DocumentAbout } from './DocumentSheet';
 import { DocumentStatusLabel, IncompleteLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
@@ -102,6 +102,8 @@ export interface Arrangement<Document> {
   date: (current: Document) => string;
   /** The lines to look at before its Posting, for the columns its lines have (DocumentChecks). */
   lineChecks?: (current: Document) => LineChecks;
+  /** Its Entri Jurnal says its lines again, so that card stands folded. */
+  entryRepeatsSheet?: boolean;
   /** A hook, called by the page of the loaded document: what else Perlu diperiksa says of it. */
   useReview?: (current: Document) => DocumentReview;
   /** Beside its status, e.g. its Settlement. */
@@ -360,6 +362,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     { label: text.recapDateLabel, value: formatDate(date) },
     ...totals,
   ];
+  // The question covers the card that lists them, so it says how many there are to go back to.
+  const notes = actions.postable
+    ? documentNotes({
+        date,
+        lines: arrangement.lineChecks?.(current) ?? {},
+        usesCostCenters: props.usesCostCenters,
+        review,
+      }).length
+    : 0;
 
   const incomplete = arrangement.incomplete?.(current) === true;
   const submitButton = actions.submittable && (
@@ -379,7 +390,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     // second click on the same spot must not send it.
     <ConfirmButton
       title={text.postConfirm(current.draft_code)}
-      description={<PostingRecap rows={recap} help={text.postHelp} />}
+      description={
+        <PostingRecap
+          rows={recap}
+          warning={notes === 0 ? undefined : messages.documentChecks.stillToCheck(notes)}
+          help={text.postHelp}
+        />
+      }
       confirmLabel={text.confirmPost}
       cancelLabel={text.cancel}
       onConfirm={onPost}
@@ -535,8 +552,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           void navigate(document.routes.detail(other.id));
         };
   };
-  const journal = (title: string, help: string | undefined, of: JournalEntry) => (
+  const journal = (title: string, help: string | undefined, of: JournalEntry, folded = false) => (
     <JournalEntryCard
+      folded={folded}
       title={title}
       {...(help !== undefined && { help })}
       ledgerText={text.ledgerLink}
@@ -636,7 +654,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         }
         below={
           <>
-            {entry !== undefined && journal(text.journalEntryTitle, undefined, entry)}
+            {entry !== undefined &&
+              journal(text.journalEntryTitle, undefined, entry, arrangement.entryRepeatsSheet)}
             {reversal !== undefined &&
               journal(
                 text.reversalTitle,

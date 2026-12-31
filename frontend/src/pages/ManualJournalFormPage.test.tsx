@@ -831,6 +831,7 @@ describe('Detail Jurnal Umum', () => {
     expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
     expect(trailStep(cycle.postedLabel)).toHaveTextContent('Pemeriksa JSM');
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
+    await user.click(within(entry).getByRole('button', { name: messages.journalEntry.showLines }));
     const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
     const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('tr');
     if (salaryRow === null || cashRow === null) {

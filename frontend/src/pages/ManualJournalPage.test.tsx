@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { ManualJournal } from '../lib/api/client';
@@ -89,5 +90,41 @@ describe('Detail Jurnal Umum', () => {
       expect(column).not.toContainElement(screen.getByRole('region', { name }));
     }
     expect(aside().getByRole('region', { name: cycle.trailTitle })).toBeInTheDocument();
+  });
+
+  it('melipat Entri Jurnal, yang mengulang barisnya, dan membukanya saat diminta', async () => {
+    await openDetail(manualJournal.posted());
+    const entry = within(screen.getByRole('region', { name: cycle.journalEntryTitle }));
+    const toggle = entry.getByRole('button', { name: messages.journalEntry.showLines });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(entry.queryAllByRole('table')).toHaveLength(0);
+    // The Buku Besar is one press away all the same.
+    expect(entry.getByRole('link', { name: cycle.ledgerLink })).toBeInTheDocument();
+
+    await userEvent.setup().click(toggle);
+
+    expect(entry.getAllByRole('table')).not.toHaveLength(0);
+    expect(entry.getByRole('button', { name: messages.journalEntry.hideLines })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('mencetak baris Entri Jurnal yang terlipat di layar, tanpa tombolnya', async () => {
+    await openDetail(manualJournal.posted());
+    const entry = within(screen.getByRole('region', { name: cycle.journalEntryTitle }));
+
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+
+    expect(entry.getAllByRole('table')).not.toHaveLength(0);
+    expect(
+      entry.queryByRole('button', { name: messages.journalEntry.showLines }),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
   });
 });

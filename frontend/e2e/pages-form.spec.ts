@@ -257,6 +257,40 @@ test.describe('form dokumen', () => {
     expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
   });
 
+  // Hal is narrow among the fields: typed in, it is wide enough to be read back (#667).
+  for (const width of [1366, 1280, 1200]) {
+    test(`Hal yang sedang diketik terbaca utuh tanpa menggeser halaman pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, undefined, 700);
+      const subject = page.getByRole('textbox', { name: text.subjectLabel });
+
+      await subject.fill('Jasa pengamanan gedung April 2026');
+
+      expect(await subject.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // An amount its column cuts is said whole under it, so it is not misread (#667).
+  test('nominal yang terpotong kolomnya disebut utuh selama isiannya dipakai', async ({ page }) => {
+    await openForm(page, 1366, undefined, 700);
+    const price = page.getByRole('textbox', {
+      name: shared.inLine(text.unitPriceLabel, 1),
+    });
+    const cell = price.locator('xpath=ancestor::td[1]');
+
+    await price.fill('999999999999999');
+    await price.blur();
+    await price.focus();
+    await expect(cell).toHaveAttribute('data-whole', '999.999.999.999.999,00');
+
+    // Typed in, what was said is no longer what it holds.
+    await price.press('End');
+    await price.press('Backspace');
+    await expect(cell).not.toHaveAttribute('data-whole');
+  });
+
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
@@ -1388,6 +1422,21 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
         await input.fill('999999999,99');
         await input.blur();
         await expect(input).toHaveValue('999.999.999,99');
+        expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+      }
+    });
+  }
+
+  // Invoices that add up to more than a column of deductions holds widen it (#667).
+  for (const width of [1366, 1200]) {
+    test(`potongan 10 miliar ke atas terbaca utuh pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width, forms[0][1]);
+
+      for (const label of deductionLabels) {
+        const input = deductionInput(page, label);
+        await input.fill('99999999999');
+        await input.blur();
+        await expect(input).toHaveValue('99.999.999.999,00');
         expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
       }
     });

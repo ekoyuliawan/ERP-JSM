@@ -189,7 +189,7 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
   return {
     // The lane under a line grid: a line of isian with the same room above and under it; where the
     // window is too narrow for both taxes beside each other, a second one under it.
-    laneHeight: gridRowHeight(short) + 20 + (below1240 ? 26 : 0),
+    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (below1240 ? 26 : 0),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
@@ -257,6 +257,9 @@ export const treeIndent = 27;
 /** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
 export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 
+/** A master's page: its rows stand closer, so the card of a Pelanggan is seen further (#667). */
+export const masterPageTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
+
 /** An aging of 13 digits on A4, whose ten columns are else cut at the edge of the sheet. */
 export const longFiguresPaperTheme: ThemeConfig = {
   components: { Table: { cellFontSizeSM: 8.5, cellPaddingInlineSM: 3 } },
@@ -265,8 +268,11 @@ export const longFiguresPaperTheme: ThemeConfig = {
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;
 
-/** How wide a dialog that shows a table opens, such as a Kredit Pelanggan. */
+/** How wide a dialog that shows a table opens. */
 export const wideDialogWidth = 960;
+
+/** For the table of a Kredit Pelanggan: its seven columns with amounts of 13 digits (#667). */
+export const creditDialogWidth = 1240;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;

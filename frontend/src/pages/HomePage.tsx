@@ -13,6 +13,7 @@ import { useMe } from '../hooks/useAuth';
 import { documentsInMenuOrder, readsWork } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { navModules } from '../lib/navigation';
 import {
   can,
   canAny,
@@ -34,6 +35,10 @@ function CreateDocument({ me }: { me: Me }) {
           key: document.type,
           label: document.label,
           link: document.routes.create,
+          // The module whose list it is in.
+          group: navModules.find(({ pages }) =>
+            pages.some(({ to }) => to.to === document.routes.list.to),
+          )?.label,
         }))}
     />
   );

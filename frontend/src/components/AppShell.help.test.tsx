@@ -41,6 +41,21 @@ describe('panel Bantuan di samping halaman', () => {
     expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
   });
 
+  it('dibuka juga dari baris di bawah baris-baris form, tempat tombolnya disebut', async () => {
+    const { user } = await openShell('/finance/manual-journals/new');
+
+    await user.click(
+      await screen.findByRole('button', { name: messages.documentForm.shortcutsLink }),
+    );
+
+    expect(panel()).toHaveFocus();
+    expect(
+      within(screen.getByRole('complementary', { name: text.title })).getByRole('region', {
+        name: messages.shortcuts.form.title,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('ditutup dengan ? dan fokus kembali ke asalnya', async () => {
     const { user } = await openShell('/finance/manual-journals/new');
     const save = await screen.findByRole('button', { name: messages.documentForm.save });

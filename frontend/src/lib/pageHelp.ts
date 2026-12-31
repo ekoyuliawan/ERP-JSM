@@ -6,6 +6,9 @@ export interface HelpEntry {
   answer: string;
 }
 
+/** Opens Bantuan, from a page that names it beside what it is about. */
+export const OpenHelpContext = createContext<() => void>(() => undefined);
+
 /** How the page open now tells Bantuan what to answer; answers how to take it back. */
 export const PageHelpContext = createContext<(entries: readonly HelpEntry[]) => () => void>(
   () => () => undefined,

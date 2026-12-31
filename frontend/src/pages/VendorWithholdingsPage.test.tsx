@@ -225,11 +225,18 @@ describe('Bukti Potong Vendor', () => {
   it('membatalkan pencatatan sesudah konfirmasi', async () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));
+    // Why the buttons are off.
+    expect(screen.getByText(text.tickFirst)).toBeInTheDocument();
     await tick(user, done);
+    expect(screen.queryByText(text.tickFirst)).not.toBeInTheDocument();
 
     await askByKeyboard(user, cancelButton());
     expect(screen.getByText(text.cancelConfirm(1))).toBeInTheDocument();
     expect(served.cancelled).toEqual([]);
+    // A step back is not the next step's yellow.
+    expect(
+      within(screen.getByRole('tooltip')).getByRole('button', { name: text.cancelRecord }),
+    ).toHaveClass('ant-btn-dangerous');
     await approveByKeyboard(user);
 
     expect(await screen.findByText(text.cancelled(1))).toBeInTheDocument();

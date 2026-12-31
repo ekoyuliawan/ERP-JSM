@@ -4,6 +4,14 @@
   margin-bottom: var(--ant-margin-lg);
 }
 
+/* Where the isian of a head all but fill its row, the button ends it, not just short of the end
+   (#667). In a wider window it stands after them, and a narrower one wraps them anyway. */
+@media (min-width: 1240px) and (max-width: 1439.98px) {
+  .place {
+    margin-inline-start: auto;
+  }
+}
+
 /* Level with the isian beside it, whose labels stand above them. */
 .place > button {
   margin-top: calc(var(--ant-field-label-height) + var(--ant-padding-xxs));

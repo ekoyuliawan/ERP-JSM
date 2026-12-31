@@ -1,13 +1,20 @@
 import { Modal, type ModalProps } from 'antd';
 import type { ReactNode } from 'react';
 
-import { dialogWidth, wideDialogWidth } from '../theme';
+import { creditDialogWidth, dialogWidth, wideDialogWidth } from '../theme';
 import styles from './Dialog.module.css';
 
 type DialogProps = Omit<ModalProps, 'centered' | 'classNames' | 'width'> & {
-  /** For a dialog that shows a table. */
-  wide?: boolean;
+  /** For a dialog that shows a table; `credit` for that of a Kredit Pelanggan, wider still. */
+  wide?: boolean | 'credit';
 };
+
+function widthOf(wide: boolean | 'credit'): number {
+  if (wide === 'credit') {
+    return creditDialogWidth;
+  }
+  return wide ? wideDialogWidth : dialogWidth;
+}
 
 /**
  * The one look of a dialog (4B, #638): at most as tall as the window but for a margin, its title
@@ -17,7 +24,7 @@ export function Dialog({ wide = false, ...modal }: DialogProps) {
   return (
     <Modal
       centered
-      width={wide ? wideDialogWidth : dialogWidth}
+      width={widthOf(wide)}
       classNames={{
         container: styles.container ?? '',
         header: styles.header ?? '',

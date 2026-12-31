@@ -668,6 +668,11 @@ describe('Beranda menurut izin', () => {
       'Faktur Penjualan',
       'Jurnal Umum',
     ]);
+    // Under the module each belongs to, as the menu has them; a module with nothing has no heading.
+    const menu = within(screen.getByRole('menu'));
+    expect(menu.getByText(messages.nav.sales)).toBeInTheDocument();
+    expect(menu.getByText(messages.nav.finance)).toBeInTheDocument();
+    expect(menu.queryByText(messages.nav.purchasing)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Faktur Penjualan' })).toHaveAttribute(
       'href',
       '/sales/invoices/new',

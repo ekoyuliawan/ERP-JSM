@@ -332,6 +332,9 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(screen.getByText(text.postHelp)).toBeInTheDocument();
     expect(screen.getByText(/hanya bisa dibatalkan lewat Void\.$/)).toBeInTheDocument();
     expect(requests).toEqual(['submit']);
+    // One yellow at a time: the button that asked gives it up to the answer.
+    expect(screen.getByRole('button', { name: text.post })).not.toHaveClass('ant-btn-primary');
+    expect(screen.getByRole('button', { name: text.confirmPost })).toHaveClass('ant-btn-primary');
 
     await user.click(screen.getByRole('button', { name: text.confirmPost }));
 
