@@ -3,7 +3,10 @@ SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_
 FROM fin_tax_codes
 WHERE sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 -- Case-insensitive, like the uniqueness of codes.
-ORDER BY lower(code), id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = 'name' THEN lower(name) END,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-code' THEN lower(code) END DESC,
+         lower(code), id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountTaxCodes :one

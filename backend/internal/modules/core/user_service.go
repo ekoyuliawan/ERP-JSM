@@ -17,6 +17,9 @@ import (
 const userEmailKey = "core_users_email_key"
 
 func (s *service) Users(ctx context.Context, filter UserFilter, page Page) (UserPage, error) {
+	if err := CheckSort(filter.Sort, NameOnly); err != nil {
+		return UserPage{}, err
+	}
 	var result UserPage
 	search := strings.TrimSpace(filter.Search)
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -24,6 +27,7 @@ func (s *service) Users(ctx context.Context, filter UserFilter, page Page) (User
 		rows, err := q.ListUsers(ctx, store.ListUsersParams{
 			IsActive:   filter.IsActive,
 			Search:     search,
+			Sort:       filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})

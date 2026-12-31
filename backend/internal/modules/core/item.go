@@ -45,6 +45,8 @@ type ItemFilter struct {
 	IsActive *bool
 	// Search, when not blank, keeps Items whose code or name contains it.
 	Search string
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // Total counts every match of the filter, not just this page.

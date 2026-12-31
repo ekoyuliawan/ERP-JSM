@@ -17,6 +17,7 @@ func (s *Server) ListItems(ctx context.Context, request gen.ListItemsRequestObje
 	page, err := s.sales.Items(ctx, core.ItemFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
+		Sort:     valueOr(request.Params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err

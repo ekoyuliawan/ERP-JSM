@@ -9,7 +9,10 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR v.is_active = sqlc.narg(is_activ
        OR v.name ILIKE '%' || sqlc.narg(search) || '%'
        OR v.npwp LIKE '%' || sqlc.narg(search) || '%')
 -- Case-insensitive, like the uniqueness of codes.
-ORDER BY lower(v.code), v.id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = 'name' THEN lower(v.name) END,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(v.name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-code' THEN lower(v.code) END DESC,
+         lower(v.code), v.id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountVendors :one

@@ -15,6 +15,7 @@ func (s *Server) ListCustomers(ctx context.Context, request gen.ListCustomersReq
 	page, err := s.sales.Customers(ctx, sales.CustomerFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
+		Sort:     valueOr(request.Params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err

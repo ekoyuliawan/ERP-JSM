@@ -16,11 +16,15 @@ import (
 const costCenterCodeKey = "core_cost_centers_code_key"
 
 func (s *service) CostCenters(ctx context.Context, filter CostCenterFilter, page Page) (CostCenterPage, error) {
+	if err := CheckSort(filter.Sort, CodeAndName); err != nil {
+		return CostCenterPage{}, err
+	}
 	var result CostCenterPage
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		rows, err := q.ListCostCenters(ctx, store.ListCostCentersParams{
 			IsActive:   filter.IsActive,
+			Sort:       filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})

@@ -393,12 +393,16 @@ SELECT c.id, c.code, c.name, c.kind, c.bank_name, c.account_number, c.account_ho
 FROM fin_cash_accounts c
 JOIN fin_accounts a ON a.id = c.account_id
 WHERE $1::boolean IS NULL OR c.is_active = $1
-ORDER BY lower(c.code), c.id
-LIMIT $3::integer OFFSET $2::bigint
+ORDER BY CASE WHEN $2::text = 'name' THEN lower(c.name) END,
+         CASE WHEN $2::text = '-name' THEN lower(c.name) END DESC,
+         CASE WHEN $2::text = '-code' THEN lower(c.code) END DESC,
+         lower(c.code), c.id
+LIMIT $4::integer OFFSET $3::bigint
 `
 
 type ListCashAccountsParams struct {
 	IsActive   *bool
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -423,7 +427,12 @@ type ListCashAccountsRow struct {
 
 // Case-insensitive, like the uniqueness of codes.
 func (q *Queries) ListCashAccounts(ctx context.Context, arg ListCashAccountsParams) ([]ListCashAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listCashAccounts, arg.IsActive, arg.PageOffset, arg.PageSize)
+	rows, err := q.db.Query(ctx, listCashAccounts,
+		arg.IsActive,
+		arg.Sort,
+		arg.PageOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

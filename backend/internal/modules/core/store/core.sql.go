@@ -811,12 +811,16 @@ SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE $1::boolean IS NULL OR cc.is_active = $1
-ORDER BY lower(cc.code), cc.id
-LIMIT $3::integer OFFSET $2::bigint
+ORDER BY CASE WHEN $2::text = 'name' THEN lower(cc.name) END,
+         CASE WHEN $2::text = '-name' THEN lower(cc.name) END DESC,
+         CASE WHEN $2::text = '-code' THEN lower(cc.code) END DESC,
+         lower(cc.code), cc.id
+LIMIT $4::integer OFFSET $3::bigint
 `
 
 type ListCostCentersParams struct {
 	IsActive   *bool
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -835,7 +839,12 @@ type ListCostCentersRow struct {
 
 // Case-insensitive, like the uniqueness of codes.
 func (q *Queries) ListCostCenters(ctx context.Context, arg ListCostCentersParams) ([]ListCostCentersRow, error) {
-	rows, err := q.db.Query(ctx, listCostCenters, arg.IsActive, arg.PageOffset, arg.PageSize)
+	rows, err := q.db.Query(ctx, listCostCenters,
+		arg.IsActive,
+		arg.Sort,
+		arg.PageOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -943,13 +952,17 @@ WHERE ($1::boolean IS NULL OR i.is_active = $1)
   AND ($2::text IS NULL
        OR i.code ILIKE '%' || $2 || '%'
        OR i.name ILIKE '%' || $2 || '%')
-ORDER BY lower(i.code), i.id
-LIMIT $4::integer OFFSET $3::bigint
+ORDER BY CASE WHEN $3::text = 'name' THEN lower(i.name) END,
+         CASE WHEN $3::text = '-name' THEN lower(i.name) END DESC,
+         CASE WHEN $3::text = '-code' THEN lower(i.code) END DESC,
+         lower(i.code), i.id
+LIMIT $5::integer OFFSET $4::bigint
 `
 
 type ListItemsParams struct {
 	IsActive   *bool
 	Search     *string
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -973,6 +986,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 	rows, err := q.db.Query(ctx, listItems,
 		arg.IsActive,
 		arg.Search,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -1221,13 +1235,15 @@ LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
 WHERE ($1::boolean IS NULL OR u.is_active = $1)
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower($2::text)) > 0 OR strpos(lower(u.email), lower($2::text)) > 0)
-ORDER BY lower(u.name), lower(u.email)
-LIMIT $4::integer OFFSET $3::bigint
+ORDER BY CASE WHEN $3::text = '-name' THEN lower(u.name) END DESC, 
+         CASE WHEN $3::text = '-name' THEN lower(u.email) END DESC, lower(u.name), lower(u.email)
+LIMIT $5::integer OFFSET $4::bigint
 `
 
 type ListUsersParams struct {
 	IsActive   *bool
 	Search     string
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -1248,6 +1264,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	rows, err := q.db.Query(ctx, listUsers,
 		arg.IsActive,
 		arg.Search,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)

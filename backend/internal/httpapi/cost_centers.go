@@ -12,7 +12,7 @@ func (s *Server) ListCostCenters(ctx context.Context, request gen.ListCostCenter
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.core.CostCenters(ctx, core.CostCenterFilter{IsActive: request.Params.IsActive}, window)
+	page, err := s.core.CostCenters(ctx, core.CostCenterFilter{IsActive: request.Params.IsActive, Sort: valueOr(request.Params.Sort)}, window)
 	if err != nil {
 		return nil, err
 	}

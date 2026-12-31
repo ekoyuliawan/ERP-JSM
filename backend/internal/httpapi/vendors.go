@@ -15,6 +15,7 @@ func (s *Server) ListVendors(ctx context.Context, request gen.ListVendorsRequest
 	page, err := s.procurement.Vendors(ctx, procurement.VendorFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
+		Sort:     valueOr(request.Params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err

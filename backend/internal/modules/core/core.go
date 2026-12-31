@@ -241,6 +241,8 @@ type UserAccount struct {
 type UserFilter struct {
 	IsActive *bool
 	Search   string
+	// Sort is name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 type UserPage struct {

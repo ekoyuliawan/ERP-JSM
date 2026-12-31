@@ -12,7 +12,7 @@ func (s *Server) ListUsers(ctx context.Context, request gen.ListUsersRequestObje
 	if err != nil {
 		return nil, err
 	}
-	filter := core.UserFilter{IsActive: request.Params.IsActive}
+	filter := core.UserFilter{IsActive: request.Params.IsActive, Sort: valueOr(request.Params.Sort)}
 	if request.Params.Q != nil {
 		filter.Search = *request.Params.Q
 	}

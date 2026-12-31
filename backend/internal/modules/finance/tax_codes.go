@@ -57,6 +57,8 @@ type TaxCodeRef struct {
 type TaxCodeFilter struct {
 	// IsActive, when set, keeps only Tax Codes with that status.
 	IsActive *bool
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // Total counts every match of the filter, not just this page.
@@ -86,12 +88,16 @@ type TaxCodeChange struct {
 }
 
 func (s *service) TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error) {
+	if err := core.CheckSort(filter.Sort, core.CodeAndName); err != nil {
+		return TaxCodePage{}, err
+	}
 	var rows []store.GetTaxCodeRow
 	var total int64
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListTaxCodes(ctx, store.ListTaxCodesParams{
 			IsActive:   filter.IsActive,
+			Sort:       filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})

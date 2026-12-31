@@ -428,11 +428,12 @@ paths:
   /api/v1/users:
     get:
       operationId: listUsers
-      summary: Daftar User berhalaman, diurutkan menurut nama
+      summary: Daftar User berhalaman, bawaannya menurut nama
       x-required-permission: user.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/NameSort"
         - name: is_active
           in: query
           description: Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -735,11 +736,12 @@ paths:
   /api/v1/cost-centers:
     get:
       operationId: listCostCenters
-      summary: Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+      summary: Daftar Pusat Biaya berhalaman, bawaannya menurut kode
       x-required-permission: cost_center.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -825,11 +827,12 @@ paths:
   /api/v1/tax-codes:
     get:
       operationId: listTaxCodes
-      summary: Daftar Kode Pajak berhalaman, diurutkan menurut kode
+      summary: Daftar Kode Pajak berhalaman, bawaannya menurut kode
       x-required-permission: tax_code.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -915,11 +918,12 @@ paths:
   /api/v1/cash-accounts:
     get:
       operationId: listCashAccounts
-      summary: Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini
+      summary: Daftar Rekening Kas/Bank berhalaman, bawaannya menurut kode, dengan saldo Akunnya per hari ini
       x-required-permission: cash_account.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya rekening aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -1470,11 +1474,12 @@ paths:
   /api/v1/customers:
     get:
       operationId: listCustomers
-      summary: Daftar Pelanggan berhalaman, diurutkan menurut kode
+      summary: Daftar Pelanggan berhalaman, bawaannya menurut kode
       x-required-permission: customer.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya Pelanggan aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -1649,11 +1654,12 @@ paths:
   /api/v1/vendors:
     get:
       operationId: listVendors
-      summary: Daftar Vendor berhalaman, diurutkan menurut kode
+      summary: Daftar Vendor berhalaman, bawaannya menurut kode
       x-required-permission: vendor.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -1787,11 +1793,12 @@ paths:
   /api/v1/payment-terms:
     get:
       operationId: listPaymentTerms
-      summary: Daftar Termin pembayaran berhalaman, diurutkan menurut nama
+      summary: Daftar Termin pembayaran berhalaman, bawaannya menurut nama
       x-required-permission: payment_term.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/NameSort"
         - name: is_active
           in: query
           description: Hanya Termin aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -1885,11 +1892,12 @@ paths:
   /api/v1/items:
     get:
       operationId: listItems
-      summary: Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
+      summary: Daftar Barang & Jasa berhalaman, bawaannya menurut kode, beserta pengaturan penjualannya
       x-required-permission: item.read
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/RecordSort"
         - name: is_active
           in: query
           description: Hanya Barang/Jasa aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
@@ -9454,6 +9462,18 @@ components:
         Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`,
         sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan
         dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+      schema:
+        type: string
+    RecordSort:
+      name: sort
+      in: query
+      description: "Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)"
+      schema:
+        type: string
+    NameSort:
+      name: sort
+      in: query
+      description: "Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422)"
       schema:
         type: string
     DocumentQueueFilter:

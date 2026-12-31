@@ -4,7 +4,7 @@ FROM fin_payment_terms
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active))
   AND (sqlc.narg(search)::text IS NULL OR name ILIKE '%' || sqlc.narg(search) || '%')
 -- Case-insensitive, like the uniqueness of names.
-ORDER BY lower(name), id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(name) END DESC, lower(name), id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountPaymentTerms :one

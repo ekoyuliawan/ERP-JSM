@@ -5,7 +5,7 @@ import type { RecordStatus } from './recordSearch';
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The list a record's page was opened from, as it was filtered, which leads back to it. */
-    listSearch?: { page: number; status: RecordStatus; q?: string } | undefined;
+    listSearch?: { page: number; status: RecordStatus; q?: string; sort: string } | undefined;
   }
 }
 

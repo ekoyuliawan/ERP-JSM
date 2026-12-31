@@ -213,13 +213,17 @@ WHERE ($1::boolean IS NULL OR c.is_active = $1)
        OR c.code ILIKE '%' || $2 || '%'
        OR c.name ILIKE '%' || $2 || '%'
        OR c.npwp LIKE '%' || $2 || '%')
-ORDER BY lower(c.code), c.id
-LIMIT $4::integer OFFSET $3::bigint
+ORDER BY CASE WHEN $3::text = 'name' THEN lower(c.name) END,
+         CASE WHEN $3::text = '-name' THEN lower(c.name) END DESC,
+         CASE WHEN $3::text = '-code' THEN lower(c.code) END DESC,
+         lower(c.code), c.id
+LIMIT $5::integer OFFSET $4::bigint
 `
 
 type ListCustomersParams struct {
 	IsActive   *bool
 	Search     *string
+	Sort       string
 	PageOffset int64
 	PageSize   int32
 }
@@ -247,6 +251,7 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 	rows, err := q.db.Query(ctx, listCustomers,
 		arg.IsActive,
 		arg.Search,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)

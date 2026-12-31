@@ -16,6 +16,9 @@ import (
 const itemCodeKey = "core_items_code_key"
 
 func (s *service) Items(ctx context.Context, filter ItemFilter, page Page) (ItemPage, error) {
+	if err := CheckSort(filter.Sort, CodeAndName); err != nil {
+		return ItemPage{}, err
+	}
 	search := db.SearchPattern(filter.Search)
 	var result ItemPage
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -23,6 +26,7 @@ func (s *service) Items(ctx context.Context, filter ItemFilter, page Page) (Item
 		rows, err := q.ListItems(ctx, store.ListItemsParams{
 			IsActive:   filter.IsActive,
 			Search:     search,
+			Sort:       filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})

@@ -56,6 +56,8 @@ type VendorFilter struct {
 	IsActive *bool
 	// Search, when not blank, keeps Vendors whose code, name or NPWP contains it.
 	Search string
+	// Sort is code or name, "-" before it for downwards; empty is the list's own order.
+	Sort string
 }
 
 // VendorPage is one page of Vendors; Total counts every match of the filter, not just this page.
@@ -96,7 +98,10 @@ type VendorFormOptions struct {
 }
 
 func (s *service) Vendors(ctx context.Context, filter VendorFilter, page core.Page) (VendorPage, error) {
-	items, total, err := s.vendorListing().Read(ctx, s.pool, filter.IsActive, filter.Search, page)
+	if err := core.CheckSort(filter.Sort, core.CodeAndName); err != nil {
+		return VendorPage{}, err
+	}
+	items, total, err := s.vendorListing().Read(ctx, s.pool, filter.IsActive, filter.Search, filter.Sort, page)
 	return VendorPage{Items: items, Total: total}, err
 }
 

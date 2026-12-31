@@ -12,7 +12,7 @@ func (s *Server) ListTaxCodes(ctx context.Context, request gen.ListTaxCodesReque
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.finance.TaxCodes(ctx, finance.TaxCodeFilter{IsActive: request.Params.IsActive}, window)
+	page, err := s.finance.TaxCodes(ctx, finance.TaxCodeFilter{IsActive: request.Params.IsActive, Sort: valueOr(request.Params.Sort)}, window)
 	if err != nil {
 		return nil, err
 	}

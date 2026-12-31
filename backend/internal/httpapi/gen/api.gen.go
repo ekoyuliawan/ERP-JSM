@@ -7347,6 +7347,9 @@ type InvoiceHandoverId = openapi_types.UUID
 // ManualJournalId defines model for ManualJournalId.
 type ManualJournalId = openapi_types.UUID
 
+// NameSort defines model for NameSort.
+type NameSort = string
+
 // OpeningPayableId defines model for OpeningPayableId.
 type OpeningPayableId = openapi_types.UUID
 
@@ -7358,6 +7361,9 @@ type Page = int
 
 // PageSize defines model for PageSize.
 type PageSize = int
+
+// RecordSort defines model for RecordSort.
+type RecordSort = string
 
 // ReportDateFrom defines model for ReportDateFrom.
 type ReportDateFrom = openapi_types.Date
@@ -7548,6 +7554,9 @@ type ListCashAccountsParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya rekening aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -7785,6 +7794,9 @@ type ListCostCentersParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -8147,6 +8159,9 @@ type ListCustomersParams struct {
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
 
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
+
 	// IsActive Hanya Pelanggan aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
 
@@ -8211,6 +8226,9 @@ type ListItemsParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya Barang/Jasa aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -8433,6 +8451,9 @@ type ListPaymentTermsParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422)
+	Sort *NameSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya Termin aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -8757,6 +8778,9 @@ type ListTaxCodesParams struct {
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
 
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
+
 	// IsActive Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
 }
@@ -8768,6 +8792,9 @@ type ListUsersParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `name`, diawali `-` untuk turun. Bawaannya `name`. Nilai lain ditolak (422)
+	Sort *NameSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -8992,6 +9019,9 @@ type ListVendorsParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Sort Urutan: `code` atau `name`, diawali `-` untuk turun. Bawaannya `code`. Nilai lain ditolak (422)
+	Sort *RecordSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// IsActive Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
@@ -9494,7 +9524,7 @@ type ServerInterface interface {
 	// ReopenBankReconciliation Membuka kembali rekonsiliasi Selesai terakhir sebuah rekening menjadi Draf
 	// (POST /api/v1/bank-reconciliations/{bankReconciliationId}/reopen)
 	ReopenBankReconciliation(w http.ResponseWriter, r *http.Request, bankReconciliationId BankReconciliationId)
-	// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini
+	// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, bawaannya menurut kode, dengan saldo Akunnya per hari ini
 	// (GET /api/v1/cash-accounts)
 	ListCashAccounts(w http.ResponseWriter, r *http.Request, params ListCashAccountsParams)
 	// CreateCashAccount Membuat Rekening Kas/Bank baru yang langsung aktif dan tanpa cerukan; kodenya tidak dapat diubah setelahnya
@@ -9638,7 +9668,7 @@ type ServerInterface interface {
 	// SaveCompanyLogo Memasang atau mengganti logo perusahaan
 	// (PUT /api/v1/company-settings/logo)
 	SaveCompanyLogo(w http.ResponseWriter, r *http.Request)
-	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+	// ListCostCenters Daftar Pusat Biaya berhalaman, bawaannya menurut kode
 	// (GET /api/v1/cost-centers)
 	ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams)
 	// CreateCostCenter Membuat Pusat Biaya baru yang langsung aktif
@@ -9812,7 +9842,7 @@ type ServerInterface interface {
 	// VoidCustomerRefund Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/customer-refunds/{customerRefundId}/void)
 	VoidCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
-	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
+	// ListCustomers Daftar Pelanggan berhalaman, bawaannya menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(w http.ResponseWriter, r *http.Request, params ListCustomersParams)
 	// CreateCustomer Membuat Pelanggan baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
@@ -9863,7 +9893,7 @@ type ServerInterface interface {
 	// RecordInvoiceHandoverReceipt Mencatat, atau mengoreksi, siapa yang menerima dan kapan
 	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/receipt)
 	RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId)
-	// ListItems Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
+	// ListItems Daftar Barang & Jasa berhalaman, bawaannya menurut kode, beserta pengaturan penjualannya
 	// (GET /api/v1/items)
 	ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams)
 	// CreateItem Membuat Barang/Jasa bertipe jasa yang langsung aktif beserta Akun Pendapatan dan Kode Pajak default-nya, dalam satu transaksi; kodenya tidak dapat diubah setelahnya
@@ -9989,7 +10019,7 @@ type ServerInterface interface {
 	// VoidOpeningReceivable Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/opening-receivables/{openingReceivableId}/void)
 	VoidOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
-	// ListPaymentTerms Daftar Termin pembayaran berhalaman, diurutkan menurut nama
+	// ListPaymentTerms Daftar Termin pembayaran berhalaman, bawaannya menurut nama
 	// (GET /api/v1/payment-terms)
 	ListPaymentTerms(w http.ResponseWriter, r *http.Request, params ListPaymentTermsParams)
 	// CreatePaymentTerm Membuat Termin pembayaran baru yang langsung aktif
@@ -10136,7 +10166,7 @@ type ServerInterface interface {
 	// GetSignInBrandLogo Logo perusahaan untuk halaman Masuk
 	// (GET /api/v1/sign-in-brand/logo)
 	GetSignInBrandLogo(w http.ResponseWriter, r *http.Request)
-	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
+	// ListTaxCodes Daftar Kode Pajak berhalaman, bawaannya menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(w http.ResponseWriter, r *http.Request, params ListTaxCodesParams)
 	// CreateTaxCode Membuat Kode Pajak baru yang langsung aktif; rasio DPP dan tarifnya tidak dapat diubah setelahnya
@@ -10145,7 +10175,7 @@ type ServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(w http.ResponseWriter, r *http.Request, taxCodeId openapi_types.UUID)
-	// ListUsers Daftar User berhalaman, diurutkan menurut nama
+	// ListUsers Daftar User berhalaman, bawaannya menurut nama
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
 	// CreateUser Menambah User dengan Password sementara
@@ -10250,7 +10280,7 @@ type ServerInterface interface {
 	// RecordVendorWithholdingCertificate Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
 	// (POST /api/v1/vendor-withholding-certificates/record)
 	RecordVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request)
-	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+	// ListVendors Daftar Vendor berhalaman, bawaannya menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams)
 	// CreateVendor Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
@@ -10462,7 +10492,7 @@ func (_ Unimplemented) ReopenBankReconciliation(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini
+// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, bawaannya menurut kode, dengan saldo Akunnya per hari ini
 // (GET /api/v1/cash-accounts)
 func (_ Unimplemented) ListCashAccounts(w http.ResponseWriter, r *http.Request, params ListCashAccountsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -10750,7 +10780,7 @@ func (_ Unimplemented) SaveCompanyLogo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+// ListCostCenters Daftar Pusat Biaya berhalaman, bawaannya menurut kode
 // (GET /api/v1/cost-centers)
 func (_ Unimplemented) ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11098,7 +11128,7 @@ func (_ Unimplemented) VoidCustomerRefund(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
+// ListCustomers Daftar Pelanggan berhalaman, bawaannya menurut kode
 // (GET /api/v1/customers)
 func (_ Unimplemented) ListCustomers(w http.ResponseWriter, r *http.Request, params ListCustomersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11200,7 +11230,7 @@ func (_ Unimplemented) RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListItems Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
+// ListItems Daftar Barang & Jasa berhalaman, bawaannya menurut kode, beserta pengaturan penjualannya
 // (GET /api/v1/items)
 func (_ Unimplemented) ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11452,7 +11482,7 @@ func (_ Unimplemented) VoidOpeningReceivable(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPaymentTerms Daftar Termin pembayaran berhalaman, diurutkan menurut nama
+// ListPaymentTerms Daftar Termin pembayaran berhalaman, bawaannya menurut nama
 // (GET /api/v1/payment-terms)
 func (_ Unimplemented) ListPaymentTerms(w http.ResponseWriter, r *http.Request, params ListPaymentTermsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11746,7 +11776,7 @@ func (_ Unimplemented) GetSignInBrandLogo(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
+// ListTaxCodes Daftar Kode Pajak berhalaman, bawaannya menurut kode
 // (GET /api/v1/tax-codes)
 func (_ Unimplemented) ListTaxCodes(w http.ResponseWriter, r *http.Request, params ListTaxCodesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11764,7 +11794,7 @@ func (_ Unimplemented) UpdateTaxCode(w http.ResponseWriter, r *http.Request, tax
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListUsers Daftar User berhalaman, diurutkan menurut nama
+// ListUsers Daftar User berhalaman, bawaannya menurut nama
 // (GET /api/v1/users)
 func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -11974,7 +12004,7 @@ func (_ Unimplemented) RecordVendorWithholdingCertificate(w http.ResponseWriter,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+// ListVendors Daftar Vendor berhalaman, bawaannya menurut kode
 // (GET /api/v1/vendors)
 func (_ Unimplemented) ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -13154,6 +13184,19 @@ func (siw *ServerInterfaceWrapper) ListCashAccounts(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -15074,6 +15117,19 @@ func (siw *ServerInterfaceWrapper) ListCostCenters(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -17754,6 +17810,19 @@ func (siw *ServerInterfaceWrapper) ListCustomers(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "is_active" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_active", r.URL.Query(), &params.IsActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
@@ -18345,6 +18414,19 @@ func (siw *ServerInterfaceWrapper) ListItems(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -20116,6 +20198,19 @@ func (siw *ServerInterfaceWrapper) ListPaymentTerms(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -22196,6 +22291,19 @@ func (siw *ServerInterfaceWrapper) ListTaxCodes(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "is_active" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_active", r.URL.Query(), &params.IsActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
@@ -22291,6 +22399,19 @@ func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -23915,6 +24036,19 @@ func (siw *ServerInterfaceWrapper) ListVendors(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -52982,7 +53116,7 @@ type StrictServerInterface interface {
 	// ReopenBankReconciliation Membuka kembali rekonsiliasi Selesai terakhir sebuah rekening menjadi Draf
 	// (POST /api/v1/bank-reconciliations/{bankReconciliationId}/reopen)
 	ReopenBankReconciliation(ctx context.Context, request ReopenBankReconciliationRequestObject) (ReopenBankReconciliationResponseObject, error)
-	// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini
+	// ListCashAccounts Daftar Rekening Kas/Bank berhalaman, bawaannya menurut kode, dengan saldo Akunnya per hari ini
 	// (GET /api/v1/cash-accounts)
 	ListCashAccounts(ctx context.Context, request ListCashAccountsRequestObject) (ListCashAccountsResponseObject, error)
 	// CreateCashAccount Membuat Rekening Kas/Bank baru yang langsung aktif dan tanpa cerukan; kodenya tidak dapat diubah setelahnya
@@ -53126,7 +53260,7 @@ type StrictServerInterface interface {
 	// SaveCompanyLogo Memasang atau mengganti logo perusahaan
 	// (PUT /api/v1/company-settings/logo)
 	SaveCompanyLogo(ctx context.Context, request SaveCompanyLogoRequestObject) (SaveCompanyLogoResponseObject, error)
-	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+	// ListCostCenters Daftar Pusat Biaya berhalaman, bawaannya menurut kode
 	// (GET /api/v1/cost-centers)
 	ListCostCenters(ctx context.Context, request ListCostCentersRequestObject) (ListCostCentersResponseObject, error)
 	// CreateCostCenter Membuat Pusat Biaya baru yang langsung aktif
@@ -53300,7 +53434,7 @@ type StrictServerInterface interface {
 	// VoidCustomerRefund Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/customer-refunds/{customerRefundId}/void)
 	VoidCustomerRefund(ctx context.Context, request VoidCustomerRefundRequestObject) (VoidCustomerRefundResponseObject, error)
-	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
+	// ListCustomers Daftar Pelanggan berhalaman, bawaannya menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(ctx context.Context, request ListCustomersRequestObject) (ListCustomersResponseObject, error)
 	// CreateCustomer Membuat Pelanggan baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
@@ -53351,7 +53485,7 @@ type StrictServerInterface interface {
 	// RecordInvoiceHandoverReceipt Mencatat, atau mengoreksi, siapa yang menerima dan kapan
 	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/receipt)
 	RecordInvoiceHandoverReceipt(ctx context.Context, request RecordInvoiceHandoverReceiptRequestObject) (RecordInvoiceHandoverReceiptResponseObject, error)
-	// ListItems Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
+	// ListItems Daftar Barang & Jasa berhalaman, bawaannya menurut kode, beserta pengaturan penjualannya
 	// (GET /api/v1/items)
 	ListItems(ctx context.Context, request ListItemsRequestObject) (ListItemsResponseObject, error)
 	// CreateItem Membuat Barang/Jasa bertipe jasa yang langsung aktif beserta Akun Pendapatan dan Kode Pajak default-nya, dalam satu transaksi; kodenya tidak dapat diubah setelahnya
@@ -53477,7 +53611,7 @@ type StrictServerInterface interface {
 	// VoidOpeningReceivable Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/opening-receivables/{openingReceivableId}/void)
 	VoidOpeningReceivable(ctx context.Context, request VoidOpeningReceivableRequestObject) (VoidOpeningReceivableResponseObject, error)
-	// ListPaymentTerms Daftar Termin pembayaran berhalaman, diurutkan menurut nama
+	// ListPaymentTerms Daftar Termin pembayaran berhalaman, bawaannya menurut nama
 	// (GET /api/v1/payment-terms)
 	ListPaymentTerms(ctx context.Context, request ListPaymentTermsRequestObject) (ListPaymentTermsResponseObject, error)
 	// CreatePaymentTerm Membuat Termin pembayaran baru yang langsung aktif
@@ -53624,7 +53758,7 @@ type StrictServerInterface interface {
 	// GetSignInBrandLogo Logo perusahaan untuk halaman Masuk
 	// (GET /api/v1/sign-in-brand/logo)
 	GetSignInBrandLogo(ctx context.Context, request GetSignInBrandLogoRequestObject) (GetSignInBrandLogoResponseObject, error)
-	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
+	// ListTaxCodes Daftar Kode Pajak berhalaman, bawaannya menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(ctx context.Context, request ListTaxCodesRequestObject) (ListTaxCodesResponseObject, error)
 	// CreateTaxCode Membuat Kode Pajak baru yang langsung aktif; rasio DPP dan tarifnya tidak dapat diubah setelahnya
@@ -53633,7 +53767,7 @@ type StrictServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(ctx context.Context, request UpdateTaxCodeRequestObject) (UpdateTaxCodeResponseObject, error)
-	// ListUsers Daftar User berhalaman, diurutkan menurut nama
+	// ListUsers Daftar User berhalaman, bawaannya menurut nama
 	// (GET /api/v1/users)
 	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
 	// CreateUser Menambah User dengan Password sementara
@@ -53738,7 +53872,7 @@ type StrictServerInterface interface {
 	// RecordVendorWithholdingCertificate Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
 	// (POST /api/v1/vendor-withholding-certificates/record)
 	RecordVendorWithholdingCertificate(ctx context.Context, request RecordVendorWithholdingCertificateRequestObject) (RecordVendorWithholdingCertificateResponseObject, error)
-	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+	// ListVendors Daftar Vendor berhalaman, bawaannya menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(ctx context.Context, request ListVendorsRequestObject) (ListVendorsResponseObject, error)
 	// CreateVendor Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya

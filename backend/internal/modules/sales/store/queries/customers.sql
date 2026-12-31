@@ -8,7 +8,10 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR c.is_active = sqlc.narg(is_activ
        OR c.name ILIKE '%' || sqlc.narg(search) || '%'
        OR c.npwp LIKE '%' || sqlc.narg(search) || '%')
 -- Case-insensitive, like the uniqueness of codes.
-ORDER BY lower(c.code), c.id
+ORDER BY CASE WHEN sqlc.arg(sort)::text = 'name' THEN lower(c.name) END,
+         CASE WHEN sqlc.arg(sort)::text = '-name' THEN lower(c.name) END DESC,
+         CASE WHEN sqlc.arg(sort)::text = '-code' THEN lower(c.code) END DESC,
+         lower(c.code), c.id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountCustomers :one

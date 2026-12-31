@@ -18,6 +18,7 @@ func (s *Server) ListPaymentTerms(ctx context.Context, request gen.ListPaymentTe
 	page, err := s.finance.PaymentTerms(ctx, finance.PaymentTermFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
+		Sort:     valueOr(request.Params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
