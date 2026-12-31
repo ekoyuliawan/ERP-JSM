@@ -1216,6 +1216,20 @@ describe.each(cases)(
         expect(writes[1]?.body).toMatchObject({ version: 4 });
       });
 
+      it('menyimpan tanggal yang masih diketik dengan Ctrl+S', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        await user.clear(date());
+
+        await user.type(date(), '2/3/2026{Control>}s{/Control}');
+
+        await waitFor(() => {
+          expect(writes).toHaveLength(1);
+        });
+        expect(JSON.stringify(writes[0]?.body)).toContain('"2026-03-02"');
+        expect(date()).toHaveFocus();
+      });
+
       it('tidak mengajukan dengan Ctrl+Enter bagi yang tidak boleh mengajukan', async () => {
         const writes = serveWrites();
         server.use(signedInAs({ ...admin, permissions: may('read', 'create') }));

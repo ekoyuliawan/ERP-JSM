@@ -515,8 +515,8 @@ test.describe('daftar dokumen', () => {
           .click();
       } else {
         await page.goBack();
-        await expect(page).toHaveURL(/page=2/);
       }
+      await expect(page).toHaveURL(/page=2/);
 
       await expect(link).toBeFocused();
       await expect(link).toBeInViewport({ ratio: 1 });

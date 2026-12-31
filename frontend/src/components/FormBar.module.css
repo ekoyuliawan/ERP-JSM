@@ -51,6 +51,8 @@
 .said {
   display: flex;
   flex-wrap: wrap;
+  /* The smaller words about a save stand on the line of the ones beside them. */
+  align-items: baseline;
   gap: 0 var(--ant-margin-xs);
 }
 

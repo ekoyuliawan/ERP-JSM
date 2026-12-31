@@ -438,6 +438,9 @@ function EditDocument<
   return <DocumentForm form={form} options={options.data} current={current.data} />;
 }
 
+/** Where a save leads: the Draf's page, the same once submitted, or nowhere. */
+type SaveWay = 'open' | 'submit' | 'stay';
+
 interface DocumentFormProps<
   Document extends CycleDocument,
   Options extends { currency: Currency },
@@ -595,14 +598,14 @@ function DocumentForm<
   const unsaved = useUnsavedChanges(form.formState.isDirty || filled, {
     savedInPlace: savedAt !== undefined,
   });
-  // Saves the Draf and, when asked, submits it too, or stays on the form with it. A Draf the
+  // Saves the Draf, submitting it too or staying on the form with it as `way` says. A Draf the
   // Posting Engine rejects stays saved here, each rule it breaks shown on the field or line it
   // names.
-  const persist = (andSubmit: boolean, stay: boolean, onSaved: () => void) => {
+  const persist = (way: SaveWay, onSaved: () => void) => {
     const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values, { options, saved });
       // Before the refusals of the server are placed, which number the lines as they were saved.
-      if (declaration.dropsBlankLines === true && !stay) {
+      if (declaration.dropsBlankLines === true && way !== 'stay') {
         edits.dropBlankLines();
       }
       // As typed, which the schema may have trimmed: what a later change is measured against.
@@ -617,11 +620,11 @@ function DocumentForm<
             : await update.mutateAsync({ id: saved.id, version: saved.version, body });
         setSaved(latest);
         form.resetDefaultValues(typed);
-        if (andSubmit) {
+        if (way === 'submit') {
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
         }
         onSaved();
-        if (stay) {
+        if (way === 'stay') {
           // A leaving asked for while this saved goes on by itself (savedInPlace).
           setSavedAt(formatClock(new Date()));
           return;
@@ -634,12 +637,14 @@ function DocumentForm<
         await navigate({
           ...document.routes.detail(latest.id),
           ignoreBlocker: true,
-          state: { saveOutcome: andSubmit ? 'submitted' : 'saved' },
+          state: { saveOutcome: way === 'submit' ? 'submitted' : 'saved' },
         });
       } catch (error) {
         // A form that stayed still has its blank lines, which the server did not get.
         const placed =
-          stay && declaration.dropsBlankLines === true ? amongBlankLines(error, typed) : error;
+          way === 'stay' && declaration.dropsBlankLines === true
+            ? amongBlankLines(error, typed)
+            : error;
         placeServerErrors(placed, fieldsNow(), form.setError);
         setRefused(error instanceof ServerValidationError);
       }
@@ -656,14 +661,14 @@ function DocumentForm<
   // A second save asked for before the first is on its way would create a second Draf.
   const sending = useRef(false);
   // Whether it went through, which the question asked on leaving needs to know.
-  const send = async (andSubmit: boolean, stay = false) => {
+  const send = async (way: SaveWay) => {
     if (sending.current || changedDocument !== undefined) {
       return false;
     }
     sending.current = true;
     let done = false;
     try {
-      await persist(andSubmit, stay, () => {
+      await persist(way, () => {
         done = true;
       })();
     } finally {
@@ -674,13 +679,13 @@ function DocumentForm<
   // A save already on its way is not sent again, and a document no longer a Draf cannot be.
   const canSaveOnLeave = !busy && changedDocument === undefined;
   const saveOnLeave = async () => {
-    if (!(await send(false))) {
+    if (!(await send('open'))) {
       unsaved.stay();
     }
   };
   useSaveKeys({
-    save: () => void send(false, true),
-    submit: canSubmit ? () => void send(true) : undefined,
+    save: () => void send('stay'),
+    submit: canSubmit ? () => void send('submit') : undefined,
   });
 
   // The columns of the line grid, on a form that has one.
@@ -771,7 +776,7 @@ function DocumentForm<
         type={!canSubmit && isReady ? 'primary' : 'default'}
         loading={save.isPending && !submit.isPending}
         disabled={busy || changedDocument !== undefined}
-        onClick={() => void send(false)}
+        onClick={() => void send('open')}
       >
         {text.save}
       </Button>
@@ -780,7 +785,7 @@ function DocumentForm<
           type={isReady ? 'primary' : 'default'}
           loading={busy}
           disabled={changedDocument !== undefined}
-          onClick={() => void send(true)}
+          onClick={() => void send('submit')}
         >
           {text.saveAndSubmit}
         </Button>

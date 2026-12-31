@@ -350,7 +350,12 @@ describe('Kembali ke daftar dari sebuah dokumen', () => {
     let listed: () => object[] = () => rows;
     server.use(
       signedInAs(admin),
-      http.get(api, () => HttpResponse.json({ items: listed(), total: 60 })),
+      // Elsewhere than on the page it was opened from, the row is not among them.
+      http.get(api, ({ request }) => {
+        const asked = new URL(request.url).searchParams;
+        const isThere = asked.get('page') === '2' && asked.get('status') === 'DRAFT';
+        return HttpResponse.json({ items: isThere ? listed() : rows.slice(0, 1), total: 60 });
+      }),
       http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [] })),
       http.get(`${api}/:id`, ({ params }) =>
         params.id === 'open-deposits' ? undefined : HttpResponse.json(open),
@@ -380,7 +385,7 @@ describe('Kembali ke daftar dari sebuah dokumen', () => {
     expect(window.location.search).toContain('page=2');
   });
 
-  it('menaruh fokus di tautan baris yang dibuka sesudah tautan jejak', async () => {
+  it('kembali ke halaman dan saringan yang ditinggalkan lewat tautan jejak, di baris yang dibuka', async () => {
     const user = await openFromList();
 
     const trail = screen.getByRole('navigation', { name: messages.nav.breadcrumb });
@@ -388,6 +393,10 @@ describe('Kembali ke daftar dari sebuah dokumen', () => {
 
     await waitFor(() => {
       expect(opened()).toHaveFocus();
+    });
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      status: 'DRAFT',
+      page: '2',
     });
   });
 
@@ -415,8 +424,10 @@ describe('Kembali ke daftar dari sebuah dokumen', () => {
 
     await visit(user, messages.nav.sales, messages.nav.salesInvoices);
 
-    await screen.findByRole('link', { name: open.draft_code });
-    expect(opened()).not.toHaveFocus();
+    // As the menu names it: its first page, unfiltered.
+    await screen.findByRole('link', { name: 'DRAFT-0901' });
+    expect(window.location.search).toBe('');
+    expect(screen.getByRole('link', { name: 'DRAFT-0901' })).not.toHaveFocus();
   });
 
   it('membiarkan fokus bila barisnya sudah tidak ada di halaman itu', async () => {

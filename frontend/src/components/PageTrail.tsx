@@ -1,6 +1,7 @@
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { Link } from '@tanstack/react-router';
 
+import { useListAsLeft } from '../hooks/useReturnToRow';
 import { formatWeekdayDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { findPage } from '../lib/navigation';
@@ -16,6 +17,7 @@ interface PageTrailProps {
 
 /** Where the page stands: its module, then the list a form or detail belongs to; Beranda has today. */
 export function PageTrail({ home, here, onOpenModule }: PageTrailProps) {
+  const asLeft = useListAsLeft(here === undefined ? '' : String(here.page.to.to));
   if (home) {
     return <span className={styles.today}>{formatWeekdayDate(today())}</span>;
   }
@@ -44,7 +46,12 @@ export function PageTrail({ home, here, onOpenModule }: PageTrailProps) {
         </li>
         {here.nested && (
           <li>
-            <Link {...here.page.to} state={{ returning: true }} className={styles.crumb}>
+            <Link
+              {...here.page.to}
+              {...(asLeft !== undefined && { search: asLeft })}
+              state={{ returning: true }}
+              className={styles.crumb}
+            >
               {here.page.label}
             </Link>
           </li>
