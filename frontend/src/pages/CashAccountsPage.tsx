@@ -24,6 +24,7 @@ import {
   type CashAccountValues,
   accountChoices,
   bankLineOf,
+  bankNumberOf,
   cashAccountDefaults,
   cashAccountFields,
   cashAccountKinds,
@@ -146,15 +147,17 @@ function cashAccounts(
     codeLocked: true,
     columns: [
       { key: 'kind', title: text.kindLabel, width: 'days', render: ({ kind }) => text.kind[kind] },
-      nameColumn<CashAccount>('bank', text.bankColumn, bankLineOf, { yields: 2 }),
-      nameColumn<CashAccount>(
-        'account',
-        text.accountLabel,
-        ({ account }) => refLabel(account.code, account.name),
-        {
-          yields: 1,
-        },
-      ),
+      // In whose name it is, mostly the company's own, is read on hover and where it is changed.
+      nameColumn<CashAccount>('bank', text.bankColumn, bankNumberOf, {
+        yields: 2,
+        whole: bankLineOf,
+      }),
+      // Its code alone: an Akun of a Rekening is mostly named as the Rekening is.
+      nameColumn<CashAccount>('account', text.accountLabel, ({ account }) => account.code, {
+        width: 'reference',
+        yields: 1,
+        whole: ({ account }) => refLabel(account.code, account.name),
+      }),
       {
         key: 'balance',
         title: text.balanceColumn,

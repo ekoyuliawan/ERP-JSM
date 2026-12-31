@@ -14,7 +14,7 @@ const rest = 150;
  *
  * `measured` also tells whether that text is cut now, for one that takes the focus only then.
  */
-export function useCutText(measured?: string) {
+export function useCutText(measured?: string, more = false) {
   const text = useRef<HTMLElement>(null);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -45,7 +45,7 @@ export function useCutText(measured?: string) {
       };
       const enter = ({ target }: FocusEvent) => {
         if (
-          element.scrollWidth > element.clientWidth &&
+          (more || element.scrollWidth > element.clientWidth) &&
           target instanceof Element &&
           target.matches(':focus-visible') &&
           (target.contains(element) || !target.hasAttribute('data-own-words'))
@@ -73,7 +73,7 @@ export function useCutText(measured?: string) {
       };
       // Attached anew for other words: a box of the same size tells a ResizeObserver nothing.
     },
-    [measured],
+    [measured, more],
   );
 
   return {
@@ -81,7 +81,7 @@ export function useCutText(measured?: string) {
     cut,
     open: pointed || focused,
     onOpenChange: (open: boolean) => {
-      setPointed(open && isCut());
+      setPointed(open && (more || isCut()));
     },
   };
 }

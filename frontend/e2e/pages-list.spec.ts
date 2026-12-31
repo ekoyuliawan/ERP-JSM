@@ -6,12 +6,24 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { busy, fewOf, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
+import {
+  busy,
+  clippedText,
+  fewOf,
+  onScreen,
+  openAt,
+  pageOverflow,
+  wcag,
+  widths,
+  worstOf,
+} from './browser.ts';
 import { draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import { accounts } from './fixtures/masters.ts';
+import { list as userList } from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
 import { visits } from './visits.ts';
 
@@ -1203,6 +1215,59 @@ test.describe('Antrean dan total di daftar Pembelian, Penjualan, dan Kas dengan 
             ).toBeLessThanOrEqual(2);
           }
         }
+      });
+    }
+  }
+});
+
+// Ordinary names and numbers: a list that ends one in an ellipsis looks broken on every row. The
+// names here are as long as a bank's and a date as wide as a date gets.
+test.describe('daftar master dengan data biasa', () => {
+  const wideDate = '2026-08-20T15:58:00Z';
+  const page1 = accounts('1284990000.5');
+  const [first] = page1.items;
+  const bank = {
+    ...first,
+    name: 'BANK INA PERDANA (1234)',
+    bank_name: 'BANK INA PERDANA',
+    account_number: '1234',
+    account_holder: 'PT Jaya Sentosa Makmur',
+    account: { ...first.account, code: '1101.09.001', name: 'BANK NISP (5678)' },
+  };
+  for (const [route, column, widths, answers] of [
+    [
+      '/settings/users',
+      messages.users.updatedLabel,
+      [1280, 1366],
+      {
+        '/api/v1/users': {
+          ...userList,
+          items: userList.items.map((each) => ({
+            ...each,
+            updated_at: wideDate,
+            updated_by: { ...each.updated_by, name: 'admin@jsm.co.id' },
+          })),
+        },
+      },
+    ],
+    [
+      '/cash-bank/accounts',
+      messages.cashAccounts.bankColumn,
+      [1366, 1440],
+      { '/api/v1/cash-accounts': { ...page1, items: [bank] } },
+    ],
+  ] as const) {
+    for (const width of widths) {
+      test(`${route} tidak memotong teks pada ${String(width)}px`, async ({ page }) => {
+        const { path = '', instead } = visits.find((visit) => visit.route === route) ?? {};
+        await page.setViewportSize({ width, height: 650 });
+        await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), {
+          ...instead,
+          ...answers,
+        });
+
+        await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+        expect(await clippedText(page)).toEqual([]);
       });
     }
   }

@@ -32,6 +32,7 @@ export const cashAccounts = {
   allowOverdraftHelp: 'Dokumen kas boleh membuat saldo rekening ini negatif.',
   bankColumn: 'Rekening bank',
   bankLine: (bank: string, number: string, holder: string) => `${bank} ${number} a.n. ${holder}`,
+  bankNumber: (bank: string, number: string) => `${bank} ${number}`,
   balanceColumn: 'Saldo hari ini',
   ledgerColumn: 'Buku Besar',
   ledgerLink: (name: string) => `Buku Besar ${name}`,

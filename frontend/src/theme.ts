@@ -507,6 +507,11 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     // A date with its time, as "20 April 2026 pukul 01.30", and a date under a heading as long as
     // "Tanggal rekening koran".
     moment: 208,
+    // A date with its time under a short heading, as "20 Apr 2026, 01.30".
+    time: 160,
+    // Who changed a record and when: the time, "oleh", and a name or email, as
+    // "20 Agu 2026, 22.58 oleh admin@jsm.co.id".
+    change: below1366 ? 284 : 288,
     // An NPWP of 16 digits.
     taxId: 176,
     // An email address, which is longer than a name.

@@ -45,7 +45,14 @@ export function nameColumn<Row>(
   key: string,
   title: string,
   of: (row: Row) => string | undefined,
-  options: ColumnOptions & { width?: ListColumnWidth } = {},
+  {
+    whole,
+    ...options
+  }: ColumnOptions & {
+    width?: ListColumnWidth;
+    /** What the pointer is shown, where it says more than the row does. */
+    whole?: (row: Row) => string;
+  } = {},
 ): ListColumn<Row> {
   return {
     key,
@@ -54,7 +61,16 @@ export function nameColumn<Row>(
     ...options,
     render: (row) => {
       const name = of(row) ?? '';
-      return name === '' ? nothing : <CutText whole={name} />;
+      if (name === '') {
+        return nothing;
+      }
+      return whole === undefined ? (
+        <CutText whole={name} />
+      ) : (
+        <CutText whole={whole(row)} more>
+          {name}
+        </CutText>
+      );
     },
   };
 }
