@@ -30,6 +30,7 @@ export function CashDisbursementPrint({ id }: { id: string }) {
           text={text}
           counterparty={payee}
           signers={signers}
+          approver={text.approvedBy}
         />
       )}
     </PrintedSourceDocument>

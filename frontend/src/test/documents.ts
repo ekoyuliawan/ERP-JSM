@@ -248,6 +248,18 @@ function draftTrail(day: string): DocumentTrail {
   };
 }
 
+/** The document as approved by a User of that name (spec 675). */
+export function approvedBy<D extends { trail: DocumentTrail }>(document: D, name: string): D {
+  return {
+    ...document,
+    trail: {
+      ...document.trail,
+      approved_at: '2026-12-11T03:00:00Z',
+      approved_by: { ...actor(admin), name },
+    },
+  };
+}
+
 /** Gaji Desember: Beban Gaji against Kas, balanced, so every stage can post it. */
 export const manualJournal = documentFixtures<ManualJournal>({
   draft: {
