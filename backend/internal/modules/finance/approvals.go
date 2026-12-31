@@ -108,6 +108,14 @@ func (s *service) UpdateApprovalSettings(ctx context.Context, by uuid.UUID, chan
 	return s.ApprovalSettings(ctx)
 }
 
+func (s *service) ForbidsPostingOwnSubmission(ctx context.Context) (bool, error) {
+	row, err := s.q.GetApprovalSettings(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read approval settings: %w", err)
+	}
+	return row.ForbidPostingOwnSubmission, nil
+}
+
 func (s *service) ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error) {
 	row, err := s.q.WithTx(tx).GetApprovalSettings(ctx)
 	if err != nil {
@@ -126,7 +134,8 @@ func (s *service) lockApprovalSettings(ctx context.Context, tx pgx.Tx) (store.Lo
 	return row, nil
 }
 
-// approvalRejected is the refusal of an action for what its document's Approval lacks, or holds.
+// approvalRejected is the refusal of an action that the Approval Settings, or the document's
+// Approval, hold back.
 func approvalRejected(code PostingCode, message string) error {
 	return &PostingRejectedError{Violations: []PostingViolation{{Code: code, Field: "status", Message: message}}}
 }

@@ -54,6 +54,8 @@ export const sourceDocument = (label: string) => ({
   waitingApprovalNote: 'Menunggu persetujuan sebelum bisa diposting.',
   /** In place of Posting, for the one who submitted it while that is forbidden (#591). */
   ownPostingNote: 'Anda yang mengajukan dokumen ini, jadi harus diposting orang lain.',
+  /** In place of Setujui and Posting, where the submitter may do neither. */
+  ownApprovalAndPostingNote: 'Ajuan Anda sendiri perlu disetujui dan diposting orang lain.',
   post: 'Posting',
   postConfirm: (code: string) => `Posting ${label} ${code}?`,
   postHelp:

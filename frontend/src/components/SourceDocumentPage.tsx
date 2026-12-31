@@ -427,10 +427,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       {note}
     </Typography.Text>
   );
+  // One sentence where the submitter may neither approve nor post it.
+  const ownBoth = actions.awaitsApproval === 'own' && actions.ownPostingForbidden;
   const approvalNote =
     actions.awaitsApproval !== undefined &&
+    !ownBoth &&
     stepNote(actions.awaitsApproval === 'own' ? text.ownApprovalNote : text.waitingApprovalNote);
-  const ownPostingNote = actions.ownPostingForbidden && stepNote(text.ownPostingNote);
+  const ownPostingNote =
+    actions.ownPostingForbidden &&
+    stepNote(ownBoth ? text.ownApprovalAndPostingNote : text.ownPostingNote);
   const postButton = actions.postable && (
     // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
     // second click on the same spot must not send it.

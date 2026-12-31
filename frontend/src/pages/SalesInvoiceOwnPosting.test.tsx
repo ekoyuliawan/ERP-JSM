@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { Me, SalesInvoice } from '../lib/api/client';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -63,7 +65,33 @@ describe('Posting ajuan sendiri pada Faktur Penjualan', () => {
 
     expect(button(cycle.post)).not.toBeInTheDocument();
     expect(button(cycle.approve)).not.toBeInTheDocument();
-    expect(screen.getByText(cycle.ownApprovalNote)).toBeInTheDocument();
-    expect(screen.getByText(cycle.ownPostingNote)).toBeInTheDocument();
+    // One sentence for both, not two beside each other.
+    expect(screen.getByText(cycle.ownApprovalAndPostingNote)).toBeInTheDocument();
+    expect(screen.queryByText(cycle.ownApprovalNote)).not.toBeInTheDocument();
+    expect(screen.queryByText(cycle.ownPostingNote)).not.toBeInTheDocument();
+  });
+
+  it('menarik tombol Posting bila larangannya menyala selagi faktur terbuka', async () => {
+    const reason = 'Ajuan Anda sendiri harus diposting orang lain';
+    await openAs(admin, own);
+    server.use(
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/post', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'POSTING_OWN_SUBMISSION',
+          errors: [{ field: 'status', message: reason }],
+        }),
+      ),
+      signedInAs(forbidding),
+    );
+    const user = userEvent.setup();
+
+    await confirmPosting(user);
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(await screen.findByText(cycle.ownPostingNote)).toBeInTheDocument();
+    expect(button(cycle.post)).not.toBeInTheDocument();
   });
 });

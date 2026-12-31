@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -103,6 +103,14 @@ describe('Persetujuan Dokumen', () => {
     expect(forbid).not.toBeChecked();
     expect(screen.queryByText(text.forbidOwnPostingWarning)).not.toBeInTheDocument();
 
+    // What this User may post travels with them, so they are read again once saved.
+    let reads = 0;
+    server.use(
+      http.get('/api/v1/me', ({ response }) => {
+        reads += 1;
+        return response(200).json(admin);
+      }),
+    );
     await user.click(forbid);
     expect(screen.getByText(text.forbidOwnPostingWarning)).toBeInTheDocument();
     await user.click(save);
@@ -112,6 +120,9 @@ describe('Persetujuan Dokumen', () => {
       { version: 1, required_document_types: [], forbid_posting_own_submission: true },
     ]);
     expect(forbid).toBeChecked();
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(0);
+    });
   });
 
   it('tidak mengulang peringatan bagi larangan yang sudah menyala', async () => {

@@ -188,26 +188,26 @@ function ApprovalSettingsForm({
             />
           </CardSection>
           <CardSection title={text.separationSection}>
-            <Controller
-              name="forbidOwnPosting"
-              control={control}
-              render={({ field }) => (
-                <Checkbox
-                  checked={field.value}
-                  onChange={(event) => {
-                    field.onChange(event.target.checked);
-                  }}
-                >
-                  {text.forbidOwnPosting}
-                </Checkbox>
+            <Flex vertical gap={token.marginXS} align="flex-start">
+              <Controller
+                name="forbidOwnPosting"
+                control={control}
+                render={({ field }) => (
+                  <Checkbox
+                    checked={field.value}
+                    onChange={(event) => {
+                      field.onChange(event.target.checked);
+                    }}
+                  >
+                    {text.forbidOwnPosting}
+                  </Checkbox>
+                )}
+              />
+              <Typography.Text type="secondary">{text.forbidOwnPostingHelp}</Typography.Text>
+              {forbidOwnPosting && !start.forbid_posting_own_submission && (
+                <Alert type="warning" showIcon title={text.forbidOwnPostingWarning} />
               )}
-            />
-            <Typography.Paragraph type="secondary">
-              {text.forbidOwnPostingHelp}
-            </Typography.Paragraph>
-            {forbidOwnPosting && !start.forbid_posting_own_submission && (
-              <Alert type="warning" showIcon title={text.forbidOwnPostingWarning} />
-            )}
+            </Flex>
           </CardSection>
         </CardColumns>
         {editable && (
