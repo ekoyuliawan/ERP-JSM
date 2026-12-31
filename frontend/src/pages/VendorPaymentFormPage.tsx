@@ -603,7 +603,7 @@ function usePaymentStanding({ form, currency }: PartProps) {
     name: ['vendor_id', 'document_date', 'lines'],
   });
   const open = useOpenBills(vendorId, date).data;
-  const { lacking } = openStanding({
+  const { lacking, isUnjudged } = openStanding({
     lines,
     open,
     idOf: (line) => line.bill_id,
@@ -611,7 +611,7 @@ function usePaymentStanding({ form, currency }: PartProps) {
     remainingOf,
     minorUnit: currency.minor_unit,
   });
-  return lacking === undefined ? { blocks: false } : { blocks: true, lacking };
+  return lacking === undefined ? { blocks: isUnjudged } : { blocks: true, lacking };
 }
 
 /**

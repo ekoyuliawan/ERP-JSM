@@ -51,13 +51,15 @@ export const documentForm = {
       ? `${String(lines.length)} baris belum lengkap`
       : `Baris ${joinWithDan(lines.map(String))} belum lengkap`,
   /** Under a picked row whose document the list of open ones no longer holds. */
-  notOpen: 'Tidak lagi terbuka',
+  notOpen: 'Tidak terbuka pada tanggal ini',
   /** In the bar, which names the row: the table may have scrolled it out of sight. */
-  lineNotOpen: (name: string) => `${name} tidak lagi terbuka`,
-  linesNotOpen: (count: number) => `${String(count)} baris tidak lagi terbuka`,
+  lineNotOpen: (name: string) => `${name} tidak terbuka`,
+  linesNotOpen: (count: number) => `${String(count)} baris tidak terbuka`,
   /** `others` counts the further rows that also pay more than is left. */
   lineOver: (name: string, amount: string, others = 0) =>
     `${name} lebih ${amount}${others > 0 ? `, dan ${String(others)} baris lain` : ''}`,
+  cashShortOf: (amount: string) => `Tunai diterima kurang ${amount}`,
+  creditOver: (amount: string) => `Kredit dipakai lebih ${amount}`,
   /** The note the checker gets, told to whoever fills the form in. */
   untaxedLines: (lines: readonly number[]) =>
     lines.length > 3

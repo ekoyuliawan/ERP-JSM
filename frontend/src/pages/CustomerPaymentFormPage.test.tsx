@@ -1024,6 +1024,30 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(await screen.findAllByText(shared.notOpen)).toHaveLength(2);
   });
 
+  it('menyebut di bilah bawah Tunai diterima yang kurang dan Kredit dipakai yang melebihi', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.fillFromOldest }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    const foot = screen.getByRole('group', { name: shared.barLabel });
+
+    await user.clear(cashReceivedField());
+    await user.type(cashReceivedField(), '1300000');
+
+    expect(within(foot).getByText(shared.cashShortOf('100.000,00'))).toBeInTheDocument();
+
+    await user.clear(cashReceivedField());
+    await user.type(cashReceivedField(), '1400000');
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '500000');
+    await user.type(creditOf(2), '500000');
+
+    expect(within(foot).getByText(shared.creditOver('100.000,00'))).toBeInTheDocument();
+  });
+
   it('tidak menyalin isi baris di atasnya dengan Ctrl+D', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
     const user = await openNew();

@@ -810,7 +810,7 @@ function usePaymentStanding({ form, currency }: PartProps) {
   });
   const available = useCustomerCredit(customerId, date).data?.available;
   const open = useOpenInvoices(customerId, date).data;
-  const { left: remaining, lacking } = openStanding({
+  const { remaining, lacking, isUnjudged } = openStanding({
     lines,
     open,
     idOf: (line) => line.invoice_id,
@@ -819,16 +819,24 @@ function usePaymentStanding({ form, currency }: PartProps) {
     minorUnit: currency.minor_unit,
   });
   const difference = cashDifference(received, lines);
-  const blocks =
-    compareAmounts(difference, '0') < 0 ||
-    (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
-    lacking !== undefined;
+  const creditExcess =
+    available === undefined ? '0' : subtractAmounts(creditUsedTotal(lines), available);
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  // Each is said under the table or on its row too; the bar names the first.
+  const refused =
+    lacking ??
+    (compareAmounts(difference, '0') < 0
+      ? messages.documentForm.cashShortOf(format(subtractAmounts('0', difference)))
+      : isPositive(creditExcess)
+        ? messages.documentForm.creditOver(format(creditExcess))
+        : undefined);
+  const blocks = refused !== undefined || isUnjudged;
   const allAllocated =
     !blocks && lines.length > 0 && parseAmount(received) !== null && !isPositive(difference);
   const paidOff = remaining.filter((left) => compareAmounts(left, '0') === 0).length;
   return {
     blocks,
-    ...(lacking !== undefined && { lacking }),
+    ...(refused !== undefined && { lacking: refused }),
     ...(allAllocated && { said: text.allocatedAll }),
     ...(paidOff > 0 && { notes: [text.paidOff(paidOff)] }),
   };

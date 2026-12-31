@@ -508,6 +508,8 @@ describe('Form Pembayaran Vendor', () => {
     expect(
       screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 1)),
     ).not.toBeInTheDocument();
+    // Nothing to judge the rows by until the list is in, so the bar does not call it ready.
+    expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText(text.discountDiffers('218.000,00'))).not.toBeInTheDocument();
     });
