@@ -647,11 +647,16 @@ test.describe('form dokumen', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
-    const visit = visits.find(({ route }) => route === '/purchasing/deposits/new');
+    const visit = visits.find(
+      ({ route, state }) =>
+        route === '/purchasing/deposits/$vendorDepositId/edit' && state === undefined,
+    );
     await openAt(page, visit?.path ?? '', page.locator('form').first(), visit?.instead);
     await expect(page.locator('form :focus')).toHaveCount(1);
     const notes = page.locator('form button[aria-expanded] + div textarea');
     await notes.fill('Uang muka jasa pengamanan gudang Cakung untuk bulan April. '.repeat(5));
+    // The taxes of its Kode Pajak are what stands under that row.
+    await expect(page.getByRole('textbox', { name: messages.apBills.ppnLabel })).toBeVisible();
 
     await expect(page.locator('form [data-opens="beside"]')).toHaveCount(1);
     expect(await covered(notes)).toEqual([]);
