@@ -14,7 +14,7 @@ import (
 )
 
 // DocumentTrail is the Document Trail of a Source Document (GLOSSARY): who created, last changed,
-// submitted, posted and voided it, and when, with the date and reason of its void, its Journal
+// submitted, approved, posted and voided it, and when, with the date and reason of its void, its Journal
 // Entry and its Reversing Journal Entry, and who last returned it to DRAFT and why. Its status, draft code, number and version belong to the
 // document itself.
 type DocumentTrail struct {
@@ -25,6 +25,9 @@ type DocumentTrail struct {
 	// SubmittedAt and SubmittedBy are set from submit until the document returns to DRAFT.
 	SubmittedAt *time.Time
 	SubmittedBy *core.UserRef
+	// ApprovedAt and ApprovedBy are set from Approval until the document returns to DRAFT.
+	ApprovedAt *time.Time
+	ApprovedBy *core.UserRef
 	// PostedAt, PostedBy and JournalEntry are set once the document is POSTED.
 	PostedAt     *time.Time
 	PostedBy     *core.UserRef
@@ -52,6 +55,8 @@ type DocumentTrailRecord struct {
 	UpdatedByUserID        uuid.UUID
 	SubmittedAt            *time.Time
 	SubmittedByUserID      *uuid.UUID
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 	PostedAt               *time.Time
 	PostedByUserID         *uuid.UUID
 	JournalEntryID         *uuid.UUID
@@ -87,7 +92,7 @@ func ReadWithTrail(
 
 func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentTrailRecord) (DocumentTrail, error) {
 	userIDs := []uuid.UUID{record.CreatedByUserID, record.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{record.SubmittedByUserID, record.PostedByUserID, record.VoidedByUserID, record.ReturnedByUserID} {
+	for _, id := range []*uuid.UUID{record.SubmittedByUserID, record.ApprovedByUserID, record.PostedByUserID, record.VoidedByUserID, record.ReturnedByUserID} {
 		if id != nil {
 			userIDs = append(userIDs, *id)
 		}
@@ -103,6 +108,8 @@ func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentT
 		UpdatedBy:    users[record.UpdatedByUserID],
 		SubmittedAt:  record.SubmittedAt,
 		SubmittedBy:  userRefOf(users, record.SubmittedByUserID),
+		ApprovedAt:   record.ApprovedAt,
+		ApprovedBy:   userRefOf(users, record.ApprovedByUserID),
 		PostedAt:     record.PostedAt,
 		PostedBy:     userRefOf(users, record.PostedByUserID),
 		VoidedAt:     record.VoidedAt,

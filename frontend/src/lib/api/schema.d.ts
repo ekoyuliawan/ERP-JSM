@@ -107,6 +107,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/approval-settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Jenis dokumen yang wajib disetujui sebelum Posting */
+    get: operations['getApprovalSettings'];
+    /**
+     * Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+     * @description Berlaku seketika: dokumen yang sudah `SUBMITTED` ikut wajib disetujui saat jenisnya dinyalakan, dan langsung boleh diposting saat dimatikan.
+     */
+    put: operations['updateApprovalSettings'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/company-settings/logo': {
     parameters: {
       query?: never;
@@ -1396,6 +1417,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/{salesInvoiceId}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyetujui Faktur Penjualan SUBMITTED sebelum diposting
+     * @description Untuk faktur yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah pengajunya (`APPROVAL_OWN_SUBMISSION`) atau Faktur Penjualan tidak diwajibkan disetujui (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+     */
+    post: operations['approveSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1407,7 +1448,7 @@ export interface paths {
     put?: never;
     /**
      * Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
-     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `sales_invoice.submit` atau `sales_invoice.post`. Identitas Pelanggan yang dibekukan dibuang dan diambil ulang saat diajukan lagi.
+     * @description Ditarik oleh pengajunya, atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah satu dari `sales_invoice.submit`, `sales_invoice.approve`, atau `sales_invoice.post`. Persetujuannya gugur. Identitas Pelanggan yang dibekukan dibuang dan diambil ulang saat diajukan lagi.
      */
     post: operations['returnSalesInvoiceToDraft'];
     delete?: never;
@@ -4542,6 +4583,8 @@ export interface components {
     Permission:
       | 'company_settings.read'
       | 'company_settings.update'
+      | 'approval_settings.read'
+      | 'approval_settings.update'
       | 'account.create'
       | 'account.read'
       | 'account.update'
@@ -4589,6 +4632,7 @@ export interface components {
       | 'sales_invoice.create'
       | 'sales_invoice.read'
       | 'sales_invoice.submit'
+      | 'sales_invoice.approve'
       | 'sales_invoice.post'
       | 'sales_invoice.void'
       | 'customer_deposit.create'
@@ -6588,6 +6632,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       customer: components['schemas']['CustomerRef'];
       /** Format: date */
       invoice_date: string;
@@ -6624,6 +6669,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      approval_state?: components['schemas']['ApprovalState'];
       /** @description Draf belum lengkap (tanpa baris, atau ada baris belum lengkap); total-nya sementara */
       provisional: boolean;
       customer: components['schemas']['CustomerRef'];
@@ -8228,7 +8274,36 @@ export interface components {
      * @enum {string}
      */
     DocumentStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
-    /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
+    /**
+     * @description Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+     * @enum {string}
+     */
+    ApprovalState: 'WAITING' | 'APPROVED';
+    ApprovalSettings: {
+      version: number;
+      /** @description Jenis dokumen yang wajib disetujui sebelum Posting */
+      required_document_types: components['schemas']['ApprovableDocumentType'][];
+      /** @description Jenis dokumen yang bisa diwajibkan disetujui */
+      approvable_document_types: components['schemas']['ApprovableDocumentType'][];
+      /**
+       * Format: date-time
+       * @description Kapan terakhir diubah; tidak ada bila belum pernah
+       */
+      updated_at?: string;
+      updated_by?: components['schemas']['UserRef'];
+    };
+    UpdateApprovalSettingsRequest: {
+      /** @description `version` yang dibaca pengirim */
+      version: number;
+      /** @description Seluruh jenis yang wajib disetujui; kosong berarti tidak ada */
+      required_document_types: string[];
+    };
+    /**
+     * @description Jenis Source Document yang siklusnya mendukung persetujuan
+     * @enum {string}
+     */
+    ApprovableDocumentType: 'SALES_INVOICE';
+    /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, menyetujui, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
     DocumentTrail: {
       /** Format: date-time */
       created_at: string;
@@ -8242,6 +8317,12 @@ export interface components {
        */
       submitted_at?: string;
       submitted_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan disetujui; tidak ada bila belum, dan selama DRAFT
+       */
+      approved_at?: string;
+      approved_by?: components['schemas']['UserRef'];
       /**
        * Format: date-time
        * @description Kapan diposting; hanya ada sejak POSTED
@@ -8747,6 +8828,9 @@ export interface components {
       | 'CREDIT_NOTE_TAX_INCOMPLETE'
       | 'WITHHOLDING_CERTIFICATE_CORRECTED'
       | 'WITHHOLDING_CORRECTION_RECEIVED'
+      | 'APPROVAL_REQUIRED'
+      | 'APPROVAL_OWN_SUBMISSION'
+      | 'APPROVAL_NOT_REQUIRED'
       | 'RECEIVABLE_SUBLEDGER_MISMATCH'
       | 'PASSWORD_CHANGE_REQUIRED';
     FieldError: {
@@ -9158,6 +9242,57 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getApprovalSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Approval Settings saat ini */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApprovalSettings'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  updateApprovalSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateApprovalSettingsRequest'];
+      };
+    };
+    responses: {
+      /** @description Approval Settings setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApprovalSettings'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };
@@ -11911,6 +12046,38 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  approveSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan yang sudah disetujui */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
     };
   };
   returnSalesInvoiceToDraft: {

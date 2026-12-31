@@ -148,6 +148,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		DraftCode:         i.DraftCode,
 		Number:            i.Number,
 		Status:            gen.DocumentStatus(i.Status),
+		ApprovalState:     approvalStateOf(i.ApprovalState),
 		Provisional:       i.Provisional,
 		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
 		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
@@ -331,6 +332,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 			DraftCode:          i.DraftCode,
 			Number:             i.Number,
 			Status:             gen.DocumentStatus(i.Status),
+			ApprovalState:      approvalStateOf(i.ApprovalState),
 			Customer:           gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
 			InvoiceDate:        openapi_types.Date{Time: i.InvoiceDate},
 			DueDate:            openapi_types.Date{Time: i.DueDate},
@@ -395,6 +397,12 @@ func recordInvoiceTaxInvoice(ctx context.Context, docs sales.InvoiceDocuments, i
 		return sales.SalesInvoice{}, errMissingBody
 	}
 	return docs.RecordTaxInvoice(ctx, user.ID, id, taxInvoiceRecordOf(body))
+}
+
+func (s *Server) ApproveSalesInvoice(ctx context.Context, request gen.ApproveSalesInvoiceRequestObject) (gen.ApproveSalesInvoiceResponseObject, error) {
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().Approve, func(i sales.SalesInvoice) gen.ApproveSalesInvoiceResponseObject {
+		return gen.ApproveSalesInvoice200JSONResponse(toSalesInvoice(i))
+	})
 }
 
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { Alert, Button, theme } from 'antd';
+import { Alert, Button, theme, Typography } from 'antd';
 import { type ReactNode, useId, useState } from 'react';
 
 import { usePageHelp } from '../hooks/useScreenShortcuts';
@@ -21,7 +21,13 @@ import {
   useSubmittedQueue,
   useVoidDocument,
 } from '../hooks/useSourceDocument';
-import type { Currency, DocumentStatus, DocumentTrail, JournalEntry } from '../lib/api/client';
+import type {
+  ApprovalState,
+  Currency,
+  DocumentStatus,
+  DocumentTrail,
+  JournalEntry,
+} from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { byQueueOrder } from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
@@ -64,6 +70,8 @@ import { VoidDialog } from './VoidDialog';
 export interface CycleDocument {
   id: string;
   status: DocumentStatus;
+  /** Of a Diajukan one whose kind needs an Approval. */
+  approval_state?: ApprovalState;
   draft_code: string;
   number?: string;
   currency: Currency;
@@ -187,7 +195,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
       key={query.data.id}
       {...props}
       current={query.data}
-      actions={cycleActions(document, query.data.status, me.data)}
+      actions={cycleActions(document, query.data, me.data)}
       usesCostCenters={me.data.uses_cost_centers}
       userId={me.data.id}
       reloadFailure={failure}
@@ -221,6 +229,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const router = useRouter();
   const submit = useDocumentTransition(document, 'submit');
   const returnToDraft = useReturnDocument(document);
+  const approve = useDocumentTransition(document, 'approve');
   const post = useDocumentTransition(document, 'post');
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
@@ -235,8 +244,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const postedBefore = useQueueNotice();
   const queryClient = useQueryClient();
   const noticeId = useId();
-  // The User may post it, so it waits in a queue with the others Diajukan.
-  const queue = useSubmittedQueue(document, actions.postable);
+  // The User checks it before Posting, so it waits in a queue with the others Diajukan.
+  const queue = useSubmittedQueue(document, actions.queued);
   // Between a Posting and where it leads, its own message waits.
   const [movingOn, setMovingOn] = useState(false);
   const [finished, setFinished] = useState<string>();
@@ -254,6 +263,12 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       done: text.submitted,
       rejected: text.submitRejected,
       failed: text.submitFailed,
+    },
+    {
+      mutation: approve,
+      done: text.approved,
+      rejected: text.approveRejected,
+      failed: text.approveFailed,
     },
     {
       mutation: post,
@@ -291,6 +306,12 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   };
 
   const date = arrangement.date(current);
+  // It stays on the document: opening the next one waiting is the queue's (#678).
+  const onApprove = async (button: HTMLElement | null) => {
+    start(button);
+    await approve.mutateAsync(version);
+  };
+
   // Posts it and opens the next one waiting, or says the queue is done. A User who has left the
   // page meanwhile stays where they chose.
   const onPost = async (button: HTMLElement | null) => {
@@ -363,14 +384,16 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     ...totals,
   ];
   // The question covers the card that lists them, so it says how many there are to go back to.
-  const notes = actions.postable
-    ? documentNotes({
-        date,
-        lines: arrangement.lineChecks?.(current) ?? {},
-        usesCostCenters: props.usesCostCenters,
-        review,
-      }).length
-    : 0;
+  // Whoever decides about it, by approving or posting, is told what there is to look at.
+  const notes =
+    actions.postable || actions.approvable
+      ? documentNotes({
+          date,
+          lines: arrangement.lineChecks?.(current) ?? {},
+          usesCostCenters: props.usesCostCenters,
+          review,
+        }).length
+      : 0;
 
   const incomplete = arrangement.incomplete?.(current) === true;
   const submitButton = actions.submittable && (
@@ -385,18 +408,31 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       {text.submit}
     </Button>
   );
+  const stillToCheck = notes === 0 ? undefined : messages.documentChecks.stillToCheck(notes);
+  const approveButton = actions.approvable && (
+    <ConfirmButton
+      title={text.approveConfirm(current.draft_code)}
+      description={<PostingRecap rows={recap} warning={stillToCheck} help={text.approveHelp} />}
+      confirmLabel={text.confirmApprove}
+      cancelLabel={text.cancel}
+      onConfirm={onApprove}
+      type="primary"
+    >
+      {text.approve}
+    </ConfirmButton>
+  );
+  // Said where the button of the next step would stand.
+  const approvalNote = actions.awaitsApproval !== undefined && (
+    <Typography.Text type="secondary" style={{ alignSelf: 'center' }}>
+      {actions.awaitsApproval === 'own' ? text.ownApprovalNote : text.waitingApprovalNote}
+    </Typography.Text>
+  );
   const postButton = actions.postable && (
     // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
     // second click on the same spot must not send it.
     <ConfirmButton
       title={text.postConfirm(current.draft_code)}
-      description={
-        <PostingRecap
-          rows={recap}
-          warning={notes === 0 ? undefined : messages.documentChecks.stillToCheck(notes)}
-          help={text.postHelp}
-        />
-      }
+      description={<PostingRecap rows={recap} warning={stillToCheck} help={text.postHelp} />}
       confirmLabel={text.confirmPost}
       cancelLabel={text.cancel}
       onConfirm={onPost}
@@ -572,7 +608,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         titleDescribedBy={postedBefore.notice === undefined ? undefined : noticeId}
         standing={
           <>
-            <DocumentStatusLabel status={current.status} />
+            <DocumentStatusLabel status={current.status} approval={current.approval_state} />
             {incomplete && <IncompleteLabel />}
             {arrangement.standing?.(current)}
           </>
@@ -589,9 +625,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         facts={facts}
         // Nothing is started on the posted document while the next one is being found.
         actions={
-          movingOn && !actions.postable ? undefined : (
+          movingOn && !actions.queued ? undefined : (
             <>
-              {actions.postable && queue.data !== undefined && at >= 0 && (
+              {actions.queued && queue.data !== undefined && at >= 0 && (
                 <QueueNav
                   at={at + 1}
                   of={queue.data.length}
@@ -607,7 +643,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               {returnButton}
               {buttons}
               {submitButton}
+              {approveButton}
               {postButton}
+              {approvalNote}
             </>
           )
         }
