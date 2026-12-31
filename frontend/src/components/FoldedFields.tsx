@@ -14,14 +14,43 @@ interface FoldedFieldsProps {
   children: ReactNode;
 }
 
+type Side = 'start' | 'end' | 'beside';
+
+/** How wide the panel of a Catatan alone opens (FoldedFields.module.css). */
+const notesWidth = '--ant-notes-width';
+
 /**
- * Fields of a form folded behind a button. They stay on the page while folded, and open under the
+ * Which side of its button `panel` opens to. Under it, towards where the window has more room. A
+ * Catatan alone whose button has wrapped to a row of its own opens beside it instead: nothing of the
+ * head stands after the button, while what stands under that row, such as the taxes of a Uang Muka
+ * Vendor at 1024px, would be covered (#697).
+ */
+function sideOf(panel: HTMLElement): Side {
+  const place = panel.parentElement;
+  if (place === null) {
+    return 'start';
+  }
+  const { left, right, top } = place.getBoundingClientRect();
+  const before = place.previousElementSibling?.getBoundingClientRect();
+  if (
+    before !== undefined &&
+    top >= before.bottom &&
+    panel.querySelector('[data-header-fields]') === null &&
+    window.innerWidth - right > parseFloat(getComputedStyle(panel).getPropertyValue(notesWidth))
+  ) {
+    return 'beside';
+  }
+  return window.innerWidth - left >= right ? 'start' : 'end';
+}
+
+/**
+ * Fields of a form folded behind a button. They stay on the page while folded, and open by the
  * button once one has the focus: Enter and Tab reach them as any other, so does a refused save, and
  * nothing on the form moves.
  */
 export function FoldedFields({ label, icon, isFilled, isInvalid, children }: FoldedFieldsProps) {
   // Which way it opens, so that it stays inside the window.
-  const [opens, setOpens] = useState<'start' | 'end' | null>(null);
+  const [opens, setOpens] = useState<Side | null>(null);
   const place = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -65,9 +94,8 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
             event.preventDefault();
           }
         }}
-        onFocus={() => {
-          const { left = 0, right = 0 } = place.current?.getBoundingClientRect() ?? {};
-          setOpens(window.innerWidth - left >= right ? 'start' : 'end');
+        onFocus={(event) => {
+          setOpens(sideOf(event.currentTarget));
         }}
         onBlur={(event) => {
           // From one of its isian to the next it stays open.

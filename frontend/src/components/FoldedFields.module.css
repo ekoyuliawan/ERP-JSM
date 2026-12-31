@@ -50,6 +50,14 @@
   inset-inline-end: 0;
 }
 
+/* From where the names of the isian on that row would stand, above the button: two lines of
+   Catatan end about level with it, over nothing under the row. A longer one grows down, as any
+   does. */
+.panel[data-opens='beside'] {
+  top: calc(-1 * var(--ant-padding-xxs));
+  inset-inline-start: calc(100% + var(--ant-margin-xxs));
+}
+
 /* The button right over it says what a Catatan alone is; its name is still read out. */
 .panel[data-opens]:not(:has([data-header-fields])) :global(.ant-form-item-label) {
   position: absolute;

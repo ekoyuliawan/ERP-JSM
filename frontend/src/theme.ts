@@ -102,6 +102,9 @@ const shape = {
   // Not AntD tokens: what stands in the bar. The search, and the name of the User before it is cut.
   searchWidth: 200,
   accountWidth: 160,
+  // Not an AntD token: each of the two lines of the User's button, which with its room keeps the
+  // bar as tall as it is.
+  accountLineHeight: 16,
   // Not an AntD token: Bantuan beside the page.
   helpWidth: 340,
   // Not AntD tokens: how thick the double rule under a final total is, and how thick the bar of
@@ -244,6 +247,9 @@ const primary = {
 const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
+
+/** Between a label and its isian under it, in a form and over a list or report alike. */
+const labelPadding = '0 0 4px';
 
 /** A menu that fits on neither side of its button moves along it, and is seen whole. */
 export const menuOverflow = { adjustX: 1, adjustY: 1, shiftY: true } as const;
@@ -416,7 +422,7 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
       Form: {
         labelFontSize: 13,
         labelColor: muted,
-        verticalLabelPadding: '0 0 4px',
+        verticalLabelPadding: labelPadding,
         // Room for a message of one line, nearer its own isian than the next (FieldMessage).
         itemMarginBottom: 28,
       },
@@ -562,7 +568,7 @@ export function listThemesAt(size: WindowSize): Record<'medium' | 'compact', The
 /** A row of filters: nothing is kept under an isian for a message it does not have. */
 export const filterTheme: ThemeConfig = {
   token: { controlHeight: 32 },
-  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: 0 } },
+  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: labelPadding } },
 };
 
 /** A panel of groups of choices, such as Atur kolom's: each title stands clear of its first one. */
