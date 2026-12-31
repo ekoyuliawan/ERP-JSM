@@ -517,8 +517,24 @@ describe('Form Pembayaran Vendor', () => {
     expect(outstandingOf(1)).toHaveTextContent('9.000.000,00');
     // Tunai stays as loaded, above what the new list says is owed.
     expect(remainingOf(1)).toHaveTextContent('-1.682.000,00');
-    // Ajukan refuses it, so the bar does not call it ready.
-    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+    // Ajukan refuses it, so the bar does not call it ready, and names the row.
+    expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+    expect(screen.getByText(shared.lineOver(newer.number, '1.682.000,00'))).toBeInTheDocument();
+  });
+
+  it('menandai tagihan yang tidak lagi terbuka dan menahan Ajukan sampai dilepas centangnya', async () => {
+    const { user } = await openDraft([older]);
+
+    expect(await screen.findByText(shared.notOpen)).toHaveClass('ant-typography-danger');
+    expect(screen.getByText(shared.lineNotOpen(newer.number))).toBeInTheDocument();
+    expect(screen.getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+
+    await user.click(checkOf(newer.number));
+    await user.click(checkOf(older.number));
+
+    expect(screen.queryByText(shared.notOpen)).not.toBeInTheDocument();
+    expect(await screen.findByText(shared.readyToSubmit)).toBeInTheDocument();
   });
 
   it('tidak lagi menawarkan Urungkan sesudah baris dicentang lagi atau Vendor diganti', async () => {

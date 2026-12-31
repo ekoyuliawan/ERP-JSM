@@ -649,7 +649,10 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '500000');
     expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
-    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+    // The row pays more than is left as well, which the bar names.
+    expect(
+      screen.getByText(shared.lineOver(salesInvoice.number, '200.000,00')),
+    ).toBeInTheDocument();
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '300000');
 
@@ -959,8 +962,66 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(remaining(1)).toHaveTextContent('-100.000,00');
     expect(within(remaining(1)).getByText('-100.000,00')).toHaveClass('ant-typography-danger');
     expect(remaining(2)).not.toHaveTextContent('-');
-    // Ajukan refuses it, so the bar does not call it ready.
-    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+    // Ajukan refuses it, so the bar does not call it ready, and names the row.
+    expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+    expect(screen.getByText(shared.lineOver('INV-2025/0412', '100.000,00'))).toBeInTheDocument();
+    expect(screen.getByText(shared.draftStillSaves)).toBeInTheDocument();
+  });
+
+  it('menyebut baris yang dilunasi melebihi sisanya oleh PPh 23, dan menghitung baris lain yang juga lebih', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.fillFromOldest }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    await user.type(pph23Of(1), '240000');
+
+    expect(screen.getByText(shared.lineOver('INV-2025/0412', '240.000,00'))).toBeInTheDocument();
+    expect(screen.queryByText(shared.notSubmittable)).not.toBeInTheDocument();
+
+    await user.type(pph23Of(2), '1');
+
+    expect(screen.getByText(shared.lineOver('INV-2025/0412', '240.000,00', 1))).toBeInTheDocument();
+  });
+
+  it('menandai faktur yang tidak lagi terbuka dan menahan Ajukan sampai dilepas centangnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [oldInvoice]),
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(await screen.findByText(shared.notOpen)).toHaveClass('ant-typography-danger');
+    expect(screen.getByText(shared.lineNotOpen(salesInvoice.number))).toBeInTheDocument();
+    expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+
+    await user.click(checkOf(salesInvoice.number));
+
+    expect(screen.queryByText(shared.lineNotOpen(salesInvoice.number))).not.toBeInTheDocument();
+    expect(await screen.findByText(shared.readyToSubmit)).toBeInTheDocument();
+  });
+
+  it('menghitung faktur yang tidak lagi terbuka bila lebih dari satu', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], []),
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(await screen.findByText(shared.linesNotOpen(2))).toBeInTheDocument();
+    expect(await screen.findAllByText(shared.notOpen)).toHaveLength(2);
   });
 
   it('tidak menyalin isi baris di atasnya dengan Ctrl+D', async () => {

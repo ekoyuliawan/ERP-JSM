@@ -405,6 +405,7 @@ function usePreview(
     lines.map((line) => (isCompleteSalesLine(line) ? previewOf(line, catalog, currency) : null)),
   );
   const incompleteAt = lineNumbers(lines, isIncompleteSalesLine);
+  const untaxedAt = lineNumbers(lines, (line) => !isBlankLine(line) && line.tax_code_id === '');
   const nothingFilled = lines.every(isBlankLine);
   // What the deposits already carried was withheld when the Customer paid them.
   const estimate = subtractAmounts(totals.estimatedPph23, deducted.pph23);
@@ -430,6 +431,7 @@ function usePreview(
     ...ppn,
     differing,
     incompleteAt,
+    untaxedAt,
     nothingFilled,
     // A new form is not provisional before anything is typed; a saved Draf without lines is.
     provisional: incompleteAt.length > 0 || (saved !== undefined && nothingFilled),
@@ -564,6 +566,8 @@ function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
     notes: [
       ...ppn.notes,
       ...(differ ? [text.collectedDepositsDiffer(totals.differing.join(', '))] : []),
+      // Told, never held: a service without PPN is a real one.
+      ...(totals.untaxedAt.length > 0 ? [shared.untaxedLines(totals.untaxedAt)] : []),
     ],
   };
 }
