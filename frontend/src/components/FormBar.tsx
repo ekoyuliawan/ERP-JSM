@@ -37,6 +37,11 @@ interface FormBarProps {
   total: ReactNode;
   /** Said at the start of the bar, with a mark; left out on a form that does not tell. */
   standing?: FormStanding;
+  /**
+   * Said after how the form stands, and read out when it comes, such as that a Draf was saved; on
+   * a bar with `standing` only.
+   */
+  saved?: string | undefined;
   /** The keys that save, at the start of the bar. */
   hints: ReactNode;
   children: ReactNode;
@@ -48,6 +53,7 @@ export function FormBar({
   submitCount,
   total,
   standing,
+  saved,
   hints,
   children,
 }: FormBarProps) {
@@ -75,7 +81,11 @@ export function FormBar({
           {count}
         </div>
       ) : (
-        <div className={styles.standing} data-brief={isBrief || undefined}>
+        <div
+          className={styles.standing}
+          data-brief={isBrief || undefined}
+          data-saved={saved !== undefined || undefined}
+        >
           <Mark
             aria-hidden
             weight={mark === 'open' ? 'regular' : 'fill'}
@@ -86,6 +96,10 @@ export function FormBar({
             <div className={styles.said}>
               {count}
               {counted === null && standing.said.map((part) => <span key={part}>{part}</span>)}
+              {/* Always here: a region that arrives with its words is not read out. */}
+              <span role="status" className={styles.saved}>
+                {counted === null ? saved : undefined}
+              </span>
             </div>
             {counted === null &&
               standing.notes?.map((note) => (

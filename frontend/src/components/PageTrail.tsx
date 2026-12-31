@@ -44,7 +44,7 @@ export function PageTrail({ home, here, onOpenModule }: PageTrailProps) {
         </li>
         {here.nested && (
           <li>
-            <Link {...here.page.to} className={styles.crumb}>
+            <Link {...here.page.to} state={{ returning: true }} className={styles.crumb}>
               {here.page.label}
             </Link>
           </li>

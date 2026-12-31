@@ -40,7 +40,7 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
-import { today } from '../lib/dates';
+import { formatClock, today } from '../lib/dates';
 import { type Ref, heldRefs, lineCopy } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
@@ -50,7 +50,7 @@ import type { HelpEntry } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
-import { placeServerErrors } from '../lib/serverErrors';
+import { amongBlankLines, placeServerErrors } from '../lib/serverErrors';
 import { formShortcuts, withCommand } from '../lib/shortcuts';
 import {
   type Destination,
@@ -282,7 +282,10 @@ export interface DocumentFormDeclaration<
    * lines needs no telling.
    */
   useStanding?: (parts: DocumentPartProps<Document, Options, Values>) => Standing | undefined;
-  /** A line with nothing filled in is not saved, and leaves the form on saving. */
+  /**
+   * A line with nothing filled in is not saved, and leaves the form on saving, but not on Ctrl S:
+   * that stays on the form, where such a line may hold the focus.
+   */
   dropsBlankLines?: boolean;
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
@@ -587,21 +590,26 @@ function DocumentForm<
   };
   // Nothing typed yet, but not saved either: what was filled in would be lost.
   const filled = saved === undefined && declaration.filled === true;
-  const unsaved = useUnsavedChanges(form.formState.isDirty || filled);
-
-  // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
-  // saved here, each rule it breaks shown on the field or line it names.
-  const persist = (andSubmit: boolean, onSaved: () => void) => {
+  // When the Draf was saved by a save that stayed on the form; none while another is on its way.
+  const [savedAt, setSavedAt] = useState<string>();
+  const unsaved = useUnsavedChanges(form.formState.isDirty || filled, {
+    savedInPlace: savedAt !== undefined,
+  });
+  // Saves the Draf and, when asked, submits it too, or stays on the form with it. A Draf the
+  // Posting Engine rejects stays saved here, each rule it breaks shown on the field or line it
+  // names.
+  const persist = (andSubmit: boolean, stay: boolean, onSaved: () => void) => {
     const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values, { options, saved });
       // Before the refusals of the server are placed, which number the lines as they were saved.
-      if (declaration.dropsBlankLines === true) {
+      if (declaration.dropsBlankLines === true && !stay) {
         edits.dropBlankLines();
       }
       // As typed, which the schema may have trimmed: what a later change is measured against.
       const typed = structuredClone(form.getValues());
       submit.reset();
       setRefused(false);
+      setSavedAt(undefined);
       try {
         let latest =
           saved === undefined
@@ -613,6 +621,11 @@ function DocumentForm<
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
         }
         onSaved();
+        if (stay) {
+          // A leaving asked for while this saved goes on by itself (savedInPlace).
+          setSavedAt(formatClock(new Date()));
+          return;
+        }
         // A User who is leaving, or has left while this saved, goes where they chose.
         if (unsaved.saved()) {
           return;
@@ -624,7 +637,10 @@ function DocumentForm<
           state: { saveOutcome: andSubmit ? 'submitted' : 'saved' },
         });
       } catch (error) {
-        placeServerErrors(error, fieldsNow(), form.setError);
+        // A form that stayed still has its blank lines, which the server did not get.
+        const placed =
+          stay && declaration.dropsBlankLines === true ? amongBlankLines(error, typed) : error;
+        placeServerErrors(placed, fieldsNow(), form.setError);
         setRefused(error instanceof ServerValidationError);
       }
     };
@@ -640,14 +656,14 @@ function DocumentForm<
   // A second save asked for before the first is on its way would create a second Draf.
   const sending = useRef(false);
   // Whether it went through, which the question asked on leaving needs to know.
-  const send = async (andSubmit: boolean) => {
+  const send = async (andSubmit: boolean, stay = false) => {
     if (sending.current || changedDocument !== undefined) {
       return false;
     }
     sending.current = true;
     let done = false;
     try {
-      await persist(andSubmit, () => {
+      await persist(andSubmit, stay, () => {
         done = true;
       })();
     } finally {
@@ -663,7 +679,7 @@ function DocumentForm<
     }
   };
   useSaveKeys({
-    save: () => void send(false),
+    save: () => void send(false, true),
     submit: canSubmit ? () => void send(true) : undefined,
   });
 
@@ -1034,6 +1050,11 @@ function DocumentForm<
               refusedDraft={
                 submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
               }
+              savedNote={
+                savedAt === undefined || form.formState.isDirty
+                  ? undefined
+                  : text.draftSaved(savedAt)
+              }
               untouchedSinceReturn={
                 !form.formState.isDirty &&
                 saved?.trail.returned_at !== undefined &&
@@ -1068,6 +1089,8 @@ interface DocumentBarProps<
   refusedDraft: string | undefined;
   /** Whether the Draf stands as it was returned: nothing saved or typed since. */
   untouchedSinceReturn: boolean;
+  /** That the Draf was saved, while nothing has changed since. */
+  savedNote: string | undefined;
   hints: ReactNode;
   actions: (isReady: boolean) => ReactNode;
 }
@@ -1093,6 +1116,7 @@ function DocumentBar<
   canSubmit,
   refusedDraft,
   untouchedSinceReturn,
+  savedNote,
   hints,
   actions,
 }: DocumentBarProps<Document, Options, Values, Input>) {
@@ -1107,8 +1131,11 @@ function DocumentBar<
     refusedDraft === undefined;
   // Said only where Simpan would take the Draf as it stands.
   const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
+  // Once it is saved there is no need to say that it can be.
   const notes =
-    lacking === undefined ? standing?.notes : [text.draftStillSaves, ...(standing?.notes ?? [])];
+    lacking === undefined || savedNote !== undefined
+      ? standing?.notes
+      : [text.draftStillSaves, ...(standing?.notes ?? [])];
   const said = [
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
@@ -1129,6 +1156,7 @@ function DocumentBar<
       submitCount={submitCount}
       total={<Total {...parts} />}
       standing={{ isReady, said, notes }}
+      saved={savedNote}
       hints={hints}
     >
       {actions(isReady)}

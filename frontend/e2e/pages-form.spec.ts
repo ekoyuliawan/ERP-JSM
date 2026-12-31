@@ -357,6 +357,58 @@ test.describe('form dokumen', () => {
     await expect(focused).toHaveAccessibleName(shared.inLine(text.quantityLabel, 1));
   });
 
+  // The widths and heights whose bar holds its standing on one line or two (#642).
+  for (const [width, height] of [
+    [1024, 768],
+    [1200, 800],
+    [1280, 600],
+    [1366, 650],
+    [1366, 768],
+    [1440, 900],
+  ] as const) {
+    test(`Ctrl+S di baris 40 faktur 60 baris menyimpan tanpa memindahkan fokus, gulir, atau bilah pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await openForm(page, width, longDraft.id, height);
+      // The form takes its first focus through a timer, which the held clock keeps.
+      await page.clock.runFor(1_000);
+      const quantity = page.getByRole('textbox', {
+        name: shared.inLine(text.quantityLabel, 40),
+        exact: true,
+      });
+      await quantity.focus();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('7');
+      const place = () =>
+        page.locator('#baris').evaluate((work) => {
+          const focused = document.activeElement?.getBoundingClientRect();
+          return [
+            work.scrollTop,
+            work.scrollLeft,
+            work.getBoundingClientRect().height,
+            focused?.x,
+            focused?.y,
+          ];
+        });
+      const before = await place();
+      const sent = page.waitForRequest((request) => request.method() === 'PUT');
+
+      await page.keyboard.press('Control+s');
+
+      expect((await sent).postDataJSON()).toMatchObject({
+        lines: { 39: { quantity: '7' } },
+      });
+      const saved = page.getByRole('status').filter({ hasText: /^Draf tersimpan pukul / });
+      await expect(saved).toBeInViewport({ ratio: 1 });
+      await expect(quantity).toBeFocused();
+      expect(await place()).toEqual(before);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await expect(bar(page).getByRole('button', { name: shared.save })).toBeInViewport({
+        ratio: 1,
+      });
+    });
+  }
+
   test('menu baris dibuka dan dipilih dengan tetikus, lalu diurungkan', async ({ page }) => {
     await openForm(page, 1200);
     const choose = async (line: number, action: string) => {

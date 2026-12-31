@@ -1386,7 +1386,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(pph23Of(2)).toHaveFocus();
     await user.keyboard('{Control>}s{/Control}');
 
-    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    await screen.findByText(/^Draf tersimpan pukul /);
     expect(bodies).toHaveLength(1);
   });
 
@@ -1421,7 +1421,7 @@ describe('Form Penerimaan Pelanggan', () => {
     }
     await user.keyboard('{Control>}s{/Control}');
 
-    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    await screen.findByText(/^Draf tersimpan pukul /);
     expect(bodies.at(0)?.allocations.map(({ cash }) => cash)).toEqual([
       '1000000',
       '1000000',

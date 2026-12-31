@@ -40,6 +40,7 @@ import {
 } from '../test/documents';
 import { bcaRef, idr, mitra, sinar } from '../test/fixtures';
 import { linkSearch } from '../test/print';
+import { visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { chooseOption } from '../test/select';
@@ -324,6 +325,112 @@ describe.each(cases)(
     });
   },
 );
+
+describe('Kembali ke daftar dari sebuah dokumen', () => {
+  const list = '/sales/invoices';
+  const api = '/api/v1/sales-invoices';
+  const open = salesInvoice.draft();
+  const row = (id: string, code: string) => ({
+    id,
+    draft_code: code,
+    status: 'DRAFT',
+    customer: sinar,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    currency: idr,
+    total: '13320000',
+  });
+  const rows = [
+    row('0190f1d2-0000-7000-8000-00000000f901', 'DRAFT-0901'),
+    row(open.id, open.draft_code),
+  ];
+
+  /** The list filtered to Draf, on its second page, with the second row's document open. */
+  async function openFromList(after: () => object[] = () => rows) {
+    let listed: () => object[] = () => rows;
+    server.use(
+      signedInAs(admin),
+      http.get(api, () => HttpResponse.json({ items: listed(), total: 60 })),
+      http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [] })),
+      http.get(`${api}/:id`, ({ params }) =>
+        params.id === 'open-deposits' ? undefined : HttpResponse.json(open),
+      ),
+      http.get(`${api}/:id/journal-preview`, () => HttpResponse.json({ lines: [] })),
+    );
+    const user = userEvent.setup();
+    renderApp(`${list}?status=DRAFT&page=2`, { staleTime: 0 });
+    await user.click(await screen.findByRole('link', { name: open.draft_code }));
+    await screen.findByRole('heading', {
+      name: messages.sourceDocument(salesInvoices.label).detailTitle(open.draft_code),
+    });
+    listed = after;
+    return user;
+  }
+
+  const opened = () => screen.getByRole('link', { name: open.draft_code });
+
+  it('menaruh fokus di tautan baris yang dibuka sesudah tombol Kembali peramban', async () => {
+    await openFromList();
+
+    window.history.back();
+
+    await waitFor(() => {
+      expect(opened()).toHaveFocus();
+    });
+    expect(window.location.search).toContain('page=2');
+  });
+
+  it('menaruh fokus di tautan baris yang dibuka sesudah tautan jejak', async () => {
+    const user = await openFromList();
+
+    const trail = screen.getByRole('navigation', { name: messages.nav.breadcrumb });
+    await user.click(within(trail).getByRole('link', { name: messages.nav.salesInvoices }));
+
+    await waitFor(() => {
+      expect(opened()).toHaveFocus();
+    });
+  });
+
+  it('juga untuk baris yang dibuka dengan klik di selnya', async () => {
+    const user = await openFromList();
+    window.history.back();
+    await waitFor(() => {
+      expect(opened()).toHaveFocus();
+    });
+    const other = await screen.findByRole('link', { name: 'DRAFT-0901' });
+    await user.click(opened().closest('tr')?.querySelector('td:last-child') ?? other);
+    await screen.findByRole('heading', {
+      name: messages.sourceDocument(salesInvoices.label).detailTitle(open.draft_code),
+    });
+
+    window.history.back();
+
+    await waitFor(() => {
+      expect(opened()).toHaveFocus();
+    });
+  });
+
+  it('tidak memindahkan fokus bila daftar dibuka dari menu', async () => {
+    const user = await openFromList();
+
+    await visit(user, messages.nav.sales, messages.nav.salesInvoices);
+
+    await screen.findByRole('link', { name: open.draft_code });
+    expect(opened()).not.toHaveFocus();
+  });
+
+  it('membiarkan fokus bila barisnya sudah tidak ada di halaman itu', async () => {
+    await openFromList(() => rows.slice(0, 1));
+
+    window.history.back();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: open.draft_code })).not.toBeInTheDocument();
+    });
+    await screen.findByRole('link', { name: 'DRAFT-0901' });
+    expect(screen.getByRole('link', { name: 'DRAFT-0901' })).not.toHaveFocus();
+  });
+});
 
 // Every Source Document, not only those driven above: a new one does not type-check until listed.
 interface Listed {

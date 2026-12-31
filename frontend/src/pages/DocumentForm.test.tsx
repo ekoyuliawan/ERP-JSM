@@ -54,6 +54,9 @@ import {
 // neither document's options offer it any more.
 const text = messages.documentForm;
 
+/** What the bar says of a Draf saved at 09.41. */
+const savedAt = 'Draf tersimpan pukul 09.41';
+
 // 501 lines are slow under jsdom, so these tests hold a document to 3.
 vi.mock('../lib/documentLimits', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/documentLimits')>();
@@ -1169,34 +1172,48 @@ describe.each(cases)(
         expect(removeButtons()).toHaveLength(count + 1);
         expect(lineOf(count + 1)?.querySelector('input')).toHaveFocus();
       });
-      it.each([
-        { chord: '{Control>}s{/Control}', action: 'menyimpan Draf', sent: ['PUT /' + id] },
-        {
-          chord: '{Control>}{Enter}{/Control}',
-          action: 'menjalankan Simpan & ajukan',
-          sent: ['PUT /' + id, `POST /${id}/submit`],
-        },
-      ])('$action dengan $chord dari sebuah isian', async ({ chord, sent }) => {
+      it('menjalankan Simpan & ajukan dengan {Control>}{Enter} dari sebuah isian', async () => {
         const writes = serveWrites();
         const user = await openEdit();
         await user.clear(reference());
 
-        await user.type(reference(), `PO-9${chord}`);
+        await user.type(reference(), 'PO-9{Control>}{Enter}{/Control}');
 
         expect(await atDetail()).toBeInTheDocument();
-        expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(sent);
+        expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+          'PUT /' + id,
+          `POST /${id}/submit`,
+        ]);
         expect(JSON.stringify(writes[0]?.body)).toContain('"PO-9"');
       });
 
-      it('menyimpan tanggal yang masih diketik dengan Ctrl+S', async () => {
+      it('menyimpan Draf dengan Ctrl+S dan tetap di isian yang sama', async () => {
         const writes = serveWrites();
         const user = await openEdit();
-        await user.clear(date());
+        await user.clear(amount());
 
-        await user.type(date(), '2/3/2026{Control>}s{/Control}');
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 2, 10, 9, 41));
+        await user.type(amount(), '77{Control>}s{/Control}');
 
-        expect(await atDetail()).toBeInTheDocument();
-        expect(JSON.stringify(writes[0]?.body)).toContain('"2026-03-02"');
+        expect(await screen.findByText(savedAt)).toHaveAttribute('role', 'status');
+        expect(amount()).toHaveFocus();
+        expect(window.location.pathname).toBe(`${page}/${id}/edit`);
+        expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(['PUT /' + id]);
+        expect(JSON.stringify(writes[0]?.body)).toContain('"77"');
+        expect(unloadPrevented()).toBe(false);
+
+        // Typed again: it is no longer all saved.
+        await user.clear(amount());
+        await user.type(amount(), '78');
+        expect(screen.queryByText(savedAt)).not.toBeInTheDocument();
+        expect(unloadPrevented()).toBe(true);
+
+        // And the next save updates the version the last one answered.
+        await user.keyboard('{Control>}s{/Control}');
+        expect(await screen.findByText(savedAt)).toBeInTheDocument();
+        expect(writes.map(({ method }) => method)).toEqual(['PUT', 'PUT']);
+        expect(writes[1]?.body).toMatchObject({ version: 4 });
       });
 
       it('tidak mengajukan dengan Ctrl+Enter bagi yang tidak boleh mengajukan', async () => {
@@ -1221,7 +1238,9 @@ describe.each(cases)(
         fireEvent.keyDown(reference(), { key: 's', ctrlKey: true });
         fireEvent.keyDown(reference(), { key: 's', ctrlKey: true });
 
-        expect(await atDetail()).toBeInTheDocument();
+        await waitFor(() => {
+          expect(writes).not.toHaveLength(0);
+        });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(writes).toHaveLength(1);
       });
@@ -1359,6 +1378,7 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
 
 describe('Meninggalkan form dokumen yang sudah diubah', () => {
   const list = '/finance/manual-journals';
+  const savedNote = /^Draf tersimpan pukul \d{2}\.\d{2}$/;
   const reference = () => screen.getByLabelText(messages.manualJournals.referenceLabel);
   const serve = [
     signedInAs(admin),
@@ -1473,6 +1493,154 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     // The leaving it held is let go: the next one is asked about again.
     await visit(user, messages.nav.sales, messages.nav.customers);
     expect(await unsavedQuestion()).toBeInTheDocument();
+  });
+
+  /** Keeps each write of a new Jurnal Umum, answering it as saved. */
+  function serveNewSaves() {
+    const writes: { method: string; body: unknown }[] = [];
+    const taking =
+      (status: number, version: number) =>
+      async ({ request }: { request: Request }) => {
+        writes.push({ method: request.method, body: await request.json() });
+        return HttpResponse.json(manualJournal.draft({ version }), { status });
+      };
+    server.use(
+      http.post('/api/v1/manual-journals', taking(201, 3)),
+      http.put('/api/v1/manual-journals/:id', taking(200, 4)),
+      http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    return writes;
+  }
+
+  it('membuat satu Draf dengan dua versi dari dua Ctrl+S di form baru', async () => {
+    const user = await openChanged();
+    const writes = serveNewSaves();
+
+    await user.keyboard('{Control>}s{/Control}');
+    expect(await screen.findByText(savedNote)).toBeInTheDocument();
+    expect(window.location.pathname).toBe(`${list}/new`);
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(writes.map(({ method }) => method)).toEqual(['POST', 'PUT']);
+    });
+    expect(writes[1]?.body).toMatchObject({ version: 3 });
+    expect(reference()).toHaveFocus();
+  });
+
+  it('tidak bertanya sesudah Ctrl+S, dan bertanya lagi sesudah diketik lagi', async () => {
+    const user = await openChanged();
+    serveNewSaves();
+
+    await user.keyboard('{Control>}s{/Control}');
+    await screen.findByText(savedNote);
+    await user.type(reference(), '2');
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    await answer(user, 'stay');
+    await waitFor(expectNoQuestion);
+
+    await user.click(reference());
+    await user.keyboard('{Control>}s{/Control}');
+    await screen.findByText(savedNote);
+    await visit(user, messages.nav.sales, messages.nav.customers);
+
+    expect(
+      await screen.findByRole('heading', { name: messages.customers.title }),
+    ).toBeInTheDocument();
+    expectNoQuestion();
+  });
+
+  it('meneruskan perpindahan yang diminta selagi Ctrl+S masih berjalan', async () => {
+    const held = deferred();
+    server.use(
+      http.post('/api/v1/manual-journals', async () => {
+        await held.promise;
+        return HttpResponse.json(manualJournal.draft(), { status: 201 });
+      }),
+      http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = await openChanged();
+
+    await user.keyboard('{Control>}s{/Control}');
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    await unsavedQuestion();
+    held.resolve();
+
+    expect(
+      await screen.findByRole('heading', { name: messages.customers.title }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sales/customers');
+  });
+
+  it('tetap di form dengan pesan konfliknya bila Draf diubah orang lain', async () => {
+    const user = await openChanged();
+    serveNewSaves();
+    await user.keyboard('{Control>}s{/Control}');
+    await screen.findByText(savedNote);
+    server.use(
+      http.put('/api/v1/manual-journals/:id', () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    await user.keyboard('{Control>}s{/Control}');
+
+    expect(
+      await screen.findByText(messages.sourceDocument(messages.nav.manualJournals).conflict),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(savedNote)).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe(`${list}/new`);
+    expect(reference()).toHaveValue('REF-1');
+  });
+
+  it('membiarkan baris kosong yang berfokus saat Ctrl+S, tanpa mengirimnya', async () => {
+    const user = await openChanged();
+    const writes = serveNewSaves();
+    await user.click(screen.getByRole('button', { name: text.addLine }));
+    const blank = window.document.activeElement;
+
+    await user.keyboard('{Control>}s{/Control}');
+
+    await screen.findByText(savedNote);
+    expect(blank).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: /^Hapus baris/ })).toHaveLength(3);
+    expect(writes[0]?.body).toMatchObject({ lines: [] });
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('menunjuk baris yang benar saat Ctrl+S ditolak, dengan baris kosong di atasnya', async () => {
+    const user = await openChanged();
+    serveNewSaves();
+    server.use(
+      http.post('/api/v1/manual-journals', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'lines.0.amount', message: 'Akun tidak aktif.' }],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const nominal = (line: number) =>
+      screen.getByRole('textbox', {
+        name: text.inLine(messages.manualJournals.amountLabel, line),
+      });
+    await user.type(nominal(2), '5000');
+
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(screen.getByText(text.errorOnLine(2, 'Akun tidak aktif.'))).toBeInTheDocument();
+    });
+    expect(nominal(2)).toHaveFocus();
+    expect(nominal(2)).toHaveValue('5.000,00');
   });
 
   it('bertanya pada tombol kembali peramban', async () => {

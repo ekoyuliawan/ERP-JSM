@@ -1,6 +1,7 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 
 import { ServerValidationError } from './api/errors';
+import { isBlankLine } from './documentForm';
 
 /**
  * Puts each server field error on the form field it names, and focuses the first of them in
@@ -24,6 +25,30 @@ export function placeServerErrors<Values extends FieldValues>(
       shouldFocus = false;
     }
   }
+}
+
+/**
+ * A refusal of a request made without the blank lines of `typed`, renumbered to the lines of a
+ * form that still holds them: the server's line 0 is the first that is filled in.
+ */
+export function amongBlankLines(error: unknown, typed: FieldValues): unknown {
+  if (!(error instanceof ServerValidationError)) {
+    return error;
+  }
+  return new ServerValidationError(
+    error.fields.map((refused) => {
+      const [, name = '', sent = '', rest = ''] = /^(\w+)\.(\d+)(\..+)$/.exec(refused.field) ?? [];
+      const rows: unknown = typed[name];
+      if (!Array.isArray(rows)) {
+        return refused;
+      }
+      const filled = rows.flatMap((row: unknown, index) =>
+        typeof row === 'object' && row !== null && isBlankLine(row) ? [] : [index],
+      );
+      const at = filled[Number(sent)];
+      return at === undefined ? refused : { ...refused, field: `${name}.${String(at)}${rest}` };
+    }),
+  );
 }
 
 /** The 1-based line a server error field such as "lines.2.amount" names, if it names one. */
