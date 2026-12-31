@@ -24,7 +24,27 @@ func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 	return CurrencyOf(settings.BaseCurrencyCode)
 }
 
-func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error) {
+// ManualJournals are the Jurnal Umum, as Service gives them out. A step the ledger refuses leaves the
+// journal in the status it had: a journal breaking a Posting Engine rule is a *PostingRejectedError
+// naming every violation, and a void without a reason or dated before the journal is a
+// *core.ValidationError.
+type ManualJournals interface {
+	DocumentKind[ManualJournal, ManualJournalFilter, ManualJournalPage, ManualJournalFormOptions, ManualJournalDraft]
+}
+
+type manualJournals struct {
+	*service
+	DocumentSteps[ManualJournal]
+}
+
+func (s *service) ManualJournals() ManualJournals {
+	journals := manualJournals{service: s}
+	journals.DocumentSteps = StepsOf(s, JournalSourceManualJournal, journals.Get)
+	return journals
+}
+
+// FormOptions is what a Manual Journal line may choose from.
+func (s manualJournals) FormOptions(ctx context.Context) (ManualJournalFormOptions, error) {
 	// A short read-only tx of its own, so the currency is read the one way a saved journal
 	// reads it.
 	var currency DocumentCurrency
@@ -51,7 +71,9 @@ func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFo
 	return ManualJournalFormOptions{Currency: currency.Currency, Accounts: accounts, CostCenters: costCenters}, nil
 }
 
-func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error) {
+// Create saves draft as a new DRAFT in the Base Currency at rate 1. A draft need not balance
+// yet; the Posting Engine's rules apply at submit.
+func (s manualJournals) Create(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		currency, err := s.DocumentCurrency(ctx, tx)
@@ -85,10 +107,12 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("create manual journal: %w", err)
 	}
-	return s.ManualJournal(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error) {
+// Update replaces the header and every line of a DRAFT, provided version is still its current
+// version; otherwise it fails with ErrVersionConflict.
+func (s manualJournals) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error) {
 	// The draft is checked once the journal is locked at its current version, so a stale edit is
 	// a version conflict before anything it holds is.
 	err := s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
@@ -121,39 +145,20 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 		}
 		return rows, insertLines(ctx, q, id, draft.Lines)
 	})
-	return s.journalAfter(ctx, id, err)
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.Get(ctx, id)
 }
 
-func (s *service) DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete deletes a DRAFT and its lines on behalf of the User by, provided version is still
+// current.
+func (s manualJournals) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.DeleteDraft(ctx, by, s.journalRef(id, version))
 }
 
 func (s *service) journalRef(id uuid.UUID, version int) DocumentRef {
 	return DocumentRef{Type: JournalSourceManualJournal, ID: id, Version: version}
-}
-
-// journalAfter is the journal id read again once the action that answered err committed, or err.
-func (s *service) journalAfter(ctx context.Context, id uuid.UUID, err error) (ManualJournal, error) {
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	return s.ManualJournal(ctx, id)
-}
-
-func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.SubmitDocument(ctx, by, s.journalRef(id, version)))
-}
-
-func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.PostDocument(ctx, by, s.journalRef(id, version)))
-}
-
-func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void DocumentVoid) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), void))
-}
-
-func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version), reason))
 }
 
 // manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own
@@ -405,8 +410,9 @@ func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []line
 	return fields, nil
 }
 
-func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
-	return readDocumentOf(ctx, s, documentReader[store.FinManualJournal, store.ListManualJournalLinesRow, ManualJournal]{
+// Get reads one; ErrManualJournalNotFound if none.
+func (s manualJournals) Get(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
+	return readDocumentOf(ctx, s.service, documentReader[store.FinManualJournal, store.ListManualJournalLinesRow, ManualJournal]{
 		kind:     "manual journal",
 		notFound: ErrManualJournalNotFound,
 		header:   func(q *store.Queries) (store.FinManualJournal, error) { return q.GetManualJournal(ctx, id) },
@@ -498,7 +504,8 @@ func isProvisionalJournal(journal ManualJournal) bool {
 		slices.ContainsFunc(journal.Lines, func(l ManualJournalLine) bool { return l.Incomplete })
 }
 
-func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error) {
+// List is the Manual Journals matching filter, latest journal date first.
+func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error) {
 	pattern, amount := Search(filter.Search)
 	if pattern != nil {
 		filter.DateFrom, filter.DateTo = nil, nil

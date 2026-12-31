@@ -54,7 +54,7 @@ func TestPreviewingWhileADocumentIsPostedNeverLocksEitherOut(t *testing.T) {
 	defer cancel()
 	b := newBooks(t)
 	salaries := b.salaryJournal()
-	draft, err := b.Finance.CreateManualJournal(ctx, b.By(), finance.ManualJournalDraft{
+	draft, err := b.Finance.ManualJournals().Create(ctx, b.By(), finance.ManualJournalDraft{
 		JournalDate: salaries.Date, Description: "Gaji", Lines: []finance.ManualJournalDraftLine{
 			{AccountID: b.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(amount("1000"))},
 			{AccountID: b.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewNullDecimal(amount("1000"))},
@@ -63,7 +63,7 @@ func TestPreviewingWhileADocumentIsPostedNeverLocksEitherOut(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	submitted, err := b.Finance.SubmitManualJournal(ctx, b.By(), draft.ID, int(draft.Version))
+	submitted, err := b.Finance.ManualJournals().Submit(ctx, b.By(), draft.ID, int(draft.Version))
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestPreviewingWhileADocumentIsPostedNeverLocksEitherOut(t *testing.T) {
 		})
 	}
 	wg.Go(func() {
-		if _, err := b.Finance.PostManualJournal(ctx, b.By(), submitted.ID, int(submitted.Version)); err != nil {
+		if _, err := b.Finance.ManualJournals().Post(ctx, b.By(), submitted.ID, int(submitted.Version)); err != nil {
 			t.Errorf("post: %v", err)
 		}
 	})

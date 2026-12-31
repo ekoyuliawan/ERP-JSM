@@ -106,7 +106,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 		id:     func(j row) uuid.UUID { return j.ID },
 		voided: func(j row) bool { return j.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.finance.ManualJournals(ctx, manualJournalFilter(ctx, params), window)
+			page, err := s.finance.ManualJournals().List(ctx, manualJournalFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})

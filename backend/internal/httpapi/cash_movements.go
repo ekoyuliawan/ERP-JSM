@@ -90,45 +90,51 @@ func (s *Server) DeleteCashReceipt(ctx context.Context, r gen.DeleteCashReceiptR
 }
 
 func (s *Server) SubmitCashDisbursement(ctx context.Context, r gen.SubmitCashDisbursementRequestObject) (gen.SubmitCashDisbursementResponseObject, error) {
-	document, err := s.cashDisbursements().move(ctx, finance.Service.SubmitDocument, r.CashDisbursementId, r.Body)
-	return gen.SubmitCashDisbursement200JSONResponse(document), err
+	return transition(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().Submit, func(d finance.CashMovement) gen.SubmitCashDisbursementResponseObject {
+		return gen.SubmitCashDisbursement200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) SubmitCashReceipt(ctx context.Context, r gen.SubmitCashReceiptRequestObject) (gen.SubmitCashReceiptResponseObject, error) {
-	document, err := s.cashReceipts().move(ctx, finance.Service.SubmitDocument, r.CashReceiptId, r.Body)
-	return gen.SubmitCashReceipt200JSONResponse(document), err
+	return transition(ctx, r.CashReceiptId, r.Body, s.cashReceipts().steps().Submit, func(d finance.CashMovement) gen.SubmitCashReceiptResponseObject {
+		return gen.SubmitCashReceipt200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) ReturnCashDisbursementToDraft(ctx context.Context, r gen.ReturnCashDisbursementToDraftRequestObject) (gen.ReturnCashDisbursementToDraftResponseObject, error) {
-	version, reason := returnedBody(r.Body)
-	document, err := s.cashDisbursements().move(ctx, ledgerReturn(reason), r.CashDisbursementId, version)
-	return gen.ReturnCashDisbursementToDraft200JSONResponse(document), err
+	return returnToDraft(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().ReturnToDraft, func(d finance.CashMovement) gen.ReturnCashDisbursementToDraftResponseObject {
+		return gen.ReturnCashDisbursementToDraft200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) ReturnCashReceiptToDraft(ctx context.Context, r gen.ReturnCashReceiptToDraftRequestObject) (gen.ReturnCashReceiptToDraftResponseObject, error) {
-	version, reason := returnedBody(r.Body)
-	document, err := s.cashReceipts().move(ctx, ledgerReturn(reason), r.CashReceiptId, version)
-	return gen.ReturnCashReceiptToDraft200JSONResponse(document), err
+	return returnToDraft(ctx, r.CashReceiptId, r.Body, s.cashReceipts().steps().ReturnToDraft, func(d finance.CashMovement) gen.ReturnCashReceiptToDraftResponseObject {
+		return gen.ReturnCashReceiptToDraft200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) PostCashDisbursement(ctx context.Context, r gen.PostCashDisbursementRequestObject) (gen.PostCashDisbursementResponseObject, error) {
-	document, err := s.cashDisbursements().move(ctx, finance.Service.PostDocument, r.CashDisbursementId, r.Body)
-	return gen.PostCashDisbursement200JSONResponse(document), err
+	return transition(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().Post, func(d finance.CashMovement) gen.PostCashDisbursementResponseObject {
+		return gen.PostCashDisbursement200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) PostCashReceipt(ctx context.Context, r gen.PostCashReceiptRequestObject) (gen.PostCashReceiptResponseObject, error) {
-	document, err := s.cashReceipts().move(ctx, finance.Service.PostDocument, r.CashReceiptId, r.Body)
-	return gen.PostCashReceipt200JSONResponse(document), err
+	return transition(ctx, r.CashReceiptId, r.Body, s.cashReceipts().steps().Post, func(d finance.CashMovement) gen.PostCashReceiptResponseObject {
+		return gen.PostCashReceipt200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) VoidCashDisbursement(ctx context.Context, r gen.VoidCashDisbursementRequestObject) (gen.VoidCashDisbursementResponseObject, error) {
-	voided, err := s.cashDisbursements().void(ctx, r.CashDisbursementId, r.Body)
-	return gen.VoidCashDisbursement200JSONResponse(voided), err
+	return voidDocument(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().Void, func(d finance.CashMovement) gen.VoidCashDisbursementResponseObject {
+		return gen.VoidCashDisbursement200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 func (s *Server) VoidCashReceipt(ctx context.Context, r gen.VoidCashReceiptRequestObject) (gen.VoidCashReceiptResponseObject, error) {
-	voided, err := s.cashReceipts().void(ctx, r.CashReceiptId, r.Body)
-	return gen.VoidCashReceipt200JSONResponse(voided), err
+	return voidDocument(ctx, r.CashReceiptId, r.Body, s.cashReceipts().steps().Void, func(d finance.CashMovement) gen.VoidCashReceiptResponseObject {
+		return gen.VoidCashReceipt200JSONResponse(toCashMovementWire(d))
+	})
 }
 
 // The two kinds' own schemas are field for field the same, payee and payer both generated as
@@ -267,32 +273,9 @@ func (k cashMovementKindAPI) delete(ctx context.Context, id uuid.UUID, version i
 	return k.ledger.DeleteDraft(ctx, user.ID, k.ref(id, version))
 }
 
-// move runs a Document Status action of the lifecycle (Ajukan, Kembalikan ke Draf, Posting) and
-// answers with the document it left behind.
-func (k cashMovementKindAPI) move(
-	ctx context.Context, act func(ledger finance.Service, ctx context.Context, by uuid.UUID, ref finance.DocumentRef) error,
-	id uuid.UUID, body *gen.DocumentTransitionRequest,
-) (cashMovementWire, error) {
-	run := func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (cashMovementWire, error) {
-		if err := act(k.ledger, ctx, by, k.ref(id, version)); err != nil {
-			return cashMovementWire{}, err
-		}
-		return k.get(ctx, id)
-	}
-	return transition(ctx, id, body, run, func(d cashMovementWire) cashMovementWire { return d })
-}
-
-// void is Void answered with the document it left behind.
-func (k cashMovementKindAPI) void(ctx context.Context, id uuid.UUID, body *gen.DocumentVoidRequest) (cashMovementWire, error) {
-	userID, err := currentUserWithBody(ctx, body)
-	if err != nil {
-		return cashMovementWire{}, err
-	}
-	ref := k.ref(id, body.Version)
-	if err := k.ledger.VoidDocument(ctx, userID, ref, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason}); err != nil {
-		return cashMovementWire{}, err
-	}
-	return k.get(ctx, id)
+// steps are the Document Status steps of the kind.
+func (k cashMovementKindAPI) steps() finance.DocumentSteps[finance.CashMovement] {
+	return finance.StepsOf(k.ledger, k.book.Source(), k.book.Get)
 }
 
 func cashMovementDraftOf(in cashMovementInput) finance.CashMovementDraft {
@@ -329,7 +312,7 @@ func toCashMovementLine(i int, l finance.CashMovementLine) gen.CashMovementLine 
 	return line
 }
 
-// currentUserWithBody is what Create, Update and Void need before they touch a document: the
+// currentUserWithBody is what an action with a body needs before it touches a document: the
 // acting User, and that the request carries a body at all.
 func currentUserWithBody[B any](ctx context.Context, body *B) (uuid.UUID, error) {
 	user, err := currentUser(ctx)

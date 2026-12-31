@@ -23,7 +23,7 @@ func (s *service) FindDocuments(ctx context.Context, word string, types []core.D
 			}), nil
 		},
 		core.DocumentTypeManualJournal: func(ctx context.Context, word string, page core.Page) (FoundDocuments, error) {
-			list, err := s.ManualJournals(ctx, ManualJournalFilter{Search: word}, page)
+			list, err := s.ManualJournals().List(ctx, ManualJournalFilter{Search: word}, page)
 			if err != nil {
 				return FoundDocuments{}, err
 			}

@@ -18,7 +18,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 	}
 	params := request.Params
 	filter := manualJournalFilter(ctx, params)
-	page, err := s.finance.ManualJournals(ctx, filter, window)
+	page, err := s.finance.ManualJournals().List(ctx, filter, window)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 }
 
 func (s *Server) GetManualJournalFormOptions(ctx context.Context, _ gen.GetManualJournalFormOptionsRequestObject) (gen.GetManualJournalFormOptionsResponseObject, error) {
-	options, err := s.finance.ManualJournalFormOptions(ctx)
+	options, err := s.finance.ManualJournals().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (s *Server) GetManualJournalFormOptions(ctx context.Context, _ gen.GetManua
 }
 
 func (s *Server) GetManualJournal(ctx context.Context, request gen.GetManualJournalRequestObject) (gen.GetManualJournalResponseObject, error) {
-	journal, err := s.finance.ManualJournal(ctx, request.ManualJournalId)
+	journal, err := s.finance.ManualJournals().Get(ctx, request.ManualJournalId)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (s *Server) CreateManualJournal(ctx context.Context, request gen.CreateManu
 		return nil, errMissingBody
 	}
 	body := request.Body
-	created, err := s.finance.CreateManualJournal(ctx, user.ID, draftOf(body.JournalDate, body.Description, body.ExternalReference, body.Lines))
+	created, err := s.finance.ManualJournals().Create(ctx, user.ID, draftOf(body.JournalDate, body.Description, body.ExternalReference, body.Lines))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (s *Server) UpdateManualJournal(ctx context.Context, request gen.UpdateManu
 	}
 	body := request.Body
 	draft := draftOf(body.JournalDate, body.Description, body.ExternalReference, body.Lines)
-	updated, err := s.finance.UpdateManualJournal(ctx, user.ID, request.ManualJournalId, draft, body.Version)
+	updated, err := s.finance.ManualJournals().Update(ctx, user.ID, request.ManualJournalId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -108,43 +108,32 @@ func (s *Server) DeleteManualJournal(ctx context.Context, request gen.DeleteManu
 	if err != nil {
 		return nil, err
 	}
-	if err := s.finance.DeleteManualJournal(ctx, user.ID, request.ManualJournalId, request.Params.Version); err != nil {
+	if err := s.finance.ManualJournals().Delete(ctx, user.ID, request.ManualJournalId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteManualJournal204Response{}, nil
 }
 
 func (s *Server) SubmitManualJournal(ctx context.Context, request gen.SubmitManualJournalRequestObject) (gen.SubmitManualJournalResponseObject, error) {
-	return transition(ctx, request.ManualJournalId, request.Body, s.finance.SubmitManualJournal, func(j finance.ManualJournal) gen.SubmitManualJournalResponseObject {
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.ManualJournals().Submit, func(j finance.ManualJournal) gen.SubmitManualJournalResponseObject {
 		return gen.SubmitManualJournal200JSONResponse(toManualJournal(j))
 	})
 }
 
 func (s *Server) PostManualJournal(ctx context.Context, request gen.PostManualJournalRequestObject) (gen.PostManualJournalResponseObject, error) {
-	return transition(ctx, request.ManualJournalId, request.Body, s.finance.PostManualJournal, func(j finance.ManualJournal) gen.PostManualJournalResponseObject {
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.ManualJournals().Post, func(j finance.ManualJournal) gen.PostManualJournalResponseObject {
 		return gen.PostManualJournal200JSONResponse(toManualJournal(j))
 	})
 }
 
 func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJournalRequestObject) (gen.VoidManualJournalResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.finance.VoidManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.ManualJournalId, (*gen.DocumentVoidRequest)(request.Body), s.finance.ManualJournals().Void, func(j finance.ManualJournal) gen.VoidManualJournalResponseObject {
+		return gen.VoidManualJournal200JSONResponse(toManualJournal(j))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidManualJournal200JSONResponse(toManualJournal(voided)), nil
 }
 
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.ManualJournalId, request.Body, s.finance.ReturnManualJournalToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
+	return returnToDraft(ctx, request.ManualJournalId, request.Body, s.finance.ManualJournals().ReturnToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
 		return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(j))
 	})
 }

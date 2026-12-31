@@ -185,7 +185,7 @@ type cashTransfers struct{ s *service }
 func (s *service) CashTransfers() CashTransfers { return cashTransfers{s: s} }
 
 func (m cashTransfers) FormOptions(ctx context.Context) (CashTransferFormOptions, error) {
-	journal, err := m.s.ManualJournalFormOptions(ctx)
+	journal, err := m.s.ManualJournals().FormOptions(ctx)
 	if err != nil {
 		return CashTransferFormOptions{}, err
 	}

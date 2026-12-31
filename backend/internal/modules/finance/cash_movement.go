@@ -248,7 +248,7 @@ func (s *service) CashReceipts() CashMovements { return cashMovements{s: s, kind
 func (m cashMovements) Source() JournalSourceType { return m.kind.source }
 
 func (m cashMovements) FormOptions(ctx context.Context) (CashMovementFormOptions, error) {
-	journal, err := m.s.ManualJournalFormOptions(ctx)
+	journal, err := m.s.ManualJournals().FormOptions(ctx)
 	if err != nil {
 		return CashMovementFormOptions{}, err
 	}

@@ -212,38 +212,8 @@ type Service interface {
 	// ReopenFiscalPeriod reopens the latest CLOSED Fiscal Period, provided version is still
 	// its current version.
 	ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
-	// ManualJournals lists the Manual Journals matching filter, latest journal date first.
-	ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error)
-	ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error)
-	// ManualJournalFormOptions is what a Manual Journal line may choose from.
-	ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error)
-	// CreateManualJournal saves draft as a new DRAFT Manual Journal in the Base Currency at
-	// rate 1. A draft need not balance yet; the Posting Engine's rules apply at submit.
-	CreateManualJournal(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error)
-	// UpdateManualJournal replaces the header and every line of a DRAFT, provided version is
-	// still its current version; otherwise it fails with ErrVersionConflict.
-	UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error)
-	// DeleteManualJournal deletes a DRAFT and its lines on behalf of the User by, provided
-	// version is still current.
-	DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitManualJournal moves a DRAFT to SUBMITTED once it passes every Posting Engine
-	// rule, writing nothing to the ledger. A journal breaking any rule stays a DRAFT and
-	// the error is a *PostingRejectedError naming every violation.
-	SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
-	// ReturnManualJournalToDraft sends a SUBMITTED journal back to DRAFT, withdrawn by its
-	// submitter or rejected by its reviewer.
-	ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (ManualJournal, error)
-	// PostManualJournal posts a SUBMITTED journal in one transaction: every Posting Engine
-	// rule is checked again, the journal takes the next official number for its date, and
-	// the Posting Engine writes its Journal Entry. A journal breaking any rule stays
-	// SUBMITTED and the error is a *PostingRejectedError.
-	PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
-	// VoidManualJournal voids a POSTED journal in one transaction: the Posting Engine writes the
-	// Reversing Journal Entry of its Journal Entry on void.Date, and the journal becomes
-	// VOIDED. A void the ledger refuses leaves the journal POSTED: a *core.ValidationError
-	// for a missing reason or a date before the journal, a *PostingRejectedError for a date
-	// outside an OPEN Fiscal Period.
-	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void DocumentVoid) (ManualJournal, error)
+	// ManualJournals are the Jurnal Umum.
+	ManualJournals() ManualJournals
 
 	// DocumentTrail reads the Users and Journal Entries record names inside the caller's tx, the
 	// snapshot its Source Document is read in, so the trail always matches the document's status.
