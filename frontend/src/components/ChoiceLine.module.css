@@ -9,7 +9,7 @@
   min-width: 0;
 }
 
-.longest {
+.wide {
   flex: 10 1 var(--ant-panel-width);
   min-width: 0;
 }

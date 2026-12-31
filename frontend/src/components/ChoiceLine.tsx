@@ -3,18 +3,23 @@ import type { ReactNode } from 'react';
 import styles from './ChoiceLine.module.css';
 
 /**
- * Choices on one line where the card has room, wrapping where it hasn't; the one whose note is the
- * longest takes more of it, and comes last.
+ * Three choices on one line where the card has room. A narrow card wraps the last one, so `wide`,
+ * whose note is the longest and which takes more of the line, stays as high as `first`.
  */
-export function ChoiceLine({ choices, longest }: { choices: ReactNode[]; longest: ReactNode }) {
+export function ChoiceLine({
+  first,
+  wide,
+  last,
+}: {
+  first: ReactNode;
+  wide: ReactNode;
+  last: ReactNode;
+}) {
   return (
     <div className={styles.line}>
-      {choices.map((choice, index) => (
-        <div key={index} className={styles.choice}>
-          {choice}
-        </div>
-      ))}
-      <div className={styles.longest}>{longest}</div>
+      <div className={styles.choice}>{first}</div>
+      <div className={styles.wide}>{wide}</div>
+      <div className={styles.choice}>{last}</div>
     </div>
   );
 }

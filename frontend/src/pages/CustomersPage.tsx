@@ -78,7 +78,7 @@ function CustomerBilling({
   // stays in sight, and a government Pelanggan could be saved as none (#667).
   return (
     <ChoiceLine
-      choices={[
+      first={
         <SelectField
           control={control}
           idPrefix="customer"
@@ -89,17 +89,9 @@ function CustomerBilling({
           options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
           source={{ query: options, failedMessage: text.optionsFailed }}
           required
-        />,
-        <CheckboxField
-          control={control}
-          idPrefix="customer"
-          name="withholds_pph23"
-          heading={messages.masterPage.tax}
-          label={text.withholdsPph23Label}
-          note={text.withholdsPph23Help}
-        />,
-      ]}
-      longest={
+        />
+      }
+      wide={
         <SelectField
           control={control}
           idPrefix="customer"
@@ -107,6 +99,16 @@ function CustomerBilling({
           label={text.vatCollectorLabel}
           extra={text.vatCollectorHelp}
           options={vatCollectorChoices}
+        />
+      }
+      last={
+        <CheckboxField
+          control={control}
+          idPrefix="customer"
+          name="withholds_pph23"
+          heading={messages.masterPage.tax}
+          label={text.withholdsPph23Label}
+          note={text.withholdsPph23Help}
         />
       }
     />
