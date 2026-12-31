@@ -55,47 +55,13 @@ type Service interface {
 	RecordVendorWithholding(ctx context.Context, by uuid.UUID, kinds []BillKind, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error
 	CancelVendorWithholding(ctx context.Context, kinds []BillKind, billIDs []uuid.UUID) error
 
-	// OpeningPayables lists the Opening Payables matching filter, newest first, one page at a time.
-	OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error)
-	// OpeningPayable reads one Opening Payable with its lines.
-	OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPayable, error)
-	// OpeningPayableFormOptions lists what an Opening Payable form may choose.
-	OpeningPayableFormOptions(ctx context.Context) (OpeningPayableFormOptions, error)
-	// CreateOpeningPayable saves a new DRAFT.
-	CreateOpeningPayable(ctx context.Context, by uuid.UUID, draft OpeningPayableDraft) (OpeningPayable, error)
-	// UpdateOpeningPayable replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
-	UpdateOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningPayableDraft, version int) (OpeningPayable, error)
-	// DeleteOpeningPayable deletes a DRAFT at version.
-	DeleteOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitOpeningPayable, ReturnOpeningPayableToDraft, PostOpeningPayable and VoidOpeningPayable move
-	// a document along its Document Status (finance.SourceDocumentLifecycle).
-	SubmitOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
-	ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningPayable, error)
-	PostOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
-	VoidOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningPayable, error)
+	// OpeningPayables are the Saldo Awal Utang.
+	OpeningPayables() OpeningPayables
 
-	// VendorPayments lists the Vendor Payments matching filter, newest first, one page at a time.
-	VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error)
-	// VendorPayment reads one Vendor Payment with its allocations.
-	VendorPayment(ctx context.Context, id uuid.UUID) (VendorPayment, error)
-	// VendorPaymentFormOptions lists what a Vendor Payment form may choose.
-	VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFormOptions, error)
-	// VendorPaymentFilterOptions lists every Vendor and Cash Account the list may filter by.
-	VendorPaymentFilterOptions(ctx context.Context) (VendorPaymentFilterOptions, error)
+	// VendorPayments are the Pembayaran Vendor.
+	VendorPayments() VendorPayments
 	// OpenBills lists the bills of a Vendor still owed on a date, oldest due date first.
 	OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.Time) ([]OpenBill, error)
-	// CreateVendorPayment saves a new DRAFT.
-	CreateVendorPayment(ctx context.Context, by uuid.UUID, draft VendorPaymentDraft) (VendorPayment, error)
-	// UpdateVendorPayment replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
-	UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft VendorPaymentDraft, version int) (VendorPayment, error)
-	// DeleteVendorPayment deletes a DRAFT at version.
-	DeleteVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitVendorPayment, ReturnVendorPaymentToDraft, PostVendorPayment and VoidVendorPayment move
-	// a payment along its Document Status (finance.SourceDocumentLifecycle).
-	SubmitVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
-	ReturnVendorPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (VendorPayment, error)
-	PostVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
-	VoidVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (VendorPayment, error)
 }
 
 var ErrVendorNotFound = core.NotFound("vendor tidak ditemukan")

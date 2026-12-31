@@ -6,7 +6,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
 )
 
@@ -18,7 +17,7 @@ func (s *Server) CreateOpeningPayable(ctx context.Context, request gen.CreateOpe
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.procurement.CreateOpeningPayable(ctx, user.ID, openingPayableDraftOf(*request.Body))
+	created, err := s.procurement.OpeningPayables().Create(ctx, user.ID, openingPayableDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +25,7 @@ func (s *Server) CreateOpeningPayable(ctx context.Context, request gen.CreateOpe
 }
 
 func (s *Server) GetOpeningPayable(ctx context.Context, request gen.GetOpeningPayableRequestObject) (gen.GetOpeningPayableResponseObject, error) {
-	document, err := s.procurement.OpeningPayable(ctx, request.OpeningPayableId)
+	document, err := s.procurement.OpeningPayables().Get(ctx, request.OpeningPayableId)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +42,7 @@ func (s *Server) UpdateOpeningPayable(ctx context.Context, request gen.UpdateOpe
 	}
 	body := request.Body
 	draft := openingPayableDraftOf(gen.OpeningPayableInput{DocumentDate: body.DocumentDate, Notes: body.Notes, Lines: body.Lines})
-	updated, err := s.procurement.UpdateOpeningPayable(ctx, user.ID, request.OpeningPayableId, draft, body.Version)
+	updated, err := s.procurement.OpeningPayables().Update(ctx, user.ID, request.OpeningPayableId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +54,7 @@ func (s *Server) DeleteOpeningPayable(ctx context.Context, request gen.DeleteOpe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.procurement.DeleteOpeningPayable(ctx, user.ID, request.OpeningPayableId, request.Params.Version); err != nil {
+	if err := s.procurement.OpeningPayables().Delete(ctx, user.ID, request.OpeningPayableId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteOpeningPayable204Response{}, nil
@@ -67,7 +66,7 @@ func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpenin
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(ctx, params), window)
+	page, err := s.procurement.OpeningPayables().List(ctx, openingPayableFilter(ctx, params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +85,7 @@ func toOpeningPayableSummary(d procurement.OpeningPayableSummary) gen.OpeningPay
 }
 
 func (s *Server) GetOpeningPayableFormOptions(ctx context.Context, _ gen.GetOpeningPayableFormOptionsRequestObject) (gen.GetOpeningPayableFormOptionsResponseObject, error) {
-	options, err := s.procurement.OpeningPayableFormOptions(ctx)
+	options, err := s.procurement.OpeningPayables().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -94,38 +93,27 @@ func (s *Server) GetOpeningPayableFormOptions(ctx context.Context, _ gen.GetOpen
 }
 
 func (s *Server) SubmitOpeningPayable(ctx context.Context, request gen.SubmitOpeningPayableRequestObject) (gen.SubmitOpeningPayableResponseObject, error) {
-	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.SubmitOpeningPayable, func(d procurement.OpeningPayable) gen.SubmitOpeningPayableResponseObject {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().Submit, func(d procurement.OpeningPayable) gen.SubmitOpeningPayableResponseObject {
 		return gen.SubmitOpeningPayable200JSONResponse(toOpeningPayable(d))
 	})
 }
 
 func (s *Server) ReturnOpeningPayableToDraft(ctx context.Context, request gen.ReturnOpeningPayableToDraftRequestObject) (gen.ReturnOpeningPayableToDraftResponseObject, error) {
-	return returnToDraft(ctx, request.OpeningPayableId, request.Body, s.procurement.ReturnOpeningPayableToDraft, func(d procurement.OpeningPayable) gen.ReturnOpeningPayableToDraftResponseObject {
+	return returnToDraft(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().ReturnToDraft, func(d procurement.OpeningPayable) gen.ReturnOpeningPayableToDraftResponseObject {
 		return gen.ReturnOpeningPayableToDraft200JSONResponse(toOpeningPayable(d))
 	})
 }
 
 func (s *Server) PostOpeningPayable(ctx context.Context, request gen.PostOpeningPayableRequestObject) (gen.PostOpeningPayableResponseObject, error) {
-	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.PostOpeningPayable, func(d procurement.OpeningPayable) gen.PostOpeningPayableResponseObject {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().Post, func(d procurement.OpeningPayable) gen.PostOpeningPayableResponseObject {
 		return gen.PostOpeningPayable200JSONResponse(toOpeningPayable(d))
 	})
 }
 
 func (s *Server) VoidOpeningPayable(ctx context.Context, request gen.VoidOpeningPayableRequestObject) (gen.VoidOpeningPayableResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.procurement.VoidOpeningPayable(ctx, user.ID, request.OpeningPayableId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	return voidDocument(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().Void, func(d procurement.OpeningPayable) gen.VoidOpeningPayableResponseObject {
+		return gen.VoidOpeningPayable200JSONResponse(toOpeningPayable(d))
 	})
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidOpeningPayable200JSONResponse(toOpeningPayable(voided)), nil
 }
 
 func openingPayableDraftOf(body gen.OpeningPayableInput) procurement.OpeningPayableDraft {

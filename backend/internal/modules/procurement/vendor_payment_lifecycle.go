@@ -27,31 +27,8 @@ func vendorPaymentRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: JournalSourceVendorPayment, ID: id, Version: version}
 }
 
-// vendorPaymentAfter is the document id read again once the action that answered err committed, or err.
-func (s *service) vendorPaymentAfter(ctx context.Context, id uuid.UUID, err error) (VendorPayment, error) {
-	if err != nil {
-		return VendorPayment{}, err
-	}
-	return s.VendorPayment(ctx, id)
-}
-
-func (s *service) SubmitVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error) {
-	return s.vendorPaymentAfter(ctx, id, s.finance.SubmitDocument(ctx, by, vendorPaymentRef(id, version)))
-}
-
-func (s *service) PostVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error) {
-	return s.vendorPaymentAfter(ctx, id, s.finance.PostDocument(ctx, by, vendorPaymentRef(id, version)))
-}
-
-func (s *service) VoidVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (VendorPayment, error) {
-	return s.vendorPaymentAfter(ctx, id, s.finance.VoidDocument(ctx, by, vendorPaymentRef(id, version), void))
-}
-
-func (s *service) ReturnVendorPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (VendorPayment, error) {
-	return s.vendorPaymentAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, vendorPaymentRef(id, version), reason))
-}
-
-func (s *service) DeleteVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+// Delete deletes a DRAFT at version.
+func (s vendorPayments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
 	return s.finance.DeleteDraft(ctx, by, vendorPaymentRef(id, version))
 }
 

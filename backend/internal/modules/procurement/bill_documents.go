@@ -99,8 +99,10 @@ func (d apDocument) pricingViolations(i int, violations []core.FieldError) []cor
 
 // BillDocuments is one kind of bill from a Vendor, Tagihan Vendor or Uang Muka Vendor, as Service
 // gives it out (APBills, VendorDeposits). Both speak APBill: a Uang Muka Vendor is one with a single
-// line, its Nominal, and no Account.
+// line, its Nominal, and no Account. Their Document Status steps run the checks and write the Journal
+// Entry of the kind (finance.SourceDocumentLifecycle).
 type BillDocuments interface {
+	finance.DocumentSteps[APBill]
 	// List is the documents matching filter, newest posting date first, one page at a time.
 	List(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error)
 	// Get reads one with its lines.
@@ -113,12 +115,6 @@ type BillDocuments interface {
 	Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error)
 	// Delete deletes a DRAFT at version.
 	Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// Submit, ReturnToDraft, Post and Void move a document along its Document Status
-	// (finance.SourceDocumentLifecycle).
-	Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (APBill, error)
-	Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
 	// RecordTaxInvoice records, or replaces, the Faktur Pajak of a POSTED document, without
 	// changing its status, version or journal.
 	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (APBill, error)
@@ -126,9 +122,16 @@ type BillDocuments interface {
 
 type billDocuments struct {
 	*service
+	finance.DocumentSteps[APBill]
 	doc apDocument
 }
 
-func (s *service) APBills() BillDocuments { return billDocuments{s, apBillDocument} }
+func (s *service) APBills() BillDocuments { return s.billDocuments(apBillDocument) }
 
-func (s *service) VendorDeposits() BillDocuments { return billDocuments{s, vendorDepositDocument} }
+func (s *service) VendorDeposits() BillDocuments { return s.billDocuments(vendorDepositDocument) }
+
+func (s *service) billDocuments(doc apDocument) billDocuments {
+	docs := billDocuments{service: s, doc: doc}
+	docs.DocumentSteps = finance.StepsOf(s.finance, doc.source, docs.Get)
+	return docs
+}

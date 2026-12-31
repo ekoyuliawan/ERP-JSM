@@ -105,11 +105,9 @@ func (s *Server) PostVendorDeposit(ctx context.Context, request gen.PostVendorDe
 }
 
 func (s *Server) VoidVendorDeposit(ctx context.Context, request gen.VoidVendorDepositRequestObject) (gen.VoidVendorDepositResponseObject, error) {
-	voided, err := voidBill(ctx, s.procurement.VendorDeposits(), request.VendorDepositId, request.Body)
-	if err != nil {
-		return nil, err
-	}
-	return gen.VoidVendorDeposit200JSONResponse(toVendorDeposit(voided)), nil
+	return voidDocument(ctx, request.VendorDepositId, request.Body, s.procurement.VendorDeposits().Void, func(b procurement.APBill) gen.VoidVendorDepositResponseObject {
+		return gen.VoidVendorDeposit200JSONResponse(toVendorDeposit(b))
+	})
 }
 
 func (s *Server) RecordVendorDepositTaxInvoice(ctx context.Context, request gen.RecordVendorDepositTaxInvoiceRequestObject) (gen.RecordVendorDepositTaxInvoiceResponseObject, error) {

@@ -533,7 +533,7 @@ func (s *Server) ExportOpeningPayables(ctx context.Context, request gen.ExportOp
 		id:     func(d row) uuid.UUID { return d.ID },
 		voided: func(d row) bool { return d.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(ctx, params), window)
+			page, err := s.procurement.OpeningPayables().List(ctx, openingPayableFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -616,7 +616,7 @@ func (s *Server) ExportVendorPayments(ctx context.Context, request gen.ExportVen
 		id:     func(p row) uuid.UUID { return p.ID },
 		voided: func(p row) bool { return p.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(ctx, params), window)
+			page, err := s.procurement.VendorPayments().List(ctx, vendorPaymentFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
