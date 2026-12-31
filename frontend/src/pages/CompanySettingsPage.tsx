@@ -1,27 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Card, Form, Input, Typography } from 'antd';
+import { Card, Form, Input, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
 import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
-import { Forbidden } from '../components/Forbidden';
-import { FormBar } from '../components/FormBar';
-import { LoadedContent } from '../components/LoadedContent';
-import { ContentOutline } from '../components/LoadOutline';
 import { requiredMark } from '../components/RequiredMark';
-import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
-import { ReloadableConflict } from '../components/ReloadableConflict';
 import { RequirePermission } from '../components/RequirePermission';
-import { SaveErrors } from '../components/SaveErrors';
-import { SuccessMessage } from '../components/SuccessMessage';
+import { SettingsPage, SettingsSaveBar } from '../components/SettingsPage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { CompanySettings } from '../lib/api/client';
-import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import {
   type CompanySettingsFormValues,
   companySettingsFormSchema,
@@ -50,74 +42,42 @@ function CompanySettingsContent() {
   const query = useCompanySettings();
   const update = useUpdateCompanySettings();
 
-  // Counts the Muat ulang that went through: each starts the form over from what it loaded.
-  const [reloads, setReloads] = useState(0);
-
-  if (query.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
   // RequirePermission shows the page only once me has loaded.
   if (me.data === undefined) {
     return null;
   }
 
-  const reload = async () => {
-    // A load that fails keeps what was typed, and the message with its button.
-    const { isSuccess } = await query.refetch();
-    if (isSuccess) {
-      update.reset();
-      setReloads((count) => count + 1);
-    }
-  };
-
   return (
-    <Page title={text.title} paper={false}>
-      {update.isSuccess && <SuccessMessage message={text.saved} />}
-      {update.error instanceof VersionConflictError ? (
-        <ReloadableConflict
-          failure={update.error}
-          message={text.conflict}
-          reloading={query.isFetching}
-          onReload={() => void reload()}
-        />
-      ) : (
-        <SaveErrors
-          error={update.error}
-          fields={editableFields}
-          conflictMessage={text.conflict}
-          failedMessage={text.saveFailed}
+    <SettingsPage
+      title={text.title}
+      text={text}
+      query={query}
+      update={update}
+      fields={editableFields}
+    >
+      {(settings) => (
+        <CompanySettingsForm
+          settings={settings}
+          editable={can(me.data, 'company_settings.update')}
+          saving={update.isPending}
+          savedInPlace={update.isSuccess}
+          onSave={update.mutateAsync}
+          aside={
+            <>
+              <CardSection title={text.logoLabel}>
+                <CompanyLogoField
+                  version={me.data.company.logo_version}
+                  editable={can(me.data, 'company_settings.update')}
+                />
+              </CardSection>
+              <Card>
+                <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
+              </Card>
+            </>
+          }
         />
       )}
-      <LoadedContent fill message={text.loadFailed} query={query}>
-        {() =>
-          query.data === undefined ? (
-            <ContentOutline />
-          ) : (
-            <CompanySettingsForm
-              key={reloads}
-              settings={query.data}
-              editable={can(me.data, 'company_settings.update')}
-              saving={update.isPending}
-              savedInPlace={update.isSuccess}
-              onSave={update.mutateAsync}
-              aside={
-                <>
-                  <CardSection title={text.logoLabel}>
-                    <CompanyLogoField
-                      version={me.data.company.logo_version}
-                      editable={can(me.data, 'company_settings.update')}
-                    />
-                  </CardSection>
-                  <Card>
-                    <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
-                  </Card>
-                </>
-              }
-            />
-          )
-        }
-      </LoadedContent>
-    </Page>
+    </SettingsPage>
   );
 }
 
@@ -290,24 +250,13 @@ function CompanySettingsForm({
           </CardSection>
         </CardColumns>
         {editable && (
-          <FormBar
+          <SettingsSaveBar
             errorCount={Object.keys(formState.errors).length}
             submitCount={formState.submitCount}
-            hints={
-              <Typography.Text type="secondary">
-                {formState.isDirty ? messages.masterPage.changed : messages.masterPage.unchanged}
-              </Typography.Text>
-            }
-            total={null}
-          >
-            <Button
-              type={formState.isDirty ? 'primary' : 'default'}
-              htmlType="submit"
-              loading={saving}
-            >
-              {text.submit}
-            </Button>
-          </FormBar>
+            changed={formState.isDirty}
+            saving={saving}
+            submitLabel={text.submit}
+          />
         )}
       </Form>
     </>

@@ -3,7 +3,7 @@ import type { messages } from './messages';
 
 /**
  * The steps of a Document Trail that have happened, by their time, each with when and who: created,
- * last changed, last returned to Draf, submitted, posted, voided. The server counts every step as a
+ * last changed, last returned to Draf, submitted, approved, posted, voided. The server counts every step as a
  * change, so a last change at the moment of one is that step, and is not said twice: a voided
  * document would read as edited after its Posting.
  */
@@ -11,6 +11,7 @@ export function trailSteps(text: ReturnType<typeof messages.sourceDocument>, tra
   const steps = [
     { label: text.returnedLabel, at: trail.returned_at, by: trail.returned_by, returning: true },
     { label: text.submittedLabel, at: trail.submitted_at, by: trail.submitted_by },
+    { label: text.approvedLabel, at: trail.approved_at, by: trail.approved_by },
     { label: text.postedLabel, at: trail.posted_at, by: trail.posted_by },
     { label: text.voidedLabel, at: trail.voided_at, by: trail.voided_by, voiding: true },
   ];

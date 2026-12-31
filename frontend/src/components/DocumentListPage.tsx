@@ -9,7 +9,12 @@ import { useListSelection } from '../hooks/useListSelection';
 import { useExcelExport } from '../hooks/useReportExports';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
-import type { DocumentListSummary, DocumentStatus, SettlementStatus } from '../lib/api/client';
+import type {
+  ApprovalState,
+  DocumentListSummary,
+  DocumentStatus,
+  SettlementStatus,
+} from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
   activeFilterCount,
@@ -74,6 +79,8 @@ export interface DocumentSummary {
   draft_code: string;
   number?: string;
   status: DocumentStatus;
+  /** Of a Diajukan one whose kind needs an Approval. */
+  approval_state?: ApprovalState | undefined;
   currency: { minor_unit: number };
   /** Of a posted document that is owed, shown in place of its Document Status (ADR 0019). */
   settlement_status?: SettlementStatus | undefined;
@@ -238,9 +245,20 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       key: 'status',
       title: cycle.statusLabel,
       width: settles ? 'settlement' : sentBack ? 'returnedStatus' : 'status',
-      render: ({ status, settlement_status: settlement, returned, provisional }) =>
+      render: ({
+        status,
+        approval_state: approval,
+        settlement_status: settlement,
+        returned,
+        provisional,
+      }) =>
         settlement === undefined ? (
-          <DocumentStatusLabel status={status} returned={returned} provisional={provisional} />
+          <DocumentStatusLabel
+            status={status}
+            approval={approval}
+            returned={returned}
+            provisional={provisional}
+          />
         ) : (
           <SettlementStanding status={settlement} />
         ),

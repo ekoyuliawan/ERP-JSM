@@ -7,7 +7,15 @@ const nav = messages.nav;
 const text = messages.roles;
 
 /** The columns, in order. */
-export const permissionActions = ['read', 'create', 'update', 'submit', 'post', 'void'] as const;
+export const permissionActions = [
+  'read',
+  'create',
+  'update',
+  'submit',
+  'approve',
+  'post',
+  'void',
+] as const;
 
 export type PermissionAction = (typeof permissionActions)[number];
 
@@ -48,6 +56,7 @@ export const permissionGroups = [
           'sales_invoice.read',
           'sales_invoice.create',
           'sales_invoice.submit',
+          'sales_invoice.approve',
           'sales_invoice.post',
           'sales_invoice.void',
         ],
@@ -270,7 +279,10 @@ export const permissionGroups = [
 ] as const;
 
 /** Held by ADMINISTRATOR alone (ADR 0020), so the table has no place for them. */
-export type AdministratorOnly = Extract<Permission, `user.${string}` | `role.${string}`>;
+export type AdministratorOnly = Extract<
+  Permission,
+  `user.${string}` | `role.${string}` | `approval_settings.${string}`
+>;
 
 type Placed = (typeof permissionGroups)[number]['rows'][number]['permissions'][number];
 

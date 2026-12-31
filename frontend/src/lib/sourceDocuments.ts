@@ -1,6 +1,13 @@
 import { type LinkOptions, linkOptions } from '@tanstack/react-router';
 
-import type { DocumentStatus, Me, PendingDocument, Permission } from './api/client';
+import type {
+  ApprovalState,
+  DocumentStatus,
+  DocumentTrail,
+  Me,
+  PendingDocument,
+  Permission,
+} from './api/client';
 import {
   type DocumentAt,
   type QueueDateField,
@@ -457,28 +464,47 @@ export interface CycleActions {
   /** Edit or delete: only a Draf, by whoever may create the document. */
   editable: boolean;
   submittable: boolean;
-  /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
+  /** Sent back by its submitter, or by whoever would otherwise approve or post it. */
   returnable: boolean;
+  /** Waits for an Approval this User may give: never their own submission (ADR 0026). */
+  approvable: boolean;
+  /** This User checks Diajukan ones before Posting, so theirs stands in a queue. */
+  checks: boolean;
+  /** May be posted now: one that waits for its Approval may not. */
   postable: boolean;
+  /** Why it is not offered the next step it waits for, if it waits for an Approval. */
+  awaitsApproval?: 'own' | 'other';
   /** Only a Diposting document is voided, and only once. */
   voidable: boolean;
 }
 
 export function cycleActions(
   document: SourceDocumentAdapter<unknown>,
-  status: DocumentStatus,
+  current: {
+    status: DocumentStatus;
+    approval_state?: ApprovalState | undefined;
+    trail: DocumentTrail;
+  },
   me: Me,
 ): CycleActions {
-  const may = (action: 'create' | 'submit' | 'post' | 'void') =>
+  const may = (action: 'create' | 'submit' | 'approve' | 'post' | 'void') =>
     me.permissions.some((permission) => permission === `${document.permissions}.${action}`);
-  const draft = status === 'DRAFT';
-  const submitted = status === 'SUBMITTED';
+  const draft = current.status === 'DRAFT';
+  const submitted = current.status === 'SUBMITTED';
+  // The server says whether it waits; the screen does not work it out (spec #675).
+  const waiting = submitted && current.approval_state === 'WAITING';
+  const own = current.trail.submitted_by?.id === me.id;
+  const approvable = waiting && may('approve') && !own;
+  const ownWaits = waiting && may('approve') && own;
   return {
     editable: draft && may('create'),
     submittable: draft && may('submit'),
-    returnable: submitted && (may('submit') || may('post')),
-    postable: submitted && may('post'),
-    voidable: status === 'POSTED' && may('void'),
+    returnable: submitted && (may('submit') || may('approve') || may('post')),
+    approvable,
+    checks: submitted && may('post'),
+    postable: submitted && !waiting && may('post'),
+    voidable: current.status === 'POSTED' && may('void'),
+    ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'other' }),
   };
 }
 

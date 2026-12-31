@@ -41,6 +41,7 @@ import { payablesAging } from './payablesAging.ts';
 import { companySignature, companySettings } from './companySettings.ts';
 import { roles } from './roles.ts';
 import { accountMappings } from './accountMappings.ts';
+import { approvalSettings } from './approvalSettings.ts';
 import { accounts } from './accounts.ts';
 import { costCenters } from './costCenters.ts';
 import { taxCodes } from './taxCodes.ts';
@@ -117,6 +118,7 @@ export const messages = {
   companySettings,
   roles,
   accountMappings,
+  approvalSettings,
   accounts,
   costCenters,
   taxCodes,
