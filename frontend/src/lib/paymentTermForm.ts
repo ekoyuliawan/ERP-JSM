@@ -125,7 +125,7 @@ export function netText(term: Pick<PaymentTermRef, 'net_days'>): string {
   return text.net(term.net_days);
 }
 
-/** "2,5% bila lunas dalam 10 hari", or '—' for a Payment Term without a discount. */
+/** "2,5% bila lunas dalam 10 hari", or '–' for a Payment Term without a discount. */
 export function discountText({ discount_percent, discount_days }: PaymentTermRef): string {
   return discount_percent === undefined || discount_days === undefined
     ? text.noDiscount

@@ -30,7 +30,7 @@ export const vendors = {
   pkpHelp: 'Pengusaha Kena Pajak. Hanya Vendor PKP yang dapat dikenai PPN.',
   pkpYes: 'Ya',
   pkpNo: 'Tidak',
-  noNpwp: '—',
+  noNpwp: '–',
   addressLabel: 'Alamat',
   paymentTermLabel: 'Termin pembayaran',
   paymentTermPlaceholder: 'Pilih Termin pembayaran',

@@ -83,9 +83,12 @@ export function formatRange({ date_from, date_to }: ReportRange): string {
   return `${formatDate(date_from)} – ${formatDate(date_to)}`;
 }
 
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+const dateTimeFormat = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
 
-/** "17 Desember 2026 pukul 09.05", the local moment an audit timestamp of the API records. */
+/** "17 Des 2026, 09.05", the local moment an audit timestamp of the API records. */
 export function formatDateTime(timestamp: string): string {
   return dateTimeFormat.format(new Date(timestamp));
 }
@@ -95,13 +98,6 @@ const clockFormat = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: 
 /** "09.41", the time of day on this computer. */
 export function formatClock(at: Date): string {
   return clockFormat.format(at);
-}
-
-const momentFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-
-/** "17 Des 2026, 09.05", the local moment of a step in a trail beside a record. */
-export function formatMoment(timestamp: string): string {
-  return momentFormat.format(new Date(timestamp));
 }
 
 /** "12 Desember 2026 09:05", the local moment a report was printed. */

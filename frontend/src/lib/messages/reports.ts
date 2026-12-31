@@ -45,7 +45,7 @@ export const reports = {
   difference: 'Selisih',
   change: 'Perubahan',
   // What stands where there is nothing to compare with.
-  noValue: '-',
+  noValue: '–',
   totalOf: (label: string) => `Total ${label}`,
   // Beside the title: what the figures are of, and in which money.
   subtitle: (period: string, currency: string) =>

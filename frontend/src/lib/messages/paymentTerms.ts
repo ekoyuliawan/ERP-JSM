@@ -29,7 +29,7 @@ export const paymentTerms = {
   net: (days: number) => (days === 0 ? 'Tunai' : `${String(days)} hari`),
   discountColumn: 'Diskon pelunasan',
   discount: (percent: string, days: number) => `${percent}% bila lunas dalam ${String(days)} hari`,
-  noDiscount: '—',
+  noDiscount: '–',
   activeLabel: 'Aktif',
   statusLabel: 'Status',
   actionsLabel: 'Aksi',
