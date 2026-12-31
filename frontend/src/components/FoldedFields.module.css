@@ -1,5 +1,7 @@
 .place {
   position: relative;
+  /* At the end of its row, as the button of a head stands (#667). */
+  margin-inline-start: auto;
   /* As under an isian, for where it stands on a row of its own. */
   margin-bottom: var(--ant-margin-lg);
 }

@@ -2,7 +2,8 @@
    it reaches back over the padding AppShell gives it. */
 .head {
   margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
-  padding: var(--ant-padding-xs) var(--ant-page-padding);
+  /* Low enough that buttons in it make it no higher than a title alone (#667). */
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
   background: var(--ant-color-bg-layout);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }

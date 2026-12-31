@@ -142,7 +142,7 @@ export function CreditDialog({
   return (
     <Dialog
       open
-      wide
+      wide="credit"
       title={text.creditTitle(customer.name)}
       onCancel={onClose}
       footer={

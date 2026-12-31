@@ -1,12 +1,12 @@
 import { Modal, type ModalProps } from 'antd';
 import type { ReactNode } from 'react';
 
-import { dialogWidth, wideDialogWidth } from '../theme';
+import { creditDialogWidth, dialogWidth, wideDialogWidth } from '../theme';
 import styles from './Dialog.module.css';
 
 type DialogProps = Omit<ModalProps, 'centered' | 'classNames' | 'width'> & {
-  /** For a dialog that shows a table. */
-  wide?: boolean;
+  /** For a dialog that shows a table; `credit` for that of a Kredit Pelanggan, wider still. */
+  wide?: boolean | 'credit';
 };
 
 /**
@@ -14,10 +14,11 @@ type DialogProps = Omit<ModalProps, 'centered' | 'classNames' | 'width'> & {
  * and its buttons staying while what is between them scrolls.
  */
 export function Dialog({ wide = false, ...modal }: DialogProps) {
+  const widths = { credit: creditDialogWidth, true: wideDialogWidth, false: dialogWidth };
   return (
     <Modal
       centered
-      width={wide ? wideDialogWidth : dialogWidth}
+      width={widths[`${wide}`]}
       classNames={{
         container: styles.container ?? '',
         header: styles.header ?? '',

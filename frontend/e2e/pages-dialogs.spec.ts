@@ -419,6 +419,24 @@ for (const window of windows) {
       expect(width).toBeLessThanOrEqual(480);
     });
 
+    test('Kredit Pelanggan dengan nominal 13 digit tidak bergulir ke samping', async ({ page }) => {
+      const long = JSON.parse(
+        JSON.stringify(masterData.answers(masterData.short)).replace(
+          /"(amount|used|available)":"[0-9.]+"/g,
+          '"$1":"9999999999999.00"',
+        ),
+      ) as ReturnType<typeof masterData.answers>;
+      await arrive(page, { ...credit, answers: long });
+      await credit.opens(page);
+
+      const beyond = await page
+        .getByRole('dialog')
+        .locator('.ant-table-content')
+        .evaluate((table) => table.scrollWidth - table.clientWidth);
+
+      expect(beyond).toBeLessThanOrEqual(0);
+    });
+
     test('nomor dokumen di Kredit Pelanggan tidak patah', async ({ page }) => {
       await arrive(page, credit);
       await credit.opens(page);

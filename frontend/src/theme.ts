@@ -268,8 +268,11 @@ export const longFiguresPaperTheme: ThemeConfig = {
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;
 
-/** How wide a dialog that shows a table opens, such as a Kredit Pelanggan. */
+/** How wide a dialog that shows a table opens. */
 export const wideDialogWidth = 960;
+
+/** For the table of a Kredit Pelanggan: its seven columns with amounts of 13 digits (#667). */
+export const creditDialogWidth = 1160;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
