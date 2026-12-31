@@ -1,13 +1,27 @@
 .range {
-  position: relative;
+  display: grid;
+}
+
+.range > * {
+  grid-area: 1 / 1;
 }
 
 /* On the line of the range's label, and over it: the label is as wide as the range. */
 .presets {
-  position: absolute;
   z-index: 1;
-  inset-block-start: calc(var(--ant-line-width-bold) - var(--ant-padding-xxs));
-  inset-inline-end: 0;
+  display: flex;
+  align-self: start;
+  justify-content: flex-end;
+  margin-block-start: calc(var(--ant-line-width) - var(--ant-padding-xxs));
+}
+
+/* The label again, unseen: the range is never narrower than its label and these beside it. */
+.presets::before {
+  content: attr(data-label);
+  margin-inline-end: var(--ant-margin-xs);
+  font-size: var(--ant-font-size-sm);
+  white-space: nowrap;
+  visibility: hidden;
 }
 
 .range .preset {

@@ -34,7 +34,7 @@ import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
 import { ForcedPasswordChange } from './ForcedPasswordChange';
 import { LoadFailed } from './LoadFailed';
-import { HelpDrawer, HelpPanel } from './HelpPanel';
+import { HelpDrawer, HelpPanel, isUnderHelp } from './HelpPanel';
 import { OpenPeriod } from './OpenPeriod';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
@@ -319,6 +319,11 @@ function Shell() {
                 data-scroll-restoration-id={contentId}
                 tabIndex={-1}
                 className={styles.content ?? ''}
+                onFocus={({ target }) => {
+                  if (helpOpen && isUnderHelp(target)) {
+                    setHelpOpen(false);
+                  }
+                }}
               >
                 <div className={styles.page}>
                   <PageHelpContext value={addPageHelp}>

@@ -27,7 +27,7 @@ export function reconciliationLineColumns(
       key: 'description',
       className: growClass,
       render: (_, { description, memo }) => (
-        <ReportName>{memo === undefined ? description : `${description} - ${memo}`}</ReportName>
+        <ReportName>{memo === undefined ? description : `${description} — ${memo}`}</ReportName>
       ),
     },
     {

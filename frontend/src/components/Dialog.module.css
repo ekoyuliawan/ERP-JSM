@@ -44,6 +44,11 @@
   padding-bottom: 0;
 }
 
+/* What it says first is as far under its title as an isian is. */
+.body p {
+  margin-top: 0;
+}
+
 /* The buttons of a dialog, at the end of their line. */
 .band {
   display: flex;

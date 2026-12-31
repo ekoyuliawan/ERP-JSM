@@ -15,6 +15,10 @@ import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { responses, summed } from './fixtures/responses.ts';
 import { visits } from './visits.ts';
 
+/** The status `name` in `place`: an icon and its name. */
+const statusIn = (place: Locator, name: string) =>
+  place.locator('span:has(> svg)').filter({ has: place.page().getByText(name, { exact: true }) });
+
 // Rekonsiliasi Bank and Bukti Potong (#286), on the shared page components.
 test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   const text = messages.bankReconciliations;
@@ -850,13 +854,11 @@ test.describe('daftar dokumen', () => {
     const voided = row('INV/2026/03/0004');
 
     // A posted invoice shows its Pelunasan where Diposting stood (ADR 0019).
-    const status = posted.getByText(messages.settlement.status.PARTIAL, { exact: true });
+    const status = statusIn(posted, messages.settlement.status.PARTIAL);
     await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(status).toHaveCSS('border-top-width', '0px');
     await expect(status.locator('svg')).toBeVisible();
-    const submitted = row('DRAFT-0002').getByText(messages.documentStatus.SUBMITTED, {
-      exact: true,
-    });
+    const submitted = statusIn(row('DRAFT-0002'), messages.documentStatus.SUBMITTED);
     await expect(submitted).toHaveCSS('color', 'rgb(29, 24, 40)');
     await expect(submitted.locator('svg')).toHaveCSS('color', 'rgb(91, 52, 201)');
 
@@ -878,10 +880,10 @@ test.describe('daftar dokumen', () => {
       },
     });
 
-    const status = page
-      .getByRole('row')
-      .filter({ has: link })
-      .getByText(messages.documentStatus.POSTED, { exact: true });
+    const status = statusIn(
+      page.getByRole('row').filter({ has: link }),
+      messages.documentStatus.POSTED,
+    );
     await expect(status.locator('svg')).toHaveCSS('color', 'rgb(19, 113, 61)');
   });
 
@@ -889,10 +891,7 @@ test.describe('daftar dokumen', () => {
   test('status di detail berbingkai netral', async ({ page }) => {
     await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
     // The status is the one "Diposting" that carries an icon.
-    const status = page
-      .getByRole('main')
-      .getByText(messages.documentStatus.POSTED, { exact: true })
-      .filter({ has: page.locator('svg') });
+    const status = statusIn(page.getByRole('main'), messages.documentStatus.POSTED);
 
     await expect(status).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(status).toHaveCSS('border-style', 'solid');

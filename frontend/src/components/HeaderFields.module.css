@@ -120,13 +120,22 @@
    messages, and clear of what follows. */
 .note {
   margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
-  padding-bottom: var(--ant-padding-sm);
+  padding-bottom: var(--ant-padding);
   color: var(--ant-color-text-secondary);
 }
 
 /* A message takes that room: the sentence steps under it, and nothing else moves. */
 .fields:has(:global(.ant-form-item-explain)) ~ .note {
   transform: translateY(var(--ant-padding-sm));
+}
+
+/* A second one follows the first as its next line. */
+.note:has(+ .note) {
+  padding-bottom: 0;
+}
+
+.note + .note {
+  margin-top: 0;
 }
 
 .section {
@@ -179,6 +188,17 @@
 
   .pair > .field:nth-child(n) {
     width: auto;
+  }
+}
+
+/* In a short window the room under an isian is 24px (shortHeadTheme). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  .fields + .note {
+    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
+  }
+
+  .note {
+    padding-bottom: var(--ant-padding-sm);
   }
 }
 

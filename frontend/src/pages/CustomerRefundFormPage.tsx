@@ -46,7 +46,6 @@ function RefundHeader({ form, options, currency }: PartProps) {
   const { control } = form;
   return (
     <>
-      <HeaderNote>{text.help}</HeaderNote>
       <HeaderFields>
         <HeaderField holds="name">
           <RefSelect
@@ -92,6 +91,7 @@ function RefundHeader({ form, options, currency }: PartProps) {
           }
         />
       </HeaderFields>
+      <HeaderNote>{text.help}</HeaderNote>
     </>
   );
 }

@@ -79,7 +79,7 @@ export function DateRangeFilter({ onRange, resetKey, ...range }: DateRangeFilter
   return (
     <div className={styles.range}>
       {/* Before the inputs, as they stand above them, so Tab reaches them in that order. */}
-      <div className={styles.presets}>
+      <div className={styles.presets} data-label={range.label}>
         <MonthPresets
           label={range.label}
           from={range.from.value}

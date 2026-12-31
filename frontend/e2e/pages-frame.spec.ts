@@ -756,7 +756,7 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect.poll(covered).toBe(true);
   });
 
-  // The longest form there is: 60 lines and 13-digit amounts, in the page Bantuan narrows.
+  // The longest form there is: 60 lines and 13-digit amounts, under Bantuan.
   for (const width of [1024, 1366]) {
     test(`Bantuan tidak menutup tombol simpan pada ${String(width)}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -774,15 +774,67 @@ test.describe('pencarian dan daftar pintasan', () => {
       await page.getByRole('button', { name: messages.help.title }).click();
       await expect(list(page)).toBeFocused();
 
-      const panel = await list(page).boundingBox();
-      const button = await save.boundingBox();
-      expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(panel?.x ?? 0);
+      // The form's bar lies over the panel: a click still reaches the button.
+      await save.click({ trial: true });
+      await expect(list(page)).toBeVisible();
       expect(await pageOverflow(page)).toBe(0);
       expect(
         await page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth),
       ).toBe(0);
     });
   }
+
+  // What the panel beside the page once crushed to "J.." (#645).
+  test('Bantuan pada 1366px tidak menyempitkan form, dan mundur dari isian di baliknya', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices/new', page.getByRole('heading', { level: 1 }));
+    await expect(page.locator(busy)).toHaveCount(0);
+    const widths = () =>
+      page
+        .getByRole('main')
+        .locator('thead th')
+        .evaluateAll((heads) => heads.map((head) => head.getBoundingClientRect().width));
+    const before = await widths();
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    await expect(list(page)).toBeFocused();
+    expect(await widths()).toEqual(before);
+
+    // A field in sight leaves it open, and one under it closes it without losing the focus.
+    await page.getByRole('main').getByRole('combobox').first().focus();
+    await expect(list(page)).toBeVisible();
+    const notes = page.getByRole('button', { name: messages.salesInvoices.notesLabel });
+    await notes.focus();
+    await expect(list(page)).toBeHidden();
+    await expect(notes).toBeFocused();
+  });
+
+  // The head of a document stays in place too, and once lay over the panel's own.
+  test('Bantuan di halaman detail pada 1366px bisa ditutup dengan tombolnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const { path, instead } =
+      visits.find(({ route }) => route === '/sales/invoices/$salesInvoiceId') ?? {};
+    await openAt(page, path ?? '', page.getByRole('heading', { level: 1 }), instead);
+    await expect(page.locator(busy)).toHaveCount(0);
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    await list(page).getByRole('button', { name: messages.help.close }).click();
+
+    await expect(list(page)).toBeHidden();
+  });
+
+  test('Bantuan pada 1920px berdiri di samping halaman', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 950 });
+    await openList(page);
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+
+    const panel = await list(page).boundingBox();
+    const main = await page.getByRole('main').boundingBox();
+    expect((main?.x ?? 0) + (main?.width ?? 0)).toBeLessThanOrEqual(panel?.x ?? 0);
+  });
 
   test('laci Bantuan utuh pada 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });

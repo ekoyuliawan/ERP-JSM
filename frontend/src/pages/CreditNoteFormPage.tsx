@@ -92,7 +92,7 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
   const held = saved?.sales_invoice;
   return held === undefined || offered.some(({ value }) => value === held.id)
     ? offered
-    : [...offered, { value: held.id, label: `${held.number} - ${saved?.customer.name ?? ''}` }];
+    : [...offered, { value: held.id, label: `${held.number} — ${saved?.customer.name ?? ''}` }];
 }
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */

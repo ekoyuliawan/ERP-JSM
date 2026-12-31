@@ -2662,7 +2662,45 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
 
     const under = hint.y - ((input?.y ?? 0) + (input?.height ?? 0));
     expect(under).toBeGreaterThanOrEqual(4);
-    expect(under).toBeLessThanOrEqual(8);
+    // 8px from its box, as in a tall window.
+    expect(under).toBeLessThanOrEqual(10);
     expect((table?.y ?? 0) - (hint.y + hint.height)).toBeGreaterThanOrEqual(12);
   });
+
+  for (const height of [650, 800]) {
+    test(`Termin pembayaran di bawah isiannya, dan turun untuk pesan salah, pada tinggi ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1366, height });
+      const invoice = visits.find(({ route }) => route === '/sales/invoices/new');
+      const save = page.getByRole('button', { name: shared.saveAndSubmit });
+      await openAt(page, invoice?.path ?? '', save, invoice?.instead);
+      const customer = page.getByRole('combobox', { name: messages.salesInvoices.customerLabel });
+      const field = page.locator('[data-header-fields] .ant-select').first();
+      const term = page.getByRole('heading', { name: messages.salesInvoices.termTitle });
+      const lines = page.getByRole('table', { name: shared.linesTitle });
+      const edges = async () => {
+        const [above, title, below] = await Promise.all(
+          [field, term, lines].map((part) => part.boundingBox()),
+        );
+        return {
+          under: (title?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0)),
+          over: (below?.y ?? 0) - ((title?.y ?? 0) + (title?.height ?? 0)),
+          table: below?.y,
+        };
+      };
+      const calm = await edges();
+      expect(calm.under).toBeGreaterThanOrEqual(7);
+      expect(calm.under).toBeLessThanOrEqual(10);
+      expect(calm.over).toBeGreaterThanOrEqual(calm.under);
+
+      await save.click();
+      await expect(customer).toHaveAttribute('aria-invalid', 'true');
+      const message = page.getByText(messages.salesInvoices.customerRequired, { exact: true });
+      await expect(message.first()).toBeVisible();
+      await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
+      // Nothing else moves.
+      expect((await edges()).table).toBe(calm.table);
+    });
+  }
 });

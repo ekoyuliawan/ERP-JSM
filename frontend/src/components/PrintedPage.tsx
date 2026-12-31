@@ -75,6 +75,8 @@ export function PrintedPage({
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
+      /* What heads the rows under it, such as a Pelanggan, is not left alone at a sheet's foot. */
+      .printed-report tr:has(> td[colspan]:first-child) { break-after: avoid; }
       .printed-report tfoot { display: table-row-group; }
       /* The paper has its own margin: padding under the last line would take one more sheet. */
       .printed-report { padding-block: 0 !important; }

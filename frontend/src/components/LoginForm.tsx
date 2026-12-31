@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, Input, theme } from 'antd';
+import { Alert, Button, Form, Input, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
@@ -7,6 +7,7 @@ import { InvalidCredentialsError } from '../hooks/useAuth';
 import type { LoginRequest } from '../lib/api/client';
 import { loginFormSchema } from '../lib/loginForm';
 import { messages } from '../lib/messages';
+import { DialogButtons } from './Dialog';
 import { FailureMessage } from './FailureMessage';
 import { requiredMark } from './RequiredMark';
 
@@ -117,10 +118,10 @@ export function LoginForm({
         {secondaryAction === undefined ? (
           submit
         ) : (
-          <Flex justify="end" gap={token.marginSM}>
+          <DialogButtons>
             {secondaryAction}
             {submit}
-          </Flex>
+          </DialogButtons>
         )}
       </Form>
     </>

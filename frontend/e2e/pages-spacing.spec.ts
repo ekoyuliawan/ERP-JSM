@@ -104,6 +104,27 @@ function compare(found: readonly string[], listed: readonly string[], file: stri
     .toEqual([]);
 }
 
+// WCAG 1.4.12: with the spacing a reader may set, nothing is drawn through what stands beside it.
+for (const route of ['/sales/invoices', '/sales/withholding-certificates']) {
+  test(`${route} tidak bertumpuk saat jarak huruf dilebarkan`, async ({ page }) => {
+    const visit = visits.find((each) => each.route === route);
+    if (visit === undefined) {
+      throw new Error(`${route} is not among the visits`);
+    }
+    await openWhole(page, visit, visit.instead ?? {});
+    await page.addStyleTag({
+      content:
+        '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+    });
+
+    const found = await page.evaluate(measureRoom);
+    expect(found.filter(({ kind }) => kind === 'timpa')).toEqual([]);
+    const search = page.getByRole('button', { name: messages.search.button });
+    const beyond = await search.evaluate((button) => button.scrollWidth - button.clientWidth);
+    expect(beyond, 'tombol pintasannya di dalam kotak cari').toBeLessThanOrEqual(0);
+  });
+}
+
 for (const visit of visits) {
   const name = pageOf(visit);
   test(`${name} berjarak cukup`, async ({ page }, info) => {
@@ -206,6 +227,20 @@ test.describe('pengukur jarak', () => {
     // Its border is part of the room: 5px and 4px from the edge of the key.
     expect(await measured(page, key(4))).toEqual([]);
     expect(await measured(page, key(3))).toEqual(['tepi: body>kbd dalam body>kbd']);
+  });
+
+  test('dua teks yang saling menimpa dilaporkan, yang tertutup kotak berwarna tidak', async ({
+    page,
+  }) => {
+    const over = (look: string) =>
+      `<div class="_title_abcde_2" style="margin: 40px 40px 0">Pengembalian Dana</div>
+       <div class="_note_abcde_2" style="position: relative; margin: -12px 40px 0; ${look}">Kredit diambil lebih dulu</div>`;
+
+    expect(await measured(page, over(''))).toEqual(['timpa: div.title | div.note']);
+    expect(await measured(page, over('margin-top: 0'))).toEqual([]);
+    expect(await measured(page, over('background: #fff'))).not.toContainEqual(
+      expect.stringMatching(/^timpa/),
+    );
   });
 
   // Each of these has text or a box hard against an edge on purpose.

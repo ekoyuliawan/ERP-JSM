@@ -115,8 +115,9 @@
   transform: none;
 }
 
-/* The page, and Bantuan beside it when open. */
+/* The page, and Bantuan beside it or over its end when open. */
 .stage {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -157,7 +158,7 @@
 @media (min-width: 1024px) {
   .tools .search {
     justify-content: flex-start;
-    width: var(--ant-search-width);
+    min-width: var(--ant-search-width);
   }
 }
 

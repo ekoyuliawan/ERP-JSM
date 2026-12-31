@@ -88,7 +88,8 @@
   align-items: center;
   gap: var(--ant-margin-xxs) var(--ant-margin-sm);
   min-height: var(--ant-strip-height);
-  padding-inline: var(--ant-page-padding);
+  /* Clear of the bar and the lines also where its words turn to a second line. */
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
   font-size: var(--ant-font-size-sm);
 }
@@ -183,10 +184,6 @@
 @media screen and (min-width: 1024px) and (max-height: 760px) {
   .head {
     padding-top: var(--ant-padding-xxs);
-  }
-
-  .head[data-aside] section > div {
-    padding-bottom: var(--ant-padding-xxs);
   }
 
   /* Bantuan names these keys too. */

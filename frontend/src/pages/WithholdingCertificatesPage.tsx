@@ -28,7 +28,7 @@ import { ListNotices } from '../components/MasterList';
 import { NoData, Page } from '../components/Page';
 import { pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
-import { ReportSheet, growClass } from '../components/ReportSheet';
+import { ReportSheet, foldingHeadClass, growClass } from '../components/ReportSheet';
 import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
@@ -78,10 +78,15 @@ const statusLooks = {
   CORRECTION_PENDING: { Icon: ArrowCounterClockwiseIcon, tone: 'info' },
 } as const satisfies Record<WithholdingCertificate['status'], object>;
 
+/** A long head on two lines, its last two words together, which leaves its width to the Pelanggan. */
+const foldedHead = (label: string) => (
+  <span className={foldingHeadClass}>{label.replace(/ (\S+)$/, '\u00a0$1')}</span>
+);
+
 function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
   return [
     {
-      title: text.withheldDateLabel,
+      title: foldedHead(text.withheldDateLabel),
       key: 'withheld-date',
       render: (_, { withheld_date }) => (
         <span className={wholeClass}>{formatDate(withheld_date)}</span>
@@ -96,7 +101,7 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
       ),
     },
     {
-      title: text.paymentLabel,
+      title: <span className={foldingHeadClass}>{text.paymentLabel}</span>,
       key: 'payment',
       render: (_, { customer_payment }) => customer_payment.number,
     },
@@ -117,7 +122,7 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
       ),
     },
     {
-      title: text.numberLabel,
+      title: foldedHead(text.numberLabel),
       key: 'number',
       // The numbers it had before stand beside the one it has, on one line.
       render: (_, { number, previous_numbers }) => {
@@ -140,7 +145,7 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
       },
     },
     {
-      title: text.receivedDateLabel,
+      title: foldedHead(text.receivedDateLabel),
       key: 'received-date',
       render: (_, { received_date }) => (
         <span className={wholeClass}>

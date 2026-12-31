@@ -2,7 +2,7 @@
 // The room of a page (point 8 of "What every 4B screen keeps", docs/agents/ui-ticket.md), measured
 // in the browser.
 
-export type Measure = 'tepi' | 'kolom' | 'label' | 'ikon' | 'kotak' | 'kaki';
+export type Measure = 'tepi' | 'kolom' | 'label' | 'ikon' | 'kotak' | 'kaki' | 'timpa';
 
 export interface Finding {
   kind: Measure;
@@ -491,6 +491,44 @@ export function measureRoom(): Finding[] {
     }
   };
 
+  // Two texts drawn through each other. One that lies over the other on a colour of its own, such as
+  // the head of a table over the rows that scroll under it, covers it instead.
+  const overlaps = (fragments: Fragment[]) => {
+    const coversIn = (holder: Element, common: Element) => {
+      for (let at: Element | null = holder; at !== null && at !== common; at = at.parentElement) {
+        if (alphaOf(styleOf(at).backgroundColor) > 0) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const byTop = [...fragments].sort((a, b) => a.top - b.top);
+    byTop.forEach((upper, index) => {
+      for (const lower of byTop.slice(index + 1)) {
+        if (lower.top >= upper.bottom) {
+          break;
+        }
+        const across = Math.min(upper.right, lower.right) - Math.max(upper.left, lower.left);
+        const down = Math.min(upper.bottom, lower.bottom) - lower.top;
+        if (upper.node === lower.node || across <= 2 || down < 6) {
+          continue;
+        }
+        const between = document.createRange();
+        between.setStart(upper.node, 0);
+        between.setEnd(lower.node, 0);
+        if (between.collapsed) {
+          between.setStart(lower.node, 0);
+          between.setEnd(upper.node, 0);
+        }
+        const { commonAncestorContainer: shared } = between;
+        const common = shared instanceof Element ? shared : shared.parentElement;
+        if (common !== null && !coversIn(upper.holder, common) && !coversIn(lower.holder, common)) {
+          report('timpa', `${said(upper)} | ${said(lower)}`, -down, lower.holder);
+        }
+      }
+    });
+  };
+
   const fragments = textFragments();
   insets(fragments);
   columns(fragments);
@@ -498,5 +536,6 @@ export function measureRoom(): Finding[] {
   icons(fragments);
   boxes();
   feet();
+  overlaps(fragments);
   return [...found.values()];
 }

@@ -7,6 +7,22 @@
   border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
+/* Below 1680px a page beside it would lose its columns, so it lies over the end of the page. A
+   form's bar stays over it (FormBar), and its last words scroll clear of that, up to three rows high. */
+@media screen and (max-width: 1679.98px) {
+  .panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: calc(var(--ant-z-index-popup-base) - 1);
+    box-shadow: var(--ant-box-shadow-secondary);
+  }
+
+  :global(:has([data-form-bar])) > .panel {
+    padding-bottom: calc(3 * var(--ant-foot-height));
+  }
+}
+
 .head {
   display: flex;
   align-items: center;

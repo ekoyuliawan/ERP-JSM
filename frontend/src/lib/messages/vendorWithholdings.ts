@@ -9,7 +9,7 @@ export const vendorWithholdings = {
   invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
   vendorLabel: 'Vendor',
   allVendors: 'Semua',
-  stateLabel: 'Keadaan',
+  stateLabel: 'Status',
   allStates: 'Semua',
   pending: 'Belum dibuat',
   recorded: 'Sudah dibuat',
