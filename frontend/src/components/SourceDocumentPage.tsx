@@ -422,11 +422,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     </ConfirmButton>
   );
   // Said where the button of the next step would stand.
-  const approvalNote = actions.awaitsApproval !== undefined && (
+  const stepNote = (note: string) => (
     <Typography.Text type="secondary" style={{ alignSelf: 'center' }}>
-      {actions.awaitsApproval === 'own' ? text.ownApprovalNote : text.waitingApprovalNote}
+      {note}
     </Typography.Text>
   );
+  const approvalNote =
+    actions.awaitsApproval !== undefined &&
+    stepNote(actions.awaitsApproval === 'own' ? text.ownApprovalNote : text.waitingApprovalNote);
+  const ownPostingNote = actions.ownPostingForbidden && stepNote(text.ownPostingNote);
   const postButton = actions.postable && (
     // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
     // second click on the same spot must not send it.
@@ -646,6 +650,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               {approveButton}
               {postButton}
               {approvalNote}
+              {ownPostingNote}
             </>
           )
         }

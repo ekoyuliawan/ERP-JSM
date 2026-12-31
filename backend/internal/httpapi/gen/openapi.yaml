@@ -163,7 +163,7 @@ paths:
   /api/v1/approval-settings:
     get:
       operationId: getApprovalSettings
-      summary: Jenis dokumen yang wajib disetujui sebelum Posting
+      summary: Aturan persetujuan dan Posting Source Document
       x-required-permission: approval_settings.read
       responses:
         "200":
@@ -178,10 +178,11 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
     put:
       operationId: updateApprovalSettings
-      summary: Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+      summary: Mengubah Approval Settings, dengan optimistic locking
       description: >
         Berlaku seketika: dokumen yang sudah `SUBMITTED` ikut wajib disetujui saat jenisnya
-        dinyalakan, dan langsung boleh diposting saat dimatikan.
+        dinyalakan, dan langsung boleh diposting saat dimatikan. Larangan memposting ajuan sendiri
+        juga mengenai dokumen yang sudah `SUBMITTED`.
       x-required-permission: approval_settings.update
       requestBody:
         required: true
@@ -17388,6 +17389,7 @@ components:
         - company
         - uses_cost_centers
         - must_change_password
+        - forbid_posting_own_submission
       properties:
         id:
           type: string
@@ -17424,6 +17426,11 @@ components:
           description: >
             Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read`
             tetap diingatkan atas baris tanpa Pusat Biaya
+          type: boolean
+        forbid_posting_own_submission:
+          description: >
+            Benar bila pengaju tidak boleh memposting dokumennya sendiri, agar layar tidak
+            menawarkan Posting atas ajuan sendiri
           type: boolean
     CompanyHeading:
       description: >
@@ -17505,7 +17512,7 @@ components:
     ApprovalSettings:
       type: object
       additionalProperties: false
-      required: [version, required_document_types, approvable_document_types]
+      required: [version, required_document_types, approvable_document_types, forbid_posting_own_submission]
       properties:
         version:
           type: integer
@@ -17519,6 +17526,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ApprovableDocumentType"
+        forbid_posting_own_submission:
+          description: Pengaju tidak boleh memposting dokumennya sendiri, berlaku bagi setiap User
+          type: boolean
         updated_at:
           description: Kapan terakhir diubah; tidak ada bila belum pernah
           type: string
@@ -17528,7 +17538,7 @@ components:
     UpdateApprovalSettingsRequest:
       type: object
       additionalProperties: false
-      required: [version, required_document_types]
+      required: [version, required_document_types, forbid_posting_own_submission]
       properties:
         version:
           description: "`version` yang dibaca pengirim"
@@ -17538,6 +17548,9 @@ components:
           type: array
           items:
             type: string
+        forbid_posting_own_submission:
+          description: Pengaju tidak boleh memposting dokumennya sendiri
+          type: boolean
     ApprovableDocumentType:
       description: Jenis Source Document yang siklusnya mendukung persetujuan
       type: string
@@ -18580,6 +18593,7 @@ components:
         - APPROVAL_REQUIRED
         - APPROVAL_OWN_SUBMISSION
         - APPROVAL_NOT_REQUIRED
+        - POSTING_OWN_SUBMISSION
         - RECEIVABLE_SUBLEDGER_MISMATCH
         - PASSWORD_CHANGE_REQUIRED
       x-enum-varnames:
@@ -18621,6 +18635,7 @@ components:
         - ErrorCodeApprovalRequired
         - ErrorCodeApprovalOwnSubmission
         - ErrorCodeApprovalNotRequired
+        - ErrorCodePostingOwnSubmission
         - ErrorCodeReceivableSubledgerMismatch
         - ErrorCodePasswordChangeRequired
     FieldError:
@@ -18778,7 +18793,10 @@ components:
         Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2
         baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`,
         `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau
-        Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Void
+        Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Posting dokumen apa pun juga
+        ditolak dengan `APPROVAL_REQUIRED` bila jenisnya wajib disetujui dan belum disetujui, atau
+        dengan `POSTING_OWN_SUBMISSION` bila yang memposting adalah pengajunya sementara Approval
+        Settings melarangnya. Void
         dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal
         yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya);
         centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak

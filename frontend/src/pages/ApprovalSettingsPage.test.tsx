@@ -35,6 +35,7 @@ const off: ApprovalSettings = {
     'MANUAL_JOURNAL',
   ],
   updated_at: changedAt,
+  forbid_posting_own_submission: false,
 };
 
 function serving(current: ApprovalSettings) {
@@ -75,11 +76,49 @@ describe('Persetujuan Dokumen', () => {
     await user.click(save);
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
-    expect(sent).toEqual([{ version: 1, required_document_types: ['SALES_INVOICE'] }]);
+    expect(sent).toEqual([
+      {
+        version: 1,
+        required_document_types: ['SALES_INVOICE'],
+        forbid_posting_own_submission: false,
+      },
+    ]);
     expect(box).toBeChecked();
     expect(
       screen.getByText(text.updatedBy(formatDateTime(changedAt), admin.name)),
     ).toBeInTheDocument();
+  });
+
+  it('memperingatkan saat larangan posting ajuan sendiri dinyalakan, lalu menyimpannya', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/approval-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        return response(200).json({ ...off, version: 2, forbid_posting_own_submission: true });
+      }),
+    );
+    const { user, save } = await open();
+    const forbid = screen.getByRole('checkbox', { name: text.forbidOwnPosting });
+    expect(forbid).not.toBeChecked();
+    expect(screen.queryByText(text.forbidOwnPostingWarning)).not.toBeInTheDocument();
+
+    await user.click(forbid);
+    expect(screen.getByText(text.forbidOwnPostingWarning)).toBeInTheDocument();
+    await user.click(save);
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([
+      { version: 1, required_document_types: [], forbid_posting_own_submission: true },
+    ]);
+    expect(forbid).toBeChecked();
+  });
+
+  it('tidak mengulang peringatan bagi larangan yang sudah menyala', async () => {
+    await open({ ...off, forbid_posting_own_submission: true });
+
+    expect(screen.getByRole('checkbox', { name: text.forbidOwnPosting })).toBeChecked();
+    expect(screen.queryByText(text.forbidOwnPostingWarning)).not.toBeInTheDocument();
   });
 
   it('menampilkan setiap jenis per modul menurut urutan menu, dengan saran awal', async () => {

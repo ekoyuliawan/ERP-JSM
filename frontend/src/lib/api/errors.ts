@@ -179,6 +179,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   CREDIT_NOTE_LINE_EXCEEDED: validation,
   CREDIT_NOTE_TAX_INCOMPLETE: validation,
   APPROVAL_REQUIRED: validation,
+  POSTING_OWN_SUBMISSION: validation,
   APPROVAL_OWN_SUBMISSION: validation,
   APPROVAL_NOT_REQUIRED: validation,
   RECEIVABLE_SUBLEDGER_MISMATCH: (problem, fallback) =>

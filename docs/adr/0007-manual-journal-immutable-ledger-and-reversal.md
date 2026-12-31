@@ -10,4 +10,4 @@ Siklus `DRAFT → SUBMITTED → POSTED → VOIDED` mengikuti ADR 0002. Pemisahan
 - **Status `DRAFT`/`POSTED` langsung di `fin_journal_entries`:** Ditolak. Buku besar akan berisi baris setengah jadi, dan larangan `DELETE` butuh pengecualian.
 - **Kolom `debit_*`/`credit_*` terpisah per baris:** Ditolak. Baris bisa terisi di kedua sisi, sehingga perlu CHECK tambahan untuk sesuatu yang `side` cegah sejak awal.
 - **Void pada tanggal jurnal asli:** Ditolak. Koreksi atas periode yang sudah `CLOSED` menjadi mustahil tanpa membuka ulang periode tersebut.
-- **Pembuat ≠ pemeriksa berdasarkan User:** Ditunda di sini, lalu diputuskan untuk langkah persetujuan di ADR 0026.
+- **Pembuat ≠ pemeriksa berdasarkan User:** Ditunda di sini, lalu diputuskan untuk langkah persetujuan di ADR 0026. Untuk Posting kini tersedia sebagai pengaturan yang awalnya mati, di **Approval Settings** (#591).

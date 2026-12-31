@@ -611,6 +611,7 @@ function approvalVisits(): Visit[] {
 const approvalSettings: Schemas['ApprovalSettings'] = {
   version: 2,
   required_document_types: ['SALES_INVOICE', 'AP_BILL'],
+  forbid_posting_own_submission: false,
   approvable_document_types: [
     'SALES_INVOICE',
     'CUSTOMER_DEPOSIT',

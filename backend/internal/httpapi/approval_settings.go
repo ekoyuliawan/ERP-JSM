@@ -26,6 +26,8 @@ func (s *Server) UpdateApprovalSettings(ctx context.Context, request gen.UpdateA
 	change := finance.ApprovalSettingsChange{
 		Required: mapSlice(request.Body.RequiredDocumentTypes, func(t string) finance.JournalSourceType { return finance.JournalSourceType(t) }),
 		Version:  request.Body.Version,
+
+		ForbidPostingOwnSubmission: request.Body.ForbidPostingOwnSubmission,
 	}
 	settings, err := s.finance.UpdateApprovalSettings(ctx, user.ID, change)
 	if err != nil {
@@ -42,6 +44,8 @@ func toApprovalSettings(a finance.ApprovalSettings) gen.ApprovalSettings {
 		ApprovableDocumentTypes: mapSlice(a.Approvable, wire),
 		UpdatedAt:               a.UpdatedAt,
 		UpdatedBy:               optionalUserRef(a.UpdatedBy),
+
+		ForbidPostingOwnSubmission: a.ForbidPostingOwnSubmission,
 	}
 }
 

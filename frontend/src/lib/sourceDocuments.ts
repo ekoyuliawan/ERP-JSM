@@ -470,8 +470,10 @@ export interface CycleActions {
   approvable: boolean;
   /** This User posts them, so a Diajukan one stands in the queue of those waiting. */
   queued: boolean;
-  /** May be posted now: one that waits for its Approval may not. */
+  /** May be posted now: one that waits for its Approval may not, nor one's own where forbidden. */
   postable: boolean;
+  /** This User would post it, but submitted it, and the company forbids posting one's own. */
+  ownPostingForbidden: boolean;
   /** Why it is not offered the next step it waits for, if it waits for an Approval. */
   awaitsApproval?: 'own' | 'waiting';
   /** Only a Diposting document is voided, and only once. */
@@ -496,13 +498,15 @@ export function cycleActions(
   const own = current.trail.submitted_by?.id === me.id;
   const approvable = waiting && may('approve') && !own;
   const ownWaits = waiting && may('approve') && own;
+  const ownPostingForbidden = submitted && may('post') && own && me.forbid_posting_own_submission;
   return {
     editable: draft && may('create'),
     submittable: draft && may('submit'),
     returnable: submitted && (may('submit') || may('approve') || may('post')),
     approvable,
     queued: submitted && may('post'),
-    postable: submitted && !waiting && may('post'),
+    postable: submitted && !waiting && may('post') && !ownPostingForbidden,
+    ownPostingForbidden,
     voidable: current.status === 'POSTED' && may('void'),
     ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'waiting' }),
   };

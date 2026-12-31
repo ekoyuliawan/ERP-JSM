@@ -28,6 +28,8 @@ export function useUpdateApprovalSettings() {
     mutationFn: updateApprovalSettings,
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKeys.approvalSettings.all, saved);
+      // Whether one's own submission may be posted travels with the signed-in User.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me.all });
       // Which of them wait for an Approval has changed with it.
       void invalidateEntity(queryClient, 'salesInvoices');
     },

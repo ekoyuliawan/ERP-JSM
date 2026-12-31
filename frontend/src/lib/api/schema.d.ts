@@ -114,11 +114,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Jenis dokumen yang wajib disetujui sebelum Posting */
+    /** Aturan persetujuan dan Posting Source Document */
     get: operations['getApprovalSettings'];
     /**
-     * Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
-     * @description Berlaku seketika: dokumen yang sudah `SUBMITTED` ikut wajib disetujui saat jenisnya dinyalakan, dan langsung boleh diposting saat dimatikan.
+     * Mengubah Approval Settings, dengan optimistic locking
+     * @description Berlaku seketika: dokumen yang sudah `SUBMITTED` ikut wajib disetujui saat jenisnya dinyalakan, dan langsung boleh diposting saat dimatikan. Larangan memposting ajuan sendiri juga mengenai dokumen yang sudah `SUBMITTED`.
      */
     put: operations['updateApprovalSettings'];
     post?: never;
@@ -8537,6 +8537,8 @@ export interface components {
       must_change_password: boolean;
       /** @description Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya */
       uses_cost_centers: boolean;
+      /** @description Benar bila pengaju tidak boleh memposting dokumennya sendiri, agar layar tidak menawarkan Posting atas ajuan sendiri */
+      forbid_posting_own_submission: boolean;
     };
     /** @description Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin Pengaturan Perusahaan */
     CompanyHeading: {
@@ -8580,6 +8582,8 @@ export interface components {
       required_document_types: components['schemas']['ApprovableDocumentType'][];
       /** @description Jenis dokumen yang bisa diwajibkan disetujui */
       approvable_document_types: components['schemas']['ApprovableDocumentType'][];
+      /** @description Pengaju tidak boleh memposting dokumennya sendiri, berlaku bagi setiap User */
+      forbid_posting_own_submission: boolean;
       /**
        * Format: date-time
        * @description Kapan terakhir diubah; tidak ada bila belum pernah
@@ -8592,6 +8596,8 @@ export interface components {
       version: number;
       /** @description Seluruh jenis yang wajib disetujui; kosong berarti tidak ada */
       required_document_types: string[];
+      /** @description Pengaju tidak boleh memposting dokumennya sendiri */
+      forbid_posting_own_submission: boolean;
     };
     /**
      * @description Jenis Source Document yang siklusnya mendukung persetujuan
@@ -9142,6 +9148,7 @@ export interface components {
       | 'APPROVAL_REQUIRED'
       | 'APPROVAL_OWN_SUBMISSION'
       | 'APPROVAL_NOT_REQUIRED'
+      | 'POSTING_OWN_SUBMISSION'
       | 'RECEIVABLE_SUBLEDGER_MISMATCH'
       | 'PASSWORD_CHANGE_REQUIRED';
     FieldError: {
@@ -9262,7 +9269,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Hal yang sama berlaku bagi Void Faktur Penjualan terhadap tanggal void Nota Kredit atas faktur itu, juga Nota Kredit yang tidak mengurangi sisanya; pesannya menyebut Nota Kredit dan penerimaan yang menghalangi menurut tanggal void, lalu tanggal paling akhir. Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void pembayarannya). Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Ajukan dan Posting Pembayaran Vendor, Penerimaan Pelanggan, dan Nota Kredit juga ditolak (tanpa kode, field `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling awal yang dapat dipakai. Kredit Pelanggan juga tidak boleh minus pada tanggal mana pun (per Pelanggan): Ajukan dan Posting Penerimaan Pelanggan yang memakai kredit dan Pengembalian Dana Pelanggan ditolak dengan cara yang sama (tanpa kode, field `document_date`; penerimaan mendapat satu pelanggaran bersama fakturnya), dan Void Penerimaan Pelanggan yang menambah kredit bersih atau Void Nota Kredit dengan Kredit Pelanggan terbentuk ditolak dengan `CUSTOMER_CREDIT_USED` (field `void_date`) bila mulai tanggal void ada tanggal yang menjadi minus; pesannya menyebut dokumen yang di-Void beserta tanggal void-nya dan tanggal paling awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Posting dokumen apa pun juga ditolak dengan `APPROVAL_REQUIRED` bila jenisnya wajib disetujui dan belum disetujui, atau dengan `POSTING_OWN_SUBMISSION` bila yang memposting adalah pengajunya sementara Approval Settings melarangnya. Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Hal yang sama berlaku bagi Void Faktur Penjualan terhadap tanggal void Nota Kredit atas faktur itu, juga Nota Kredit yang tidak mengurangi sisanya; pesannya menyebut Nota Kredit dan penerimaan yang menghalangi menurut tanggal void, lalu tanggal paling akhir. Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void pembayarannya). Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Ajukan dan Posting Pembayaran Vendor, Penerimaan Pelanggan, dan Nota Kredit juga ditolak (tanpa kode, field `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling awal yang dapat dipakai. Kredit Pelanggan juga tidak boleh minus pada tanggal mana pun (per Pelanggan): Ajukan dan Posting Penerimaan Pelanggan yang memakai kredit dan Pengembalian Dana Pelanggan ditolak dengan cara yang sama (tanpa kode, field `document_date`; penerimaan mendapat satu pelanggaran bersama fakturnya), dan Void Penerimaan Pelanggan yang menambah kredit bersih atau Void Nota Kredit dengan Kredit Pelanggan terbentuk ditolak dengan `CUSTOMER_CREDIT_USED` (field `void_date`) bila mulai tanggal void ada tanggal yang menjadi minus; pesannya menyebut dokumen yang di-Void beserta tanggal void-nya dan tanggal paling awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
