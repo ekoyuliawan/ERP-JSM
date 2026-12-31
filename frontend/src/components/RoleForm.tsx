@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Form, theme, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
@@ -26,9 +26,9 @@ import {
 import { placeServerErrors } from '../lib/serverErrors';
 import styles from './DocumentFormPage.module.css';
 import { FormBar } from './FormBar';
-import { FormColumn } from './FormColumn';
 import { PermissionModules } from './PermissionTable';
 import { ReloadableConflict } from './ReloadableConflict';
+import own from './RoleForm.module.css';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
@@ -51,6 +51,7 @@ interface RoleFormProps {
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
 export function RoleForm({ role, copied, onReload, reloading = false, children }: RoleFormProps) {
+  const { token } = theme.useToken();
   usePageHelp(messages.help.role);
   const save = useSaveRole();
   const navigate = useNavigate();
@@ -134,26 +135,27 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
         noValidate
         className={styles.form ?? ''}
       >
-        <Card>
-          <FormColumn>
-            <TextField
-              control={control}
-              idPrefix="role"
-              name="name"
-              label={text.nameFieldLabel}
-              required
-            />
-          </FormColumn>
-          {start !== undefined && (
-            <Typography.Text type="secondary">{lastChange(start)}</Typography.Text>
-          )}
-        </Card>
-        <Controller
-          control={control}
-          name="permissions"
-          render={({ field, fieldState }) => (
-            <Card>
-              {/* Where a refused save puts the focus. */}
+        {/* One card, its Nama on one row: the Permissions take the rest of the window (#667). */}
+        <Card styles={{ body: { paddingBlock: token.paddingSM } }}>
+          <div className={own.head}>
+            <div className={own.name}>
+              <TextField
+                control={control}
+                idPrefix="role"
+                name="name"
+                label={text.nameFieldLabel}
+                required
+              />
+            </div>
+            {start !== undefined && (
+              <Typography.Text type="secondary">{lastChange(start)}</Typography.Text>
+            )}
+          </div>
+          <Controller
+            control={control}
+            name="permissions"
+            render={({ field, fieldState }) => (
+              // Where a refused save puts the focus.
               <div
                 ref={field.ref}
                 tabIndex={-1}
@@ -171,9 +173,9 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
                 )}
                 <PermissionModules value={field.value} onChange={field.onChange} />
               </div>
-            </Card>
-          )}
-        />
+            )}
+          />
+        </Card>
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}

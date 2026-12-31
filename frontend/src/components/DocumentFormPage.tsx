@@ -1030,6 +1030,11 @@ function DocumentForm<
                     {more !== undefined && editStatus(true)}
                   </>
                 )}
+                {!isWrong && (
+                  <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
+                    {text.shortcutsLink}
+                  </Button>
+                )}
                 <div className={styles.stripEnd}>
                   {isWrong ? (
                     <ErrorSteps
@@ -1039,14 +1044,9 @@ function DocumentForm<
                       onGo={goToMistake}
                     />
                   ) : (
-                    <>
-                      <div className={styles.lineHints}>
-                        <KeyHints hints={shortcuts.lineHints} />
-                      </div>
-                      <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
-                        {text.shortcutsLink}
-                      </Button>
-                    </>
+                    <div className={styles.lineHints}>
+                      <KeyHints hints={shortcuts.lineHints} />
+                    </div>
                   )}
                 </div>
               </div>

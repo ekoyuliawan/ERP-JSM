@@ -1,0 +1,38 @@
+/* The Nama and who last changed the Role, over its Permissions and parted from them. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  padding-bottom: var(--ant-padding-sm);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  margin-bottom: var(--ant-margin-xs);
+}
+
+/* Its name beside it, so it is one row. The classes are said twice to outweigh AntD's. */
+.name {
+  flex: 1 1 var(--ant-field-name-max-width);
+  max-width: var(--ant-field-name-max-width);
+}
+
+.name.name :global(.ant-form-item) {
+  margin-bottom: 0;
+}
+
+.name.name :global(.ant-form-item-row) {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  column-gap: var(--ant-margin-sm);
+}
+
+.name.name :global(.ant-form-item-label) {
+  flex: none;
+  padding: 0;
+  line-height: var(--ant-control-height);
+}
+
+.name.name :global(.ant-form-item-control) {
+  flex: 1 1 0;
+  min-width: 0;
+}

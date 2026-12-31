@@ -257,6 +257,9 @@ export const treeIndent = 27;
 /** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
 export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 
+/** A master's page: its rows stand closer, so the card of a Pelanggan is seen further (#667). */
+export const masterPageTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
+
 /** An aging of 13 digits on A4, whose ten columns are else cut at the edge of the sheet. */
 export const longFiguresPaperTheme: ThemeConfig = {
   components: { Table: { cellFontSizeSM: 8.5, cellPaddingInlineSM: 3 } },

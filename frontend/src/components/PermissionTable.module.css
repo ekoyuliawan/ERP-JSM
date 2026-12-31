@@ -2,7 +2,8 @@
 .modules {
   display: block;
   width: 100%;
-  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  /* As high as the column head beside it, its words on the same line. */
+  padding: var(--ant-padding-xxs) var(--ant-padding-sm) var(--ant-padding-sm);
   text-align: start;
   color: var(--ant-color-text-secondary);
 }
