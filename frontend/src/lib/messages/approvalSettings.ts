@@ -11,6 +11,13 @@ export const approvalSettings = {
     'Bila centangnya dilepas, dokumen yang Diajukan langsung boleh diposting.',
     'Pengaju tidak bisa menyetujui ajuannya sendiri, juga Administrator. Pastikan ada User lain yang Role-nya punya izin Setujui.',
   ],
+  separationSection: 'Pemisahan tugas',
+  forbidOwnPosting: 'Pengaju tidak boleh memposting dokumennya sendiri',
+  forbidOwnPostingHelp:
+    'Berlaku untuk semua jenis dokumen dan semua User, juga Administrator. Yang dilihat hanya pengajunya.',
+  /** Shown while it is being switched on (#591). */
+  forbidOwnPostingWarning:
+    'Dokumen yang sudah Diajukan ikut terkena. Pastikan paling sedikit dua User boleh memposting, supaya ajuan seorang pemosting bisa diposting orang lain.',
   submit: 'Simpan',
   saved: 'Perubahan tersimpan.',
   loadFailed: 'Persetujuan Dokumen gagal dimuat. Coba lagi beberapa saat lagi.',

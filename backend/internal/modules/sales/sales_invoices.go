@@ -919,7 +919,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 		SearchPattern:      pattern,
 		SearchAmount:       amount,
-		CreatedBy:          filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy:          filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 		Today: today,
 	}
 	if filter.Status != nil {
@@ -937,7 +937,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListSalesInvoicesRow, error) {
 			var err error
-			if params.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source); err != nil {
+			if params.ApprovalRequired, params.ForbidOwnPosting, err = s.finance.QueueRulesIn(ctx, tx, s.doc.source); err != nil {
 				return nil, err
 			}
 			rows, err := s.q.WithTx(tx).ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
@@ -953,7 +953,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 				SettlementStatus:   params.SettlementStatus,
 				SearchPattern:      params.SearchPattern,
 				SearchAmount:       params.SearchAmount,
-				CreatedBy:          params.CreatedBy, OnlyReturned: params.OnlyReturned,
+				CreatedBy:          params.CreatedBy, OnlyReturned: params.OnlyReturned, Viewer: params.Viewer, ForbidOwnPosting: params.ForbidOwnPosting,
 				Queue:      params.Queue,
 				Today:      params.Today,
 				Sort:       filter.Sort,

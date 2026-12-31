@@ -334,43 +334,46 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r
                WHERE signed.id = r.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_refund_list r
 CROSS JOIN LATERAL (
-    SELECT ($1::boolean AND r.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($1::boolean AND r.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $2::uuid, false)::boolean AS own
+    FROM sls_customer_refunds w WHERE w.id = r.id
 ) approval
-WHERE ($2::text IS NULL OR r.status = $2::text)
-  AND ($3::uuid IS NULL OR r.customer_id = $3::uuid)
-  AND ($4::uuid IS NULL OR r.cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR r.document_date >= $5::date)
-  AND ($6::date IS NULL OR r.document_date <= $6::date)
+WHERE ($3::text IS NULL OR r.status = $3::text)
+  AND ($4::uuid IS NULL OR r.customer_id = $4::uuid)
+  AND ($5::uuid IS NULL OR r.cash_account_id = $5::uuid)
+  AND ($6::date IS NULL OR r.document_date >= $6::date)
+  AND ($7::date IS NULL OR r.document_date <= $7::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($7::text IS NULL
-       OR r.search_text ILIKE $7::text
-       OR r.amount = $8::numeric)
+  AND ($8::text IS NULL
+       OR r.search_text ILIKE $8::text
+       OR r.amount = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $11::text
+  AND CASE $12::text
           WHEN 'SUBMITTED' THEN r.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $13::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $12::text = 'code' THEN r.code END,
-    CASE WHEN $12::text = '-code' THEN r.code END DESC,
-    CASE WHEN $12::text = 'customer' THEN lower(r.customer_name) END,
-    CASE WHEN $12::text = '-customer' THEN lower(r.customer_name) END DESC,
-    CASE WHEN $12::text = 'date' THEN r.document_date END,
-    CASE WHEN $12::text = 'total' THEN r.amount END,
-    CASE WHEN $12::text = '-total' THEN r.amount END DESC,
+    CASE WHEN $14::text = 'code' THEN r.code END,
+    CASE WHEN $14::text = '-code' THEN r.code END DESC,
+    CASE WHEN $14::text = 'customer' THEN lower(r.customer_name) END,
+    CASE WHEN $14::text = '-customer' THEN lower(r.customer_name) END DESC,
+    CASE WHEN $14::text = 'date' THEN r.document_date END,
+    CASE WHEN $14::text = 'total' THEN r.amount END,
+    CASE WHEN $14::text = '-total' THEN r.amount END DESC,
     r.document_date DESC, r.created_at DESC, r.id DESC
-LIMIT $14::integer OFFSET $13::bigint
+LIMIT $16::integer OFFSET $15::bigint
 `
 
 type ListCustomerRefundsParams struct {
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CustomerID       *uuid.UUID
 	CashAccountID    *uuid.UUID
@@ -381,6 +384,7 @@ type ListCustomerRefundsParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -403,10 +407,12 @@ type ListCustomerRefundsRow struct {
 }
 
 // The filters are those of SummarizeCustomerRefunds: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefundsParams) ([]ListCustomerRefundsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomerRefunds,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,
@@ -417,6 +423,7 @@ func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefun
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -532,36 +539,40 @@ func (q *Queries) PostCustomerRefund(ctx context.Context, arg PostCustomerRefund
 
 const summarizeCustomerRefunds = `-- name: SummarizeCustomerRefunds :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE r.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
-       count(*) FILTER (WHERE r.status = 'POSTED' AND $1::text = '') AS posted_count,
-       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND $1::text = ''), 0)::numeric
+       count(*) FILTER (WHERE r.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $1::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE r.status = 'POSTED' AND $2::text = '') AS posted_count,
+       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
 FROM sls_customer_refund_list r
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND r.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND r.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM sls_customer_refunds w WHERE w.id = r.id
 ) approval
-WHERE ($3::text IS NULL OR r.status = $3::text)
-  AND ($4::uuid IS NULL OR r.customer_id = $4::uuid)
-  AND ($5::uuid IS NULL OR r.cash_account_id = $5::uuid)
-  AND ($6::date IS NULL OR r.document_date >= $6::date)
-  AND ($7::date IS NULL OR r.document_date <= $7::date)
+WHERE ($5::text IS NULL OR r.status = $5::text)
+  AND ($6::uuid IS NULL OR r.customer_id = $6::uuid)
+  AND ($7::uuid IS NULL OR r.cash_account_id = $7::uuid)
+  AND ($8::date IS NULL OR r.document_date >= $8::date)
+  AND ($9::date IS NULL OR r.document_date <= $9::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($8::text IS NULL
-       OR r.search_text ILIKE $8::text
-       OR r.amount = $9::numeric)
+  AND ($10::text IS NULL
+       OR r.search_text ILIKE $10::text
+       OR r.amount = $11::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($10::uuid IS NULL AND NOT $11::boolean)
+  AND (($12::uuid IS NULL AND NOT $13::boolean)
        OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
-                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
-                  AND (NOT $11::boolean
+                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
+                  AND (NOT $13::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCustomerRefundsParams struct {
+	ForbidOwnPosting bool
 	Queue            string
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CustomerID       *uuid.UUID
 	CashAccountID    *uuid.UUID
@@ -583,11 +594,14 @@ type SummarizeCustomerRefundsRow struct {
 
 // The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 // filters are those of ListCustomerRefunds: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeCustomerRefunds(ctx context.Context, arg SummarizeCustomerRefundsParams) (SummarizeCustomerRefundsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCustomerRefunds,
+		arg.ForbidOwnPosting,
 		arg.Queue,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CustomerID,
 		arg.CashAccountID,

@@ -16,8 +16,10 @@ type approvalSettings struct {
 	Version    int      `json:"version"`
 	Required   []string `json:"required_document_types"`
 	Approvable []string `json:"approvable_document_types"`
-	UpdatedAt  *string  `json:"updated_at"`
-	UpdatedBy  *userRef `json:"updated_by"`
+	// ForbidOwnPosting keeps a submitter from posting their own document (#591).
+	ForbidOwnPosting bool     `json:"forbid_posting_own_submission"`
+	UpdatedAt        *string  `json:"updated_at"`
+	UpdatedBy        *userRef `json:"updated_by"`
 }
 
 type approvalDocument struct {
@@ -44,7 +46,7 @@ func readApprovalSettings(t *testing.T, baseURL string, cookie *http.Cookie) app
 func saveApprovalSettings(t *testing.T, baseURL string, cookie *http.Cookie, version int, types ...string) response {
 	t.Helper()
 	return call(t, http.MethodPut, baseURL+approvalSettingsPath,
-		map[string]any{"version": version, "required_document_types": listed(types)}, cookie)
+		map[string]any{"version": version, "required_document_types": listed(types), "forbid_posting_own_submission": false}, cookie)
 }
 
 // requireApproval makes the kinds of types need an Approval, and no other kind.

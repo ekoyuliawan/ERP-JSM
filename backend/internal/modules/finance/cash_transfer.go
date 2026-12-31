@@ -491,7 +491,7 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 	match := store.SummarizeCashTransfersParams{
 		Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -505,13 +505,13 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
 		q := m.s.q.WithTx(tx)
 		var err error
-		if match.ApprovalRequired, err = m.s.ApprovalRequiredIn(ctx, tx, JournalSourceCashTransfer); err != nil {
+		if match.ApprovalRequired, match.ForbidOwnPosting, err = m.s.QueueRulesIn(ctx, tx, JournalSourceCashTransfer); err != nil {
 			return err
 		}
 		rows, err = q.ListCashTransfers(ctx, store.ListCashTransfersParams{
 			Status: match.Status, CashAccountID: match.CashAccountID, DateFrom: match.DateFrom, DateTo: match.DateTo,
 			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
-			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, ApprovalRequired: match.ApprovalRequired, Sort: filter.Sort,
+			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, ApprovalRequired: match.ApprovalRequired, Sort: filter.Sort,
 			PageOffset: page.Offset(), PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {

@@ -308,7 +308,7 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 	match := store.SummarizeCustomerRefundsParams{
 		CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -321,14 +321,16 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 		Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
 		DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 		SearchAmount: match.SearchAmount,
-		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 		PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "customer refunds",
 		(*store.Queries).ListCustomerRefunds, &listed,
 		(*store.Queries).SummarizeCustomerRefunds, &match,
-		s.approvalOfKind(ctx, JournalSourceCustomerRefund, &listed.ApprovalRequired, &match.ApprovalRequired),
+		s.queueRulesOfKind(ctx, JournalSourceCustomerRefund,
+			[]*bool{&listed.ApprovalRequired, &match.ApprovalRequired},
+			[]*bool{&listed.ForbidOwnPosting, &match.ForbidOwnPosting}),
 	)
 	if err != nil {
 		return CustomerRefundPage{}, fmt.Errorf("read customer refund page: %w", err)

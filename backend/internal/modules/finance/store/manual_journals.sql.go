@@ -342,39 +342,42 @@ SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_r
                WHERE signed.id = j.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_manual_journal_list j
 CROSS JOIN LATERAL (
-    SELECT ($1::boolean AND j.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_manual_journals w WHERE w.id = j.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($1::boolean AND j.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $2::uuid, false)::boolean AS own
+    FROM fin_manual_journals w WHERE w.id = j.id
 ) approval
-WHERE ($2::text IS NULL OR j.status = $2::text)
-  AND ($3::date IS NULL OR j.journal_date >= $3::date)
-  AND ($4::date IS NULL OR j.journal_date <= $4::date)
+WHERE ($3::text IS NULL OR j.status = $3::text)
+  AND ($4::date IS NULL OR j.journal_date >= $4::date)
+  AND ($5::date IS NULL OR j.journal_date <= $5::date)
   -- A searched word is part of one of the texts, or is the total debit exactly.
-  AND ($5::text IS NULL
-       OR j.search_text ILIKE $5::text
-       OR j.total_debit = $6::numeric)
+  AND ($6::text IS NULL
+       OR j.search_text ILIKE $6::text
+       OR j.total_debit = $7::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($7::uuid IS NULL AND NOT $8::boolean)
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
        OR EXISTS (SELECT 1 FROM fin_manual_journals own WHERE own.id = j.id
-                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
-                  AND (NOT $8::boolean
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $9::text
+  AND CASE $10::text
           WHEN 'SUBMITTED' THEN j.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $11::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $10::text = 'code' THEN j.code END,
-    CASE WHEN $10::text = '-code' THEN j.code END DESC,
-    CASE WHEN $10::text = 'date' THEN j.journal_date END,
-    CASE WHEN $10::text = 'total' THEN j.total_debit END,
-    CASE WHEN $10::text = '-total' THEN j.total_debit END DESC,
+    CASE WHEN $12::text = 'code' THEN j.code END,
+    CASE WHEN $12::text = '-code' THEN j.code END DESC,
+    CASE WHEN $12::text = 'date' THEN j.journal_date END,
+    CASE WHEN $12::text = 'total' THEN j.total_debit END,
+    CASE WHEN $12::text = '-total' THEN j.total_debit END DESC,
     j.journal_date DESC, j.created_at DESC, j.id DESC
-LIMIT $12::integer OFFSET $11::bigint
+LIMIT $14::integer OFFSET $13::bigint
 `
 
 type ListManualJournalsParams struct {
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	DateFrom         *time.Time
 	DateTo           *time.Time
@@ -383,6 +386,7 @@ type ListManualJournalsParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -405,10 +409,12 @@ type ListManualJournalsRow struct {
 }
 
 // The filters are those of SummarizeManualJournals: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournalsParams) ([]ListManualJournalsRow, error) {
 	rows, err := q.db.Query(ctx, listManualJournals,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
@@ -417,6 +423,7 @@ func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournals
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -570,34 +577,38 @@ func (q *Queries) PostManualJournal(ctx context.Context, arg PostManualJournalPa
 
 const summarizeManualJournals = `-- name: SummarizeManualJournals :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE j.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
-       count(*) FILTER (WHERE j.status = 'POSTED' AND $1::text = '') AS posted_count,
-       COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND $1::text = ''), 0)::numeric
+       count(*) FILTER (WHERE j.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $1::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE j.status = 'POSTED' AND $2::text = '') AS posted_count,
+       COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
 FROM fin_manual_journal_list j
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND j.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_manual_journals w WHERE w.id = j.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND j.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM fin_manual_journals w WHERE w.id = j.id
 ) approval
-WHERE ($3::text IS NULL OR j.status = $3::text)
-  AND ($4::date IS NULL OR j.journal_date >= $4::date)
-  AND ($5::date IS NULL OR j.journal_date <= $5::date)
+WHERE ($5::text IS NULL OR j.status = $5::text)
+  AND ($6::date IS NULL OR j.journal_date >= $6::date)
+  AND ($7::date IS NULL OR j.journal_date <= $7::date)
   -- A searched word is part of one of the texts, or is the total debit exactly.
-  AND ($6::text IS NULL
-       OR j.search_text ILIKE $6::text
-       OR j.total_debit = $7::numeric)
+  AND ($8::text IS NULL
+       OR j.search_text ILIKE $8::text
+       OR j.total_debit = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM fin_manual_journals own WHERE own.id = j.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeManualJournalsParams struct {
+	ForbidOwnPosting bool
 	Queue            string
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	DateFrom         *time.Time
 	DateTo           *time.Time
@@ -617,11 +628,14 @@ type SummarizeManualJournalsRow struct {
 
 // The documents in each queue, and the total debit of the posted ones of the queue shown, on every page. The
 // filters are those of ListManualJournals: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeManualJournals(ctx context.Context, arg SummarizeManualJournalsParams) (SummarizeManualJournalsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeManualJournals,
+		arg.ForbidOwnPosting,
 		arg.Queue,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,

@@ -527,7 +527,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	match := store.SummarizeManualJournalsParams{
 		Status: statusFilterOf(filter.Status), DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -536,14 +536,14 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListManualJournalsRow, error) {
 			var err error
-			if match.ApprovalRequired, err = s.ApprovalRequiredIn(ctx, tx, JournalSourceManualJournal); err != nil {
+			if match.ApprovalRequired, match.ForbidOwnPosting, err = s.QueueRulesIn(ctx, tx, JournalSourceManualJournal); err != nil {
 				return nil, err
 			}
 			rows, err := s.q.WithTx(tx).ListManualJournals(ctx, store.ListManualJournalsParams{
 				ApprovalRequired: match.ApprovalRequired,
 				Status:           match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
-				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

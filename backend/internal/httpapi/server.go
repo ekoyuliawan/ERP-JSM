@@ -248,6 +248,10 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, fmt.Errorf("read roles: %w", err)
 	}
+	forbidsOwnPosting, err := s.finance.ForbidsPostingOwnSubmission(ctx)
+	if err != nil {
+		return gen.Me{}, fmt.Errorf("read approval settings: %w", err)
+	}
 	company := gen.CompanyHeading{
 		LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,
 		PaymentInstructions: settings.PaymentInstructions,
@@ -264,5 +268,7 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
 		Company:              company,
+
+		ForbidPostingOwnSubmission: forbidsOwnPosting,
 	}, nil
 }

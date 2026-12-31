@@ -14,15 +14,16 @@ import (
 
 const getApprovalSettings = `-- name: GetApprovalSettings :one
 
-SELECT document_types, version, updated_at, updated_by_user_id
+SELECT document_types, forbid_posting_own_submission, version, updated_at, updated_by_user_id
 FROM fin_approval_settings
 `
 
 type GetApprovalSettingsRow struct {
-	DocumentTypes   []string
-	Version         int32
-	UpdatedAt       *time.Time
-	UpdatedByUserID *uuid.UUID
+	DocumentTypes              []string
+	ForbidPostingOwnSubmission bool
+	Version                    int32
+	UpdatedAt                  *time.Time
+	UpdatedByUserID            *uuid.UUID
 }
 
 // Approval Settings (ADR 0026) is one row. Posting and Setujui read it FOR SHARE, so it cannot change
@@ -32,6 +33,7 @@ func (q *Queries) GetApprovalSettings(ctx context.Context) (GetApprovalSettingsR
 	var i GetApprovalSettingsRow
 	err := row.Scan(
 		&i.DocumentTypes,
+		&i.ForbidPostingOwnSubmission,
 		&i.Version,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
@@ -40,37 +42,45 @@ func (q *Queries) GetApprovalSettings(ctx context.Context) (GetApprovalSettingsR
 }
 
 const lockApprovalSettingsForShare = `-- name: LockApprovalSettingsForShare :one
-SELECT document_types
+SELECT document_types, forbid_posting_own_submission
 FROM fin_approval_settings
 FOR SHARE
 `
 
-func (q *Queries) LockApprovalSettingsForShare(ctx context.Context) ([]string, error) {
+type LockApprovalSettingsForShareRow struct {
+	DocumentTypes              []string
+	ForbidPostingOwnSubmission bool
+}
+
+func (q *Queries) LockApprovalSettingsForShare(ctx context.Context) (LockApprovalSettingsForShareRow, error) {
 	row := q.db.QueryRow(ctx, lockApprovalSettingsForShare)
-	var document_types []string
-	err := row.Scan(&document_types)
-	return document_types, err
+	var i LockApprovalSettingsForShareRow
+	err := row.Scan(&i.DocumentTypes, &i.ForbidPostingOwnSubmission)
+	return i, err
 }
 
 const updateApprovalSettings = `-- name: UpdateApprovalSettings :execrows
 UPDATE fin_approval_settings SET
     document_types     = $1::text[],
-    updated_at         = $2::timestamptz,
-    updated_by_user_id = $3::uuid,
+    forbid_posting_own_submission = $2,
+    updated_at         = $3::timestamptz,
+    updated_by_user_id = $4::uuid,
     version            = version + 1
-WHERE version = $4
+WHERE version = $5
 `
 
 type UpdateApprovalSettingsParams struct {
-	DocumentTypes []string
-	Now           time.Time
-	By            uuid.UUID
-	Version       int32
+	DocumentTypes              []string
+	ForbidPostingOwnSubmission bool
+	Now                        time.Time
+	By                         uuid.UUID
+	Version                    int32
 }
 
 func (q *Queries) UpdateApprovalSettings(ctx context.Context, arg UpdateApprovalSettingsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateApprovalSettings,
 		arg.DocumentTypes,
+		arg.ForbidPostingOwnSubmission,
 		arg.Now,
 		arg.By,
 		arg.Version,

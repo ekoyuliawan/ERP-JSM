@@ -38,7 +38,8 @@ type SourceDocumentLifecycle interface {
 	// Approval, or by submitted the document, and ErrVersionConflict when it is approved already.
 	// Returning the document to DRAFT drops the Approval.
 	ApproveDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
-	// PostDocument posts a SUBMITTED document that holds the Approval its kind needs (otherwise a
+	// PostDocument posts a SUBMITTED document that holds the Approval its kind needs, and that by
+	// may post: not their own submission while the Approval Settings forbid it (otherwise a
 	// *PostingRejectedError, and no number is taken): every submit check runs again, then the document
 	// takes the next official number for its date, the Posting Engine writes its Journal Entry, and
 	// the document's Posting effect runs (DocumentCheck.AfterPost). A document failing anywhere
@@ -374,7 +375,7 @@ func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref D
 
 func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, locked LockedDocument, w DocumentWrite) error {
-		if err := s.requireApproval(ctx, tx, doc, locked); err != nil {
+		if err := s.holdToApprovalSettings(ctx, tx, by, doc, locked); err != nil {
 			return err
 		}
 		check, _, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckPost)

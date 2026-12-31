@@ -556,7 +556,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 	match := store.SummarizeCashMovementsParams{
 		Kind: string(m.kind.source), Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -565,7 +565,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 	rows, summary, err := db.ReadPage(ctx, m.s.pool,
 		func(tx pgx.Tx) ([]store.ListCashMovementsRow, error) {
 			var err error
-			if match.ApprovalRequired, err = m.s.ApprovalRequiredIn(ctx, tx, m.kind.source); err != nil {
+			if match.ApprovalRequired, match.ForbidOwnPosting, err = m.s.QueueRulesIn(ctx, tx, m.kind.source); err != nil {
 				return nil, err
 			}
 			rows, err := m.s.q.WithTx(tx).ListCashMovements(ctx, store.ListCashMovementsParams{
@@ -573,7 +573,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 				Kind:             match.Kind, Status: match.Status, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
-				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

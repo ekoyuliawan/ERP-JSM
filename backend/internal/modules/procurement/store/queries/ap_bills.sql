@@ -161,10 +161,12 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.ven
        EXISTS (SELECT 1 FROM prc_ap_bills signed
                WHERE signed.id = b.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_bill_list b
--- What waits for its Approval is apart from what may be posted (#678).
+-- What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+-- holds their own submission where the step is not theirs to take (#704, #591).
 CROSS JOIN LATERAL (
-    SELECT (sqlc.arg(approval_required)::boolean AND b.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM prc_ap_bills w WHERE w.id = b.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT (sqlc.arg(approval_required)::boolean AND b.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = sqlc.arg(viewer)::uuid, false)::boolean AS own
+    FROM prc_ap_bills w WHERE w.id = b.id
 ) approval
 WHERE b.kind = @kind
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
@@ -194,7 +196,8 @@ WHERE b.kind = @kind
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
           WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < sqlc.arg(today)::date
           WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
           ELSE true
       END
@@ -222,24 +225,28 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < sqlc.arg(today)::date)
            AS overdue_count,
-       count(*) FILTER (WHERE b.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE b.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
        count(*) FILTER (WHERE b.awaiting_tax_invoice) AS no_tax_invoice_count,
        count(*) FILTER (WHERE b.status = 'POSTED' AND q.shown) AS posted_count,
        COALESCE(sum(b.total) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
        COALESCE(sum(b.outstanding) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
 FROM prc_bill_list b
--- What waits for its Approval is apart from what may be posted (#678).
+-- What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+-- holds their own submission where the step is not theirs to take (#704, #591).
 CROSS JOIN LATERAL (
-    SELECT (sqlc.arg(approval_required)::boolean AND b.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM prc_ap_bills w WHERE w.id = b.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT (sqlc.arg(approval_required)::boolean AND b.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = sqlc.arg(viewer)::uuid, false)::boolean AS own
+    FROM prc_ap_bills w WHERE w.id = b.id
 ) approval
 CROSS JOIN LATERAL (
     SELECT (CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
           WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < sqlc.arg(today)::date
           WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
           ELSE true
       END)::boolean AS shown

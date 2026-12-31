@@ -16,9 +16,13 @@ import (
 // Approval (ADR 0026) is who and when on a SUBMITTED Source Document, not a Document Status. Which
 // kinds need one is kept in the Approval Settings, and the lifecycle holds every kind to it.
 
-// ApprovalSettings are the kinds of Source Document that need an Approval before Posting.
+// ApprovalSettings are the kinds of Source Document that need an Approval before Posting, and
+// whether a submitter may post their own.
 type ApprovalSettings struct {
 	Required []JournalSourceType
+	// ForbidPostingOwnSubmission keeps whoever submitted a Source Document from posting it, of
+	// every kind and for every User.
+	ForbidPostingOwnSubmission bool
 	// Approvable are the kinds that may be required: every registered Source Document.
 	Approvable []JournalSourceType
 	Version    int
@@ -27,10 +31,11 @@ type ApprovalSettings struct {
 	UpdatedBy *core.UserRef
 }
 
-// ApprovalSettingsChange replaces the required kinds, provided Version is still current.
+// ApprovalSettingsChange replaces the settings, provided Version is still current.
 type ApprovalSettingsChange struct {
-	Required []JournalSourceType
-	Version  int
+	Required                   []JournalSourceType
+	ForbidPostingOwnSubmission bool
+	Version                    int
 }
 
 // ApprovalState is where a SUBMITTED document of a kind that needs an Approval stands. It is empty
@@ -60,7 +65,10 @@ func (s *service) ApprovalSettings(ctx context.Context) (ApprovalSettings, error
 	if err != nil {
 		return ApprovalSettings{}, fmt.Errorf("read approval settings: %w", err)
 	}
-	settings := ApprovalSettings{Version: int(row.Version), UpdatedAt: row.UpdatedAt, Required: []JournalSourceType{}}
+	settings := ApprovalSettings{
+		Version: int(row.Version), UpdatedAt: row.UpdatedAt, Required: []JournalSourceType{},
+		ForbidPostingOwnSubmission: row.ForbidPostingOwnSubmission,
+	}
 	for _, d := range s.documents {
 		settings.Approvable = append(settings.Approvable, d.Type)
 		if slices.Contains(row.DocumentTypes, string(d.Type)) {
@@ -90,13 +98,30 @@ func (s *service) UpdateApprovalSettings(ctx context.Context, by uuid.UUID, chan
 	}
 	slices.Sort(types)
 	rows, err := s.q.UpdateApprovalSettings(ctx, store.UpdateApprovalSettingsParams{
-		DocumentTypes: slices.Compact(types), Now: s.now(), By: by,
+		DocumentTypes: slices.Compact(types), ForbidPostingOwnSubmission: change.ForbidPostingOwnSubmission,
+		Now: s.now(), By: by,
 		Version: int32(change.Version), //nolint:gosec // requireVersion bounds it.
 	})
 	if err := changedOne(rows, err, "save approval settings"); err != nil {
 		return ApprovalSettings{}, err
 	}
 	return s.ApprovalSettings(ctx)
+}
+
+func (s *service) ForbidsPostingOwnSubmission(ctx context.Context) (bool, error) {
+	row, err := s.q.GetApprovalSettings(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read approval settings: %w", err)
+	}
+	return row.ForbidPostingOwnSubmission, nil
+}
+
+func (s *service) QueueRulesIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (approvalRequired, forbidOwnPosting bool, err error) {
+	row, err := s.q.WithTx(tx).GetApprovalSettings(ctx)
+	if err != nil {
+		return false, false, fmt.Errorf("read approval settings: %w", err)
+	}
+	return slices.Contains(row.DocumentTypes, string(t)), row.ForbidPostingOwnSubmission, nil
 }
 
 func (s *service) ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error) {
@@ -107,29 +132,30 @@ func (s *service) ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSo
 	return slices.Contains(row.DocumentTypes, string(t)), nil
 }
 
-// lockApprovalRequired is ApprovalRequiredIn holding the settings FOR SHARE until tx ends, so they
-// cannot change under the action that asks.
-func (s *service) lockApprovalRequired(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error) {
-	types, err := s.q.WithTx(tx).LockApprovalSettingsForShare(ctx)
+// lockApprovalSettings reads the settings holding them FOR SHARE until tx ends, so they cannot
+// change under the action that asks.
+func (s *service) lockApprovalSettings(ctx context.Context, tx pgx.Tx) (store.LockApprovalSettingsForShareRow, error) {
+	row, err := s.q.WithTx(tx).LockApprovalSettingsForShare(ctx)
 	if err != nil {
-		return false, fmt.Errorf("lock approval settings: %w", err)
+		return row, fmt.Errorf("lock approval settings: %w", err)
 	}
-	return slices.Contains(types, string(t)), nil
+	return row, nil
 }
 
-// approvalRejected is the refusal of an action for what its document's Approval lacks, or holds.
+// approvalRejected is the refusal of an action that the Approval Settings, or the document's
+// Approval, hold back.
 func approvalRejected(code PostingCode, message string) error {
 	return &PostingRejectedError{Violations: []PostingViolation{{Code: code, Field: "status", Message: message}}}
 }
 
 func (s *service) ApproveDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, locked LockedDocument, w DocumentWrite) error {
-		required, err := s.lockApprovalRequired(ctx, tx, doc.Type)
+		settings, err := s.lockApprovalSettings(ctx, tx)
 		if err != nil {
 			return err
 		}
 		switch {
-		case !required:
+		case !slices.Contains(settings.DocumentTypes, string(doc.Type)):
 			return approvalRejected(PostingApprovalNotRequired, doc.Label+" tidak diwajibkan disetujui di Persetujuan Dokumen")
 		case locked.Approved:
 			return ErrVersionConflict
@@ -141,13 +167,18 @@ func (s *service) ApproveDocument(ctx context.Context, by uuid.UUID, ref Documen
 	})
 }
 
-// requireApproval refuses the Posting of a document whose kind needs an Approval it does not have.
-func (s *service) requireApproval(ctx context.Context, tx pgx.Tx, doc SourceDocument, locked LockedDocument) error {
-	required, err := s.lockApprovalRequired(ctx, tx, doc.Type)
+// holdToApprovalSettings refuses the Posting that by asks for when the Approval Settings hold it
+// back: of their own submission while that is forbidden, or of a document whose kind needs an
+// Approval it does not have.
+func (s *service) holdToApprovalSettings(ctx context.Context, tx pgx.Tx, by uuid.UUID, doc SourceDocument, locked LockedDocument) error {
+	settings, err := s.lockApprovalSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if required && !locked.Approved {
+	switch {
+	case settings.ForbidPostingOwnSubmission && locked.SubmittedByUserID != nil && *locked.SubmittedByUserID == by:
+		return approvalRejected(PostingOwnSubmission, "Ajuan Anda sendiri harus diposting orang lain")
+	case slices.Contains(settings.DocumentTypes, string(doc.Type)) && !locked.Approved:
 		return approvalRejected(PostingApprovalRequired, doc.Label+" ini belum disetujui, jadi belum bisa diposting")
 	}
 	return nil

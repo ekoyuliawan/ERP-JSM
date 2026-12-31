@@ -170,6 +170,7 @@ export const admin: Me = {
   permissions: everyPermission,
   roles: [{ id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0f00', name: 'ADMINISTRATOR', is_system: true }],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -182,6 +183,7 @@ export const accountMappingReader: Me = {
   permissions: ['account_mapping.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -194,6 +196,7 @@ export const reportReader: Me = {
   permissions: ['journal_entry.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -206,6 +209,7 @@ export const settingsReader: Me = {
   permissions: ['company_settings.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -218,6 +222,7 @@ export const accountReader: Me = {
   permissions: ['account.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -230,6 +235,7 @@ export const costCenterReader: Me = {
   permissions: ['cost_center.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -242,6 +248,7 @@ export const taxCodeReader: Me = {
   permissions: ['tax_code.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -254,6 +261,7 @@ export const paymentTermReader: Me = {
   permissions: ['payment_term.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -267,6 +275,7 @@ export const withholdingCertificateReader: Me = {
   permissions: ['withholding_certificate.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -279,6 +288,7 @@ export const cashAccountReader: Me = {
   permissions: ['cash_account.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -291,6 +301,7 @@ export const bankReconciliationReader: Me = {
   permissions: ['bank_reconciliation.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -303,6 +314,7 @@ export const customerReader: Me = {
   permissions: ['customer.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -315,6 +327,7 @@ export const vendorReader: Me = {
   permissions: ['vendor.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -327,6 +340,7 @@ export const fiscalPeriodReader: Me = {
   permissions: ['fiscal_period.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -339,6 +353,7 @@ export const manualJournalReader: Me = {
   permissions: ['manual_journal.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -351,6 +366,7 @@ export const manualJournalSubmitter: Me = {
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -363,6 +379,7 @@ export const manualJournalReviewer: Me = {
   permissions: ['manual_journal.read', 'manual_journal.post'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -375,6 +392,7 @@ export const warehouseStaff: Me = {
   permissions: [],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -408,6 +426,7 @@ export const financialReportReader: Me = {
   permissions: ['financial_report.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -427,6 +446,7 @@ export const itemReader: Me = {
   permissions: ['item.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -439,6 +459,7 @@ export const salesInvoiceReader: Me = {
   permissions: ['sales_invoice.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -451,6 +472,7 @@ export const openingReceivableReader: Me = {
   permissions: ['opening_receivable.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -463,6 +485,7 @@ export const openingPayableReader: Me = {
   permissions: ['opening_payable.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -475,6 +498,7 @@ export const creditNoteReader: Me = {
   permissions: ['credit_note.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -487,6 +511,7 @@ export const customerPaymentReader: Me = {
   permissions: ['customer_payment.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -499,6 +524,7 @@ export const vendorPaymentReader: Me = {
   permissions: ['vendor_payment.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -511,6 +537,7 @@ export const customerRefundReader: Me = {
   permissions: ['customer_refund.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -523,6 +550,7 @@ export const cashDisbursementReader: Me = {
   permissions: ['cash_disbursement.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -535,6 +563,7 @@ export const cashReceiptReader: Me = {
   permissions: ['cash_receipt.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 
@@ -547,6 +576,7 @@ export const cashTransferReader: Me = {
   permissions: ['cash_transfer.read'],
   roles: [],
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
 };
 

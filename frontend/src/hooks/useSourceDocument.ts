@@ -137,6 +137,10 @@ export function useDocumentChange<Document extends { id: string }, Variables>(
     },
     onError: () => {
       void invalidateEntity(queryClient, document.entity);
+      // A refused Posting can mean that what this User may post has changed since /me was read.
+      if (movesLedger) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me.all });
+      }
     },
   });
 }

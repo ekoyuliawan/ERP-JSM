@@ -86,6 +86,9 @@ const (
 	PostingApprovalOwnSubmission PostingCode = "APPROVAL_OWN_SUBMISSION"
 	// PostingApprovalNotRequired refuses the Approval of a kind the Approval Settings do not require.
 	PostingApprovalNotRequired PostingCode = "APPROVAL_NOT_REQUIRED"
+	// PostingOwnSubmission refuses the Posting of a document by who submitted it, while the
+	// Approval Settings forbid that.
+	PostingOwnSubmission PostingCode = "POSTING_OWN_SUBMISSION"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

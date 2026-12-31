@@ -12,7 +12,7 @@ Pada setiap saat minimal satu Administrator aktif. Administrator tidak bisa meno
 - **Permission User dan Role boleh diberikan ke Role lain:** Ditolak karena alasan di atas. Batas "hanya boleh memberi izin yang dimiliki sendiri" tidak menutup jalan reset password.
 - **Undangan dan reset lewat tautan email:** Ditolak untuk sekarang. Setiap Instance jadi wajib punya layanan email, padahal staf dan Administrator bekerja di perusahaan yang sama.
 - **Administrator mengetik password awal staf:** Ditolak. Password yang dipilih orang lain cenderung mudah ditebak dan dipakai untuk semua staf.
-- **Melarang User yang sama mengajukan dan memposting:** Tetap ditunda (ADR 0007). Dokumen tertahan bila pemeriksanya hanya satu orang.
+- **Melarang User yang sama mengajukan dan memposting:** Tidak diberlakukan bawaan, karena dokumen tertahan bila pemeriksanya hanya satu orang. Tersedia sebagai pengaturan yang awalnya mati, di **Approval Settings** (ADR 0007, #591).
 - **Wajib ganti password berkala dan aturan campuran huruf, angka, simbol:** Ditolak, sejalan dengan NIST SP 800-63B. Gantinya, password yang umum dipakai ditolak.
 
 ## Consequences

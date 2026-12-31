@@ -1,4 +1,5 @@
-import { Card, Checkbox, Col, Flex, Form, Row, theme, Typography } from 'antd';
+import { Alert, Card, Checkbox, Col, Flex, Form, Row, theme, Typography } from 'antd';
+import { useWatch } from 'react-hook-form';
 
 import { CardColumns, CardSection, cardFormClass } from '../components/CardColumns';
 import { RequirePermission } from '../components/RequirePermission';
@@ -8,7 +9,11 @@ import { useApprovalSettings, useUpdateApprovalSettings } from '../hooks/useAppr
 import { useMe } from '../hooks/useAuth';
 import { useSettingsForm } from '../hooks/useSettingsForm';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { ApprovableDocumentType, ApprovalSettings } from '../lib/api/client';
+import type {
+  ApprovableDocumentType,
+  ApprovalSettings,
+  UpdateApprovalSettingsRequest,
+} from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
@@ -53,6 +58,7 @@ function ApprovalSettingsContent() {
 
 interface ApprovalSettingsValues {
   required: ApprovableDocumentType[];
+  forbidOwnPosting: boolean;
 }
 
 /** `types` under the module whose menu holds their list, modules and kinds in the menu's order. */
@@ -74,6 +80,7 @@ const inOrder = (
 
 const toValues = (settings: ApprovalSettings): ApprovalSettingsValues => ({
   required: inOrder(settings, settings.required_document_types),
+  forbidOwnPosting: settings.forbid_posting_own_submission,
 });
 
 function ApprovalSettingsForm({
@@ -87,10 +94,7 @@ function ApprovalSettingsForm({
   editable: boolean;
   saving: boolean;
   savedInPlace: boolean;
-  onSave: (body: {
-    version: number;
-    required_document_types: ApprovableDocumentType[];
-  }) => Promise<ApprovalSettings>;
+  onSave: (body: UpdateApprovalSettingsRequest) => Promise<ApprovalSettings>;
 }) {
   const { token } = theme.useToken();
   const { control, handleSubmit, formState, start, saveThrough } = useSettingsForm<
@@ -99,10 +103,16 @@ function ApprovalSettingsForm({
   >(settings, toValues);
   const unsaved = useUnsavedChanges(formState.isDirty, { savedInPlace });
 
-  const onSubmit = handleSubmit(async ({ required }) => {
+  const forbidOwnPosting = useWatch({ control, name: 'forbidOwnPosting' });
+
+  const onSubmit = handleSubmit(async ({ required, forbidOwnPosting: forbid }) => {
     try {
       await saveThrough(() =>
-        onSave({ version: start.version, required_document_types: required }),
+        onSave({
+          version: start.version,
+          required_document_types: required,
+          forbid_posting_own_submission: forbid,
+        }),
       );
     } catch {
       // Shown above the form by the page.
@@ -177,6 +187,28 @@ function ApprovalSettingsForm({
                 </Checkbox.Group>
               )}
             />
+          </CardSection>
+          <CardSection title={text.separationSection}>
+            <Flex vertical gap={token.marginXS} align="flex-start">
+              <Controller
+                name="forbidOwnPosting"
+                control={control}
+                render={({ field }) => (
+                  <Checkbox
+                    checked={field.value}
+                    onChange={(event) => {
+                      field.onChange(event.target.checked);
+                    }}
+                  >
+                    {text.forbidOwnPosting}
+                  </Checkbox>
+                )}
+              />
+              <Typography.Text type="secondary">{text.forbidOwnPostingHelp}</Typography.Text>
+              {forbidOwnPosting && !start.forbid_posting_own_submission && (
+                <Alert type="warning" showIcon title={text.forbidOwnPostingWarning} />
+              )}
+            </Flex>
           </CardSection>
         </CardColumns>
         {editable && (

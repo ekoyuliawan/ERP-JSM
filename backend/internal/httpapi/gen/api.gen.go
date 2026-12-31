@@ -447,6 +447,7 @@ const (
 	ErrorCodeOriginRejected                  ErrorCode = "ORIGIN_REJECTED"
 	ErrorCodePasswordChangeRequired          ErrorCode = "PASSWORD_CHANGE_REQUIRED"
 	ErrorCodePermissionDenied                ErrorCode = "PERMISSION_DENIED"
+	ErrorCodePostingOwnSubmission            ErrorCode = "POSTING_OWN_SUBMISSION"
 	ErrorCodeReceivableSubledgerMismatch     ErrorCode = "RECEIVABLE_SUBLEDGER_MISMATCH"
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
@@ -522,6 +523,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodePasswordChangeRequired:
 		return true
 	case ErrorCodePermissionDenied:
+		return true
+	case ErrorCodePostingOwnSubmission:
 		return true
 	case ErrorCodeReceivableSubledgerMismatch:
 		return true
@@ -2132,6 +2135,9 @@ type ApprovableDocumentType string
 type ApprovalSettings struct {
 	// ApprovableDocumentTypes Jenis dokumen yang bisa diwajibkan disetujui
 	ApprovableDocumentTypes []ApprovableDocumentType `json:"approvable_document_types"`
+
+	// ForbidPostingOwnSubmission Pengaju tidak boleh memposting dokumennya sendiri, berlaku bagi setiap User
+	ForbidPostingOwnSubmission bool `json:"forbid_posting_own_submission"`
 
 	// RequiredDocumentTypes Jenis dokumen yang wajib disetujui sebelum Posting
 	RequiredDocumentTypes []ApprovableDocumentType `json:"required_document_types"`
@@ -4768,8 +4774,11 @@ type Me struct {
 	Email   string         `json:"email"`
 
 	// FiscalYearStartMonth Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan
-	FiscalYearStartMonth int                `json:"fiscal_year_start_month"`
-	Id                   openapi_types.UUID `json:"id"`
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
+
+	// ForbidPostingOwnSubmission Benar bila pengaju tidak boleh memposting dokumennya sendiri, agar layar tidak menawarkan Posting atas ajuan sendiri
+	ForbidPostingOwnSubmission bool               `json:"forbid_posting_own_submission"`
+	Id                         openapi_types.UUID `json:"id"`
 
 	// MustChangePassword Benar selama Password sementara belum diganti; setiap operation berizin ditolak `PASSWORD_CHANGE_REQUIRED` selama itu
 	MustChangePassword bool   `json:"must_change_password"`
@@ -6259,6 +6268,9 @@ type UpdateAccountRequest struct {
 
 // UpdateApprovalSettingsRequest defines model for UpdateApprovalSettingsRequest.
 type UpdateApprovalSettingsRequest struct {
+	// ForbidPostingOwnSubmission Pengaju tidak boleh memposting dokumennya sendiri
+	ForbidPostingOwnSubmission bool `json:"forbid_posting_own_submission"`
+
 	// RequiredDocumentTypes Seluruh jenis yang wajib disetujui; kosong berarti tidak ada
 	RequiredDocumentTypes []string `json:"required_document_types"`
 
@@ -9783,10 +9795,10 @@ type ServerInterface interface {
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
-	// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+	// GetApprovalSettings Aturan persetujuan dan Posting Source Document
 	// (GET /api/v1/approval-settings)
 	GetApprovalSettings(w http.ResponseWriter, r *http.Request)
-	// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+	// UpdateApprovalSettings Mengubah Approval Settings, dengan optimistic locking
 	// (PUT /api/v1/approval-settings)
 	UpdateApprovalSettings(w http.ResponseWriter, r *http.Request)
 	// Login Login dengan email dan password, menerbitkan cookie Session
@@ -10775,13 +10787,13 @@ func (_ Unimplemented) VoidAPBill(w http.ResponseWriter, r *http.Request, apBill
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+// GetApprovalSettings Aturan persetujuan dan Posting Source Document
 // (GET /api/v1/approval-settings)
 func (_ Unimplemented) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+// UpdateApprovalSettings Mengubah Approval Settings, dengan optimistic locking
 // (PUT /api/v1/approval-settings)
 func (_ Unimplemented) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -55780,10 +55792,10 @@ type StrictServerInterface interface {
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(ctx context.Context, request VoidAPBillRequestObject) (VoidAPBillResponseObject, error)
-	// GetApprovalSettings Jenis dokumen yang wajib disetujui sebelum Posting
+	// GetApprovalSettings Aturan persetujuan dan Posting Source Document
 	// (GET /api/v1/approval-settings)
 	GetApprovalSettings(ctx context.Context, request GetApprovalSettingsRequestObject) (GetApprovalSettingsResponseObject, error)
-	// UpdateApprovalSettings Mengubah jenis dokumen yang wajib disetujui, dengan optimistic locking
+	// UpdateApprovalSettings Mengubah Approval Settings, dengan optimistic locking
 	// (PUT /api/v1/approval-settings)
 	UpdateApprovalSettings(ctx context.Context, request UpdateApprovalSettingsRequestObject) (UpdateApprovalSettingsResponseObject, error)
 	// Login Login dengan email dan password, menerbitkan cookie Session

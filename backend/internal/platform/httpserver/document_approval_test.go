@@ -117,12 +117,13 @@ func TestEveryListKeepsWhatWaitsForApprovalApartFromWhatWaitsForPosting(t *testi
 			draft := approvalOf(t, client.mustCreate(t, url, w.admin, body))
 			submitted := approvalOf(t, client.mustTransition(t, url, w.admin, "submit", draft.ID, draft.Version))
 
-			// wantQueues fails unless the document stands in the queue named, and in Diajukan.
+			// wantQueues fails unless the document stands in the queue named, and in Diajukan, as read
+			// by one who did not submit it: nobody's own submission waits for their Approval.
 			wantQueues := func(when, standsIn string, approvalCounted bool) {
 				t.Helper()
-				all := queuedOf(t, url, w.admin, client, "")
-				posting := queuedOf(t, url, w.admin, client, "?queue=SUBMITTED")
-				approval := queuedOf(t, url, w.admin, client, "?queue=AWAITING_APPROVAL")
+				all := queuedOf(t, url, head, client, "")
+				posting := queuedOf(t, url, head, client, "?queue=SUBMITTED")
+				approval := queuedOf(t, url, head, client, "?queue=AWAITING_APPROVAL")
 				if posting.holds(draft.ID) != (standsIn == "posting") || approval.holds(draft.ID) != (standsIn == "approval") {
 					t.Errorf("%s: in Menunggu Posting %v, in Menunggu persetujuan %v, want only %s",
 						when, posting.holds(draft.ID), approval.holds(draft.ID), standsIn)
@@ -135,14 +136,14 @@ func TestEveryListKeepsWhatWaitsForApprovalApartFromWhatWaitsForPosting(t *testi
 					t.Errorf("%s: Menunggu persetujuan counted %v as %d, lists %d, want counted %v",
 						when, counted, count, approval.Total, approvalCounted)
 				}
-				if !queuedOf(t, url, w.admin, client, "?status=SUBMITTED").holds(draft.ID) {
+				if !queuedOf(t, url, head, client, "?status=SUBMITTED").holds(draft.ID) {
 					t.Errorf("%s: not among the Diajukan", when)
 				}
 			}
 			wantQueues("approval not required", "posting", false)
 			requireApproval(t, url, w.admin, strings.ToUpper(kind.resource))
 			wantQueues("approval required", "approval", true)
-			heading := mustExportList(t, url, w.admin, string(client), "?queue=AWAITING_APPROVAL")
+			heading := mustExportList(t, url, head, string(client), "?queue=AWAITING_APPROVAL")
 			rows, err := heading.file.GetRows(heading.sheet)
 			if err != nil {
 				t.Fatalf("read export: %v", err)

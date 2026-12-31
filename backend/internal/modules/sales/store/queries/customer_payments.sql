@@ -84,10 +84,12 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p
        EXISTS (SELECT 1 FROM sls_customer_payments signed
                WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_payment_list p
--- What waits for its Approval is apart from what may be posted (#678).
+-- What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+-- holds their own submission where the step is not theirs to take (#704, #591).
 CROSS JOIN LATERAL (
-    SELECT (sqlc.arg(approval_required)::boolean AND p.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_customer_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT (sqlc.arg(approval_required)::boolean AND p.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = sqlc.arg(viewer)::uuid, false)::boolean AS own
+    FROM sls_customer_payments w WHERE w.id = p.id
 ) approval
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
@@ -106,7 +108,8 @@ WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND CASE sqlc.arg(queue)::text
           WHEN 'SUBMITTED' THEN p.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
@@ -124,16 +127,19 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- The documents in each queue, and the Tunai diterima of the posted ones of the queue shown, on every page. The
 -- filters are those of ListCustomerPayments: change both.
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE p.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE p.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
        count(*) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text = '') AS posted_count,
        COALESCE(sum(p.cash_received) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text = ''), 0)::numeric
            AS posted_total
 FROM sls_customer_payment_list p
--- What waits for its Approval is apart from what may be posted (#678).
+-- What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+-- holds their own submission where the step is not theirs to take (#704, #591).
 CROSS JOIN LATERAL (
-    SELECT (sqlc.arg(approval_required)::boolean AND p.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_customer_payments w WHERE w.id = p.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT (sqlc.arg(approval_required)::boolean AND p.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = sqlc.arg(viewer)::uuid, false)::boolean AS own
+    FROM sls_customer_payments w WHERE w.id = p.id
 ) approval
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)

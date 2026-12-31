@@ -23,14 +23,20 @@ type Service interface {
 	// word: the latest limit of them and how many match, in the order of types.
 	FindDocuments(ctx context.Context, word string, types []core.DocumentType, limit int) ([]FoundDocuments, error)
 	SourceDocumentLifecycle
-	// ApprovalSettings are the kinds that need an Approval before Posting (ADR 0026).
+	// ApprovalSettings are the kinds that need an Approval before Posting (ADR 0026), and whether a
+	// submitter may post their own.
 	ApprovalSettings(ctx context.Context) (ApprovalSettings, error)
-	// UpdateApprovalSettings replaces the required kinds, provided change.Version is still current;
+	// ForbidsPostingOwnSubmission is that last one alone, for the signed-in User's own facts.
+	ForbidsPostingOwnSubmission(ctx context.Context) (bool, error)
+	// UpdateApprovalSettings replaces the settings, provided change.Version is still current;
 	// otherwise it fails with ErrVersionConflict. A type that is no Source Document is a
 	// *core.ValidationError.
 	UpdateApprovalSettings(ctx context.Context, by uuid.UUID, change ApprovalSettingsChange) (ApprovalSettings, error)
 	// ApprovalRequiredIn says whether documents of kind t need an Approval, as read inside tx.
 	ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error)
+	// QueueRulesIn is what decides the queues of a list of kind t, as read inside tx: whether its
+	// documents need an Approval, and whether posting one's own submission is forbidden.
+	QueueRulesIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (approvalRequired, forbidOwnPosting bool, err error)
 
 	// Accounts returns the Chart of Accounts as a tree, ordered by code at each level: the
 	// whole of it, or only what filter keeps.

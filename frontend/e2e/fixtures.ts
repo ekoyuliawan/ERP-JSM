@@ -25,6 +25,7 @@ export const me: Schemas['Me'] = {
   ...user,
   fiscal_year_start_month: 1,
   uses_cost_centers: true,
+  forbid_posting_own_submission: false,
   must_change_password: false,
   roles: [{ id: '0190f1d2-0000-7000-8000-0000000d0001', name: 'Akuntan', is_system: false }],
   company: {

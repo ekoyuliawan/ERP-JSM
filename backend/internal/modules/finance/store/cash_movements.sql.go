@@ -414,45 +414,48 @@ SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash
                WHERE signed.id = d.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_movement_list d
 CROSS JOIN LATERAL (
-    SELECT ($1::boolean AND d.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_cash_movements w WHERE w.id = d.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($1::boolean AND d.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $2::uuid, false)::boolean AS own
+    FROM fin_cash_movements w WHERE w.id = d.id
 ) approval
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
-WHERE d.kind = $2
-  AND ($3::text IS NULL OR d.status = $3::text)
-  AND ($4::uuid IS NULL OR d.cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR d.document_date >= $5::date)
-  AND ($6::date IS NULL OR d.document_date <= $6::date)
+WHERE d.kind = $3
+  AND ($4::text IS NULL OR d.status = $4::text)
+  AND ($5::uuid IS NULL OR d.cash_account_id = $5::uuid)
+  AND ($6::date IS NULL OR d.document_date >= $6::date)
+  AND ($7::date IS NULL OR d.document_date <= $7::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($7::text IS NULL
-       OR d.search_text ILIKE $7::text
-       OR d.net_total = $8::numeric)
+  AND ($8::text IS NULL
+       OR d.search_text ILIKE $8::text
+       OR d.net_total = $9::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($10::uuid IS NULL AND NOT $11::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_movements own WHERE own.id = d.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
+                  AND (NOT $11::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $11::text
+  AND CASE $12::text
           WHEN 'SUBMITTED' THEN d.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $13::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $12::text = 'code' THEN d.code END,
-    CASE WHEN $12::text = '-code' THEN d.code END DESC,
-    CASE WHEN $12::text = 'counterparty' THEN lower(d.counterparty) END,
-    CASE WHEN $12::text = '-counterparty' THEN lower(d.counterparty) END DESC,
-    CASE WHEN $12::text = 'date' THEN d.document_date END,
-    CASE WHEN $12::text = 'total' THEN d.net_total END,
-    CASE WHEN $12::text = '-total' THEN d.net_total END DESC,
+    CASE WHEN $14::text = 'code' THEN d.code END,
+    CASE WHEN $14::text = '-code' THEN d.code END DESC,
+    CASE WHEN $14::text = 'counterparty' THEN lower(d.counterparty) END,
+    CASE WHEN $14::text = '-counterparty' THEN lower(d.counterparty) END DESC,
+    CASE WHEN $14::text = 'date' THEN d.document_date END,
+    CASE WHEN $14::text = 'total' THEN d.net_total END,
+    CASE WHEN $14::text = '-total' THEN d.net_total END DESC,
     d.document_date DESC, d.created_at DESC, d.id DESC
-LIMIT $14::integer OFFSET $13::bigint
+LIMIT $16::integer OFFSET $15::bigint
 `
 
 type ListCashMovementsParams struct {
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Kind             string
 	Status           *string
 	CashAccountID    *uuid.UUID
@@ -463,6 +466,7 @@ type ListCashMovementsParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -493,10 +497,12 @@ type ListCashMovementsRow struct {
 }
 
 // The filters are those of SummarizeCashMovements: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsParams) ([]ListCashMovementsRow, error) {
 	rows, err := q.db.Query(ctx, listCashMovements,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Kind,
 		arg.Status,
 		arg.CashAccountID,
@@ -507,6 +513,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -642,36 +649,40 @@ func (q *Queries) PostCashMovement(ctx context.Context, arg PostCashMovementPara
 
 const summarizeCashMovements = `-- name: SummarizeCashMovements :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE d.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
-       count(*) FILTER (WHERE d.status = 'POSTED' AND $1::text = '') AS posted_count,
-       COALESCE(sum(d.net_total) FILTER (WHERE d.status = 'POSTED' AND $1::text = ''), 0)::numeric
+       count(*) FILTER (WHERE d.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $1::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE d.status = 'POSTED' AND $2::text = '') AS posted_count,
+       COALESCE(sum(d.net_total) FILTER (WHERE d.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
 FROM fin_cash_movement_list d
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND d.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_cash_movements w WHERE w.id = d.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND d.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM fin_cash_movements w WHERE w.id = d.id
 ) approval
-WHERE d.kind = $3
-  AND ($4::text IS NULL OR d.status = $4::text)
-  AND ($5::uuid IS NULL OR d.cash_account_id = $5::uuid)
-  AND ($6::date IS NULL OR d.document_date >= $6::date)
-  AND ($7::date IS NULL OR d.document_date <= $7::date)
+WHERE d.kind = $5
+  AND ($6::text IS NULL OR d.status = $6::text)
+  AND ($7::uuid IS NULL OR d.cash_account_id = $7::uuid)
+  AND ($8::date IS NULL OR d.document_date >= $8::date)
+  AND ($9::date IS NULL OR d.document_date <= $9::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($8::text IS NULL
-       OR d.search_text ILIKE $8::text
-       OR d.net_total = $9::numeric)
+  AND ($10::text IS NULL
+       OR d.search_text ILIKE $10::text
+       OR d.net_total = $11::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($10::uuid IS NULL AND NOT $11::boolean)
+  AND (($12::uuid IS NULL AND NOT $13::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_movements own WHERE own.id = d.id
-                  AND ($10::uuid IS NULL OR own.created_by_user_id = $10::uuid)
-                  AND (NOT $11::boolean
+                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
+                  AND (NOT $13::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCashMovementsParams struct {
+	ForbidOwnPosting bool
 	Queue            string
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Kind             string
 	Status           *string
 	CashAccountID    *uuid.UUID
@@ -693,11 +704,14 @@ type SummarizeCashMovementsRow struct {
 
 // The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
 // filters are those of ListCashMovements: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeCashMovements(ctx context.Context, arg SummarizeCashMovementsParams) (SummarizeCashMovementsRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCashMovements,
+		arg.ForbidOwnPosting,
 		arg.Queue,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Kind,
 		arg.Status,
 		arg.CashAccountID,

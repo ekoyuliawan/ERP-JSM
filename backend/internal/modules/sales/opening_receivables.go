@@ -450,7 +450,7 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 	}
 	match := store.SummarizeOpeningReceivablesParams{
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 		Today: core.Today(s.now()),
 	}
 	if filter.Status != nil {
@@ -463,7 +463,7 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 	listed := store.ListOpeningReceivablesParams{
 		Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 		SearchAmount: match.SearchAmount,
-		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
+		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
 		PageOffset: page.Offset(),
 		PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 	}
@@ -471,7 +471,9 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 	rows, summary, err := readList(ctx, s.service, "opening receivables",
 		(*store.Queries).ListOpeningReceivables, &listed,
 		(*store.Queries).SummarizeOpeningReceivables, &match,
-		s.approvalOfKind(ctx, JournalSourceOpeningReceivable, &listed.ApprovalRequired, &match.ApprovalRequired),
+		s.queueRulesOfKind(ctx, JournalSourceOpeningReceivable,
+			[]*bool{&listed.ApprovalRequired, &match.ApprovalRequired},
+			[]*bool{&listed.ForbidOwnPosting, &match.ForbidOwnPosting}),
 	)
 	if err != nil {
 		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)
