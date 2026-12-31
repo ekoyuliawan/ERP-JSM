@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -46,7 +47,7 @@ import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
 import { messages } from '../lib/messages';
-import type { HelpEntry } from '../lib/pageHelp';
+import { type HelpEntry, OpenHelpContext } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
@@ -713,6 +714,7 @@ function DocumentForm<
   );
   useScreenShortcuts(shortcuts.list);
   usePageHelp(declaration.help ?? messages.help.form);
+  const openHelp = useContext(OpenHelpContext);
 
   const messagesAbove = (
     <>
@@ -1037,9 +1039,14 @@ function DocumentForm<
                       onGo={goToMistake}
                     />
                   ) : (
-                    <div className={styles.lineHints}>
-                      <KeyHints hints={shortcuts.lineHints} />
-                    </div>
+                    <>
+                      <div className={styles.lineHints}>
+                        <KeyHints hints={shortcuts.lineHints} />
+                      </div>
+                      <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
+                        {text.shortcutsLink}
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>

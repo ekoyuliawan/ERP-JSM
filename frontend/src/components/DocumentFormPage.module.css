@@ -107,6 +107,12 @@
   padding-inline: 0;
 }
 
+/* Stands in for the keys where a short window hides them. */
+.strip .shortcutsLink {
+  display: none;
+  padding: 0;
+}
+
 .stripEnd {
   min-width: 0;
   max-width: 100%;
@@ -186,9 +192,13 @@
     padding-top: var(--ant-padding-xxs);
   }
 
-  /* Bantuan names these keys too. */
+  /* Bantuan names these keys too, and one press opens it. */
   .lineHints {
     display: none;
+  }
+
+  .strip .shortcutsLink {
+    display: inline-flex;
   }
 
   /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). */

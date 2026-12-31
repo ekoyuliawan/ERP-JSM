@@ -13,6 +13,8 @@ export const documentForm = {
     `${title}, baris ${String(row)}: ${message}`,
   refLabel,
   addLine: 'Tambah baris',
+  /** Opens Bantuan where the keys of the form are too many to stand beside the lines. */
+  shortcutsLink: 'Pintasan',
   removeLine: (line: number) => `Hapus baris ${String(line)}`,
   lineRemoved: (line: number) => `Baris ${String(line)} dihapus.`,
   lineCount: (count: number) => `${String(count)} baris`,
