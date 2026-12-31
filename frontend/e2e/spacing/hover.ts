@@ -56,7 +56,7 @@ export async function grownUnderPointer(page: Page): Promise<string[]> {
   return [
     ...new Set(
       before.flatMap(({ name, width, height }, at) => {
-        const now = after[at];
+        const now = after.at(at);
         const same =
           now !== undefined &&
           Math.abs(now.width - width) < 0.5 &&

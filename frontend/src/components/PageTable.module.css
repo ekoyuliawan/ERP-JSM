@@ -84,13 +84,11 @@
 }
 
 /* As high as a line of text, so a row with buttons is no higher than one without. */
-/* No width of a border, rather than no border: AntD's own rule for the pointer on it outweighs
-   this one, and would give it back the pixel that moves its column. */
+/* AntD writes the border anew for the pointer on it, and the pixel moves its column. */
 .table .action {
-  --ant-btn-border-width: 0;
-
   height: auto;
   padding: 0;
+  border: 0 !important;
   font-weight: inherit;
 }
 

@@ -44,7 +44,7 @@
 .mark {
   flex: none;
   /* Level with the middle of that line. */
-  margin-top: calc((var(--ant-line-height) * 1em - 1em) / 2);
+  margin-top: calc((var(--ant-line-height) * var(--ant-font-size) - var(--ant-font-size)) / 2);
   color: var(--ant-color-text-secondary);
 }
 
