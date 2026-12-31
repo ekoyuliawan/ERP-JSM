@@ -1600,6 +1600,67 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
       });
     });
 
+    it('membiarkan halaman bukan form baru yang dipilih lagi, dengan fokusnya', async () => {
+      server.use(...serve);
+      const user = userEvent.setup();
+      renderApp(list);
+      const create = await screen.findByRole('link', { name: messages.manualJournals.create });
+      create.focus();
+
+      await user.keyboard('{Control>}k{/Control}');
+      await user.type(
+        screen.getByRole('combobox', { name: messages.search.title }),
+        `${messages.nav.manualJournals}{Enter}`,
+      );
+
+      await waitFor(() => {
+        expect(create).toHaveFocus();
+      });
+    });
+
+    it('tidak memasang ulang halaman yang ditinggalkan saat kembali ke form lama', async () => {
+      server.use(...serve);
+      const user = userEvent.setup();
+      const { router } = renderApp(list);
+      // Twice a form asked for again, so the entry of the first carries an older mark.
+      for (let asked = 0; asked < 2; asked += 1) {
+        await user.click(await screen.findByRole('link', { name: messages.manualJournals.create }));
+        await screen.findByRole('button', { name: text.save });
+        await ways['Ctrl K'](user);
+        await screen.findByRole('button', { name: text.save });
+        await visit(user, messages.nav.finance, messages.nav.manualJournals);
+      }
+      act(() => {
+        router.history.back();
+      });
+      await screen.findByRole('button', { name: text.save });
+      act(() => {
+        router.history.back();
+      });
+      const left = await screen.findByRole('link', { name: messages.manualJournals.create });
+      let mountedAgain = false;
+      const watch = new MutationObserver((changes) => {
+        mountedAgain ||= changes.some(({ addedNodes }) =>
+          [...addedNodes].some(
+            (node) =>
+              node instanceof Element &&
+              within(document.body)
+                .queryAllByRole('link', { name: messages.manualJournals.create })
+                .some((link) => link !== left && node.contains(link)),
+          ),
+        );
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+
+      act(() => {
+        router.history.back();
+      });
+      await screen.findByRole('button', { name: text.save });
+      watch.disconnect();
+
+      expect(mountedAgain).toBe(false);
+    });
+
     it('menyimpan Draf dari pertanyaannya, lalu membuka form kosong', async () => {
       const user = await openChanged();
       const writes = serveNewSaves();
