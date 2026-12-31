@@ -719,6 +719,46 @@ test.describe('detail dokumen', () => {
     });
   }
 
+  // The journal under the lines says the name too: cut, it read as far as half a word.
+  for (const width of [1200, 1366]) {
+    test(`Entri Jurnal menulis Pusat Biaya utuh pada ${String(width)}px`, async ({ page }) => {
+      const centre = {
+        id: '0190f1d2-0000-7000-8000-00000000c010',
+        code: 'OPS-JKT',
+        name: 'Operasional Jakarta',
+      };
+      const entry = posted.trail.journal_entry;
+      await openAsGiven(
+        page,
+        {
+          ...posted,
+          trail: {
+            ...posted.trail,
+            ...(entry && {
+              journal_entry: {
+                ...entry,
+                lines: entry.lines.map((each) => ({ ...each, cost_center: centre })),
+              },
+            }),
+          },
+        },
+        width,
+      );
+      const cell = page
+        .getByRole('region', { name: messages.sourceDocument('').journalEntryTitle })
+        .getByText('OPS-JKT — Operasional Jakarta')
+        .first();
+      await expect(cell).toBeVisible();
+      expect(
+        await cell.evaluate((el) => {
+          const column = el.closest('td');
+          return column ? column.scrollWidth - column.clientWidth : undefined;
+        }),
+      ).toBeLessThanOrEqual(0);
+      expect((await clippedText(page)).filter((words) => words.startsWith('OPS-JKT'))).toEqual([]);
+    });
+  }
+
   // The same shape at every width: the time beside the step's name, the User under it.
   for (const width of [1280, 1366, 1920]) {
     test(`Jejak Dokumen menulis waktu di sebelah nama langkah pada ${String(width)}px`, async ({

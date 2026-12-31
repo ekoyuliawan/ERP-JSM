@@ -10,7 +10,6 @@ import { isForeignEntry } from '../lib/journal';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { Amount } from './Amount';
-import { CutText } from './CutText';
 import styles from './JournalEntryCard.module.css';
 import { SheetLines } from './SheetLines';
 
@@ -193,15 +192,16 @@ function columns(
       title: text.costCenterLabel,
       key: 'cost-center',
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
-      // A share of the card while a line names one: a wide card then has room for the whole name.
+      // A share of the card while a line names one: a wide card then has room for the name on one line.
       width: entry.lines.some(({ cost_center }) => cost_center !== undefined)
         ? '22%'
         : 'var(--ant-short-name-width)',
+      // Where the share is too narrow for it, the name turns to a next line: none of it is hidden.
       render: (_, { cost_center: center }) =>
         center === undefined ? (
           '–'
         ) : (
-          <CutText whole={text.refLabel(center.code, center.name)} focusable />
+          <span className={styles.name}>{text.refLabel(center.code, center.name)}</span>
         ),
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
