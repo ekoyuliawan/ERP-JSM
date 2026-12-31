@@ -140,6 +140,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			return 1, nil
 		},
 		Delete:         func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
+		MarkApproved:   func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
 		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return f.submitted, nil },
 		CheckVoid:      f.checkVoid(),
 	}

@@ -77,7 +77,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 	for _, d := range page.Items {
 		items = append(items, gen.CustomerRefundSummary{
 			Returned: d.Returned,
-			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 			Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), Amount: d.Amount,
@@ -112,6 +112,12 @@ func (s *Server) SubmitCustomerRefund(ctx context.Context, request gen.SubmitCus
 	})
 }
 
+func (s *Server) ApproveCustomerRefund(ctx context.Context, request gen.ApproveCustomerRefundRequestObject) (gen.ApproveCustomerRefundResponseObject, error) {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().Approve, func(d sales.CustomerRefund) gen.ApproveCustomerRefundResponseObject {
+		return gen.ApproveCustomerRefund200JSONResponse(toCustomerRefund(d))
+	})
+}
+
 func (s *Server) ReturnCustomerRefundToDraft(ctx context.Context, request gen.ReturnCustomerRefundToDraftRequestObject) (gen.ReturnCustomerRefundToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.CustomerRefundId, request.Body, s.sales.CustomerRefunds().ReturnToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
 		return gen.ReturnCustomerRefundToDraft200JSONResponse(toCustomerRefund(d))
@@ -143,7 +149,7 @@ func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
 		sources = append(sources, gen.RefundCreditSource{Kind: gen.CreditSourceKind(c.Kind), DocumentId: c.DocumentID, Number: c.Number, Amount: c.Amount})
 	}
 	return gen.CustomerRefund{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Amount: d.Amount, Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),

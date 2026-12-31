@@ -52,7 +52,7 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
 		checker := invoiceChecker{q: q, core: coreService, finance: ledger, doc: doc}
-		document := finance.SourceDocument{
+		return finance.SourceDocument{
 			Type:  doc.source,
 			Label: doc.label,
 			// Receivables are posted by these documents and their payments alone, so AR_TRADE always equals
@@ -74,6 +74,9 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
 				return q.WithTx(tx).ReturnSalesInvoiceToDraft(ctx, store.ReturnSalesInvoiceToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Kind: kind, Version: w.Version})
 			},
+			MarkApproved: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ApproveSalesInvoice(ctx, store.ApproveSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
+			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostSalesInvoice(ctx, store.PostSalesInvoiceParams{
 					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version,
@@ -92,13 +95,6 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 				return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
-		// A Uang Muka Pelanggan takes no Approval yet.
-		if !doc.deposit {
-			document.MarkApproved = func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ApproveSalesInvoice(ctx, store.ApproveSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
-			}
-		}
-		return document
 	}
 }
 

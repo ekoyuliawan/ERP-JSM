@@ -156,19 +156,19 @@ var startingRoles = map[string]map[string]string{
 		"opening_payable": "create read submit post void", "invoice_handover": "read void",
 		"vendor": "read", "vendor_tax_invoice": "update", "vendor_withholding_certificate": "update",
 	},
-	// Every read but those over Users and Roles. A read added later is not here: only
-	// ADMINISTRATOR holds it until an Administrator ticks it or a migration completes the
-	// starting Roles (ADR 0020).
+	// Every read but those over Users and Roles, and the Permission to approve every Source
+	// Document. A read added later is not here: only ADMINISTRATOR holds it until an
+	// Administrator ticks it or a migration completes the starting Roles (ADR 0020).
 	"Pimpinan": {
 		"account": "read", "account_mapping": "read", "bank_reconciliation": "read", "cash_account": "read",
-		"cash_disbursement": "read", "cash_receipt": "read", "cash_transfer": "read",
-		"company_settings": "read", "cost_center": "read", "credit_note": "read", "customer": "read",
-		"customer_payment": "read", "customer_refund": "read", "financial_report": "read",
-		"fiscal_period": "read", "item": "read", "journal_entry": "read", "manual_journal": "read",
-		"opening_receivable": "read", "payment_term": "read", "sales_invoice": "read",
-		"tax_code": "read", "withholding_certificate": "read", "customer_deposit": "read",
-		"invoice_handover": "read", "ap_bill": "read", "vendor_deposit": "read",
-		"vendor_payment": "read", "opening_payable": "read", "vendor": "read",
+		"cash_disbursement": "read approve", "cash_receipt": "read approve", "cash_transfer": "read approve",
+		"company_settings": "read", "cost_center": "read", "credit_note": "read approve", "customer": "read",
+		"customer_payment": "read approve", "customer_refund": "read approve", "financial_report": "read",
+		"fiscal_period": "read", "item": "read", "journal_entry": "read", "manual_journal": "read approve",
+		"opening_receivable": "read approve", "payment_term": "read", "sales_invoice": "read approve",
+		"tax_code": "read", "withholding_certificate": "read", "customer_deposit": "read approve",
+		"invoice_handover": "read", "ap_bill": "read approve", "vendor_deposit": "read approve",
+		"vendor_payment": "read approve", "opening_payable": "read approve", "vendor": "read",
 	},
 }
 
@@ -230,9 +230,10 @@ func TestMigratingDownAndUpAgainGivesTheSameRoles(t *testing.T) {
 		t.Fatalf("migrate up: %v", err)
 	}
 	up := everyRole(t, pool)
-	for _, name := range []string{"Akuntan", "Pimpinan", "Staf Penjualan", "Staf Kas & Bank"} {
-		if up[name].Version != 2 || up[name].Saved || !up[name].UpdatedAt.After(before[name].UpdatedAt) {
-			t.Errorf("%s = %+v, want version 2, newer than %v, saved by nobody", name, up[name], before[name].UpdatedAt)
+	// Pimpinan is completed again once it can approve.
+	for name, version := range map[string]int{"Akuntan": 2, "Pimpinan": 3, "Staf Penjualan": 2, "Staf Kas & Bank": 2} {
+		if up[name].Version != version || up[name].Saved || !up[name].UpdatedAt.After(before[name].UpdatedAt) {
+			t.Errorf("%s = %+v, want version %d, newer than %v, saved by nobody", name, up[name], version, before[name].UpdatedAt)
 		}
 	}
 
@@ -268,6 +269,10 @@ func TestMigratingDownKeepsRolesChangedOrHeldSince(t *testing.T) {
 	ctx := context.Background()
 	if err := runMigrate(ctx, pool, []string{"up"}, io.Discard); err != nil {
 		t.Fatalf("migrate up: %v", err)
+	}
+	// The Permissions to approve go with their own migration, which this test is not about.
+	if _, err := migrationsOf(t, pool).DownTo(ctx, beforeApprovals); err != nil {
+		t.Fatalf("migrate down to before the approvals: %v", err)
 	}
 	mustExec(t, pool, `WITH holder AS (INSERT INTO core_users (email, name, password_hash, created_at)
 			VALUES ('budi@jsm.co.id', 'Budi', 'x', now()) RETURNING id)

@@ -75,7 +75,7 @@ func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpe
 	for _, d := range page.Items {
 		items = append(items, gen.OpeningReceivableSummary{
 			Returned: d.Returned,
-			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
 			Total: d.Total, LineCount: int(d.LineCount), DaysOverdue: d.DaysOverdue,
 		})
@@ -98,6 +98,12 @@ func (s *Server) GetOpeningReceivableFormOptions(ctx context.Context, _ gen.GetO
 func (s *Server) SubmitOpeningReceivable(ctx context.Context, request gen.SubmitOpeningReceivableRequestObject) (gen.SubmitOpeningReceivableResponseObject, error) {
 	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.OpeningReceivables().Submit, func(d sales.OpeningReceivable) gen.SubmitOpeningReceivableResponseObject {
 		return gen.SubmitOpeningReceivable200JSONResponse(toOpeningReceivable(d))
+	})
+}
+
+func (s *Server) ApproveOpeningReceivable(ctx context.Context, request gen.ApproveOpeningReceivableRequestObject) (gen.ApproveOpeningReceivableResponseObject, error) {
+	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.OpeningReceivables().Approve, func(d sales.OpeningReceivable) gen.ApproveOpeningReceivableResponseObject {
+		return gen.ApproveOpeningReceivable200JSONResponse(toOpeningReceivable(d))
 	})
 }
 
@@ -154,18 +160,19 @@ func toOpeningReceivable(d sales.OpeningReceivable) gen.OpeningReceivable {
 		})
 	}
 	return gen.OpeningReceivable{
-		Id:           d.ID,
-		DraftCode:    d.DraftCode,
-		Number:       d.Number,
-		Status:       gen.DocumentStatus(d.Status),
-		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-		Notes:        optionalString(d.Notes),
-		Currency:     toCurrency(d.Currency),
-		ExchangeRate: d.ExchangeRate,
-		Lines:        lines,
-		Total:        d.Total,
-		Version:      int(d.Version),
-		Trail:        toDocumentTrail(d.Trail),
+		Id:            d.ID,
+		DraftCode:     d.DraftCode,
+		Number:        d.Number,
+		Status:        gen.DocumentStatus(d.Status),
+		ApprovalState: approvalStateOf(d.ApprovalState),
+		DocumentDate:  openapi_types.Date{Time: d.DocumentDate},
+		Notes:         optionalString(d.Notes),
+		Currency:      toCurrency(d.Currency),
+		ExchangeRate:  d.ExchangeRate,
+		Lines:         lines,
+		Total:         d.Total,
+		Version:       int(d.Version),
+		Trail:         toDocumentTrail(d.Trail),
 	}
 }
 

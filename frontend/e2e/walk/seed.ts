@@ -249,16 +249,6 @@ if (!roles.some((role) => role.name === 'Staf Pembelian')) {
     }),
   );
 }
-if (!roles.some((role) => role.name === 'Penyetuju Faktur')) {
-  must(
-    await api.POST('/api/v1/roles', {
-      body: {
-        name: 'Penyetuju Faktur',
-        permissions: ['sales_invoice.read', 'sales_invoice.approve'],
-      },
-    }),
-  );
-}
 const allRoles = must(await api.GET('/api/v1/roles')).items;
 for (const user of [users.pengaju, users.akuntan, users.pemeriksa, users.pimpinan]) {
   const created = must(

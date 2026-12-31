@@ -48,8 +48,10 @@ type CreditNote struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the document is POSTED.
-	Number          *string
-	Status          finance.DocumentStatus
+	Number *string
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState   finance.ApprovalState
 	Customer        CustomerRef
 	SalesInvoice    CreditNoteInvoice
 	DocumentDate    time.Time
@@ -144,16 +146,18 @@ type CreditNoteSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
 	Returned bool
 	// Provisional says a DRAFT is not complete yet, so its Total is that of its complete lines.
-	Provisional  bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	Customer     CustomerRef
-	SalesInvoice CreditNoteInvoice
-	DocumentDate time.Time
-	Currency     finance.Currency
-	Total        decimal.Decimal
+	Provisional bool
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	Status      finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Customer      CustomerRef
+	SalesInvoice  CreditNoteInvoice
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	Total         decimal.Decimal
 }
 
 // CreditNotePage is one page of the list; Total counts every match of the filter, not just this page.
@@ -460,11 +464,15 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 // Get reads one with its lines; ErrCreditNoteNotFound when there is none.
 func (s creditNotes) Get(ctx context.Context, id uuid.UUID) (CreditNote, error) {
 	var (
-		row  store.GetCreditNoteRow
-		rows []store.ListCreditNoteLinesRow
+		row      store.GetCreditNoteRow
+		rows     []store.ListCreditNoteLinesRow
+		required bool
 	)
-	trail, err := s.readWithTrail(ctx, "credit note", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := s.readWithTrail(ctx, "credit note", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceCreditNote); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetCreditNote(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return finance.DocumentTrailRecord{}, ErrCreditNoteNotFound
@@ -489,7 +497,7 @@ func (s creditNotes) Get(ctx context.Context, id uuid.UUID) (CreditNote, error) 
 		return CreditNote{}, err
 	}
 	return CreditNote{
-		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
 		Customer:               CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		SalesInvoice:           CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
 		DocumentDate:           row.DocumentDate,
@@ -582,6 +590,7 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "credit notes",
 		(*store.Queries).ListCreditNotes, store.ListCreditNotesParams{
@@ -592,6 +601,7 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
 		(*store.Queries).SummarizeCreditNotes, match,
+		s.approvalOfKind(ctx, JournalSourceCreditNote, &required),
 	)
 	if err != nil {
 		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)
@@ -604,7 +614,7 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 		}
 		items = append(items, CreditNoteSummary{
 			Returned: row.Returned, Provisional: row.Provisional,
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber)},
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
@@ -694,6 +704,7 @@ func creditNoteTrailRecord(row store.GetCreditNoteRow) finance.DocumentTrailReco
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

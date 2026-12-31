@@ -13,11 +13,44 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveManualJournal = `-- name: ApproveManualJournal :execrows
+UPDATE fin_manual_journals SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveManualJournalParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveManualJournal(ctx context.Context, arg ApproveManualJournalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveManualJournal,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const changeManualJournalStatus = `-- name: ChangeManualJournalStatus :execrows
 UPDATE fin_manual_journals SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
+    -- Neither a submit nor a return leaves an Approval (ADR 0026).
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
     returned_at          = COALESCE($4, returned_at),
     returned_by_user_id  = COALESCE($5, returned_by_user_id),
@@ -102,7 +135,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -138,6 +172,8 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -301,7 +337,9 @@ SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_r
        j.status, j.currency_code, j.total_debit, j.total_credit, j.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_manual_journals back
-               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM fin_manual_journals signed
+               WHERE signed.id = j.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_manual_journal_list j
 WHERE ($1::text IS NULL OR j.status = $1::text)
   AND ($2::date IS NULL OR j.journal_date >= $2::date)
@@ -354,6 +392,7 @@ type ListManualJournalsRow struct {
 	TotalCredit       decimal.Decimal
 	Provisional       bool
 	Returned          bool
+	Approved          bool
 }
 
 // The filters are those of SummarizeManualJournals: change both.
@@ -391,6 +430,7 @@ func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournals
 			&i.TotalCredit,
 			&i.Provisional,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -437,7 +477,7 @@ func (q *Queries) ListPostableAccountRefs(ctx context.Context) ([]ListPostableAc
 }
 
 const lockManualJournal = `-- name: LockManualJournal :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM fin_manual_journals
 WHERE id = $1
 FOR UPDATE
@@ -448,6 +488,7 @@ type LockManualJournalRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManualJournalRow, error) {
@@ -458,6 +499,7 @@ func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManu
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }

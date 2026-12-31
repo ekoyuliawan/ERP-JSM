@@ -72,6 +72,12 @@ func (s *Server) SubmitAPBill(ctx context.Context, request gen.SubmitAPBillReque
 	})
 }
 
+func (s *Server) ApproveAPBill(ctx context.Context, request gen.ApproveAPBillRequestObject) (gen.ApproveAPBillResponseObject, error) {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.APBills().Approve, func(b procurement.APBill) gen.ApproveAPBillResponseObject {
+		return gen.ApproveAPBill200JSONResponse(toAPBill(b))
+	})
+}
+
 func (s *Server) ReturnAPBillToDraft(ctx context.Context, request gen.ReturnAPBillToDraftRequestObject) (gen.ReturnAPBillToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.ApBillId, request.Body, s.procurement.APBills().ReturnToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
 		return gen.ReturnAPBillToDraft200JSONResponse(toAPBill(b))
@@ -146,6 +152,7 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 			DraftCode:        b.DraftCode,
 			Number:           b.Number,
 			Status:           gen.DocumentStatus(b.Status),
+			ApprovalState:    approvalStateOf(b.ApprovalState),
 			Vendor:           toVendorRef(b.Vendor),
 			VendorBillNumber: b.VendorBillNumber,
 			BillDate:         openapi_types.Date{Time: b.BillDate},
@@ -280,6 +287,7 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		DraftCode:        b.DraftCode,
 		Number:           b.Number,
 		Status:           gen.DocumentStatus(b.Status),
+		ApprovalState:    approvalStateOf(b.ApprovalState),
 		Vendor:           toVendorRef(b.Vendor),
 		VendorBillNumber: b.VendorBillNumber,
 		BillDate:         openapi_types.Date{Time: b.BillDate},

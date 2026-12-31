@@ -1,4 +1,4 @@
-import { Card, Checkbox, Flex, Form, theme, Typography } from 'antd';
+import { Card, Checkbox, Col, Flex, Form, Row, theme, Typography } from 'antd';
 import { Controller } from 'react-hook-form';
 
 import { CardColumns, CardSection, cardFormClass } from '../components/CardColumns';
@@ -12,6 +12,7 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { ApprovableDocumentType, ApprovalSettings } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { navModules } from '../lib/navigation';
 import { can } from '../lib/permissions';
 import { sourceDocuments } from '../lib/sourceDocuments';
 
@@ -52,6 +53,16 @@ function ApprovalSettingsContent() {
 
 interface ApprovalSettingsValues {
   required: ApprovableDocumentType[];
+}
+
+/** `types` under the module whose menu holds their list, modules and kinds in the menu's order. */
+function byModule(types: readonly ApprovableDocumentType[]) {
+  return navModules.flatMap(({ label, pages }) => {
+    const kinds = pages.flatMap((page) =>
+      types.filter((type) => sourceDocuments[type].routes.list.to === page.to.to),
+    );
+    return kinds.length === 0 ? [] : [{ label, kinds }];
+  });
 }
 
 const toValues = (settings: ApprovalSettings): ApprovalSettingsValues => ({
@@ -116,7 +127,9 @@ function ApprovalSettingsForm({
           }
         >
           <CardSection title={text.typesSection}>
-            <Typography.Paragraph>{text.typesHelp}</Typography.Paragraph>
+            <Typography.Paragraph>
+              {text.typesHelp} {text.suggestion}
+            </Typography.Paragraph>
             <Controller
               name="required"
               control={control}
@@ -125,15 +138,22 @@ function ApprovalSettingsForm({
                   aria-label={text.typesSection}
                   value={field.value}
                   onChange={field.onChange}
-                  style={{ marginBottom: token.margin }}
+                  style={{ display: 'block', marginBottom: token.margin }}
                 >
-                  <Flex vertical gap={token.marginXS}>
-                    {settings.approvable_document_types.map((type) => (
-                      <Checkbox key={type} value={type}>
-                        {sourceDocuments[type].label}
-                      </Checkbox>
+                  <Row gutter={[token.margin, token.margin]}>
+                    {byModule(settings.approvable_document_types).map(({ label, kinds }) => (
+                      <Col key={label} xs={24} sm={12} xxl={6}>
+                        <Flex vertical gap={token.marginXS} role="group" aria-label={label}>
+                          <Typography.Text strong>{label}</Typography.Text>
+                          {kinds.map((type) => (
+                            <Checkbox key={type} value={type}>
+                              {sourceDocuments[type].label}
+                            </Checkbox>
+                          ))}
+                        </Flex>
+                      </Col>
                     ))}
-                  </Flex>
+                  </Row>
                 </Checkbox.Group>
               )}
             />

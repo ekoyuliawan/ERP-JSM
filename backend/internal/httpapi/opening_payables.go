@@ -78,7 +78,7 @@ func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpenin
 func toOpeningPayableSummary(d procurement.OpeningPayableSummary) gen.OpeningPayableSummary {
 	return gen.OpeningPayableSummary{
 		Returned: d.Returned,
-		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
 		Total: d.Total, LineCount: int(d.LineCount),
 	}
@@ -95,6 +95,12 @@ func (s *Server) GetOpeningPayableFormOptions(ctx context.Context, _ gen.GetOpen
 func (s *Server) SubmitOpeningPayable(ctx context.Context, request gen.SubmitOpeningPayableRequestObject) (gen.SubmitOpeningPayableResponseObject, error) {
 	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().Submit, func(d procurement.OpeningPayable) gen.SubmitOpeningPayableResponseObject {
 		return gen.SubmitOpeningPayable200JSONResponse(toOpeningPayable(d))
+	})
+}
+
+func (s *Server) ApproveOpeningPayable(ctx context.Context, request gen.ApproveOpeningPayableRequestObject) (gen.ApproveOpeningPayableResponseObject, error) {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.OpeningPayables().Approve, func(d procurement.OpeningPayable) gen.ApproveOpeningPayableResponseObject {
+		return gen.ApproveOpeningPayable200JSONResponse(toOpeningPayable(d))
 	})
 }
 
@@ -130,14 +136,15 @@ func openingPayableDraftOf(body gen.OpeningPayableInput) procurement.OpeningPaya
 
 func toOpeningPayable(d procurement.OpeningPayable) gen.OpeningPayable {
 	return gen.OpeningPayable{
-		Id:           d.ID,
-		DraftCode:    d.DraftCode,
-		Number:       d.Number,
-		Status:       gen.DocumentStatus(d.Status),
-		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-		Notes:        optionalString(d.Notes),
-		Currency:     toCurrency(d.Currency),
-		ExchangeRate: d.ExchangeRate,
+		Id:            d.ID,
+		DraftCode:     d.DraftCode,
+		Number:        d.Number,
+		Status:        gen.DocumentStatus(d.Status),
+		ApprovalState: approvalStateOf(d.ApprovalState),
+		DocumentDate:  openapi_types.Date{Time: d.DocumentDate},
+		Notes:         optionalString(d.Notes),
+		Currency:      toCurrency(d.Currency),
+		ExchangeRate:  d.ExchangeRate,
 		Lines: mapSlice(d.Lines, func(l procurement.OpeningPayableLine) gen.OpeningPayableLine {
 			return gen.OpeningPayableLine{
 				Id:                l.ID,

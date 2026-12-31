@@ -30,7 +30,7 @@ func cashTransferDocument(s *service) SourceDocument {
 		ErrNotFound:    ErrCashTransferNotFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
 			row, err := q.WithTx(tx).LockCashTransfer(ctx, id)
-			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 		},
 		Check: s.checkCashTransfer,
 		MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
@@ -42,6 +42,9 @@ func cashTransferDocument(s *service) SourceDocument {
 			change := statusChange(DocumentSubmitted, DocumentDraft, w.DocumentWrite)
 			change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
 			return q.WithTx(tx).ChangeCashTransferStatus(ctx, change)
+		},
+		MarkApproved: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			return q.WithTx(tx).ApproveCashTransfer(ctx, store.ApproveCashTransferParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 		},
 		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
 			return q.WithTx(tx).PostCashTransfer(ctx, store.PostCashTransferParams{

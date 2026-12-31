@@ -13,11 +13,44 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveCustomerRefund = `-- name: ApproveCustomerRefund :execrows
+UPDATE sls_customer_refunds SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveCustomerRefundParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveCustomerRefund(ctx context.Context, arg ApproveCustomerRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveCustomerRefund,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const changeCustomerRefundStatus = `-- name: ChangeCustomerRefundStatus :execrows
 UPDATE sls_customer_refunds SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
+    -- Neither a submit nor a return leaves an Approval (ADR 0026).
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
     returned_at          = COALESCE($4, returned_at),
     returned_by_user_id  = COALESCE($5, returned_by_user_id),
@@ -118,7 +151,8 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer
        r.version, r.created_at, r.created_by_user_id, r.updated_at, r.updated_by_user_id,
        r.submitted_at, r.submitted_by_user_id, r.posted_at, r.posted_by_user_id, r.journal_entry_id,
        r.voided_at, r.voided_by_user_id, r.void_date, r.void_reason, r.reversal_journal_entry_id,
-       r.returned_at, r.returned_by_user_id, r.return_reason
+       r.returned_at, r.returned_by_user_id, r.return_reason,
+       r.approved_at, r.approved_by_user_id
 FROM sls_customer_refunds r
 JOIN sls_customers c ON c.id = r.customer_id
 WHERE r.id = $1
@@ -157,6 +191,8 @@ type GetCustomerRefundRow struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }
 
 func (q *Queries) GetCustomerRefund(ctx context.Context, id uuid.UUID) (GetCustomerRefundRow, error) {
@@ -195,6 +231,8 @@ func (q *Queries) GetCustomerRefund(ctx context.Context, id uuid.UUID) (GetCusto
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -291,7 +329,9 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r
        r.cash_account_id, r.document_date, r.currency_code, r.amount,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_customer_refunds back
-               WHERE back.id = r.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = r.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_customer_refunds signed
+               WHERE signed.id = r.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_refund_list r
 WHERE ($1::text IS NULL OR r.status = $1::text)
   AND ($2::uuid IS NULL OR r.customer_id = $2::uuid)
@@ -350,6 +390,7 @@ type ListCustomerRefundsRow struct {
 	CurrencyCode  string
 	Amount        decimal.Decimal
 	Returned      bool
+	Approved      bool
 }
 
 // The filters are those of SummarizeCustomerRefunds: change both.
@@ -389,6 +430,7 @@ func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefun
 			&i.CurrencyCode,
 			&i.Amount,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -401,7 +443,7 @@ func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefun
 }
 
 const lockCustomerRefund = `-- name: LockCustomerRefund :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_customer_refunds
 WHERE id = $1
 FOR UPDATE
@@ -412,6 +454,7 @@ type LockCustomerRefundRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockCustomerRefund(ctx context.Context, id uuid.UUID) (LockCustomerRefundRow, error) {
@@ -422,6 +465,7 @@ func (q *Queries) LockCustomerRefund(ctx context.Context, id uuid.UUID) (LockCus
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }

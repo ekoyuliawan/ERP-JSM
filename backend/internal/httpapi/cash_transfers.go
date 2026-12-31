@@ -96,6 +96,12 @@ func (s *Server) SubmitCashTransfer(ctx context.Context, r gen.SubmitCashTransfe
 	})
 }
 
+func (s *Server) ApproveCashTransfer(ctx context.Context, r gen.ApproveCashTransferRequestObject) (gen.ApproveCashTransferResponseObject, error) {
+	return transition(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().Approve, func(d finance.CashTransfer) gen.ApproveCashTransferResponseObject {
+		return gen.ApproveCashTransfer200JSONResponse(toCashTransfer(d))
+	})
+}
+
 func (s *Server) ReturnCashTransferToDraft(ctx context.Context, r gen.ReturnCashTransferToDraftRequestObject) (gen.ReturnCashTransferToDraftResponseObject, error) {
 	return returnToDraft(ctx, r.CashTransferId, r.Body, s.cashTransferSteps().ReturnToDraft, func(d finance.CashTransfer) gen.ReturnCashTransferToDraftResponseObject {
 		return gen.ReturnCashTransferToDraft200JSONResponse(toCashTransfer(d))
@@ -156,7 +162,7 @@ func decimalOrNil(d *gen.Decimal4) *decimal.Decimal {
 
 func toCashTransfer(d finance.CashTransfer) gen.CashTransfer {
 	out := gen.CashTransfer{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		SourceCashAccount: toCashMovementCashAccount(d.SourceCashAccount), DestinationCashAccount: toCashMovementCashAccount(d.DestinationCashAccount),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Amount: d.Amount, Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
 		OutflowAmount: d.Outflow, InflowAmount: d.Inflow, Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate,
@@ -176,7 +182,7 @@ func toCashTransfer(d finance.CashTransfer) gen.CashTransfer {
 func toCashTransferSummary(d finance.CashTransferSummary) gen.CashTransferSummary {
 	return gen.CashTransferSummary{
 		Returned: d.Returned,
-		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		SourceCashAccount: toCashMovementCashAccount(d.SourceCashAccount), DestinationCashAccount: toCashMovementCashAccount(d.DestinationCashAccount),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), Amount: d.Amount,
 	}

@@ -14,6 +14,38 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveAPBill = `-- name: ApproveAPBill :execrows
+UPDATE prc_ap_bills SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE kind = $3 AND id = $4 AND version = $5 AND status = 'SUBMITTED'
+`
+
+type ApproveAPBillParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	Kind    string
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveAPBill(ctx context.Context, arg ApproveAPBillParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveAPBill,
+		arg.Now,
+		arg.By,
+		arg.Kind,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSubmittedAPBills = `-- name: CountSubmittedAPBills :one
 SELECT count(*)
 FROM prc_ap_bills
@@ -142,7 +174,8 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id,
-       b.returned_at, b.returned_by_user_id, b.return_reason
+       b.returned_at, b.returned_by_user_id, b.return_reason,
+       b.approved_at, b.approved_by_user_id
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.id = $1 AND b.kind = $2
@@ -215,6 +248,8 @@ type GetAPBillRow struct {
 	ReturnedAt                 *time.Time
 	ReturnedByUserID           *uuid.UUID
 	ReturnReason               *string
+	ApprovedAt                 *time.Time
+	ApprovedByUserID           *uuid.UUID
 }
 
 // The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
@@ -283,6 +318,8 @@ func (q *Queries) GetAPBill(ctx context.Context, arg GetAPBillParams) (GetAPBill
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -551,7 +588,9 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.ven
        b.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_ap_bills back
-               WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM prc_ap_bills signed
+               WHERE signed.id = b.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_bill_list b
 WHERE b.kind = $1
   AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
@@ -641,6 +680,7 @@ type ListAPBillsRow struct {
 	Settled            bool
 	Provisional        bool
 	Returned           bool
+	Approved           bool
 }
 
 // The filters are those of SummarizeAPBills, and its queues those counted there: change both.
@@ -694,6 +734,7 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 			&i.Settled,
 			&i.Provisional,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -756,7 +797,7 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 }
 
 const lockAPBill = `-- name: LockAPBill :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at, tax_invoice_number, tax_invoice_first_date
 FROM prc_ap_bills
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -772,6 +813,7 @@ type LockAPBillRow struct {
 	Version             int32
 	JournalEntryID      *uuid.UUID
 	SubmittedByUserID   *uuid.UUID
+	ApprovedAt          *time.Time
 	TaxInvoiceNumber    *string
 	TaxInvoiceFirstDate *time.Time
 }
@@ -784,6 +826,7 @@ func (q *Queries) LockAPBill(ctx context.Context, arg LockAPBillParams) (LockAPB
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceFirstDate,
 	)
@@ -940,6 +983,8 @@ UPDATE prc_ap_bills SET
     term_discount_days    = NULL,
     submitted_at          = NULL,
     submitted_by_user_id  = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

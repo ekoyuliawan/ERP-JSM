@@ -88,7 +88,9 @@ type APBill struct {
 	// Number is nil until the bill is POSTED.
 	Number *string
 	// Status is DRAFT → SUBMITTED → POSTED → VOIDED; only a DRAFT may be changed or deleted.
-	Status           finance.DocumentStatus
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState    finance.ApprovalState
 	Vendor           VendorRef
 	VendorBillNumber string
 	BillDate         time.Time
@@ -699,11 +701,15 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		settlement *Settlement
 		deposits   []store.ListAPBillDepositsRow
 		balance    *DepositBalance
+		required   bool
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, s.doc.label, func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
 		q := s.q.WithTx(tx)
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetAPBill(ctx, store.GetAPBillParams{ID: id, Kind: string(s.doc.source)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return none, s.doc.notFound
@@ -788,6 +794,7 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		DraftCode:        row.DraftCode,
 		Number:           row.Number,
 		Status:           finance.DocumentStatus(row.Status),
+		ApprovalState:    finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
 		Vendor:           VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: billed.Name},
 		VendorBillNumber: row.VendorBillNumber,
 		BillDate:         row.BillDate,
@@ -1016,6 +1023,7 @@ func apBillTrailRecord(row store.GetAPBillRow) finance.DocumentTrailRecord {
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
@@ -1181,11 +1189,13 @@ type APBillSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
 	Returned bool
 	// Provisional marks a DRAFT that could not be submitted as it stands; its Total is not final.
-	Provisional      bool
-	ID               uuid.UUID
-	DraftCode        string
-	Number           *string
-	Status           finance.DocumentStatus
+	Provisional bool
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	Status      finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState    finance.ApprovalState
 	Vendor           VendorRef
 	VendorBillNumber string
 	BillDate         time.Time
@@ -1251,6 +1261,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 	if filter.Queue != nil {
 		params.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListAPBillsRow, error) {
@@ -1283,7 +1294,8 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			if err != nil {
 				return summary, fmt.Errorf("summarize ap bills: %w", err)
 			}
-			return summary, nil
+			required, err = s.finance.ApprovalRequiredIn(ctx, tx, s.doc.source)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -1302,6 +1314,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			DraftCode:        row.DraftCode,
 			Number:           row.Number,
 			Status:           finance.DocumentStatus(row.Status),
+			ApprovalState:    finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Vendor:           VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
 			VendorBillNumber: row.VendorBillNumber,
 			BillDate:         row.BillDate,

@@ -54,7 +54,7 @@ func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrCustomerRefundNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockCustomerRefund(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 			},
 			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -66,6 +66,9 @@ func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 				change := statusChange(finance.DocumentSubmitted, finance.DocumentDraft, w.DocumentWrite)
 				change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
 				return q.WithTx(tx).ChangeCustomerRefundStatus(ctx, change)
+			},
+			MarkApproved: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ApproveCustomerRefund(ctx, store.ApproveCustomerRefundParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostCustomerRefund(ctx, store.PostCustomerRefundParams{

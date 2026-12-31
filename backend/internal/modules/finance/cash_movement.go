@@ -150,18 +150,20 @@ type CashMovementDraftLine struct {
 
 // CashMovement is a Kas Keluar or Kas Masuk once read.
 type CashMovement struct {
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       DocumentStatus
-	CashAccount  CashAccountRef
-	DocumentDate time.Time
-	Counterparty string
-	Reference    string
-	Notes        string
-	Currency     Currency
-	ExchangeRate decimal.Decimal
-	Lines        []CashMovementLine
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState ApprovalState
+	CashAccount   CashAccountRef
+	DocumentDate  time.Time
+	Counterparty  string
+	Reference     string
+	Notes         string
+	Currency      Currency
+	ExchangeRate  decimal.Decimal
+	Lines         []CashMovementLine
 	// Provisional says a DRAFT is not complete yet, so its NetTotal is that of its complete lines.
 	Provisional bool
 	NetTotal    decimal.Decimal
@@ -186,17 +188,19 @@ type CashMovementSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
 	Returned bool
 	// Provisional says a DRAFT is not complete yet, so its NetTotal is that of its complete lines.
-	Provisional  bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       DocumentStatus
-	CashAccount  CashAccountRef
-	DocumentDate time.Time
-	Counterparty string
-	Reference    string
-	Currency     Currency
-	NetTotal     decimal.Decimal
+	Provisional bool
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	Status      DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState ApprovalState
+	CashAccount   CashAccountRef
+	DocumentDate  time.Time
+	Counterparty  string
+	Reference     string
+	Currency      Currency
+	NetTotal      decimal.Decimal
 }
 
 var cashMovementSortKeys = []string{"code", "counterparty", "date", "total"}
@@ -462,10 +466,15 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 	if err != nil {
 		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
 	}
+	required, err := s.ApprovalRequiredIn(ctx, tx, m.kind.source)
+	if err != nil {
+		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
+	}
 	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
@@ -489,7 +498,7 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 		return CashMovement{}, fmt.Errorf("look up cost centers of %s %s: %w", m.kind.name, row.ID, err)
 	}
 	document := CashMovement{
-		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.ApprovedAt != nil),
 		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Counterparty: db.TextOf(row.Counterparty),
 		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
 		Lines: make([]CashMovementLine, 0, len(rows)), NetTotal: row.NetTotal, Version: row.Version, Trail: trail,
@@ -552,6 +561,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, m.s.pool,
 		func(tx pgx.Tx) ([]store.ListCashMovementsRow, error) {
@@ -572,7 +582,8 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			if err != nil {
 				return summary, fmt.Errorf("summarize %ss: %w", m.kind.name, err)
 			}
-			return summary, nil
+			required, err = m.s.ApprovalRequiredIn(ctx, tx, m.kind.source)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -586,7 +597,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 		}
 		items = append(items, CashMovementSummary{
 			Returned: row.Returned, Provisional: row.Provisional,
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.Approved),
 			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
 				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,

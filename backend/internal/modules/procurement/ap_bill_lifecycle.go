@@ -54,7 +54,7 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockAPBill(ctx, store.LockAPBillParams{ID: id, Kind: kind})
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID, Approved: row.ApprovedAt != nil}, err
 			},
 			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -69,6 +69,9 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 			},
 			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
 				return q.WithTx(tx).ReturnAPBillToDraft(ctx, store.ReturnAPBillToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Kind: kind, Version: w.Version})
+			},
+			MarkApproved: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ApproveAPBill(ctx, store.ApproveAPBillParams{Kind: kind, Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostAPBill(ctx, store.PostAPBillParams{

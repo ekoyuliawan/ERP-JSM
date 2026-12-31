@@ -14,6 +14,36 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveCustomerPayment = `-- name: ApproveCustomerPayment :execrows
+UPDATE sls_customer_payments SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveCustomerPaymentParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveCustomerPayment(ctx context.Context, arg ApproveCustomerPaymentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveCustomerPayment,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSubmittedCustomerPayments = `-- name: CountSubmittedCustomerPayments :one
 SELECT count(*)
 FROM sls_customer_payments
@@ -135,7 +165,8 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
        p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id,
-       p.returned_at, p.returned_by_user_id, p.return_reason
+       p.returned_at, p.returned_by_user_id, p.return_reason,
+       p.approved_at, p.approved_by_user_id
 FROM sls_customer_payments p
 JOIN sls_customers c ON c.id = p.customer_id
 WHERE p.id = $1
@@ -174,6 +205,8 @@ type GetCustomerPaymentRow struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }
 
 func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCustomerPaymentRow, error) {
@@ -212,6 +245,8 @@ func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCust
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -617,7 +652,9 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p
        p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_customer_payments back
-               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_customer_payments signed
+               WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_payment_list p
 WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($2::uuid IS NULL OR p.customer_id = $2::uuid)
@@ -677,6 +714,7 @@ type ListCustomerPaymentsRow struct {
 	CashReceived  decimal.Decimal
 	TotalSettled  decimal.Decimal
 	Returned      bool
+	Approved      bool
 }
 
 // The filters are those of SummarizeCustomerPayments: change both.
@@ -717,6 +755,7 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 			&i.CashReceived,
 			&i.TotalSettled,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -915,7 +954,7 @@ func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceI
 }
 
 const lockCustomerPayment = `-- name: LockCustomerPayment :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_customer_payments
 WHERE id = $1
 FOR UPDATE
@@ -926,6 +965,7 @@ type LockCustomerPaymentRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockCustomerPayment(ctx context.Context, id uuid.UUID) (LockCustomerPaymentRow, error) {
@@ -936,6 +976,7 @@ func (q *Queries) LockCustomerPayment(ctx context.Context, id uuid.UUID) (LockCu
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }
@@ -1191,6 +1232,8 @@ UPDATE sls_customer_payments SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

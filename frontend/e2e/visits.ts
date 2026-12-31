@@ -610,8 +610,23 @@ function approvalVisits(): Visit[] {
 
 const approvalSettings: Schemas['ApprovalSettings'] = {
   version: 2,
-  required_document_types: ['SALES_INVOICE'],
-  approvable_document_types: ['SALES_INVOICE'],
+  required_document_types: ['SALES_INVOICE', 'AP_BILL'],
+  approvable_document_types: [
+    'SALES_INVOICE',
+    'CUSTOMER_DEPOSIT',
+    'CUSTOMER_PAYMENT',
+    'CREDIT_NOTE',
+    'CUSTOMER_REFUND',
+    'OPENING_RECEIVABLE',
+    'AP_BILL',
+    'VENDOR_DEPOSIT',
+    'VENDOR_PAYMENT',
+    'OPENING_PAYABLE',
+    'CASH_RECEIPT',
+    'CASH_DISBURSEMENT',
+    'CASH_TRANSFER',
+    'MANUAL_JOURNAL',
+  ],
   updated_at: '2026-04-01T02:00:00Z',
   updated_by: user,
 };

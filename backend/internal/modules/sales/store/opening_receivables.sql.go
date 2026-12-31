@@ -13,6 +13,36 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveOpeningReceivable = `-- name: ApproveOpeningReceivable :execrows
+UPDATE sls_opening_receivables SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveOpeningReceivableParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveOpeningReceivable(ctx context.Context, arg ApproveOpeningReceivableParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveOpeningReceivable,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSubmittedOpeningReceivables = `-- name: CountSubmittedOpeningReceivables :one
 SELECT count(*)
 FROM sls_opening_receivables
@@ -68,7 +98,8 @@ SELECT id, draft_code, number, status, document_date, notes, currency_code, exch
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM sls_opening_receivables
 WHERE id = $1
 `
@@ -101,6 +132,8 @@ type GetOpeningReceivableRow struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }
 
 func (q *Queries) GetOpeningReceivable(ctx context.Context, id uuid.UUID) (GetOpeningReceivableRow, error) {
@@ -134,6 +167,8 @@ func (q *Queries) GetOpeningReceivable(ctx context.Context, id uuid.UUID) (GetOp
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -265,7 +300,9 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
                      THEN $1::date - o.oldest_due END, 0)::integer AS days_overdue,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_opening_receivables back
-               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_opening_receivables signed
+               WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_opening_receivable_list o
 WHERE ($2::text IS NULL OR o.status = $2::text)
   AND ($3::date IS NULL OR o.document_date >= $3::date)
@@ -324,6 +361,7 @@ type ListOpeningReceivablesRow struct {
 	LineCount    int64
 	DaysOverdue  int32
 	Returned     bool
+	Approved     bool
 }
 
 // The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
@@ -360,6 +398,7 @@ func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningRec
 			&i.LineCount,
 			&i.DaysOverdue,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -494,7 +533,7 @@ func (q *Queries) LockOpeningCustomersShared(ctx context.Context, ids []uuid.UUI
 }
 
 const lockOpeningReceivable = `-- name: LockOpeningReceivable :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_opening_receivables
 WHERE id = $1
 FOR UPDATE
@@ -505,6 +544,7 @@ type LockOpeningReceivableRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockOpeningReceivable(ctx context.Context, id uuid.UUID) (LockOpeningReceivableRow, error) {
@@ -515,6 +555,7 @@ func (q *Queries) LockOpeningReceivable(ctx context.Context, id uuid.UUID) (Lock
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }
@@ -573,6 +614,8 @@ UPDATE sls_opening_receivables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

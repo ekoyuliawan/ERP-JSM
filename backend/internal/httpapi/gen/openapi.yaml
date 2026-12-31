@@ -2370,11 +2370,48 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-deposits/{customerDepositId}/approve:
+    post:
+      operationId: approveCustomerDeposit
+      summary: Menyetujui Uang Muka Pelanggan SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: customer_deposit.approve
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/customer-deposits/{customerDepositId}/return-to-draft:
     post:
       operationId: returnCustomerDepositToDraft
       summary: Mengembalikan Uang Muka Pelanggan SUBMITTED ke DRAFT
-      x-required-permission: [customer_deposit.submit, customer_deposit.post]
+      x-required-permission: [customer_deposit.submit, customer_deposit.approve, customer_deposit.post]
       parameters:
         - $ref: "#/components/parameters/CustomerDepositId"
       requestBody:
@@ -3656,14 +3693,52 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/ap-bills/{apBillId}/approve:
+    post:
+      operationId: approveAPBill
+      summary: Menyetujui Tagihan Vendor SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: ap_bill.approve
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/ap-bills/{apBillId}/return-to-draft:
     post:
       operationId: returnAPBillToDraft
       summary: Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `ap_bill.submit` atau `ap_bill.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
-      x-required-permission: [ap_bill.submit, ap_bill.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `ap_bill.submit`, `ap_bill.approve`, atau `ap_bill.post`.
+        Persetujuannya gugur. Identitas Vendor dan Termin yang dibekukan dilepas.
+      x-required-permission: [ap_bill.submit, ap_bill.approve, ap_bill.post]
       parameters:
         - $ref: "#/components/parameters/APBillId"
       requestBody:
@@ -4145,14 +4220,52 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits/{vendorDepositId}/approve:
+    post:
+      operationId: approveVendorDeposit
+      summary: Menyetujui Uang Muka Vendor SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: vendor_deposit.approve
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/vendor-deposits/{vendorDepositId}/return-to-draft:
     post:
       operationId: returnVendorDepositToDraft
       summary: Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `vendor_deposit.submit` atau `vendor_deposit.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
-      x-required-permission: [vendor_deposit.submit, vendor_deposit.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `vendor_deposit.submit`, `vendor_deposit.approve`, atau `vendor_deposit.post`.
+        Persetujuannya gugur. Identitas Vendor dan Termin yang dibekukan dilepas.
+      x-required-permission: [vendor_deposit.submit, vendor_deposit.approve, vendor_deposit.post]
       parameters:
         - $ref: "#/components/parameters/VendorDepositId"
       requestBody:
@@ -4536,14 +4649,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-receivables/{openingReceivableId}/approve:
+    post:
+      operationId: approveOpeningReceivable
+      summary: Menyetujui Saldo Awal Piutang SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: opening_receivable.approve
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/opening-receivables/{openingReceivableId}/return-to-draft:
     post:
       operationId: returnOpeningReceivableToDraft
       summary: Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `opening_receivable.submit` atau `opening_receivable.post`.
-      x-required-permission: [opening_receivable.submit, opening_receivable.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `opening_receivable.submit`, `opening_receivable.approve`, atau `opening_receivable.post`.
+        Persetujuannya gugur.
+      x-required-permission: [opening_receivable.submit, opening_receivable.approve, opening_receivable.post]
       parameters:
         - $ref: "#/components/parameters/OpeningReceivableId"
       requestBody:
@@ -4930,14 +5081,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-payables/{openingPayableId}/approve:
+    post:
+      operationId: approveOpeningPayable
+      summary: Menyetujui Saldo Awal Utang SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: opening_payable.approve
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/opening-payables/{openingPayableId}/return-to-draft:
     post:
       operationId: returnOpeningPayableToDraft
       summary: Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `opening_payable.submit` atau `opening_payable.post`.
-      x-required-permission: [opening_payable.submit, opening_payable.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `opening_payable.submit`, `opening_payable.approve`, atau `opening_payable.post`.
+        Persetujuannya gugur.
+      x-required-permission: [opening_payable.submit, opening_payable.approve, opening_payable.post]
       parameters:
         - $ref: "#/components/parameters/OpeningPayableId"
       requestBody:
@@ -5422,14 +5611,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-payments/{customerPaymentId}/approve:
+    post:
+      operationId: approveCustomerPayment
+      summary: Menyetujui Penerimaan Pelanggan SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: customer_payment.approve
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/customer-payments/{customerPaymentId}/return-to-draft:
     post:
       operationId: returnCustomerPaymentToDraft
       summary: Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `customer_payment.submit` atau `customer_payment.post`.
-      x-required-permission: [customer_payment.submit, customer_payment.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `customer_payment.submit`, `customer_payment.approve`, atau `customer_payment.post`.
+        Persetujuannya gugur.
+      x-required-permission: [customer_payment.submit, customer_payment.approve, customer_payment.post]
       parameters:
         - $ref: "#/components/parameters/CustomerPaymentId"
       requestBody:
@@ -5890,14 +6117,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments/{vendorPaymentId}/approve:
+    post:
+      operationId: approveVendorPayment
+      summary: Menyetujui Pembayaran Vendor SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: vendor_payment.approve
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/vendor-payments/{vendorPaymentId}/return-to-draft:
     post:
       operationId: returnVendorPaymentToDraft
       summary: Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `vendor_payment.submit` atau `vendor_payment.post`.
-      x-required-permission: [vendor_payment.submit, vendor_payment.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `vendor_payment.submit`, `vendor_payment.approve`, atau `vendor_payment.post`.
+        Persetujuannya gugur.
+      x-required-permission: [vendor_payment.submit, vendor_payment.approve, vendor_payment.post]
       parameters:
         - $ref: "#/components/parameters/VendorPaymentId"
       requestBody:
@@ -6322,14 +6587,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds/{customerRefundId}/approve:
+    post:
+      operationId: approveCustomerRefund
+      summary: Menyetujui Pengembalian Dana Pelanggan SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: customer_refund.approve
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/customer-refunds/{customerRefundId}/return-to-draft:
     post:
       operationId: returnCustomerRefundToDraft
       summary: Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `customer_refund.submit` atau `customer_refund.post`.
-      x-required-permission: [customer_refund.submit, customer_refund.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `customer_refund.submit`, `customer_refund.approve`, atau `customer_refund.post`.
+        Persetujuannya gugur.
+      x-required-permission: [customer_refund.submit, customer_refund.approve, customer_refund.post]
       parameters:
         - $ref: "#/components/parameters/CustomerRefundId"
       requestBody:
@@ -6795,14 +7098,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes/{creditNoteId}/approve:
+    post:
+      operationId: approveCreditNote
+      summary: Menyetujui Nota Kredit SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: credit_note.approve
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Nota Kredit yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/credit-notes/{creditNoteId}/return-to-draft:
     post:
       operationId: returnCreditNoteToDraft
       summary: Mengembalikan Nota Kredit SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `credit_note.submit` atau `credit_note.post`.
-      x-required-permission: [credit_note.submit, credit_note.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `credit_note.submit`, `credit_note.approve`, atau `credit_note.post`.
+        Persetujuannya gugur.
+      x-required-permission: [credit_note.submit, credit_note.approve, credit_note.post]
       parameters:
         - $ref: "#/components/parameters/CreditNoteId"
       requestBody:
@@ -7530,14 +7871,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-disbursements/{cashDisbursementId}/approve:
+    post:
+      operationId: approveCashDisbursement
+      summary: Menyetujui Kas Keluar SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: cash_disbursement.approve
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Keluar yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/cash-disbursements/{cashDisbursementId}/return-to-draft:
     post:
       operationId: returnCashDisbursementToDraft
       summary: Mengembalikan Kas Keluar SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `cash_disbursement.submit` atau `cash_disbursement.post`.
-      x-required-permission: [cash_disbursement.submit, cash_disbursement.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `cash_disbursement.submit`, `cash_disbursement.approve`, atau `cash_disbursement.post`.
+        Persetujuannya gugur.
+      x-required-permission: [cash_disbursement.submit, cash_disbursement.approve, cash_disbursement.post]
       parameters:
         - $ref: "#/components/parameters/CashDisbursementId"
       requestBody:
@@ -7946,14 +8325,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-receipts/{cashReceiptId}/approve:
+    post:
+      operationId: approveCashReceipt
+      summary: Menyetujui Kas Masuk SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: cash_receipt.approve
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Masuk yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/cash-receipts/{cashReceiptId}/return-to-draft:
     post:
       operationId: returnCashReceiptToDraft
       summary: Mengembalikan Kas Masuk SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `cash_receipt.submit` atau `cash_receipt.post`.
-      x-required-permission: [cash_receipt.submit, cash_receipt.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `cash_receipt.submit`, `cash_receipt.approve`, atau `cash_receipt.post`.
+        Persetujuannya gugur.
+      x-required-permission: [cash_receipt.submit, cash_receipt.approve, cash_receipt.post]
       parameters:
         - $ref: "#/components/parameters/CashReceiptId"
       requestBody:
@@ -8368,14 +8785,52 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers/{cashTransferId}/approve:
+    post:
+      operationId: approveCashTransfer
+      summary: Menyetujui Transfer Kas/Bank SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: cash_transfer.approve
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/cash-transfers/{cashTransferId}/return-to-draft:
     post:
       operationId: returnCashTransferToDraft
       summary: Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `cash_transfer.submit` atau `cash_transfer.post`.
-      x-required-permission: [cash_transfer.submit, cash_transfer.post]
+        Ditarik oleh pengajunya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `cash_transfer.submit`, `cash_transfer.approve`, atau `cash_transfer.post`.
+        Persetujuannya gugur.
+      x-required-permission: [cash_transfer.submit, cash_transfer.approve, cash_transfer.post]
       parameters:
         - $ref: "#/components/parameters/CashTransferId"
       requestBody:
@@ -8777,14 +9232,52 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/manual-journals/{manualJournalId}/approve:
+    post:
+      operationId: approveManualJournal
+      summary: Menyetujui Jurnal Umum SUBMITTED sebelum diposting
+      description: >
+        Untuk dokumen yang jenisnya wajib disetujui (ADR 0026). Statusnya tetap `SUBMITTED`; pelaku
+        dan waktunya dicatat di `trail`, dan `version` naik. Ditolak 422 bila pengirim adalah
+        pengajunya (`APPROVAL_OWN_SUBMISSION`) atau jenisnya tidak diwajibkan disetujui
+        (`APPROVAL_NOT_REQUIRED`); 409 bila sudah disetujui atau `version` basi.
+      x-required-permission: manual_journal.approve
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Jurnal Umum yang sudah disetujui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/manual-journals/{manualJournalId}/return-to-draft:
     post:
       operationId: returnManualJournalToDraft
       summary: Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
       description: >
-        Ditarik oleh pembuatnya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
-        `manual_journal.submit` atau `manual_journal.post`.
-      x-required-permission: [manual_journal.submit, manual_journal.post]
+        Ditarik oleh pembuatnya atau ditolak oleh penyetuju atau pemeriksa, sehingga cukup salah
+        satu dari `manual_journal.submit`, `manual_journal.approve`, atau `manual_journal.post`.
+        Persetujuannya gugur.
+      x-required-permission: [manual_journal.submit, manual_journal.approve, manual_journal.post]
       parameters:
         - $ref: "#/components/parameters/ManualJournalId"
       requestBody:
@@ -9995,6 +10488,7 @@ components:
         - manual_journal.create
         - manual_journal.read
         - manual_journal.submit
+        - manual_journal.approve
         - manual_journal.post
         - manual_journal.void
         - journal_entry.read
@@ -10036,46 +10530,55 @@ components:
         - customer_deposit.create
         - customer_deposit.read
         - customer_deposit.submit
+        - customer_deposit.approve
         - customer_deposit.post
         - customer_deposit.void
         - ap_bill.create
         - ap_bill.read
         - ap_bill.submit
+        - ap_bill.approve
         - ap_bill.post
         - ap_bill.void
         - vendor_deposit.create
         - vendor_deposit.read
         - vendor_deposit.submit
+        - vendor_deposit.approve
         - vendor_deposit.post
         - vendor_deposit.void
         - vendor_payment.create
         - vendor_payment.read
         - vendor_payment.submit
+        - vendor_payment.approve
         - vendor_payment.post
         - vendor_payment.void
         - opening_receivable.create
         - opening_receivable.read
         - opening_receivable.submit
+        - opening_receivable.approve
         - opening_receivable.post
         - opening_receivable.void
         - opening_payable.create
         - opening_payable.read
         - opening_payable.submit
+        - opening_payable.approve
         - opening_payable.post
         - opening_payable.void
         - customer_payment.create
         - customer_payment.read
         - customer_payment.submit
+        - customer_payment.approve
         - customer_payment.post
         - customer_payment.void
         - credit_note.create
         - credit_note.read
         - credit_note.submit
+        - credit_note.approve
         - credit_note.post
         - credit_note.void
         - customer_refund.create
         - customer_refund.read
         - customer_refund.submit
+        - customer_refund.approve
         - customer_refund.post
         - customer_refund.void
         - withholding_certificate.read
@@ -10083,16 +10586,19 @@ components:
         - cash_disbursement.create
         - cash_disbursement.read
         - cash_disbursement.submit
+        - cash_disbursement.approve
         - cash_disbursement.post
         - cash_disbursement.void
         - cash_receipt.create
         - cash_receipt.read
         - cash_receipt.submit
+        - cash_receipt.approve
         - cash_receipt.post
         - cash_receipt.void
         - cash_transfer.create
         - cash_transfer.read
         - cash_transfer.submit
+        - cash_transfer.approve
         - cash_transfer.post
         - cash_transfer.void
         - faktur_pajak.update
@@ -10121,6 +10627,7 @@ components:
         - PermissionManualJournalCreate
         - PermissionManualJournalRead
         - PermissionManualJournalSubmit
+        - PermissionManualJournalApprove
         - PermissionManualJournalPost
         - PermissionManualJournalVoid
         - PermissionJournalEntryRead
@@ -10162,46 +10669,55 @@ components:
         - PermissionCustomerDepositCreate
         - PermissionCustomerDepositRead
         - PermissionCustomerDepositSubmit
+        - PermissionCustomerDepositApprove
         - PermissionCustomerDepositPost
         - PermissionCustomerDepositVoid
         - PermissionAPBillCreate
         - PermissionAPBillRead
         - PermissionAPBillSubmit
+        - PermissionAPBillApprove
         - PermissionAPBillPost
         - PermissionAPBillVoid
         - PermissionVendorDepositCreate
         - PermissionVendorDepositRead
         - PermissionVendorDepositSubmit
+        - PermissionVendorDepositApprove
         - PermissionVendorDepositPost
         - PermissionVendorDepositVoid
         - PermissionVendorPaymentCreate
         - PermissionVendorPaymentRead
         - PermissionVendorPaymentSubmit
+        - PermissionVendorPaymentApprove
         - PermissionVendorPaymentPost
         - PermissionVendorPaymentVoid
         - PermissionOpeningReceivableCreate
         - PermissionOpeningReceivableRead
         - PermissionOpeningReceivableSubmit
+        - PermissionOpeningReceivableApprove
         - PermissionOpeningReceivablePost
         - PermissionOpeningReceivableVoid
         - PermissionOpeningPayableCreate
         - PermissionOpeningPayableRead
         - PermissionOpeningPayableSubmit
+        - PermissionOpeningPayableApprove
         - PermissionOpeningPayablePost
         - PermissionOpeningPayableVoid
         - PermissionCustomerPaymentCreate
         - PermissionCustomerPaymentRead
         - PermissionCustomerPaymentSubmit
+        - PermissionCustomerPaymentApprove
         - PermissionCustomerPaymentPost
         - PermissionCustomerPaymentVoid
         - PermissionCreditNoteCreate
         - PermissionCreditNoteRead
         - PermissionCreditNoteSubmit
+        - PermissionCreditNoteApprove
         - PermissionCreditNotePost
         - PermissionCreditNoteVoid
         - PermissionCustomerRefundCreate
         - PermissionCustomerRefundRead
         - PermissionCustomerRefundSubmit
+        - PermissionCustomerRefundApprove
         - PermissionCustomerRefundPost
         - PermissionCustomerRefundVoid
         - PermissionWithholdingCertificateRead
@@ -10209,16 +10725,19 @@ components:
         - PermissionCashDisbursementCreate
         - PermissionCashDisbursementRead
         - PermissionCashDisbursementSubmit
+        - PermissionCashDisbursementApprove
         - PermissionCashDisbursementPost
         - PermissionCashDisbursementVoid
         - PermissionCashReceiptCreate
         - PermissionCashReceiptRead
         - PermissionCashReceiptSubmit
+        - PermissionCashReceiptApprove
         - PermissionCashReceiptPost
         - PermissionCashReceiptVoid
         - PermissionCashTransferCreate
         - PermissionCashTransferRead
         - PermissionCashTransferSubmit
+        - PermissionCashTransferApprove
         - PermissionCashTransferPost
         - PermissionCashTransferVoid
         - PermissionFakturPajakUpdate
@@ -12283,6 +12802,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         vendor:
           $ref: "#/components/schemas/VendorRef"
         vendor_bill_number:
@@ -12581,6 +13102,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         vendor:
           $ref: "#/components/schemas/VendorRef"
         vendor_bill_number:
@@ -12818,6 +13341,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         vendor:
           $ref: "#/components/schemas/VendorRef"
         vendor_bank:
@@ -12925,6 +13450,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         vendor:
           $ref: "#/components/schemas/VendorRef"
         cash_account:
@@ -13123,6 +13650,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         vendor:
           $ref: "#/components/schemas/VendorRef"
         vendor_bill_number:
@@ -13288,6 +13817,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         invoice_date:
@@ -14304,6 +14835,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         document_date:
           type: string
           format: date
@@ -14348,6 +14881,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         document_date:
           type: string
           format: date
@@ -14476,6 +15011,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         document_date:
           type: string
           format: date
@@ -14516,6 +15053,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         document_date:
           type: string
           format: date
@@ -14898,6 +15437,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         cash_account:
@@ -14943,6 +15484,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         cash_account:
@@ -15066,6 +15609,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         cash_account:
@@ -15126,6 +15671,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         cash_account:
@@ -15299,6 +15846,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         sales_invoice:
@@ -15395,6 +15944,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         sales_invoice:
@@ -15747,6 +16298,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
@@ -15795,6 +16348,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
@@ -15884,6 +16439,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
@@ -16287,6 +16844,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
@@ -16416,6 +16975,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         source_cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         destination_cash_account:
@@ -16463,6 +17024,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         source_cash_account:
           $ref: "#/components/schemas/CashMovementCashAccount"
         destination_cash_account:
@@ -16978,9 +17541,36 @@ components:
     ApprovableDocumentType:
       description: Jenis Source Document yang siklusnya mendukung persetujuan
       type: string
-      enum: [SALES_INVOICE]
+      enum:
+        - SALES_INVOICE
+        - CUSTOMER_DEPOSIT
+        - CUSTOMER_PAYMENT
+        - CREDIT_NOTE
+        - CUSTOMER_REFUND
+        - OPENING_RECEIVABLE
+        - AP_BILL
+        - VENDOR_DEPOSIT
+        - VENDOR_PAYMENT
+        - OPENING_PAYABLE
+        - CASH_RECEIPT
+        - CASH_DISBURSEMENT
+        - CASH_TRANSFER
+        - MANUAL_JOURNAL
       x-enum-varnames:
         - ApprovableSalesInvoice
+        - ApprovableCustomerDeposit
+        - ApprovableCustomerPayment
+        - ApprovableCreditNote
+        - ApprovableCustomerRefund
+        - ApprovableOpeningReceivable
+        - ApprovableApBill
+        - ApprovableVendorDeposit
+        - ApprovableVendorPayment
+        - ApprovableOpeningPayable
+        - ApprovableCashReceipt
+        - ApprovableCashDisbursement
+        - ApprovableCashTransfer
+        - ApprovableManualJournal
     DocumentTrail:
       description: >
         Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan
@@ -17192,6 +17782,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         currency:
           $ref: "#/components/schemas/Currency"
         total_debit:
@@ -17236,6 +17828,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        approval_state:
+          $ref: "#/components/schemas/ApprovalState"
         currency:
           $ref: "#/components/schemas/Currency"
         exchange_rate:
