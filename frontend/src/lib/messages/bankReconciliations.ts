@@ -40,6 +40,19 @@ export const bankReconciliations = {
   receiptColumn: 'Penerimaan',
   paymentColumn: 'Pengeluaran',
   tickLine: (number: string, amount: string) => `Centang ${number} ${amount}`,
+  searchLabel: 'Cari baris',
+  searchPlaceholder: 'Nomor, keterangan, jumlah',
+  /** Names the tabs that narrow the lines, and what each shows. */
+  viewsLabel: 'Saringan baris',
+  views: { all: 'Semua', unmatched: 'Belum cocok', matched: 'Cocok' },
+  matched: (matched: number, total: number) => `${count(matched)} dari ${count(total)} baris cocok`,
+  allMatched: 'Semua baris sudah cocok.',
+  noneMatched: 'Belum ada baris yang cocok.',
+  searchAll: 'Cari di semua baris',
+  /** Said to a screen reader; another tab or word is heard even where the number stays. */
+  found: (total: number, tab: string, word: string) =>
+    `${count(total)} baris di tab ${tab}${word === '' ? '' : ` untuk “${word}”`}`,
+  noMatchInTab: (word: string, tab: string) => `“${word}” tidak ditemukan di tab ${tab}.`,
   summaryTitle: 'Ringkasan selisih',
   bookBalanceLabel: 'Saldo buku',
   receiptsInTransitLabel: 'Penerimaan dalam perjalanan',

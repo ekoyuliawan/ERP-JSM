@@ -73,7 +73,7 @@ import type {
 } from '../lib/api/client';
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
-import { workScrollerId } from '../lib/pageScroller';
+import { scrollWorkToTop } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
@@ -261,11 +261,7 @@ function ChartOfAccountsContent() {
           word={search.q}
           onSearch={(q) => {
             void navigate({ search: (prev) => ({ ...prev, q }), replace: true });
-            // A new result is read from its top, wherever the last one was scrolled to.
-            const sheet = document.getElementById(workScrollerId);
-            if (sheet !== null) {
-              sheet.scrollTop = 0;
-            }
+            scrollWorkToTop();
           }}
         />
       }

@@ -55,6 +55,26 @@ export const startReconciliationDefaults: StartReconciliationValues = {
   statement_balance: '',
 };
 
+/** Which lines the page shows: every one, or those still to be ticked, or those ticked. */
+export const lineViews = ['all', 'unmatched', 'matched'] as const;
+
+export type LineView = (typeof lineViews)[number];
+
+/**
+ * Whether a searched word is part of a line's number, Keterangan, or memo, or is its amount
+ * exactly, as the lists of documents search.
+ */
+export function isLineFound(line: BankReconciliationLine, word: string): boolean {
+  const sought = word.trim().toLowerCase();
+  const amount = parseAmount(sought);
+  return (
+    [line.source_number, line.description, line.memo ?? ''].some((words) =>
+      words.toLowerCase().includes(sought),
+    ) ||
+    (amount !== null && subtractAmounts(line.amount, amount) === '0')
+  );
+}
+
 /** The figures under the lines: what the bank should show by the books, and how far it is off. */
 export interface ReconciliationFigures {
   receiptsInTransit: string;

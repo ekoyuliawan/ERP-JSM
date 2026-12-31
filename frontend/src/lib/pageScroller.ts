@@ -8,3 +8,11 @@ export const contentSelector = `#${contentId}`;
 /** On a page as tall as the window only the rows of its table scroll, in this box (ADR 0024). */
 export const workScrollerId = 'baris';
 export const workScrollerSelector = `#${workScrollerId}`;
+
+/** A new result is read from its top, wherever the last one was scrolled to. */
+export function scrollWorkToTop(): void {
+  const sheet = document.getElementById(workScrollerId);
+  if (sheet !== null) {
+    sheet.scrollTop = 0;
+  }
+}

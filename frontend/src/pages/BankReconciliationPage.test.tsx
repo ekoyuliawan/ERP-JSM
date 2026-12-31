@@ -284,6 +284,194 @@ describe('Rekonsiliasi Bank', () => {
     expect(screen.getByRole('row', { name: /JV\/2026\/03\/112/ })).toBeInTheDocument();
   });
 
+  const lineTab = (name: string) =>
+    within(screen.getByRole('radiogroup', { name: text.viewsLabel })).getByRole('radio', {
+      name: new RegExp(`^${name} `),
+    });
+  // The radio itself is not under the pointer: its label, the tab, is.
+  const tabLabel = (name: string) => screen.getByText(name, { selector: 'label span' });
+  const tabText = (name: string) => lineTab(name).closest('label')?.textContent;
+  const shownTicks = () =>
+    within(screen.getByRole('table', { name: text.linesTitle }))
+      .queryAllByRole('checkbox')
+      .map((box) => box.getAttribute('aria-label'));
+  const bar = () => screen.getByRole('group', { name: messages.documentForm.barLabel });
+  const searchBox = () => screen.getByRole('searchbox', { name: text.searchLabel });
+  const announced = () => document.querySelector('[data-result-count]');
+
+  const depositTick = text.tickLine('JV/2026/03/0001', '2.000.000,00');
+  const rentTick = text.tickLine('JV/2026/03/0002', '1.000.000,00');
+  const chequeTick = text.tickLine('JV/2026/03/0002', '500.000,50');
+
+  it('menyaring baris menurut Cocok dan Belum cocok, dengan jumlahnya di tab dan di kaki', async () => {
+    const { user } = await openReconciliationAs(admin, {
+      ...draft,
+      lines: [{ ...deposit, is_ticked: true }, rent, cheque],
+    });
+
+    expect(shownTicks()).toEqual([depositTick, rentTick, chequeTick]);
+    expect(tabText(text.views.all)).toBe(`${text.views.all} 3`);
+    expect(tabText(text.views.unmatched)).toBe(`${text.views.unmatched} 2`);
+    expect(tabText(text.views.matched)).toBe(`${text.views.matched} 1`);
+    expect(bar()).toHaveTextContent(text.matched(1, 3));
+
+    await user.click(tabLabel(text.views.unmatched));
+    expect(shownTicks()).toEqual([rentTick, chequeTick]);
+
+    await user.click(tabLabel(text.views.matched));
+    expect(shownTicks()).toEqual([depositTick]);
+  });
+
+  it('tidak memindahkan baris yang baru dicentang sampai tabnya dipilih lagi', async () => {
+    const { user } = await openReconciliationAs();
+    await user.click(tabLabel(text.views.unmatched));
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+
+    expect(shownTicks()).toEqual([depositTick, rentTick, chequeTick]);
+    expect(tabText(text.views.unmatched)).toBe(`${text.views.unmatched} 2`);
+    expect(tabText(text.views.matched)).toBe(`${text.views.matched} 1`);
+    expect(bar()).toHaveTextContent(text.matched(1, 3));
+
+    await user.click(tabLabel(text.views.all));
+    await user.click(tabLabel(text.views.unmatched));
+    expect(shownTicks()).toEqual([rentTick, chequeTick]);
+  });
+
+  it('mengatakan kenapa tab kosong', async () => {
+    const { user } = await openReconciliationAs();
+
+    await user.click(tabLabel(text.views.matched));
+    // Said on screen and to a screen reader, in the same words.
+    expect(screen.getByText(text.noneMatched)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(text.noneMatched);
+
+    await user.click(tabLabel(text.views.all));
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '500.000,50'));
+    await user.click(tabLabel(text.views.unmatched));
+    expect(screen.getByText(text.allMatched)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(text.allMatched);
+  });
+
+  it.each([
+    { typed: '0001', found: [depositTick] },
+    { typed: 'setoran', found: [depositTick] },
+    { typed: 'cek 991', found: [chequeTick] },
+    { typed: '1.000.000', found: [rentTick] },
+    { typed: '500000,50', found: [chequeTick] },
+  ])('mencari baris menurut nomor, keterangan, memo, atau jumlah: $typed', async (search) => {
+    const { user } = await openReconciliationAs(admin, {
+      ...draft,
+      lines: [deposit, rent, { ...cheque, memo: 'Cek 991' }],
+    });
+
+    await user.type(searchBox(), search.typed);
+
+    await waitFor(() => {
+      expect(shownTicks()).toEqual(search.found);
+    });
+  });
+
+  it('menyimpan juga centang yang tersembunyi oleh pencarian, dan Selisih tetap dari semua baris', async () => {
+    const saved: unknown[] = [];
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put(
+        '/api/v1/bank-reconciliations/{bankReconciliationId}',
+        async ({ request, response }) => {
+          saved.push(await request.json());
+          return response(200).json({
+            ...draft,
+            lines: [{ ...deposit, is_ticked: true }, rent, cheque],
+            version: 2,
+          });
+        },
+      ),
+    );
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+
+    await user.type(searchBox(), 'sewa');
+    await waitFor(() => {
+      expect(shownTicks()).toEqual([rentTick, chequeTick]);
+    });
+    expect(summary(text.differenceLabel)).toBe('-1.000.000,00');
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await waitFor(() => {
+      expect(saved).toEqual([expect.objectContaining({ ticked_line_ids: [deposit.id] })]);
+    });
+  });
+
+  it('menawarkan mencari di semua baris bila tab yang dipilih menyembunyikan hasilnya', async () => {
+    const { user } = await openReconciliationAs();
+    await user.click(tabLabel(text.views.matched));
+
+    await user.type(searchBox(), 'setoran');
+    const widen = await screen.findByRole('button', { name: text.searchAll });
+    const sentence = text.noMatchInTab('setoran', text.views.matched);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(sentence);
+    expect(screen.getByText(messages.documentList.noMatchHint)).toBeInTheDocument();
+    await user.click(widen);
+
+    expect(lineTab(text.views.all)).toBeChecked();
+    expect(shownTicks()).toEqual([depositTick]);
+    // The button left with the focus, which goes on to the search.
+    expect(searchBox()).toHaveFocus();
+  });
+
+  it('menghapus pencarian yang tidak menemukan apa pun, dengan fokus kembali ke kotaknya', async () => {
+    const { user } = await openReconciliationAs();
+
+    await user.type(searchBox(), 'tidak ada');
+    await user.click(
+      await screen.findByRole('button', { name: messages.documentList.clearSearch }),
+    );
+
+    expect(searchBox()).toHaveValue('');
+    expect(searchBox()).toHaveFocus();
+    expect(shownTicks()).toEqual([depositTick, rentTick, chequeTick]);
+  });
+
+  it('mengumumkan lagi jumlah yang sama bila tabnya lain', async () => {
+    const { user } = await openReconciliationAs();
+    expect(announced()).toHaveTextContent(text.found(3, text.views.all, ''));
+
+    await user.click(tabLabel(text.views.unmatched));
+
+    expect(announced()).toHaveTextContent(text.found(3, text.views.unmatched, ''));
+  });
+
+  it('pindah dari kotak cari ke centang baris pertama dengan panah bawah', async () => {
+    const { user } = await openReconciliationAs();
+    await user.type(searchBox(), 'sewa');
+    await waitFor(() => {
+      expect(shownTicks()).toEqual([rentTick, chequeTick]);
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(tickBox('JV/2026/03/0002', '1.000.000,00')).toHaveFocus();
+  });
+
+  it('menyebut jumlah cocok, tab, dan kata yang dicari pada cetakan Ctrl P', async () => {
+    const { user } = await openReconciliationAs();
+    await user.click(tabLabel(text.views.unmatched));
+    await user.type(searchBox(), 'sewa{Enter}');
+
+    expect(
+      screen.getByText(
+        [
+          text.matched(0, 3),
+          messages.documentList.filterValue(text.viewsLabel, text.views.unmatched),
+          messages.documentList.filterValue(text.searchLabel, 'sewa'),
+        ].join(' · '),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('menampilkan rekonsiliasi Selesai tanpa centang yang dapat diubah, dengan Buka kembali dan penyelesainya', async () => {
     const reopens: unknown[] = [];
     const { user } = await openReconciliationAs(admin, completed);

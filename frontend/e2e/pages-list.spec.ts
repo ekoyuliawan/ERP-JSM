@@ -111,6 +111,28 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       await expect(page.getByRole('button', { name: text.complete, exact: true })).toBeHidden();
     });
 
+    test(`tab dan cari rekonsiliasi sebaris, dan cetak Ctrl P menyebut saringannya pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, `/cash-bank/reconciliations/${reconciliation.id}`, width);
+      const tabs = page.getByRole('radiogroup', { name: text.viewsLabel });
+      const search = page.getByRole('searchbox', { name: text.searchLabel });
+      const row = await tabs.boundingBox();
+      const box = await search.boundingBox();
+      // Beside the tabs, not under them, which would take a line from the rows.
+      expect(box?.y ?? 0).toBeLessThan((row?.y ?? 0) + (row?.height ?? 0));
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      await search.fill('JV/2026/03/0007');
+      await expect(page.getByRole('row')).toHaveCount(2);
+      await page.emulateMedia({ media: 'print' });
+      await expect(
+        page.getByText(messages.documentList.filterValue(text.searchLabel, 'JV/2026/03/0007')),
+      ).toBeVisible();
+      await expect(search).toBeHidden();
+      await expect(tabs).toBeHidden();
+    });
+
     test(`judul rekonsiliasi yang panjang tidak tertimpa isiannya pada ${String(width)}px`, async ({
       page,
     }) => {
