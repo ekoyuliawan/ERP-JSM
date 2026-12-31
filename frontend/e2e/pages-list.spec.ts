@@ -1226,7 +1226,7 @@ test.describe('daftar master dengan data biasa', () => {
   const wideDate = '2026-08-20T15:58:00Z';
   const page1 = accounts('1284990000.5');
   const [first] = page1.items;
-  const bank = first && {
+  const bank = {
     ...first,
     name: 'BANK INA PERDANA (1234)',
     bank_name: 'BANK INA PERDANA',
