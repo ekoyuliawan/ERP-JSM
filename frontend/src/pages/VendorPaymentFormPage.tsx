@@ -50,6 +50,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
+import { openStanding } from '../lib/openStanding';
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   apBills,
@@ -405,12 +406,16 @@ function RemainingCell(props: CellProps) {
   );
 }
 
-/** A Potongan that differs from what the Termin gives on this date: told, never refused. */
+/**
+ * A row whose bill is no longer open, which Ajukan refuses, and a Potongan that differs from what
+ * the Termin gives on this date: told, never refused.
+ */
 function VendorLineWarnings({
   form,
   currency,
   row,
   index,
+  isListed,
 }: CellShared & { row: BillRow; index: number }) {
   const line = useLine(form.control, index);
   const bill = row.candidate?.bill;
@@ -418,6 +423,7 @@ function VendorLineWarnings({
   const termDiscount = bill && expectedDiscount(bill, line);
   return (
     <LineWarnings
+      refusal={isListed && bill === undefined ? messages.documentForm.notOpen : null}
       warnings={[
         termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
@@ -590,19 +596,22 @@ function BillStrip({ form, search, onSearch }: PickProps) {
   );
 }
 
-function usePaymentStanding({ form }: PartProps) {
+function usePaymentStanding({ form, currency }: PartProps) {
   const { control } = form;
   const [vendorId, date, lines] = useWatch({
     control,
     name: ['vendor_id', 'document_date', 'lines'],
   });
   const open = useOpenBills(vendorId, date).data;
-  return {
-    blocks: lines.some((line) => {
-      const bill = open?.find(({ id }) => id === line.bill_id);
-      return bill !== undefined && compareAmounts(remainingOf(bill, line), '0') < 0;
-    }),
-  };
+  const { lacking, isUnjudged } = openStanding({
+    lines,
+    open,
+    idOf: (line) => line.bill_id,
+    nameOf: billNameOf,
+    remainingOf,
+    minorUnit: currency.minor_unit,
+  });
+  return lacking === undefined ? { blocks: isUnjudged } : { blocks: true, lacking };
 }
 
 /**

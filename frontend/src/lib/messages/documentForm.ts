@@ -1,3 +1,4 @@
+import { documentChecks } from './documentChecks.ts';
 import { joinWithDan, refLabel } from './shared.ts';
 
 /** The form and list of every Source Document with lines, whatever its kind. */
@@ -49,6 +50,21 @@ export const documentForm = {
     lines.length > 3
       ? `${String(lines.length)} baris belum lengkap`
       : `Baris ${joinWithDan(lines.map(String))} belum lengkap`,
+  /** Under a picked row whose document the list of open ones no longer holds. */
+  notOpen: 'Tidak terbuka pada tanggal ini',
+  /** In the bar, which names the row: the table may have scrolled it out of sight. */
+  lineNotOpen: (name: string) => `${name} tidak terbuka`,
+  linesNotOpen: (count: number) => `${String(count)} baris tidak terbuka`,
+  /** `others` counts the further rows that also pay more than is left. */
+  lineOver: (name: string, amount: string, others = 0) =>
+    `${name} lebih ${amount}${others > 0 ? `, dan ${String(others)} baris lain` : ''}`,
+  cashShortOf: (amount: string) => `Tunai diterima kurang ${amount}`,
+  creditOver: (amount: string) => `Kredit dipakai lebih ${amount}`,
+  /** The note the checker gets, told to whoever fills the form in. */
+  untaxedLines: (lines: readonly number[]) =>
+    lines.length > 3
+      ? `${documentChecks.untaxed}: ${String(lines.length)} baris`
+      : `${documentChecks.untaxed}: baris ${joinWithDan(lines.map(String))}`,
   errorsLabel: 'Yang perlu diperbaiki',
   errorPosition: (at: number, count: number) => `${String(at)} dari ${String(count)}`,
   previousError: 'Kesalahan sebelumnya',

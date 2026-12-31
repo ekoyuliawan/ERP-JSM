@@ -805,6 +805,26 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     expect(within(bar()).getByRole('link', { name: cycle.cancel })).toBeInTheDocument();
   });
 
+  it('mengingatkan baris tanpa Kode Pajak tanpa menahan Ajukan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    expect(screen.queryByText(/^Tanpa Kode Pajak/)).not.toBeInTheDocument();
+
+    await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel(reimb.code, reimb.name));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+
+    const foot = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(foot).getByText(shared.untaxedLines([1]))).toBeInTheDocument();
+    expect(within(foot).getByText(shared.readyToSubmit)).toBeInTheDocument();
+
+    await choose(user, shared.inLine(text.taxCodeLabel, 1), shared.refLabel('PPN12', 'PPN 12%'));
+
+    expect(within(foot).queryByText(/^Tanpa Kode Pajak/)).not.toBeInTheDocument();
+  });
+
   /** Customer left out, and the Kuantitas and Harga satuan typed wrong: three isian to put right. */
   async function typeWrongLine(user: User) {
     await user.type(field(text.quantityLabel, 1), '0');
