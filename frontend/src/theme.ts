@@ -222,9 +222,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // amounts are scrolled sideways, its due date, and a deduction, such as a Diskon pelunasan.
     // Below 1440px a deduction holds an amount under 10.000.000.000 whole, narrower than an
     // amount's column, so a Penerimaan with its six columns of figures fits its window.
-    pickNameColumnWidth: below1240 ? 140 : 152,
+    pickNameColumnWidth: below1240 ? 134 : 152,
     dueDateColumnWidth: below1240 ? 92 : 100,
-    pickDeductionColumnWidth: below1240 ? 123 : below1366 ? 128 : below1440 ? 142 : 166,
+    pickDeductionColumnWidth: below1240 ? 125 : below1366 ? 130 : below1440 ? 142 : 166,
     dateColumnWidth: below1240 ? 132 : 160,
     quantityColumnWidth: below1366 ? 80 : 88,
     codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,
