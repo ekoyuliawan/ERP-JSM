@@ -27,16 +27,14 @@ const notesWidth = '--ant-notes-width';
  */
 function sideOf(panel: HTMLElement): Side {
   const place = panel.parentElement;
-  const first = panel.closest('form')?.querySelector('[data-header-fields] > *');
   if (place === null) {
     return 'start';
   }
   const { left, right, top } = place.getBoundingClientRect();
-  const before = first?.getBoundingClientRect();
-  const startsItsRow =
-    before !== undefined && Math.abs(before.left - left) < 1 && top >= before.bottom;
+  const before = place.previousElementSibling?.getBoundingClientRect();
   if (
-    startsItsRow &&
+    before !== undefined &&
+    top >= before.bottom &&
     panel.querySelector('[data-header-fields]') === null &&
     window.innerWidth - right > parseFloat(getComputedStyle(panel).getPropertyValue(notesWidth))
   ) {
@@ -46,7 +44,7 @@ function sideOf(panel: HTMLElement): Side {
 }
 
 /**
- * Fields of a form folded behind a button. They stay on the page while folded, and open under the
+ * Fields of a form folded behind a button. They stay on the page while folded, and open by the
  * button once one has the focus: Enter and Tab reach them as any other, so does a refused save, and
  * nothing on the form moves.
  */

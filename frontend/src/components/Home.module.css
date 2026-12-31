@@ -285,9 +285,12 @@ a.task:hover,
 }
 
 /* No taller than the room on one side of its row, wherever that stands, so it never covers it: a
-   long one scrolls (#697). */
+   long one scrolls (#697). It ends half way down a choice, which says that there are more. */
 .choiceMenu :global(.ant-dropdown-menu) {
-  max-height: calc(50vh - var(--ant-control-height));
+  max-height: calc(
+    round(down, 50vh - 2 * var(--ant-control-height), var(--ant-control-height)) +
+      var(--ant-control-height) / 2 + var(--ant-padding-xxs)
+  );
   overflow-y: auto;
 }
 

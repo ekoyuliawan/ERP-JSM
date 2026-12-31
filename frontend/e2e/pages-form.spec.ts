@@ -599,7 +599,7 @@ test.describe('form dokumen', () => {
   // what stands below it, the first line above all (#620). Beside the button it covered the isian
   // before it, against which it also stood with no room between them.
   for (const visit of visits.filter((each) => /\/(new|edit)$/.test(each.route))) {
-    test(`Catatan yang terbuka di bawah tombolnya tidak menutupi isian: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
+    test(`Catatan yang terbuka di tombolnya tidak menutupi isian: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
       page,
     }) => {
       for (const [width, height] of [

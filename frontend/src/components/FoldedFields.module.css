@@ -50,8 +50,9 @@
   inset-inline-end: 0;
 }
 
-/* Its isian on the line of the button, so two lines of Catatan take no more than the button's row
-   and the room under it. */
+/* From where the names of the isian on that row would stand, above the button: two lines of
+   Catatan end about level with it, over nothing under the row. A longer one grows down, as any
+   does. */
 .panel[data-opens='beside'] {
   top: calc(-1 * var(--ant-padding-xxs));
   inset-inline-start: calc(100% + var(--ant-margin-xxs));
