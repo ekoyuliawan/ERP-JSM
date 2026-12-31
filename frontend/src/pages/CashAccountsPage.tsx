@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Checkbox, Form } from 'antd';
-import { Controller, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
@@ -32,6 +32,7 @@ import {
   createCashAccountRequest,
   updateCashAccountRequest,
 } from '../lib/cashAccountForm';
+import { Controller } from '../lib/formController';
 import { refLabel } from '../lib/messages/shared';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';

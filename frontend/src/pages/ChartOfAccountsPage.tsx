@@ -15,13 +15,7 @@ import {
 } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import {
-  type Control,
-  Controller,
-  type FieldPath,
-  type RefCallBack,
-  useWatch,
-} from 'react-hook-form';
+import { type Control, type FieldPath, type RefCallBack, useWatch } from 'react-hook-form';
 
 import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
@@ -72,6 +66,7 @@ import type {
   UpdateAccountRequest,
 } from '../lib/api/client';
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import { scrollWorkToTop } from '../lib/pageScroller';
 import { can } from '../lib/permissions';

@@ -172,6 +172,45 @@ describe('Pelanggan', () => {
     );
   });
 
+  it('tidak menandai isian kosong sebelum disimpan, tetapi menandai salah ketik dan yang dikosongkan', async () => {
+    const { user } = await openCustomersAs();
+    const form = await openNew(user);
+    const code = within(form).getByLabelText(text.codeLabel);
+    const name = within(form).getByLabelText(text.nameLabel);
+    const address = within(form).getByLabelText(text.billingAddressLabel);
+    const npwp = within(form).getByLabelText(text.npwpLabel);
+    await waitFor(() => {
+      expect(code).toHaveFocus();
+    });
+
+    // Every isian is left empty; the NPWP after them is typed wrong, which is what gets marked.
+    await user.click(name);
+    await user.click(address);
+    await user.type(npwp, '123');
+    await user.tab();
+    await waitFor(() => {
+      expect(npwp).toBeInvalid();
+    });
+    expect(code).toBeValid();
+    expect(name).toBeValid();
+    expect(address).toBeValid();
+
+    // Typed, then emptied again.
+    await user.type(name, 'PT Sinar Jaya');
+    await user.clear(name);
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription(text.nameRequired);
+    });
+    expect(code).toBeValid();
+
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(code).toHaveAccessibleDescription(text.codeRequired);
+    });
+    expect(address).toHaveAccessibleDescription(text.billingAddressRequired);
+  });
+
   it('mengatakan di halaman Tambah bahwa Kode tidak dapat diubah nanti', async () => {
     const { user } = await openCustomersAs();
 

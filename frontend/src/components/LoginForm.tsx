@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Input, theme } from 'antd';
 import type { ReactNode } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 
 import { InvalidCredentialsError } from '../hooks/useAuth';
 import type { LoginRequest } from '../lib/api/client';
+import { Controller } from '../lib/formController';
 import { loginFormSchema } from '../lib/loginForm';
 import { messages } from '../lib/messages';
 import { DialogButtons } from './Dialog';

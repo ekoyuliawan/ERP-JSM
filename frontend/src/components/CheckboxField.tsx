@@ -1,6 +1,7 @@
 import { Checkbox, Form, theme } from 'antd';
-import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+import { type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
+import { Controller } from '../lib/formController';
 import styles from './CheckboxField.module.css';
 
 interface CheckboxFieldProps<

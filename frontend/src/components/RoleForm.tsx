@@ -3,7 +3,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Flex, Form, theme, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
@@ -15,6 +15,7 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Permission, RoleDetail } from '../lib/api/client';
 import { VersionConflictError } from '../lib/api/errors';
 import { formatDateTime } from '../lib/dates';
+import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
 import {
   type RoleValues,
