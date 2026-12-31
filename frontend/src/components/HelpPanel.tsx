@@ -1,6 +1,7 @@
-import { XIcon } from '@phosphor-icons/react';
-import { Button, Drawer, Typography } from 'antd';
-import { type KeyboardEvent, useId } from 'react';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { Button, Drawer, Input, Typography } from 'antd';
+import { type KeyboardEvent, useId, useState } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { messages } from '../lib/messages';
@@ -97,23 +98,81 @@ export function HelpDrawer({
   );
 }
 
+/**
+ * The questions of other pages that pass `asked`, each once: two pages that ask the same thing
+ * answer it for their own documents, and the answers here do not say whose they are.
+ */
+function askedElsewhere(
+  asked: (entry: HelpEntry) => boolean,
+  here: readonly HelpEntry[],
+): HelpEntry[] {
+  const seen = new Set(here.map(({ question }) => question));
+  return Object.values(text)
+    .flatMap((said): readonly HelpEntry[] => (typeof said === 'string' ? [] : said))
+    .filter((entry) => {
+      const fresh = !seen.has(entry.question) && asked(entry);
+      if (fresh) {
+        seen.add(entry.question);
+      }
+      return fresh;
+    });
+}
+
 function Sections({ help, screenLists }: Content) {
+  const [typed, setTyped] = useState('');
+  const wanted = typed.trim().toLocaleLowerCase('id');
+  const holds = (...said: readonly string[]) =>
+    said.some((each) => each.toLocaleLowerCase('id').includes(wanted));
+  const asked = (entry: HelpEntry) => holds(entry.question, entry.answer);
+  const here = help.filter(asked);
+  // Another page's questions come only to a search: they are not about this one.
+  const elsewhere = wanted === '' ? [] : askedElsewhere(asked, help);
+  const lists = [...screenLists, shortcutsAnywhere()]
+    .map((list) => ({
+      ...list,
+      shortcuts: list.shortcuts.filter(({ does, keys }) => holds(does, ...keys)),
+    }))
+    .filter((list) => list.shortcuts.length > 0);
+  const nothing = here.length === 0 && elsewhere.length === 0 && lists.length === 0;
+  // Esc empties the search before it closes Bantuan.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && typed !== '') {
+      event.stopPropagation();
+      setTyped('');
+    }
+  };
   return (
     <>
-      {help.length > 0 && <Answers help={help} />}
-      {[...screenLists, shortcutsAnywhere()].map((list) => (
+      <Input
+        className={styles.search ?? ''}
+        type="search"
+        aria-label={text.search}
+        placeholder={text.search}
+        prefix={<MagnifyingGlassIcon aria-hidden />}
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <Typography.Paragraph role="status" type="secondary" className={styles.nothing ?? ''}>
+        {nothing && text.nothingFound}
+      </Typography.Paragraph>
+      {here.length > 0 && <Answers title={text.here} help={here} />}
+      {elsewhere.length > 0 && <Answers title={text.elsewhere} help={elsewhere} />}
+      {lists.map((list) => (
         <Shortcuts key={list.title} list={list} />
       ))}
     </>
   );
 }
 
-function Answers({ help }: { help: readonly HelpEntry[] }) {
+function Answers({ title, help }: { title: string; help: readonly HelpEntry[] }) {
   const titleId = useId();
   return (
     <section className={styles.section} aria-labelledby={titleId}>
       <h3 id={titleId} className={styles.label}>
-        {text.here}
+        {title}
       </h3>
       <dl className={styles.list}>
         {help.map((entry) => (

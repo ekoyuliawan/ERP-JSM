@@ -1341,11 +1341,25 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  test('alamat tanpa halaman tetap bermenu, lolos axe, dan tidak bergulir ke samping', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await open(page, '/sales/tidak-ada', { '/api/v1/me': me });
+    await expect(page.getByText(messages.unknownPage.title)).toBeVisible();
+    await expect(page.getByRole('navigation').first()).toBeVisible();
+
+    const found = await new AxeBuilder({ page }).withTags(wcag).analyze();
+    expect(found.violations.map(({ id }) => id)).toEqual([]);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
   test('daftar halaman di atas sama dengan rute aplikasi', () => {
     const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');
     const routes = [...router.matchAll(/getParentRoute: \(\) => (\w+),\s+path: '([^']+)'/g)]
       .map(([, parent, path]) => (parent === 'printRoute' ? `/print${path}` : path))
-      .filter((path) => path !== '/print');
+      // `$` names no page: what it opens has its own test, below.
+      .filter((path) => path !== '/print' && path !== '$');
 
     expect([...new Set(visits.map(({ route }) => route))].sort()).toEqual(routes.sort());
   });

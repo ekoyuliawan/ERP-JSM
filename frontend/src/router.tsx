@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   stripSearchParams,
   redirect,
 } from '@tanstack/react-router';
@@ -103,111 +104,9 @@ import {
   trialBalanceSearchDefaults,
   trialBalanceSearchSchema,
 } from './lib/reportSearch';
-import { AccountMappingsPage } from './pages/AccountMappingsPage';
-import { BalanceSheetPage } from './pages/BalanceSheetPage';
-import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
-import { CashFlowPage } from './pages/CashFlowPage';
-import { CashFlowPrintPage } from './pages/CashFlowPrintPage';
-import { VATReportPage } from './pages/VATReportPage';
-import { VATReportPrintPage } from './pages/VATReportPrintPage';
-import { PayablesAgingPage } from './pages/PayablesAgingPage';
-import { PayablesAgingPrintPage } from './pages/PayablesAgingPrintPage';
-import { ReceivablesAgingPage } from './pages/ReceivablesAgingPage';
-import { ReceivablesAgingPrintPage } from './pages/ReceivablesAgingPrintPage';
-import { BankReconciliationPage } from './pages/BankReconciliationPage';
-import { BankReconciliationPrintPage } from './pages/BankReconciliationPrintPage';
-import { BankReconciliationsPage } from './pages/BankReconciliationsPage';
-import { CashAccountsPage } from './pages/CashAccountsPage';
-import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
-import { CompanySettingsPage } from './pages/CompanySettingsPage';
-import { CostCentersPage } from './pages/CostCentersPage';
-import { CustomersPage, EditCustomerPage, NewCustomerPage } from './pages/CustomersPage';
-import { EditVendorPage, NewVendorPage, VendorsPage } from './pages/VendorsPage';
-import { APBillsPage } from './pages/APBillsPage';
-import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
-import { APBillPage } from './pages/APBillPage';
-import { VendorDepositsPage } from './pages/VendorDepositsPage';
-import { EditVendorDepositPage, NewVendorDepositPage } from './pages/VendorDepositFormPage';
-import { VendorDepositPage } from './pages/VendorDepositPage';
-import { VendorWithholdingsPage } from './pages/VendorWithholdingsPage';
-import { EditVendorPaymentPage, NewVendorPaymentPage } from './pages/VendorPaymentFormPage';
-import { VendorPaymentPage } from './pages/VendorPaymentPage';
-import { VendorPaymentPrintPage } from './pages/VendorPaymentPrintPage';
-import { VendorPaymentsPage } from './pages/VendorPaymentsPage';
-import { ItemsPage } from './pages/ItemsPage';
-import { PaymentTermsPage } from './pages/PaymentTermsPage';
-import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
 import { newRoleSearchSchema } from './lib/roleForm';
-import { RolesPage } from './pages/RolesPage';
-import { TaxCodesPage } from './pages/TaxCodesPage';
-import { UsersPage } from './pages/UsersPage';
-import { FiscalYearsPage } from './pages/FiscalYearsPage';
-import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
-import { GeneralLedgerPrintPage } from './pages/GeneralLedgerPrintPage';
-import { HealthPage } from './pages/HealthPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJournalFormPage';
-import { ManualJournalPage } from './pages/ManualJournalPage';
-import { ManualJournalsPage } from './pages/ManualJournalsPage';
-import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
-import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
-import { EditCustomerDepositPage, NewCustomerDepositPage } from './pages/CustomerDepositFormPage';
-import { CustomerDepositPage } from './pages/CustomerDepositPage';
-import { CustomerDepositsPage } from './pages/CustomerDepositsPage';
-import { CustomerDepositPrintPage } from './pages/CustomerDepositPrintPage';
-import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
-import { NewInvoiceHandoverPage } from './pages/InvoiceHandoverFormPage';
-import { InvoiceHandoverPage } from './pages/InvoiceHandoverPage';
-import { InvoiceHandoverPrintPage } from './pages/InvoiceHandoverPrintPage';
-import { InvoiceHandoversPage } from './pages/InvoiceHandoversPage';
-import { SalesInvoicePage } from './pages/SalesInvoicePage';
-import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
-import { CashDisbursementPage } from './pages/CashDisbursementPage';
-import { CashDisbursementPrintPage } from './pages/CashDisbursementPrintPage';
-import {
-  EditCashDisbursementPage,
-  NewCashDisbursementPage,
-} from './pages/CashDisbursementFormPage';
-import { CashDisbursementsPage } from './pages/CashDisbursementsPage';
-import { CashReceiptPage } from './pages/CashReceiptPage';
-import { CashReceiptPrintPage } from './pages/CashReceiptPrintPage';
-import { EditCashReceiptPage, NewCashReceiptPage } from './pages/CashReceiptFormPage';
-import { CashReceiptsPage } from './pages/CashReceiptsPage';
-import { CashTransferPage } from './pages/CashTransferPage';
-import { EditCashTransferPage, NewCashTransferPage } from './pages/CashTransferFormPage';
-import { CashTransfersPage } from './pages/CashTransfersPage';
-import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
-import {
-  EditOpeningReceivablePage,
-  NewOpeningReceivablePage,
-} from './pages/OpeningReceivableFormPage';
-import { OpeningReceivablePage } from './pages/OpeningReceivablePage';
-import { OpeningReceivablesPage } from './pages/OpeningReceivablesPage';
-import { EditOpeningPayablePage, NewOpeningPayablePage } from './pages/OpeningPayableFormPage';
-import { OpeningPayablePage } from './pages/OpeningPayablePage';
-import { OpeningPayablesPage } from './pages/OpeningPayablesPage';
-import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
-import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
-import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
-import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
-import { DocumentBatchPrintPage } from './pages/DocumentBatchPrintPage';
-import {
-  CustomerDepositReceiptPage,
-  CustomerPaymentReceiptPage,
-  SalesInvoiceReceiptPage,
-} from './pages/OfficialReceiptPrintPage';
-import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
-import { CustomerRefundPage } from './pages/CustomerRefundPage';
-import { EditCustomerRefundPage, NewCustomerRefundPage } from './pages/CustomerRefundFormPage';
-import { CustomerRefundsPage } from './pages/CustomerRefundsPage';
-import { CreditNotePage } from './pages/CreditNotePage';
-import { EditCreditNotePage, NewCreditNotePage } from './pages/CreditNoteFormPage';
-import { CreditNotesPage } from './pages/CreditNotesPage';
-import { UnreceivedWithholdingCertificatesPrintPage } from './pages/UnreceivedWithholdingCertificatesPrintPage';
-import { WithholdingCertificatesPage } from './pages/WithholdingCertificatesPage';
-import { TrialBalancePage } from './pages/TrialBalancePage';
-import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -241,13 +140,13 @@ const indexRoute = createRoute({
 const healthRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/health',
-  component: HealthPage,
+  component: lazyRouteComponent(() => import('./pages/HealthPage'), 'HealthPage'),
 });
 
 const companySettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/company',
-  component: CompanySettingsPage,
+  component: lazyRouteComponent(() => import('./pages/CompanySettingsPage'), 'CompanySettingsPage'),
 });
 
 const usersRoute = createRoute({
@@ -255,26 +154,26 @@ const usersRoute = createRoute({
   path: '/settings/users',
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
-  component: UsersPage,
+  component: lazyRouteComponent(() => import('./pages/UsersPage'), 'UsersPage'),
 });
 
 const rolesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/roles',
-  component: RolesPage,
+  component: lazyRouteComponent(() => import('./pages/RolesPage'), 'RolesPage'),
 });
 
 const newRoleRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/roles/new',
   validateSearch: newRoleSearchSchema,
-  component: NewRolePage,
+  component: lazyRouteComponent(() => import('./pages/RoleFormPage'), 'NewRolePage'),
 });
 
 const roleRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/roles/$roleId',
-  component: EditRolePage,
+  component: lazyRouteComponent(() => import('./pages/RoleFormPage'), 'EditRolePage'),
 });
 
 const chartOfAccountsRoute = createRoute({
@@ -282,13 +181,13 @@ const chartOfAccountsRoute = createRoute({
   path: '/finance/accounts',
   validateSearch: accountSearchSchema,
   search: { middlewares: [stripSearchParams(accountSearchDefaults)] },
-  component: ChartOfAccountsPage,
+  component: lazyRouteComponent(() => import('./pages/ChartOfAccountsPage'), 'ChartOfAccountsPage'),
 });
 
 const accountMappingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/account-mappings',
-  component: AccountMappingsPage,
+  component: lazyRouteComponent(() => import('./pages/AccountMappingsPage'), 'AccountMappingsPage'),
 });
 
 const costCentersRoute = createRoute({
@@ -296,7 +195,7 @@ const costCentersRoute = createRoute({
   path: '/finance/cost-centers',
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
-  component: CostCentersPage,
+  component: lazyRouteComponent(() => import('./pages/CostCentersPage'), 'CostCentersPage'),
 });
 
 const cashAccountsRoute = createRoute({
@@ -304,20 +203,26 @@ const cashAccountsRoute = createRoute({
   path: '/cash-bank/accounts',
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
-  component: CashAccountsPage,
+  component: lazyRouteComponent(() => import('./pages/CashAccountsPage'), 'CashAccountsPage'),
 });
 
 const bankReconciliationsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/reconciliations',
   validateSearch: bankReconciliationSearchSchema,
-  component: BankReconciliationsPage,
+  component: lazyRouteComponent(
+    () => import('./pages/BankReconciliationsPage'),
+    'BankReconciliationsPage',
+  ),
 });
 
 const bankReconciliationRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/reconciliations/$bankReconciliationId',
-  component: BankReconciliationPage,
+  component: lazyRouteComponent(
+    () => import('./pages/BankReconciliationPage'),
+    'BankReconciliationPage',
+  ),
 });
 
 const customersRoute = createRoute({
@@ -325,19 +230,19 @@ const customersRoute = createRoute({
   path: '/sales/customers',
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
-  component: CustomersPage,
+  component: lazyRouteComponent(() => import('./pages/CustomersPage'), 'CustomersPage'),
 });
 
 const newCustomerRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customers/new',
-  component: NewCustomerPage,
+  component: lazyRouteComponent(() => import('./pages/CustomersPage'), 'NewCustomerPage'),
 });
 
 const customerRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customers/$customerId',
-  component: EditCustomerPage,
+  component: lazyRouteComponent(() => import('./pages/CustomersPage'), 'EditCustomerPage'),
 });
 
 const vendorsRoute = createRoute({
@@ -345,19 +250,19 @@ const vendorsRoute = createRoute({
   path: '/purchasing/vendors',
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
-  component: VendorsPage,
+  component: lazyRouteComponent(() => import('./pages/VendorsPage'), 'VendorsPage'),
 });
 
 const newVendorRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/vendors/new',
-  component: NewVendorPage,
+  component: lazyRouteComponent(() => import('./pages/VendorsPage'), 'NewVendorPage'),
 });
 
 const vendorRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/vendors/$vendorId',
-  component: EditVendorPage,
+  component: lazyRouteComponent(() => import('./pages/VendorsPage'), 'EditVendorPage'),
 });
 
 const apBillsRoute = createRoute({
@@ -365,26 +270,26 @@ const apBillsRoute = createRoute({
   path: '/purchasing/bills',
   validateSearch: apBillSearchSchema,
   search: { middlewares: [stripSearchParams(apBillSearchDefaults)] },
-  component: APBillsPage,
+  component: lazyRouteComponent(() => import('./pages/APBillsPage'), 'APBillsPage'),
 });
 
 const newAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/new',
   validateSearch: newAPBillSearchSchema,
-  component: NewAPBillPage,
+  component: lazyRouteComponent(() => import('./pages/APBillFormPage'), 'NewAPBillPage'),
 });
 
 const apBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/$apBillId',
-  component: APBillPage,
+  component: lazyRouteComponent(() => import('./pages/APBillPage'), 'APBillPage'),
 });
 
 const editAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/$apBillId/edit',
-  component: EditAPBillPage,
+  component: lazyRouteComponent(() => import('./pages/APBillFormPage'), 'EditAPBillPage'),
 });
 
 const vendorDepositsRoute = createRoute({
@@ -392,25 +297,31 @@ const vendorDepositsRoute = createRoute({
   path: '/purchasing/deposits',
   validateSearch: apBillSearchSchema,
   search: { middlewares: [stripSearchParams(apBillSearchDefaults)] },
-  component: VendorDepositsPage,
+  component: lazyRouteComponent(() => import('./pages/VendorDepositsPage'), 'VendorDepositsPage'),
 });
 
 const newVendorDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/deposits/new',
-  component: NewVendorDepositPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorDepositFormPage'),
+    'NewVendorDepositPage',
+  ),
 });
 
 const vendorDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/deposits/$vendorDepositId',
-  component: VendorDepositPage,
+  component: lazyRouteComponent(() => import('./pages/VendorDepositPage'), 'VendorDepositPage'),
 });
 
 const editVendorDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/deposits/$vendorDepositId/edit',
-  component: EditVendorDepositPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorDepositFormPage'),
+    'EditVendorDepositPage',
+  ),
 });
 
 const vendorWithholdingsRoute = createRoute({
@@ -418,7 +329,10 @@ const vendorWithholdingsRoute = createRoute({
   path: '/purchasing/withholding-certificates',
   validateSearch: vendorWithholdingSearchSchema,
   search: { middlewares: [stripSearchParams(vendorWithholdingSearchDefaults)] },
-  component: VendorWithholdingsPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorWithholdingsPage'),
+    'VendorWithholdingsPage',
+  ),
 });
 
 const vendorPaymentsRoute = createRoute({
@@ -426,26 +340,32 @@ const vendorPaymentsRoute = createRoute({
   path: '/purchasing/payments',
   validateSearch: vendorPaymentSearchSchema,
   search: { middlewares: [stripSearchParams(vendorPaymentSearchDefaults)] },
-  component: VendorPaymentsPage,
+  component: lazyRouteComponent(() => import('./pages/VendorPaymentsPage'), 'VendorPaymentsPage'),
 });
 
 const newVendorPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/payments/new',
   validateSearch: newVendorPaymentSearchSchema,
-  component: NewVendorPaymentPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorPaymentFormPage'),
+    'NewVendorPaymentPage',
+  ),
 });
 
 const vendorPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/payments/$vendorPaymentId',
-  component: VendorPaymentPage,
+  component: lazyRouteComponent(() => import('./pages/VendorPaymentPage'), 'VendorPaymentPage'),
 });
 
 const editVendorPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/payments/$vendorPaymentId/edit',
-  component: EditVendorPaymentPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorPaymentFormPage'),
+    'EditVendorPaymentPage',
+  ),
 });
 
 const paymentTermsRoute = createRoute({
@@ -453,7 +373,7 @@ const paymentTermsRoute = createRoute({
   path: '/sales/payment-terms',
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
-  component: PaymentTermsPage,
+  component: lazyRouteComponent(() => import('./pages/PaymentTermsPage'), 'PaymentTermsPage'),
 });
 
 const itemsRoute = createRoute({
@@ -461,7 +381,7 @@ const itemsRoute = createRoute({
   path: '/sales/items',
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
-  component: ItemsPage,
+  component: lazyRouteComponent(() => import('./pages/ItemsPage'), 'ItemsPage'),
 });
 
 const invoiceHandoversRoute = createRoute({
@@ -479,20 +399,26 @@ const invoiceHandoversRoute = createRoute({
       });
     }
   },
-  component: InvoiceHandoversPage,
+  component: lazyRouteComponent(
+    () => import('./pages/InvoiceHandoversPage'),
+    'InvoiceHandoversPage',
+  ),
 });
 
 const newInvoiceHandoverRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoice-handovers/new',
   validateSearch: newHandoverSearchSchema,
-  component: NewInvoiceHandoverPage,
+  component: lazyRouteComponent(
+    () => import('./pages/InvoiceHandoverFormPage'),
+    'NewInvoiceHandoverPage',
+  ),
 });
 
 const invoiceHandoverRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoice-handovers/$invoiceHandoverId',
-  component: InvoiceHandoverPage,
+  component: lazyRouteComponent(() => import('./pages/InvoiceHandoverPage'), 'InvoiceHandoverPage'),
 });
 
 const salesInvoicesRoute = createRoute({
@@ -500,26 +426,32 @@ const salesInvoicesRoute = createRoute({
   path: '/sales/invoices',
   validateSearch: salesInvoiceSearchSchema,
   search: { middlewares: [stripSearchParams(salesInvoiceSearchDefaults)] },
-  component: SalesInvoicesPage,
+  component: lazyRouteComponent(() => import('./pages/SalesInvoicesPage'), 'SalesInvoicesPage'),
 });
 
 const newSalesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/new',
   validateSearch: newSalesInvoiceSearchSchema,
-  component: NewSalesInvoicePage,
+  component: lazyRouteComponent(
+    () => import('./pages/SalesInvoiceFormPage'),
+    'NewSalesInvoicePage',
+  ),
 });
 
 const salesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/$salesInvoiceId',
-  component: SalesInvoicePage,
+  component: lazyRouteComponent(() => import('./pages/SalesInvoicePage'), 'SalesInvoicePage'),
 });
 
 const editSalesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/$salesInvoiceId/edit',
-  component: EditSalesInvoicePage,
+  component: lazyRouteComponent(
+    () => import('./pages/SalesInvoiceFormPage'),
+    'EditSalesInvoicePage',
+  ),
 });
 
 const customerDepositsRoute = createRoute({
@@ -527,25 +459,34 @@ const customerDepositsRoute = createRoute({
   path: '/sales/deposits',
   validateSearch: salesInvoiceSearchSchema,
   search: { middlewares: [stripSearchParams(salesInvoiceSearchDefaults)] },
-  component: CustomerDepositsPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerDepositsPage'),
+    'CustomerDepositsPage',
+  ),
 });
 
 const newCustomerDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/deposits/new',
-  component: NewCustomerDepositPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerDepositFormPage'),
+    'NewCustomerDepositPage',
+  ),
 });
 
 const customerDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/deposits/$customerDepositId',
-  component: CustomerDepositPage,
+  component: lazyRouteComponent(() => import('./pages/CustomerDepositPage'), 'CustomerDepositPage'),
 });
 
 const editCustomerDepositRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/deposits/$customerDepositId/edit',
-  component: EditCustomerDepositPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerDepositFormPage'),
+    'EditCustomerDepositPage',
+  ),
 });
 
 const openingReceivablesRoute = createRoute({
@@ -553,25 +494,37 @@ const openingReceivablesRoute = createRoute({
   path: '/sales/opening-receivables',
   validateSearch: openingReceivableSearchSchema,
   search: { middlewares: [stripSearchParams(openingReceivableSearchDefaults)] },
-  component: OpeningReceivablesPage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningReceivablesPage'),
+    'OpeningReceivablesPage',
+  ),
 });
 
 const newOpeningReceivableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/opening-receivables/new',
-  component: NewOpeningReceivablePage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningReceivableFormPage'),
+    'NewOpeningReceivablePage',
+  ),
 });
 
 const openingReceivableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/opening-receivables/$openingReceivableId',
-  component: OpeningReceivablePage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningReceivablePage'),
+    'OpeningReceivablePage',
+  ),
 });
 
 const editOpeningReceivableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/opening-receivables/$openingReceivableId/edit',
-  component: EditOpeningReceivablePage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningReceivableFormPage'),
+    'EditOpeningReceivablePage',
+  ),
 });
 
 const openingPayablesRoute = createRoute({
@@ -579,25 +532,31 @@ const openingPayablesRoute = createRoute({
   path: '/purchasing/opening-payables',
   validateSearch: openingPayableSearchSchema,
   search: { middlewares: [stripSearchParams(openingPayableSearchDefaults)] },
-  component: OpeningPayablesPage,
+  component: lazyRouteComponent(() => import('./pages/OpeningPayablesPage'), 'OpeningPayablesPage'),
 });
 
 const newOpeningPayableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/opening-payables/new',
-  component: NewOpeningPayablePage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningPayableFormPage'),
+    'NewOpeningPayablePage',
+  ),
 });
 
 const openingPayableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/opening-payables/$openingPayableId',
-  component: OpeningPayablePage,
+  component: lazyRouteComponent(() => import('./pages/OpeningPayablePage'), 'OpeningPayablePage'),
 });
 
 const editOpeningPayableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/opening-payables/$openingPayableId/edit',
-  component: EditOpeningPayablePage,
+  component: lazyRouteComponent(
+    () => import('./pages/OpeningPayableFormPage'),
+    'EditOpeningPayablePage',
+  ),
 });
 
 const customerPaymentsRoute = createRoute({
@@ -605,26 +564,35 @@ const customerPaymentsRoute = createRoute({
   path: '/sales/customer-payments',
   validateSearch: customerPaymentSearchSchema,
   search: { middlewares: [stripSearchParams(customerPaymentSearchDefaults)] },
-  component: CustomerPaymentsPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerPaymentsPage'),
+    'CustomerPaymentsPage',
+  ),
 });
 
 const newCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/new',
   validateSearch: newCustomerPaymentSearchSchema,
-  component: NewCustomerPaymentPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerPaymentFormPage'),
+    'NewCustomerPaymentPage',
+  ),
 });
 
 const customerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/$customerPaymentId',
-  component: CustomerPaymentPage,
+  component: lazyRouteComponent(() => import('./pages/CustomerPaymentPage'), 'CustomerPaymentPage'),
 });
 
 const editCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/$customerPaymentId/edit',
-  component: EditCustomerPaymentPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerPaymentFormPage'),
+    'EditCustomerPaymentPage',
+  ),
 });
 
 const customerRefundsRoute = createRoute({
@@ -632,25 +600,31 @@ const customerRefundsRoute = createRoute({
   path: '/sales/customer-refunds',
   validateSearch: customerRefundSearchSchema,
   search: { middlewares: [stripSearchParams(customerRefundSearchDefaults)] },
-  component: CustomerRefundsPage,
+  component: lazyRouteComponent(() => import('./pages/CustomerRefundsPage'), 'CustomerRefundsPage'),
 });
 
 const newCustomerRefundRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-refunds/new',
-  component: NewCustomerRefundPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerRefundFormPage'),
+    'NewCustomerRefundPage',
+  ),
 });
 
 const customerRefundRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-refunds/$customerRefundId',
-  component: CustomerRefundPage,
+  component: lazyRouteComponent(() => import('./pages/CustomerRefundPage'), 'CustomerRefundPage'),
 });
 
 const editCustomerRefundRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-refunds/$customerRefundId/edit',
-  component: EditCustomerRefundPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerRefundFormPage'),
+    'EditCustomerRefundPage',
+  ),
 });
 
 const creditNotesRoute = createRoute({
@@ -658,26 +632,26 @@ const creditNotesRoute = createRoute({
   path: '/sales/credit-notes',
   validateSearch: creditNoteSearchSchema,
   search: { middlewares: [stripSearchParams(creditNoteSearchDefaults)] },
-  component: CreditNotesPage,
+  component: lazyRouteComponent(() => import('./pages/CreditNotesPage'), 'CreditNotesPage'),
 });
 
 const newCreditNoteRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/credit-notes/new',
   validateSearch: newCreditNoteSearchSchema,
-  component: NewCreditNotePage,
+  component: lazyRouteComponent(() => import('./pages/CreditNoteFormPage'), 'NewCreditNotePage'),
 });
 
 const creditNoteRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/credit-notes/$creditNoteId',
-  component: CreditNotePage,
+  component: lazyRouteComponent(() => import('./pages/CreditNotePage'), 'CreditNotePage'),
 });
 
 const editCreditNoteRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/credit-notes/$creditNoteId/edit',
-  component: EditCreditNotePage,
+  component: lazyRouteComponent(() => import('./pages/CreditNoteFormPage'), 'EditCreditNotePage'),
 });
 
 const withholdingCertificatesRoute = createRoute({
@@ -685,7 +659,10 @@ const withholdingCertificatesRoute = createRoute({
   path: '/sales/withholding-certificates',
   validateSearch: withholdingCertificateSearchSchema,
   search: { middlewares: [stripSearchParams(withholdingCertificateSearchDefaults)] },
-  component: WithholdingCertificatesPage,
+  component: lazyRouteComponent(
+    () => import('./pages/WithholdingCertificatesPage'),
+    'WithholdingCertificatesPage',
+  ),
 });
 
 const cashDisbursementsRoute = createRoute({
@@ -693,25 +670,37 @@ const cashDisbursementsRoute = createRoute({
   path: '/cash-bank/disbursements',
   validateSearch: cashMovementSearchSchema,
   search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
-  component: CashDisbursementsPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashDisbursementsPage'),
+    'CashDisbursementsPage',
+  ),
 });
 
 const newCashDisbursementRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/disbursements/new',
-  component: NewCashDisbursementPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashDisbursementFormPage'),
+    'NewCashDisbursementPage',
+  ),
 });
 
 const cashDisbursementRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/disbursements/$cashDisbursementId',
-  component: CashDisbursementPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashDisbursementPage'),
+    'CashDisbursementPage',
+  ),
 });
 
 const editCashDisbursementRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/disbursements/$cashDisbursementId/edit',
-  component: EditCashDisbursementPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashDisbursementFormPage'),
+    'EditCashDisbursementPage',
+  ),
 });
 
 const cashReceiptsRoute = createRoute({
@@ -719,25 +708,25 @@ const cashReceiptsRoute = createRoute({
   path: '/cash-bank/receipts',
   validateSearch: cashMovementSearchSchema,
   search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
-  component: CashReceiptsPage,
+  component: lazyRouteComponent(() => import('./pages/CashReceiptsPage'), 'CashReceiptsPage'),
 });
 
 const newCashReceiptRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/receipts/new',
-  component: NewCashReceiptPage,
+  component: lazyRouteComponent(() => import('./pages/CashReceiptFormPage'), 'NewCashReceiptPage'),
 });
 
 const cashReceiptRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/receipts/$cashReceiptId',
-  component: CashReceiptPage,
+  component: lazyRouteComponent(() => import('./pages/CashReceiptPage'), 'CashReceiptPage'),
 });
 
 const editCashReceiptRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/receipts/$cashReceiptId/edit',
-  component: EditCashReceiptPage,
+  component: lazyRouteComponent(() => import('./pages/CashReceiptFormPage'), 'EditCashReceiptPage'),
 });
 
 const cashTransfersRoute = createRoute({
@@ -745,25 +734,31 @@ const cashTransfersRoute = createRoute({
   path: '/cash-bank/transfers',
   validateSearch: cashTransferSearchSchema,
   search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
-  component: CashTransfersPage,
+  component: lazyRouteComponent(() => import('./pages/CashTransfersPage'), 'CashTransfersPage'),
 });
 
 const newCashTransferRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/transfers/new',
-  component: NewCashTransferPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashTransferFormPage'),
+    'NewCashTransferPage',
+  ),
 });
 
 const cashTransferRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/transfers/$cashTransferId',
-  component: CashTransferPage,
+  component: lazyRouteComponent(() => import('./pages/CashTransferPage'), 'CashTransferPage'),
 });
 
 const editCashTransferRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/transfers/$cashTransferId/edit',
-  component: EditCashTransferPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashTransferFormPage'),
+    'EditCashTransferPage',
+  ),
 });
 
 const taxCodesRoute = createRoute({
@@ -771,7 +766,7 @@ const taxCodesRoute = createRoute({
   path: '/finance/tax-codes',
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
-  component: TaxCodesPage,
+  component: lazyRouteComponent(() => import('./pages/TaxCodesPage'), 'TaxCodesPage'),
 });
 
 const fiscalYearsRoute = createRoute({
@@ -779,7 +774,7 @@ const fiscalYearsRoute = createRoute({
   path: '/finance/fiscal-years',
   validateSearch: fiscalYearSearchSchema,
   search: { middlewares: [stripSearchParams(fiscalYearSearchDefaults)] },
-  component: FiscalYearsPage,
+  component: lazyRouteComponent(() => import('./pages/FiscalYearsPage'), 'FiscalYearsPage'),
 });
 
 const manualJournalsRoute = createRoute({
@@ -787,26 +782,32 @@ const manualJournalsRoute = createRoute({
   path: '/finance/manual-journals',
   validateSearch: manualJournalSearchSchema,
   search: { middlewares: [stripSearchParams(manualJournalSearchDefaults)] },
-  component: ManualJournalsPage,
+  component: lazyRouteComponent(() => import('./pages/ManualJournalsPage'), 'ManualJournalsPage'),
 });
 
 const newManualJournalRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/manual-journals/new',
   validateSearch: newManualJournalSearchSchema,
-  component: NewManualJournalPage,
+  component: lazyRouteComponent(
+    () => import('./pages/ManualJournalFormPage'),
+    'NewManualJournalPage',
+  ),
 });
 
 const manualJournalRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/manual-journals/$manualJournalId',
-  component: ManualJournalPage,
+  component: lazyRouteComponent(() => import('./pages/ManualJournalPage'), 'ManualJournalPage'),
 });
 
 const editManualJournalRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/manual-journals/$manualJournalId/edit',
-  component: EditManualJournalPage,
+  component: lazyRouteComponent(
+    () => import('./pages/ManualJournalFormPage'),
+    'EditManualJournalPage',
+  ),
 });
 
 const generalLedgerRoute = createRoute({
@@ -814,7 +815,7 @@ const generalLedgerRoute = createRoute({
   path: '/finance/general-ledger',
   validateSearch: generalLedgerSearchSchema,
   search: { middlewares: [stripSearchParams(generalLedgerSearchDefaults)] },
-  component: GeneralLedgerPage,
+  component: lazyRouteComponent(() => import('./pages/GeneralLedgerPage'), 'GeneralLedgerPage'),
 });
 
 const balanceSheetRoute = createRoute({
@@ -822,7 +823,7 @@ const balanceSheetRoute = createRoute({
   path: '/finance/balance-sheet',
   validateSearch: balanceSheetSearchSchema,
   search: { middlewares: [stripSearchParams(balanceSheetSearchDefaults)] },
-  component: BalanceSheetPage,
+  component: lazyRouteComponent(() => import('./pages/BalanceSheetPage'), 'BalanceSheetPage'),
 });
 
 const receivablesAgingRoute = createRoute({
@@ -830,7 +831,10 @@ const receivablesAgingRoute = createRoute({
   path: '/sales/receivables-aging',
   validateSearch: agingSearchSchema,
   search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
-  component: ReceivablesAgingPage,
+  component: lazyRouteComponent(
+    () => import('./pages/ReceivablesAgingPage'),
+    'ReceivablesAgingPage',
+  ),
 });
 
 const payablesAgingRoute = createRoute({
@@ -838,7 +842,7 @@ const payablesAgingRoute = createRoute({
   path: '/purchasing/payables-aging',
   validateSearch: agingSearchSchema,
   search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
-  component: PayablesAgingPage,
+  component: lazyRouteComponent(() => import('./pages/PayablesAgingPage'), 'PayablesAgingPage'),
 });
 
 const profitAndLossRoute = createRoute({
@@ -846,7 +850,7 @@ const profitAndLossRoute = createRoute({
   path: '/finance/profit-and-loss',
   validateSearch: profitAndLossSearchSchema,
   search: { middlewares: [stripSearchParams(profitAndLossSearchDefaults)] },
-  component: ProfitAndLossPage,
+  component: lazyRouteComponent(() => import('./pages/ProfitAndLossPage'), 'ProfitAndLossPage'),
 });
 
 const cashFlowRoute = createRoute({
@@ -854,7 +858,7 @@ const cashFlowRoute = createRoute({
   path: '/finance/cash-flow',
   validateSearch: cashFlowSearchSchema,
   search: { middlewares: [stripSearchParams(cashFlowSearchDefaults)] },
-  component: CashFlowPage,
+  component: lazyRouteComponent(() => import('./pages/CashFlowPage'), 'CashFlowPage'),
 });
 
 const vatReportRoute = createRoute({
@@ -862,7 +866,7 @@ const vatReportRoute = createRoute({
   path: '/finance/vat-report',
   validateSearch: vatSearchSchema,
   search: { middlewares: [stripSearchParams(vatSearchDefaults)] },
-  component: VATReportPage,
+  component: lazyRouteComponent(() => import('./pages/VATReportPage'), 'VATReportPage'),
 });
 
 const trialBalanceRoute = createRoute({
@@ -870,7 +874,14 @@ const trialBalanceRoute = createRoute({
   path: '/finance/trial-balance',
   validateSearch: trialBalanceSearchSchema,
   search: { middlewares: [stripSearchParams(trialBalanceSearchDefaults)] },
-  component: TrialBalancePage,
+  component: lazyRouteComponent(() => import('./pages/TrialBalancePage'), 'TrialBalancePage'),
+});
+
+// An address that names no page: under the shell, so the menu stays beside it (#667).
+const unknownRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '$',
+  component: UnknownPage,
 });
 
 // A printed report stands alone, without the shell: its own page laid out for the print
@@ -886,7 +897,10 @@ const trialBalancePrintRoute = createRoute({
   path: '/finance/trial-balance',
   validateSearch: trialBalanceSearchSchema,
   search: { middlewares: [stripSearchParams(trialBalanceSearchDefaults)] },
-  component: TrialBalancePrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/TrialBalancePrintPage'),
+    'TrialBalancePrintPage',
+  ),
 });
 
 const generalLedgerPrintRoute = createRoute({
@@ -894,7 +908,10 @@ const generalLedgerPrintRoute = createRoute({
   path: '/finance/general-ledger',
   validateSearch: generalLedgerPrintSearchSchema,
   search: { middlewares: [stripSearchParams(generalLedgerPrintSearchDefaults)] },
-  component: GeneralLedgerPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/GeneralLedgerPrintPage'),
+    'GeneralLedgerPrintPage',
+  ),
 });
 
 const profitAndLossPrintRoute = createRoute({
@@ -902,7 +919,10 @@ const profitAndLossPrintRoute = createRoute({
   path: '/finance/profit-and-loss',
   validateSearch: profitAndLossSearchSchema,
   search: { middlewares: [stripSearchParams(profitAndLossSearchDefaults)] },
-  component: ProfitAndLossPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/ProfitAndLossPrintPage'),
+    'ProfitAndLossPrintPage',
+  ),
 });
 
 const cashFlowPrintRoute = createRoute({
@@ -910,7 +930,7 @@ const cashFlowPrintRoute = createRoute({
   path: '/finance/cash-flow',
   validateSearch: cashFlowSearchSchema,
   search: { middlewares: [stripSearchParams(cashFlowSearchDefaults)] },
-  component: CashFlowPrintPage,
+  component: lazyRouteComponent(() => import('./pages/CashFlowPrintPage'), 'CashFlowPrintPage'),
 });
 
 const vatReportPrintRoute = createRoute({
@@ -918,7 +938,7 @@ const vatReportPrintRoute = createRoute({
   path: '/finance/vat-report',
   validateSearch: vatSearchSchema,
   search: { middlewares: [stripSearchParams(vatSearchDefaults)] },
-  component: VATReportPrintPage,
+  component: lazyRouteComponent(() => import('./pages/VATReportPrintPage'), 'VATReportPrintPage'),
 });
 
 const balanceSheetPrintRoute = createRoute({
@@ -926,7 +946,10 @@ const balanceSheetPrintRoute = createRoute({
   path: '/finance/balance-sheet',
   validateSearch: balanceSheetSearchSchema,
   search: { middlewares: [stripSearchParams(balanceSheetSearchDefaults)] },
-  component: BalanceSheetPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/BalanceSheetPrintPage'),
+    'BalanceSheetPrintPage',
+  ),
 });
 
 const receivablesAgingPrintRoute = createRoute({
@@ -934,7 +957,10 @@ const receivablesAgingPrintRoute = createRoute({
   path: '/sales/receivables-aging',
   validateSearch: agingSearchSchema,
   search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
-  component: ReceivablesAgingPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/ReceivablesAgingPrintPage'),
+    'ReceivablesAgingPrintPage',
+  ),
 });
 
 const payablesAgingPrintRoute = createRoute({
@@ -942,7 +968,10 @@ const payablesAgingPrintRoute = createRoute({
   path: '/purchasing/payables-aging',
   validateSearch: agingSearchSchema,
   search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
-  component: PayablesAgingPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/PayablesAgingPrintPage'),
+    'PayablesAgingPrintPage',
+  ),
 });
 
 const unreceivedWithholdingCertificatesPrintRoute = createRoute({
@@ -950,86 +979,125 @@ const unreceivedWithholdingCertificatesPrintRoute = createRoute({
   path: '/sales/unreceived-withholding-certificates',
   validateSearch: unreceivedReportSearchSchema,
   search: { middlewares: [stripSearchParams(unreceivedReportSearchDefaults)] },
-  component: UnreceivedWithholdingCertificatesPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/UnreceivedWithholdingCertificatesPrintPage'),
+    'UnreceivedWithholdingCertificatesPrintPage',
+  ),
 });
 
 const invoiceHandoverPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoice-handovers/$invoiceHandoverId',
-  component: InvoiceHandoverPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/InvoiceHandoverPrintPage'),
+    'InvoiceHandoverPrintPage',
+  ),
 });
 
 const salesInvoicePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId',
-  component: SalesInvoicePrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/SalesInvoicePrintPage'),
+    'SalesInvoicePrintPage',
+  ),
 });
 
 const salesInvoiceReceiptRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId/receipt',
-  component: SalesInvoiceReceiptPage,
+  component: lazyRouteComponent(
+    () => import('./pages/OfficialReceiptPrintPage'),
+    'SalesInvoiceReceiptPage',
+  ),
 });
 
 const customerDepositPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/deposits/$customerDepositId',
-  component: CustomerDepositPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerDepositPrintPage'),
+    'CustomerDepositPrintPage',
+  ),
 });
 
 const customerDepositReceiptRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/deposits/$customerDepositId/receipt',
-  component: CustomerDepositReceiptPage,
+  component: lazyRouteComponent(
+    () => import('./pages/OfficialReceiptPrintPage'),
+    'CustomerDepositReceiptPage',
+  ),
 });
 
 const customerPaymentReceiptRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/customer-payments/$customerPaymentId/receipt',
-  component: CustomerPaymentReceiptPage,
+  component: lazyRouteComponent(
+    () => import('./pages/OfficialReceiptPrintPage'),
+    'CustomerPaymentReceiptPage',
+  ),
 });
 
 const customerPaymentPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/customer-payments/$customerPaymentId',
-  component: CustomerPaymentPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CustomerPaymentPrintPage'),
+    'CustomerPaymentPrintPage',
+  ),
 });
 
 const vendorPaymentPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/purchasing/payments/$vendorPaymentId',
-  component: VendorPaymentPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/VendorPaymentPrintPage'),
+    'VendorPaymentPrintPage',
+  ),
 });
 
 const creditNotePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/credit-notes/$creditNoteId',
-  component: CreditNotePrintPage,
+  component: lazyRouteComponent(() => import('./pages/CreditNotePrintPage'), 'CreditNotePrintPage'),
 });
 
 const cashDisbursementPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/disbursements/$cashDisbursementId',
-  component: CashDisbursementPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashDisbursementPrintPage'),
+    'CashDisbursementPrintPage',
+  ),
 });
 
 const cashReceiptPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/receipts/$cashReceiptId',
-  component: CashReceiptPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/CashReceiptPrintPage'),
+    'CashReceiptPrintPage',
+  ),
 });
 
 const documentBatchPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/documents',
   validateSearch: printBatchSearchSchema,
-  component: DocumentBatchPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/DocumentBatchPrintPage'),
+    'DocumentBatchPrintPage',
+  ),
 });
 
 const bankReconciliationPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/reconciliations/$bankReconciliationId',
-  component: BankReconciliationPrintPage,
+  component: lazyRouteComponent(
+    () => import('./pages/BankReconciliationPrintPage'),
+    'BankReconciliationPrintPage',
+  ),
 });
 
 const routeTree = rootRoute.addChildren([
@@ -1151,6 +1219,7 @@ const routeTree = rootRoute.addChildren([
     vatReportRoute,
     receivablesAgingRoute,
     payablesAgingRoute,
+    unknownRoute,
   ]),
 ]);
 

@@ -35,6 +35,19 @@
   font-size: var(--ant-font-size-lg);
 }
 
+.search {
+  margin-top: var(--ant-margin-xs);
+}
+
+/* Takes no room until there is something to say: it is there to be read out. */
+.nothing:empty {
+  margin: 0;
+}
+
+.nothing {
+  margin: var(--ant-margin-sm) 0 0;
+}
+
 .section {
   margin-top: var(--ant-margin-sm);
   padding-top: var(--ant-padding-sm);

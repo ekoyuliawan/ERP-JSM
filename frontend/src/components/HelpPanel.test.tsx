@@ -61,3 +61,43 @@ describe('panel Bantuan', () => {
     expect(titles()).toEqual([form.title, messages.shortcuts.anywhere]);
   });
 });
+
+describe('mencari di Bantuan', () => {
+  it('menyaring tanya jawab dan pintasan, dan menemukan jawaban halaman lain', async () => {
+    const user = userEvent.setup();
+    render(<Shell />);
+    const search = screen.getByRole('searchbox', { name: messages.help.search });
+
+    await user.type(search, 'uji');
+    expect(screen.getByText('Jawaban uji.')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'Ekspor Excel');
+    expect(screen.queryByText('Jawaban uji.')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: messages.help.elsewhere })).toHaveTextContent(
+      'Ekspor Excel',
+    );
+
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByRole('status')).toHaveTextContent(messages.help.nothingFound);
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+
+    // Esc empties the search first; Bantuan stays.
+    await user.keyboard('{Escape}');
+    expect(search).toHaveValue('');
+    expect(screen.getByText('Jawaban uji.')).toBeInTheDocument();
+  });
+
+  it('menyebut tiap pertanyaan halaman lain sekali saja', async () => {
+    const user = userEvent.setup();
+    render(<Shell />);
+
+    await user.type(
+      screen.getByRole('searchbox', { name: messages.help.search }),
+      'Salah sesudah diposting',
+    );
+
+    expect(screen.getAllByRole('term')).toHaveLength(1);
+  });
+});

@@ -8,6 +8,7 @@ import { HomeColumns } from '../components/HomeSection';
 import { MoreActions } from '../components/MoreActions';
 import { OverdueInvoices } from '../components/OverdueInvoices';
 import { Page } from '../components/Page';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { PendingWork } from '../components/PendingWork';
 import { useMe } from '../hooks/useAuth';
 import { documentsInMenuOrder, readsWork } from '../hooks/usePendingWork';
@@ -47,6 +48,7 @@ function CreateDocument({ me }: { me: Me }) {
 /** Beranda: what the company has and what waits, each part only for who may read its source. */
 export function HomePage() {
   const me = useMe().data;
+  usePageHelp(messages.help.home);
   if (me === undefined) {
     return null;
   }

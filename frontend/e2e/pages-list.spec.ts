@@ -582,6 +582,18 @@ test.describe('daftar dokumen', () => {
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 
+  // At twice the size of text a foot that stayed at the end of the window covered every row (#667).
+  test('kaki daftar mengikuti barisnya di jendela 1366 x 650 pada zoom 200%', async ({ page }) => {
+    await page.setViewportSize({ width: 683, height: 325 });
+    const { worst } = visits.find(({ route }) => route === '/sales/invoices') ?? {};
+    await openAt(page, '/sales/invoices', page.locator('tbody a').first(), worst);
+
+    const last = await box(page.locator('tbody tr[data-row-key]').last());
+    const foot = await box(pages(page).locator('..'));
+
+    expect(foot.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
+  });
+
   test('nama 100 huruf tetap satu baris, dan utuh saat ditunjuk atau difokus', async ({ page }) => {
     await openWorst(page, '/sales/invoices', 1280, 600);
     const row = page.locator('tbody tr[data-row-key]').nth(1);

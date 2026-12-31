@@ -9,6 +9,24 @@ export const help = {
   title: 'Bantuan',
   close: 'Tutup Bantuan',
   here: 'Di halaman ini',
+  search: 'Cari di Bantuan',
+  elsewhere: 'Di halaman lain',
+  nothingFound: 'Tidak ada yang cocok di Bantuan.',
+  home: [
+    {
+      question: 'Mulai dari mana?',
+      answer:
+        'Bagian Menunggu Anda menghitung dokumen yang perlu dikerjakan. Pilih barisnya untuk membuka daftarnya.',
+    },
+    {
+      question: 'Membuat dokumen baru?',
+      answer: 'Pilih Buat dokumen di kanan atas, atau cari nama halamannya lewat Buka atau cari.',
+    },
+    {
+      question: 'Angka kas, Piutang, dan Utang dari mana?',
+      answer: 'Dari dokumen yang sudah Diposting. Draf dan dokumen Diajukan belum dihitung.',
+    },
+  ],
   list: [
     {
       question: 'Dokumen yang dicari tidak kelihatan?',
