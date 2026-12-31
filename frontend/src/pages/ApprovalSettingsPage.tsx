@@ -65,8 +65,15 @@ function byModule(types: readonly ApprovableDocumentType[]) {
   });
 }
 
+/** Kept in one order: the form compares the lists by it, and a box ticked again is added last. */
+const inOrder = (
+  settings: ApprovalSettings,
+  chosen: readonly ApprovableDocumentType[],
+): ApprovableDocumentType[] =>
+  settings.approvable_document_types.filter((type) => chosen.includes(type));
+
 const toValues = (settings: ApprovalSettings): ApprovalSettingsValues => ({
-  required: settings.required_document_types,
+  required: inOrder(settings, settings.required_document_types),
 });
 
 function ApprovalSettingsForm({
@@ -117,19 +124,30 @@ function ApprovalSettingsForm({
       >
         <CardColumns
           aside={
-            <Card>
-              <Typography.Text type="secondary">
-                {settings.updated_at === undefined || settings.updated_by === undefined
-                  ? text.neverChanged
-                  : text.updatedBy(formatDateTime(settings.updated_at), settings.updated_by.name)}
-              </Typography.Text>
-            </Card>
+            <>
+              {/* Beside the boxes, so that they are seen however many kinds there are. */}
+              <Card>
+                <Flex vertical gap={token.marginXS}>
+                  {text.reminders.map((reminder) => (
+                    <Typography.Text key={reminder} type="secondary">
+                      {reminder}
+                    </Typography.Text>
+                  ))}
+                </Flex>
+              </Card>
+              <Card>
+                <Typography.Text type="secondary">
+                  {settings.updated_at === undefined || settings.updated_by === undefined
+                    ? text.neverChanged
+                    : text.updatedBy(formatDateTime(settings.updated_at), settings.updated_by.name)}
+                </Typography.Text>
+              </Card>
+            </>
           }
         >
           <CardSection title={text.typesSection}>
-            <Typography.Paragraph>
-              {text.typesHelp} {text.suggestion}
-            </Typography.Paragraph>
+            <Typography.Paragraph>{text.typesHelp}</Typography.Paragraph>
+            <Typography.Paragraph>{text.suggestion}</Typography.Paragraph>
             <Controller
               name="required"
               control={control}
@@ -137,8 +155,10 @@ function ApprovalSettingsForm({
                 <Checkbox.Group
                   aria-label={text.typesSection}
                   value={field.value}
-                  onChange={field.onChange}
-                  style={{ display: 'block', marginBottom: token.margin }}
+                  onChange={(chosen: ApprovableDocumentType[]) => {
+                    field.onChange(inOrder(settings, chosen));
+                  }}
+                  style={{ display: 'block' }}
                 >
                   <Row gutter={[token.margin, token.margin]}>
                     {byModule(settings.approvable_document_types).map(({ label, kinds }) => (
@@ -157,13 +177,6 @@ function ApprovalSettingsForm({
                 </Checkbox.Group>
               )}
             />
-            <Flex vertical gap={token.marginXS}>
-              {text.reminders.map((reminder) => (
-                <Typography.Text key={reminder} type="secondary">
-                  {reminder}
-                </Typography.Text>
-              ))}
-            </Flex>
           </CardSection>
         </CardColumns>
         {editable && (

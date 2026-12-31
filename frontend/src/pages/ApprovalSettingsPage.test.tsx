@@ -85,7 +85,8 @@ describe('Persetujuan Dokumen', () => {
   it('menampilkan setiap jenis per modul menurut urutan menu, dengan saran awal', async () => {
     await open();
 
-    expect(screen.getByText(`${text.typesHelp} ${text.suggestion}`)).toBeInTheDocument();
+    expect(screen.getByText(text.typesHelp)).toBeInTheDocument();
+    expect(screen.getByText(text.suggestion)).toBeInTheDocument();
     const modules = within(screen.getByRole('group', { name: text.typesSection }))
       .getAllByRole('group')
       .map((module) => [
@@ -112,6 +113,19 @@ describe('Persetujuan Dokumen', () => {
     ]);
     // Nothing is ticked by itself.
     expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+  });
+
+  it('tidak menghitung centang yang dilepas lalu dipasang lagi sebagai perubahan', async () => {
+    const { user, box } = await open({
+      ...off,
+      required_document_types: ['SALES_INVOICE', 'AP_BILL'],
+    });
+
+    await user.click(box);
+    expect(screen.queryByText(messages.masterPage.unchanged)).not.toBeInTheDocument();
+    await user.click(box);
+
+    expect(screen.getByText(messages.masterPage.unchanged)).toBeInTheDocument();
   });
 
   it('bertanya sebelum centang yang belum disimpan hilang', async () => {

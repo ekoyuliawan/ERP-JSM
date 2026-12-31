@@ -85,3 +85,27 @@ func TestMigratingLeavesAPimpinanSomeoneChangedAsItWas(t *testing.T) {
 		})
 	}
 }
+
+// A Pimpinan someone changed once it could approve keeps what 00080 had given it to approve.
+func TestMigratingDownKeepsTheInvoiceApprovalOfAPimpinanChangedSince(t *testing.T) {
+	pool := testdb.NewEmpty(t)
+	ctx := context.Background()
+	migrateTo(t, pool, beforeEveryApproval)
+	before := everyRole(t, pool)["Pimpinan"]
+	if err := runMigrate(ctx, pool, []string{"up"}, io.Discard); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	mustExec(t, pool, `DELETE FROM core_role_permissions WHERE permission_code = 'item.read'
+		AND role_id = (SELECT id FROM core_roles WHERE name = 'Pimpinan')`)
+
+	if _, err := migrationsOf(t, pool).DownTo(ctx, beforeEveryApproval); err != nil {
+		t.Fatalf("migrate down: %v", err)
+	}
+
+	want := slices.DeleteFunc(strings.Fields(before.Permissions), func(code string) bool { return code == "item.read" })
+	want = append(want, "sales_invoice.approve")
+	slices.Sort(want)
+	if got := everyRole(t, pool)["Pimpinan"].Permissions; got != strings.Join(want, " ") {
+		t.Errorf("Pimpinan = %q, want %q", got, strings.Join(want, " "))
+	}
+}
