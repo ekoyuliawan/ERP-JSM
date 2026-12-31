@@ -51,7 +51,8 @@
 
 /* A heading that opens is as high as one that does not. */
 .box tbody td :global(.ant-btn-variant-link) {
-  border-width: 0;
+  /* AntD writes the border anew for the pointer on it, which `!important` outweighs. */
+  border-width: 0 !important;
 }
 
 /* Parts of a report that are not its table, such as the title over one. */

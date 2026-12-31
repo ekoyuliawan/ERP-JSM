@@ -15,6 +15,8 @@ export interface ListColumn<Row> {
   title: string;
   /** `name` also takes what the others leave. */
   width: ListColumnWidth;
+  /** In pixels, where its words need more than its kind, such as a long number. */
+  least?: number;
   align?: 'right';
   /** What a row is known by, which cannot be hidden: its party and its Total. */
   always?: true;
@@ -29,6 +31,14 @@ export interface ListColumn<Row> {
   render: (row: Row) => ReactNode;
   /** The amount an amount column shows, which the chosen rows are added up by. */
   amountOf?: (row: Row) => string;
+}
+
+/** How wide a column is, or at least is for a `name`. */
+export function columnWidth(
+  widths: Record<ListColumnWidth, number>,
+  { width, least = 0 }: { width: ListColumnWidth; least?: number },
+): number {
+  return Math.max(widths[width], least);
 }
 
 type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields' | 'sortKey' | 'sortsDownFirst'>;

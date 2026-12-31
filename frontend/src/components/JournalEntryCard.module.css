@@ -22,9 +22,10 @@
 }
 
 .toggle {
+  /* No line under the pointer either: AntD's rule for that writes the border anew. */
+  border: 0 !important;
   height: auto;
   padding: 0;
-  border: 0;
   font-size: var(--ant-font-size-sm);
 }
 

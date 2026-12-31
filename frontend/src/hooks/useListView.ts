@@ -18,6 +18,8 @@ export interface ViewedColumn {
 export interface ListViewControl {
   shows: (key: string) => boolean;
   show: (key: string, shown: boolean) => void;
+  /** Too narrow a window even with every column that yields gone. */
+  cramped: boolean;
   rows: RowHeight;
   setRows: (rows: RowHeight) => void;
 }
@@ -54,13 +56,16 @@ export function useListView(
     // On screen only: a print has room of its own.
     return `screen and (max-width: ${String(needed - gone - 0.02)}px)`;
   });
-  const without = useMediaQueries(queries);
+  const spared = yielding.reduce((sum, { width }) => sum + width, 0);
+  const crampedQuery = `screen and (max-width: ${String(needed - spared - 0.02)}px)`;
+  const without = useMediaQueries([...queries, crampedQuery]);
   const left = new Set(
     yielding.filter((_, index) => without[index] === true).map(({ key }) => key),
   );
   const shown = new Set(wanted.flatMap(({ key }) => (left.has(key) ? [] : [key])));
 
   return {
+    cramped: without[queries.length] === true,
     shows: (key) => shown.has(key),
     show: (key, on) => {
       change({ ...view, columns: { ...view.columns, [key]: on } });

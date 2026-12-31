@@ -531,6 +531,12 @@ export type ListColumnWidth = keyof ReturnType<typeof listWidthsAt>;
 /** What the window keeps for itself beside a list: the rail, and the bar a mouse scrolls it with. */
 export const besideList = shape.railWidth + 17;
 
+/**
+ * The widest a list's column of codes grows for what it holds: a code of 12 letters in a number,
+ * the longest of a Rekening Kas/Bank, is whole in it, and a longer one is cut.
+ */
+export const listCodeMost = 320;
+
 /** The bar of a list, whose controls are lower than a form's. */
 export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };
 
