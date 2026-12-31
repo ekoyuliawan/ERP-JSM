@@ -531,18 +531,18 @@ func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
+	listed := store.ListCustomerPaymentsParams{
+		Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+		DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+		SearchAmount: match.SearchAmount,
+		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+		PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "customer payments",
-		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
-			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount,
-			CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		},
-		(*store.Queries).SummarizeCustomerPayments, match,
-		s.approvalOfKind(ctx, JournalSourceCustomerPayment, &required),
+		(*store.Queries).ListCustomerPayments, &listed,
+		(*store.Queries).SummarizeCustomerPayments, &match,
+		s.approvalOfKind(ctx, JournalSourceCustomerPayment, &listed.ApprovalRequired, &match.ApprovalRequired),
 	)
 	if err != nil {
 		return CustomerPaymentPage{}, fmt.Errorf("read customer payment page: %w", err)
@@ -567,13 +567,14 @@ func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter
 		}
 		items = append(items, CustomerPaymentSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency,
 			CashReceived: row.CashReceived, TotalSettled: row.TotalSettled,
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return CustomerPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

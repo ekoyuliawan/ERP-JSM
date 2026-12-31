@@ -71,6 +71,11 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
        EXISTS (SELECT 1 FROM sls_opening_receivables signed
                WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_opening_receivable_list o
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date)
@@ -87,7 +92,8 @@ WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
           WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date
-          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED'
+          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           ELSE true
       END
 ORDER BY
@@ -107,17 +113,24 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 SELECT count(*) AS all_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date) AS overdue_count,
-       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown) AS posted_count,
        COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric AS posted_total,
        COALESCE(sum(o.outstanding) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric
            AS posted_outstanding
 FROM sls_opening_receivable_list o
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND o.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 CROSS JOIN LATERAL (
     SELECT CASE sqlc.arg(queue)::text
                WHEN 'OPEN' THEN o.outstanding > 0
                WHEN 'OVERDUE' THEN COALESCE(o.oldest_due < sqlc.arg(today)::date, false)
                WHEN 'SUBMITTED' THEN false
+               WHEN 'AWAITING_APPROVAL' THEN false
                ELSE true
            END AS is_shown
 ) shown

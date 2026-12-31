@@ -566,12 +566,16 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListVendorPaymentsRow, error) {
+			var err error
+			if match.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceVendorPayment); err != nil {
+				return nil, err
+			}
 			rows, err := s.q.WithTx(tx).ListVendorPayments(ctx, store.ListVendorPaymentsParams{
-				Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
+				ApprovalRequired: match.ApprovalRequired,
+				Status:           match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
 				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
@@ -587,8 +591,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 			if err != nil {
 				return summary, fmt.Errorf("summarize vendor payments: %w", err)
 			}
-			required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceVendorPayment)
-			return summary, err
+			return summary, nil
 		},
 	)
 	if err != nil {
@@ -614,12 +617,13 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 		}
 		items = append(items, VendorPaymentSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			Vendor:      VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, TotalCash: row.TotalCash,
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return VendorPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

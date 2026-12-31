@@ -55,6 +55,11 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r
        EXISTS (SELECT 1 FROM sls_customer_refunds signed
                WHERE signed.id = r.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_customer_refund_list r
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND r.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)
@@ -70,7 +75,11 @@ WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
                   AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
+  AND CASE sqlc.arg(queue)::text
+          WHEN 'SUBMITTED' THEN r.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN r.code END,
     CASE WHEN sqlc.arg(sort)::text = '-code' THEN r.code END DESC,
@@ -86,11 +95,17 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 -- filters are those of ListCustomerRefunds: change both.
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE r.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE r.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text = '') AS posted_count,
+       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text = ''), 0)::numeric
            AS posted_total
 FROM sls_customer_refund_list r
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND r.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_customer_refunds w WHERE w.id = r.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)

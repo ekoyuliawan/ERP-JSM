@@ -7,13 +7,16 @@ import styles from './QueueNav.module.css';
 
 const text = messages.documentQueue;
 
-/** Where a Diajukan document stands among those waiting to be posted, and the way to its neighbours. */
+/** Where a Diajukan document stands among those of its queue, and the way to its neighbours. */
 export function QueueNav({
+  label,
   at,
   of,
   onPrevious,
   onNext,
 }: {
+  /** Names the queue. */
+  label: string;
   /** 1 is the first. */
   at: number;
   of: number;
@@ -22,7 +25,7 @@ export function QueueNav({
   onNext: (() => void) | undefined;
 }) {
   return (
-    <Flex role="group" aria-label={text.label} align="center" gap="small">
+    <Flex role="group" aria-label={label} align="center" gap="small">
       <span className={styles.position}>{text.position(at, of)}</span>
       <Button
         type="text"

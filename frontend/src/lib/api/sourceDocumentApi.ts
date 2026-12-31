@@ -46,7 +46,10 @@ export interface DocumentVoid extends DocumentVersion {
 /** Which field of a list row holds the date the document is booked on. */
 export type QueueDateField = 'invoice_date' | 'journal_date' | 'posting_date' | 'document_date';
 
-/** A Diajukan document where it waits to be posted. */
+/** A queue a Diajukan document waits in: for its Approval, or to be posted. */
+export type WaitingQueue = 'AWAITING_APPROVAL' | 'SUBMITTED';
+
+/** A Diajukan document where it waits in one. */
 export interface QueuedDocument {
   id: string;
   draft_code: string;
@@ -88,14 +91,14 @@ export interface SourceDocumentApi<Document> {
   returnToDraft(change: DocumentReturn): Promise<Document>;
   void(change: DocumentVoid): Promise<Document>;
   remove(current: DocumentVersion): Promise<void>;
-  /** How many documents are Diajukan, waiting to be posted. */
-  countSubmitted(): Promise<number>;
+  /** How many documents wait in queue. */
+  countWaiting(queue: WaitingQueue): Promise<number>;
   /** How many Draf the signed-in User made; with `returned`, only those sent back to Draf. */
   countOwn(returned: boolean): Promise<number>;
   /** The Journal Entry Posting the Diajukan document id would write. */
   journalPreview(id: string): Promise<JournalPreview>;
-  /** Every Diajukan document, by its date and then its code: the order they are checked in. */
-  queue(): Promise<QueuedDocument[]>;
+  /** Every document in queue, by its date and then its code: the order they are checked in. */
+  queue(queue: WaitingQueue): Promise<QueuedDocument[]>;
   /** Its list as an xlsx, narrowed by the list's own query and, for the chosen, their ids. */
   export(query: object, filename: string): Promise<ReportFile>;
 }
@@ -147,10 +150,10 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         `hapus ${subject}`,
       );
     },
-    async countSubmitted(): Promise<number> {
+    async countWaiting(queue: WaitingQueue): Promise<number> {
       const page = unwrap(
         // One row is enough: the answer carries the count of all of them.
-        await cycleClient.GET(base, { params: { query: { status: 'SUBMITTED', page_size: 1 } } }),
+        await cycleClient.GET(base, { params: { query: { queue, page_size: 1 } } }),
         `daftar ${subject}`,
       ) as { total: number };
       return page.total;
@@ -175,13 +178,13 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         `jurnal ${subject}`,
       ) as JournalPreview;
     },
-    async queue(): Promise<QueuedDocument[]> {
+    async queue(queue: WaitingQueue): Promise<QueuedDocument[]> {
       type Row = { id: string; draft_code: string } & Partial<Record<QueueDateField, string>>;
       const rows: Row[] = [];
       for (let page = 1; ; page++) {
         const answer = unwrap(
           await cycleClient.GET(base, {
-            params: { query: { queue: 'SUBMITTED', sort: 'date', page, page_size: 200 } },
+            params: { query: { queue, sort: 'date', page, page_size: 200 } },
           }),
           `antrean ${subject}`,
         ) as { items: Row[]; total: number };

@@ -7277,10 +7277,10 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     /**
-     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
+     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
      * @enum {string}
      */
-    DocumentQueue: 'OPEN' | 'OVERDUE' | 'SUBMITTED' | 'NO_TAX_INVOICE';
+    DocumentQueue: 'OPEN' | 'OVERDUE' | 'AWAITING_APPROVAL' | 'SUBMITTED' | 'NO_TAX_INVOICE';
     /** @description Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian */
     DocumentListSummary: {
       /** @description Jumlah dokumen tiap antrean, antrean mana pun yang sedang dipilih */
@@ -7288,7 +7288,10 @@ export interface components {
         all: number;
         open: number;
         overdue: number;
+        /** @description Menunggu Posting */
         submitted: number;
+        /** @description Menunggu persetujuan; hanya ada bila jenis dokumennya wajib disetujui */
+        awaiting_approval?: number;
         no_tax_invoice: number;
       };
       /** @description Dokumen POSTED di antrean yang dipilih */

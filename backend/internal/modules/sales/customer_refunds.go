@@ -317,18 +317,18 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
+	listed := store.ListCustomerRefundsParams{
+		Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+		DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+		SearchAmount: match.SearchAmount,
+		CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+		PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "customer refunds",
-		(*store.Queries).ListCustomerRefunds, store.ListCustomerRefundsParams{
-			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount,
-			CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		},
-		(*store.Queries).SummarizeCustomerRefunds, match,
-		s.approvalOfKind(ctx, JournalSourceCustomerRefund, &required),
+		(*store.Queries).ListCustomerRefunds, &listed,
+		(*store.Queries).SummarizeCustomerRefunds, &match,
+		s.approvalOfKind(ctx, JournalSourceCustomerRefund, &listed.ApprovalRequired, &match.ApprovalRequired),
 	)
 	if err != nil {
 		return CustomerRefundPage{}, fmt.Errorf("read customer refund page: %w", err)
@@ -353,12 +353,13 @@ func (s customerRefunds) List(ctx context.Context, filter CustomerRefundFilter, 
 		}
 		items = append(items, CustomerRefundSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(match.ApprovalRequired, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, Amount: row.Amount,
 		})
 	}
 	totals := finance.ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return CustomerRefundPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

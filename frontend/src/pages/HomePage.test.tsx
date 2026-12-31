@@ -59,7 +59,7 @@ function serveCounts(count: (path: string, query: URLSearchParams) => number) {
 
 /** The number each list holds that waits for Posting, by its path; no Draf of the User's own. */
 const serveWaiting = (totals: Record<string, number>) =>
-  serveCounts((path, query) => (query.get('status') === 'SUBMITTED' ? (totals[path] ?? 0) : 0));
+  serveCounts((path, query) => (query.get('queue') === 'SUBMITTED' ? (totals[path] ?? 0) : 0));
 
 /** Every list of documents answers with nothing waiting. */
 const noDocuments = serveWaiting({});
@@ -334,14 +334,58 @@ describe('Beranda: Menunggu Anda', () => {
     const todo = await section(text.todo);
     const posting = await within(todo).findByRole('list', { name: text.awaitingPost });
     const invoices = await within(posting).findByRole('link', { name: /Faktur Penjualan.*2/ });
-    expect(invoices).toHaveAttribute('href', '/sales/invoices?status=SUBMITTED');
+    expect(invoices).toHaveAttribute('href', '/sales/invoices?queue=SUBMITTED');
     expect(within(posting).getByRole('link', { name: /Jurnal Umum.*1[.]284/ })).toHaveAttribute(
       'href',
-      '/finance/manual-journals?status=SUBMITTED',
+      '/finance/manual-journals?queue=SUBMITTED',
     );
     // Nothing waits there, or it is not theirs to post, so it is not written.
     expect(within(todo).queryByText('Kas Masuk')).not.toBeInTheDocument();
     expect(within(todo).queryByText('Transfer Kas/Bank')).not.toBeInTheDocument();
+  });
+
+  it('menghitung yang menunggu persetujuan bagi penyetuju, di atas yang menunggu Posting', async () => {
+    const queued: Record<string, Record<string, number>> = {
+      AWAITING_APPROVAL: { '/api/v1/sales-invoices': 3 },
+      SUBMITTED: { '/api/v1/sales-invoices': 2 },
+    };
+    server.use(
+      signedInAs(
+        holding(
+          'sales_invoice.read',
+          'sales_invoice.approve',
+          'sales_invoice.post',
+          // Nothing waits for its Approval here, so no row is written for it.
+          'ap_bill.read',
+          'ap_bill.approve',
+          // Posted by this User, not approved.
+          'cash_receipt.read',
+          'cash_receipt.post',
+        ),
+      ),
+      serveCounts((path, query) => queued[query.get('queue') ?? '']?.[path] ?? 0),
+      serveOverdue(),
+    );
+
+    renderApp('/');
+
+    const todo = await section(text.todo);
+    const approval = await within(todo).findByRole('list', { name: text.awaitingApproval });
+    expect(within(approval).getByRole('link', { name: /Faktur Penjualan.*3/ })).toHaveAttribute(
+      'href',
+      '/sales/invoices?queue=AWAITING_APPROVAL',
+    );
+    expect(within(approval).getAllByRole('listitem')).toHaveLength(1);
+    const posting = within(todo).getByRole('list', { name: text.awaitingPost });
+    expect(within(posting).getByRole('link', { name: /Faktur Penjualan.*2/ })).toHaveAttribute(
+      'href',
+      '/sales/invoices?queue=SUBMITTED',
+    );
+    expect(
+      within(todo)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([text.awaitingApproval, text.awaitingPost]);
   });
 
   it('menghitung Draf milik sendiri dan yang dikembalikan, dan membuka daftar yang disaring sama', async () => {
@@ -706,6 +750,22 @@ describe('Beranda menurut izin', () => {
     await user.click(screen.getByRole('button', { name: messages.help.title }));
     expect(await screen.findByText(messages.help.home.waiting.question)).toBeInTheDocument();
     expect(screen.getByText(messages.help.home.create.question)).toBeInTheDocument();
+    expect(screen.queryByText(messages.help.home.approve.question)).not.toBeInTheDocument();
+  });
+
+  it('menjelaskan Setujui di Bantuan bagi penyetuju', async () => {
+    server.use(
+      signedInAs(holding('sales_invoice.read', 'sales_invoice.approve')),
+      serveOverdue(),
+      noDocuments,
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    await section(text.todo);
+
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+
+    expect(await screen.findByText(messages.help.home.approve.question)).toBeInTheDocument();
   });
 });
 
@@ -841,7 +901,7 @@ describe('Beranda setelah Posting dan Void', () => {
       serveOverdue(),
       anyRequest.get('*/api/v1/cash-receipts', ({ request }) => {
         const waiting =
-          status === 'SUBMITTED' && new URL(request.url).searchParams.get('status') === 'SUBMITTED';
+          status === 'SUBMITTED' && new URL(request.url).searchParams.get('queue') === 'SUBMITTED';
         return HttpResponse.json({ items: [], total: waiting ? 1 : 0, currency: idr });
       }),
       noDocuments,

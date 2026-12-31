@@ -16,7 +16,7 @@ import {
   wcag,
   widths,
 } from './browser.ts';
-import { type Schemas, customer, huge, unbroken } from './fixtures.ts';
+import { type Schemas, customer, huge, me, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
 import {
   cashAccounts,
@@ -907,12 +907,17 @@ test.describe('Beranda', () => {
    * Loads Beranda again with only these documents waiting, by API path. A count asks for one row,
    * so a new kind of document counts none here without being named.
    */
-  async function reloadWaiting(page: Page, totals: Record<string, number>) {
+  async function reloadWaiting(
+    page: Page,
+    totals: Record<string, number>,
+    approvals: Record<string, number> = {},
+  ) {
     await page.route(
       (url) => url.pathname.startsWith('/api/v1/') && url.searchParams.get('page_size') === '1',
       (route) => {
-        const total = totals[new URL(route.request().url()).pathname] ?? 0;
-        return route.fulfill({ json: { items: [], total } });
+        const { pathname, searchParams } = new URL(route.request().url());
+        const waiting = searchParams.get('queue') === 'AWAITING_APPROVAL' ? approvals : totals;
+        return route.fulfill({ json: { items: [], total: waiting[pathname] ?? 0 } });
       },
     );
     await page.reload();
@@ -1090,14 +1095,26 @@ test.describe('Beranda', () => {
 
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
-    await openHome(page);
-    // A few kinds, so that a new Source Document does not redraw the image.
-    await reloadWaiting(page, {
-      '/api/v1/sales-invoices': 4,
-      '/api/v1/ap-bills': 2,
-      '/api/v1/cash-receipts': 1,
-      '/api/v1/manual-journals': 3,
+    await openHome(page, {
+      '/api/v1/me': {
+        ...me,
+        permissions: [...me.permissions, 'sales_invoice.approve', 'ap_bill.approve'],
+      },
     });
+    // A few kinds, so that a new Source Document does not redraw the image.
+    await reloadWaiting(
+      page,
+      {
+        '/api/v1/sales-invoices': 4,
+        '/api/v1/ap-bills': 2,
+        '/api/v1/cash-receipts': 1,
+        '/api/v1/manual-journals': 3,
+      },
+      { '/api/v1/sales-invoices': 3, '/api/v1/ap-bills': 1 },
+    );
+    await expect(
+      page.getByRole('list', { name: text.awaitingApproval }).getByRole('listitem'),
+    ).toHaveCount(2);
     await expect(cash(page).getByRole('listitem')).toHaveCount(4);
     await expect(
       page.getByRole('list', { name: text.awaitingPost }).getByRole('listitem'),

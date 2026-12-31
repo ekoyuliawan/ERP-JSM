@@ -38,7 +38,7 @@ import {
   salesInvoice,
   vendorPayment,
 } from '../test/documents';
-import { bcaRef, idr, mitra, sinar } from '../test/fixtures';
+import { bcaRef, idr, mitra, sinar, noListSummary } from '../test/fixtures';
 import { linkSearch } from '../test/print';
 import { visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -829,9 +829,43 @@ describe('Daftar Faktur Penjualan', () => {
     await user.click(screen.getByRole('button', { name: messages.documentList.lastPage }));
 
     await waitFor(() => {
-      // Alamat lama menyebut antrean lewat status; yang diminta antreannya.
-      expect(queries.at(-1)).toEqual({ page: '2', page_size: '50', queue: 'SUBMITTED' });
+      // Diajukan memuat kedua antrean, jadi tetap diminta sebagai status.
+      expect(queries.at(-1)).toEqual({ page: '2', page_size: '50', status: 'SUBMITTED' });
     });
+  });
+
+  it('menawarkan antrean Menunggu persetujuan hanya bila server menghitungnya', async () => {
+    const queries: Record<string, string>[] = [];
+    let summary = noListSummary;
+    server.use(
+      signedInAs(admin),
+      http.get(api, ({ request }) => {
+        queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return HttpResponse.json({ items: [salesInvoice.draft()], total: 1, summary });
+      }),
+      http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [sinar] })),
+    );
+    const approval = () =>
+      screen.queryByRole('radio', { name: new RegExp(messages.documentList.approvalQueue) });
+    const { unmount } = renderApp(page);
+    await screen.findByRole('link', { name: salesInvoice.draft().draft_code });
+    expect(approval()).not.toBeInTheDocument();
+    unmount();
+
+    summary = {
+      ...noListSummary,
+      queues: { ...noListSummary.queues, awaiting_approval: 4, submitted: 2 },
+    };
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByRole('radio', { name: `${messages.documentList.approvalQueue} 4` });
+
+    await chooseQueue(user, messages.documentList.approvalQueue);
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({ page: '1', page_size: '50', queue: 'AWAITING_APPROVAL' });
+    });
+    expect(approval()).toBeChecked();
+    expect(address()).toEqual({ queue: 'AWAITING_APPROVAL' });
   });
 
   it('berpindah antrean tanpa melepas filter lain, dan tidak mengulangnya sebagai keping', async () => {

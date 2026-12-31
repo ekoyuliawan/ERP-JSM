@@ -365,15 +365,18 @@ func (e CreditUseKind) Valid() bool {
 
 // Defines values for DocumentQueue.
 const (
-	DocumentQueueNoTaxInvoice DocumentQueue = "NO_TAX_INVOICE"
-	DocumentQueueOpen         DocumentQueue = "OPEN"
-	DocumentQueueOverdue      DocumentQueue = "OVERDUE"
-	DocumentQueueSubmitted    DocumentQueue = "SUBMITTED"
+	DocumentQueueAwaitingApproval DocumentQueue = "AWAITING_APPROVAL"
+	DocumentQueueNoTaxInvoice     DocumentQueue = "NO_TAX_INVOICE"
+	DocumentQueueOpen             DocumentQueue = "OPEN"
+	DocumentQueueOverdue          DocumentQueue = "OVERDUE"
+	DocumentQueueSubmitted        DocumentQueue = "SUBMITTED"
 )
 
 // Valid indicates whether the value is a known member of the DocumentQueue enum.
 func (e DocumentQueue) Valid() bool {
 	switch e {
+	case DocumentQueueAwaitingApproval:
+		return true
 	case DocumentQueueNoTaxInvoice:
 		return true
 	case DocumentQueueOpen:
@@ -4031,15 +4034,20 @@ type DocumentListSummary struct {
 
 	// Queues Jumlah dokumen tiap antrean, antrean mana pun yang sedang dipilih
 	Queues struct {
-		All          int `json:"all"`
-		NoTaxInvoice int `json:"no_tax_invoice"`
-		Open         int `json:"open"`
-		Overdue      int `json:"overdue"`
-		Submitted    int `json:"submitted"`
+		All int `json:"all"`
+
+		// AwaitingApproval Menunggu persetujuan; hanya ada bila jenis dokumennya wajib disetujui
+		AwaitingApproval *int `json:"awaiting_approval,omitempty"`
+		NoTaxInvoice     int  `json:"no_tax_invoice"`
+		Open             int  `json:"open"`
+		Overdue          int  `json:"overdue"`
+
+		// Submitted Menunggu Posting
+		Submitted int `json:"submitted"`
 	} `json:"queues"`
 }
 
-// DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
+// DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
 type DocumentQueue string
 
 // DocumentReturnRequest Kembalikan ke Draf pada Source Document SUBMITTED. Alasannya (Return Reason) wajib bila yang mengembalikan bukan pengajunya, dan boleh kosong bila pengaju menarik dokumennya sendiri; spasi di awal dan akhir dibuang. Panjangnya sebatas alasan Void. Pelaku, waktu, dan alasan terakhir tersimpan di Document Trail.
@@ -7565,7 +7573,7 @@ type CustomerRefundId = openapi_types.UUID
 // DocumentMine defines model for DocumentMine.
 type DocumentMine = bool
 
-// DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
+// DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
 type DocumentQueueFilter = DocumentQueue
 
 // DocumentReturned defines model for DocumentReturned.

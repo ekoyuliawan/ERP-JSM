@@ -12,8 +12,8 @@ function entityKeys<const Root extends string>(root: Root) {
     detail: (id: string) => [root, 'detail', id] as const,
     /** The Journal Entry Posting a document would write, as of one of its versions. */
     preview: (id: string, version: number) => [root, 'preview', id, version] as const,
-    /** A document's Diajukan ones in the order they are checked; moves with its lists. */
-    queue: [root, 'list', 'queue'] as const,
+    /** A document's waiting ones in the order they are checked; moves with its lists. */
+    queue: (name: string) => [root, 'list', 'queue', name] as const,
     formOptions: [root, 'form-options'] as const,
     filterOptions: [root, 'filter-options'] as const,
   };

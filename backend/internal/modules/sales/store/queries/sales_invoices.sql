@@ -116,6 +116,11 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i
        EXISTS (SELECT 1 FROM sls_sales_invoices signed
                WHERE signed.id = i.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_invoice_list i
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND i.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_sales_invoices w WHERE w.id = i.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE i.kind = @kind
   AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
@@ -143,7 +148,8 @@ WHERE i.kind = @kind
   AND CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
           WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date
-          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
           WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
           ELSE true
       END
@@ -171,17 +177,24 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date)
            AS overdue_count,
-       count(*) FILTER (WHERE i.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE i.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
        count(*) FILTER (WHERE i.awaiting_tax_invoice) AS no_tax_invoice_count,
        count(*) FILTER (WHERE i.status = 'POSTED' AND q.shown) AS posted_count,
        COALESCE(sum(i.total) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
        COALESCE(sum(i.outstanding) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
 FROM sls_invoice_list i
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND i.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_sales_invoices w WHERE w.id = i.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 CROSS JOIN LATERAL (
     SELECT (CASE sqlc.arg(queue)::text
                 WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
                 WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date
-                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED' AND NOT approval.waits
+                WHEN 'AWAITING_APPROVAL' THEN approval.waits
                 WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
                 ELSE true
             END)::boolean AS shown

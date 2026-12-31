@@ -561,12 +561,16 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, m.s.pool,
 		func(tx pgx.Tx) ([]store.ListCashMovementsRow, error) {
+			var err error
+			if match.ApprovalRequired, err = m.s.ApprovalRequiredIn(ctx, tx, m.kind.source); err != nil {
+				return nil, err
+			}
 			rows, err := m.s.q.WithTx(tx).ListCashMovements(ctx, store.ListCashMovementsParams{
-				Kind: match.Kind, Status: match.Status, CashAccountID: match.CashAccountID,
+				ApprovalRequired: match.ApprovalRequired,
+				Kind:             match.Kind, Status: match.Status, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
 				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
@@ -582,8 +586,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			if err != nil {
 				return summary, fmt.Errorf("summarize %ss: %w", m.kind.name, err)
 			}
-			required, err = m.s.ApprovalRequiredIn(ctx, tx, m.kind.source)
-			return summary, err
+			return summary, nil
 		},
 	)
 	if err != nil {
@@ -597,7 +600,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 		}
 		items = append(items, CashMovementSummary{
 			Returned: row.Returned, Provisional: row.Provisional,
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.Approved),
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(match.ApprovalRequired, DocumentStatus(row.Status), row.Approved),
 			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
 				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
@@ -608,6 +611,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 		})
 	}
 	totals := ListSummary{
+		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
 	}
 	return CashMovementPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil

@@ -106,6 +106,11 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_num
        EXISTS (SELECT 1 FROM sls_credit_notes signed
                WHERE signed.id = n.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_credit_note_list n
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND n.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
@@ -120,7 +125,11 @@ WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
                   AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR n.status = 'SUBMITTED')
+  AND CASE sqlc.arg(queue)::text
+          WHEN 'SUBMITTED' THEN n.status = 'SUBMITTED' AND NOT approval.waits
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+          ELSE true
+      END
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN n.code END,
     CASE WHEN sqlc.arg(sort)::text = '-code' THEN n.code END DESC,
@@ -136,11 +145,17 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
 -- filters are those of ListCreditNotes: change both.
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE n.status = 'SUBMITTED') AS submitted_count,
-       count(*) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
-       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+       count(*) FILTER (WHERE n.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text = '') AS posted_count,
+       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text = ''), 0)::numeric
            AS posted_total
 FROM sls_credit_note_list n
+-- What waits for its Approval is apart from what may be posted (#678).
+CROSS JOIN LATERAL (
+    SELECT (sqlc.arg(approval_required)::boolean AND n.status = 'SUBMITTED' AND EXISTS (
+        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+) approval
 WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
