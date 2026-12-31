@@ -1489,6 +1489,15 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
         await page.keyboard.press('Enter');
         await expect(rows(page)).toHaveCount(8);
         await rows(page).first().getByRole('checkbox').check();
+        if (path === '/sales/customer-payments/new') {
+          // A deduction of ten digits is read whole, in its line and in the sum under it.
+          const credit = page.getByRole('textbox', {
+            name: shared.inLine(messages.customerPayments.creditUsedLabel, 1),
+            exact: true,
+          });
+          await credit.fill('2500000000');
+          await credit.blur();
+        }
         await page.evaluate(() => document.fonts.ready);
 
         // A scrollbar as Windows draws it takes this much more of the window.
