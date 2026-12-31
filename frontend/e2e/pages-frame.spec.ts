@@ -482,17 +482,17 @@ test.describe('kerangka halaman', () => {
     await expect(page.getByRole('main')).toBeFocused();
   });
 
-  test('hanya modul yang dibuka yang berwarna di rel', async ({ page }) => {
+  test('hanya modul yang dibuka yang ditandai di rel', async ({ page }) => {
     await openDetail(page);
     const open = menu(page).getByRole('button', { name: nav.sales });
     const other = menu(page).getByRole('button', { name: nav.purchasing });
 
-    await expect(open).toHaveCSS('background-color', 'rgb(59, 45, 98)');
-    // Its icon stands on a hexagon in the module's colour; the others have none.
-    await expect(open.locator('svg').first()).toHaveCSS('color', 'rgb(36, 121, 232)');
-    await expect(open.locator('svg').first()).toBeVisible();
+    // A light tile with purple on it, and no shape of another colour behind the icon.
+    await expect(open).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(open).toHaveCSS('color', 'rgb(71, 39, 159)');
+    await expect(open.locator('svg')).toHaveCount(1);
+    await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(other).toHaveCSS('color', 'rgb(207, 199, 224)');
-    await expect(other.locator('svg').first()).toBeHidden();
   });
 
   test('remah roti membuka panel modulnya di halaman yang terbuka', async ({ page }) => {
