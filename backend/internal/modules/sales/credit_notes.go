@@ -581,7 +581,7 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 	match := store.SummarizeCreditNotesParams{
 		CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -593,7 +593,7 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 	listed := store.ListCreditNotesParams{
 		CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
 		SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
-		CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue,
+		CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue,
 		Sort: filter.Sort, PageOffset: page.Offset(),
 		PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 	}
@@ -601,7 +601,9 @@ func (s creditNotes) List(ctx context.Context, filter CreditNoteFilter, page cor
 	rows, summary, err := readList(ctx, s.service, "credit notes",
 		(*store.Queries).ListCreditNotes, &listed,
 		(*store.Queries).SummarizeCreditNotes, &match,
-		s.approvalOfKind(ctx, JournalSourceCreditNote, &listed.ApprovalRequired, &match.ApprovalRequired),
+		s.queueRulesOfKind(ctx, JournalSourceCreditNote,
+			[]*bool{&listed.ApprovalRequired, &match.ApprovalRequired},
+			[]*bool{&listed.ForbidOwnPosting, &match.ForbidOwnPosting}),
 	)
 	if err != nil {
 		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)

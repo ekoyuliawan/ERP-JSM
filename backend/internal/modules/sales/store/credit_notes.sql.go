@@ -519,42 +519,45 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_num
                WHERE signed.id = n.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_credit_note_list n
 CROSS JOIN LATERAL (
-    SELECT ($1::boolean AND n.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($1::boolean AND n.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $2::uuid, false)::boolean AS own
+    FROM sls_credit_notes w WHERE w.id = n.id
 ) approval
-WHERE ($2::text IS NULL OR n.status = $2::text)
-  AND ($3::uuid IS NULL OR n.customer_id = $3::uuid)
-  AND ($4::date IS NULL OR n.document_date >= $4::date)
-  AND ($5::date IS NULL OR n.document_date <= $5::date)
+WHERE ($3::text IS NULL OR n.status = $3::text)
+  AND ($4::uuid IS NULL OR n.customer_id = $4::uuid)
+  AND ($5::date IS NULL OR n.document_date >= $5::date)
+  AND ($6::date IS NULL OR n.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($6::text IS NULL
-       OR n.search_text ILIKE $6::text
-       OR n.total = $7::numeric)
+  AND ($7::text IS NULL
+       OR n.search_text ILIKE $7::text
+       OR n.total = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_credit_notes own WHERE own.id = n.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $10::text
+  AND CASE $11::text
           WHEN 'SUBMITTED' THEN n.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $12::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN n.code END,
-    CASE WHEN $11::text = '-code' THEN n.code END DESC,
-    CASE WHEN $11::text = 'customer' THEN lower(n.customer_name) END,
-    CASE WHEN $11::text = '-customer' THEN lower(n.customer_name) END DESC,
-    CASE WHEN $11::text = 'date' THEN n.document_date END,
-    CASE WHEN $11::text = 'total' THEN n.total END,
-    CASE WHEN $11::text = '-total' THEN n.total END DESC,
+    CASE WHEN $13::text = 'code' THEN n.code END,
+    CASE WHEN $13::text = '-code' THEN n.code END DESC,
+    CASE WHEN $13::text = 'customer' THEN lower(n.customer_name) END,
+    CASE WHEN $13::text = '-customer' THEN lower(n.customer_name) END DESC,
+    CASE WHEN $13::text = 'date' THEN n.document_date END,
+    CASE WHEN $13::text = 'total' THEN n.total END,
+    CASE WHEN $13::text = '-total' THEN n.total END DESC,
     n.document_date DESC, n.created_at DESC, n.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $15::integer OFFSET $14::bigint
 `
 
 type ListCreditNotesParams struct {
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CustomerID       *uuid.UUID
 	DateFrom         *time.Time
@@ -564,6 +567,7 @@ type ListCreditNotesParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -588,10 +592,12 @@ type ListCreditNotesRow struct {
 }
 
 // The filters are those of SummarizeCreditNotes: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams) ([]ListCreditNotesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditNotes,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CustomerID,
 		arg.DateFrom,
@@ -601,6 +607,7 @@ func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -991,35 +998,39 @@ func (q *Queries) SubmitCreditNote(ctx context.Context, arg SubmitCreditNotePara
 
 const summarizeCreditNotes = `-- name: SummarizeCreditNotes :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE n.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
-       count(*) FILTER (WHERE n.status = 'POSTED' AND $1::text = '') AS posted_count,
-       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND $1::text = ''), 0)::numeric
+       count(*) FILTER (WHERE n.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $1::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE n.status = 'POSTED' AND $2::text = '') AS posted_count,
+       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
 FROM sls_credit_note_list n
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND n.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_credit_notes w WHERE w.id = n.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND n.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM sls_credit_notes w WHERE w.id = n.id
 ) approval
-WHERE ($3::text IS NULL OR n.status = $3::text)
-  AND ($4::uuid IS NULL OR n.customer_id = $4::uuid)
-  AND ($5::date IS NULL OR n.document_date >= $5::date)
-  AND ($6::date IS NULL OR n.document_date <= $6::date)
+WHERE ($5::text IS NULL OR n.status = $5::text)
+  AND ($6::uuid IS NULL OR n.customer_id = $6::uuid)
+  AND ($7::date IS NULL OR n.document_date >= $7::date)
+  AND ($8::date IS NULL OR n.document_date <= $8::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($7::text IS NULL
-       OR n.search_text ILIKE $7::text
-       OR n.total = $8::numeric)
+  AND ($9::text IS NULL
+       OR n.search_text ILIKE $9::text
+       OR n.total = $10::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($11::uuid IS NULL AND NOT $12::boolean)
        OR EXISTS (SELECT 1 FROM sls_credit_notes own WHERE own.id = n.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($11::uuid IS NULL OR own.created_by_user_id = $11::uuid)
+                  AND (NOT $12::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCreditNotesParams struct {
+	ForbidOwnPosting bool
 	Queue            string
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CustomerID       *uuid.UUID
 	DateFrom         *time.Time
@@ -1040,11 +1051,14 @@ type SummarizeCreditNotesRow struct {
 
 // The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
 // filters are those of ListCreditNotes: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeCreditNotes(ctx context.Context, arg SummarizeCreditNotesParams) (SummarizeCreditNotesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCreditNotes,
+		arg.ForbidOwnPosting,
 		arg.Queue,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CustomerID,
 		arg.DateFrom,

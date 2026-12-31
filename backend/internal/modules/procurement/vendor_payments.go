@@ -557,7 +557,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 	match := store.SummarizeVendorPaymentsParams{
 		VendorID: filter.VendorID, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -570,7 +570,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListVendorPaymentsRow, error) {
 			var err error
-			if match.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceVendorPayment); err != nil {
+			if match.ApprovalRequired, match.ForbidOwnPosting, err = s.finance.QueueRulesIn(ctx, tx, JournalSourceVendorPayment); err != nil {
 				return nil, err
 			}
 			rows, err := s.q.WithTx(tx).ListVendorPayments(ctx, store.ListVendorPaymentsParams{
@@ -578,7 +578,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 				Status:           match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
-				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

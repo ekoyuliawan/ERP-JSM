@@ -116,6 +116,14 @@ func (s *service) ForbidsPostingOwnSubmission(ctx context.Context) (bool, error)
 	return row.ForbidPostingOwnSubmission, nil
 }
 
+func (s *service) QueueRulesIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (approvalRequired, forbidOwnPosting bool, err error) {
+	row, err := s.q.WithTx(tx).GetApprovalSettings(ctx)
+	if err != nil {
+		return false, false, fmt.Errorf("read approval settings: %w", err)
+	}
+	return slices.Contains(row.DocumentTypes, string(t)), row.ForbidPostingOwnSubmission, nil
+}
+
 func (s *service) ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error) {
 	row, err := s.q.WithTx(tx).GetApprovalSettings(ctx)
 	if err != nil {

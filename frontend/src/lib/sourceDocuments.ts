@@ -469,7 +469,7 @@ export interface CycleActions {
   returnable: boolean;
   /** Waits for an Approval this User may give: never their own submission (ADR 0026). */
   approvable: boolean;
-  /** The queue this document stands in for the step of this User, their own submission too. */
+  /** The queue of the step this User may take on it: none for their own where they may not. */
   queue?: WaitingQueue;
   /** May be posted now: one that waits for its Approval may not, nor one's own where forbidden. */
   postable: boolean;
@@ -500,10 +500,11 @@ export function cycleActions(
   const approvable = waiting && may('approve') && !own;
   const ownWaits = waiting && may('approve') && own;
   const ownPostingForbidden = submitted && may('post') && own && me.forbid_posting_own_submission;
+  const postable = submitted && !waiting && may('post') && !ownPostingForbidden;
   let queue: WaitingQueue | undefined;
-  if (waiting) {
-    queue = may('approve') ? 'AWAITING_APPROVAL' : undefined;
-  } else if (submitted && may('post')) {
+  if (approvable) {
+    queue = 'AWAITING_APPROVAL';
+  } else if (postable) {
     queue = 'SUBMITTED';
   }
   return {
@@ -512,7 +513,7 @@ export function cycleActions(
     returnable: submitted && (may('submit') || may('approve') || may('post')),
     approvable,
     ...(queue !== undefined && { queue }),
-    postable: submitted && !waiting && may('post') && !ownPostingForbidden,
+    postable,
     ownPostingForbidden,
     voidable: current.status === 'POSTED' && may('void'),
     ...(waiting && !approvable && { awaitsApproval: ownWaits ? 'own' : 'waiting' }),

@@ -409,7 +409,7 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 	}
 	match := store.SummarizeOpeningPayablesParams{
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
-		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned, Viewer: filter.Own.Viewer,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -422,14 +422,14 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
 			var err error
-			if match.ApprovalRequired, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningPayable); err != nil {
+			if match.ApprovalRequired, match.ForbidOwnPosting, err = s.finance.QueueRulesIn(ctx, tx, JournalSourceOpeningPayable); err != nil {
 				return nil, err
 			}
 			rows, err := s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
 				ApprovalRequired: match.ApprovalRequired,
 				Status:           match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
 				SearchAmount: match.SearchAmount,
-				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Viewer: match.Viewer, ForbidOwnPosting: match.ForbidOwnPosting, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

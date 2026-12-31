@@ -27,6 +27,9 @@ type DateRangeFilter struct {
 type OwnFilter struct {
 	CreatedBy *uuid.UUID
 	Returned  bool
+	// Viewer is who reads the list: the queue of a step they may not take on their own submission
+	// leaves it out. uuid.Nil leaves nothing out.
+	Viewer uuid.UUID
 }
 
 // DocumentStatuses are every Document Status, in lifecycle order.

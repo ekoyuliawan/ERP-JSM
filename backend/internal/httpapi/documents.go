@@ -144,12 +144,12 @@ func documentStatusOf(status *gen.DocumentStatus) *finance.DocumentStatus {
 // ownFilterOf is what `mine` and `returned` keep of a list. A request with no Session never
 // reaches a handler; should one, "mine" keeps nothing rather than everyone's.
 func ownFilterOf(ctx context.Context, mine, returned *bool) finance.OwnFilter {
-	own := finance.OwnFilter{Returned: returned != nil && *returned}
+	user, err := currentUser(ctx)
+	if err != nil {
+		user.ID = uuid.Nil
+	}
+	own := finance.OwnFilter{Returned: returned != nil && *returned, Viewer: user.ID}
 	if mine != nil && *mine {
-		user, err := currentUser(ctx)
-		if err != nil {
-			user.ID = uuid.Nil
-		}
 		own.CreatedBy = &user.ID
 	}
 	return own

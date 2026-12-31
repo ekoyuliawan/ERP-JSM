@@ -302,42 +302,45 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
                WHERE signed.id = t.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM fin_cash_transfer_list t
 CROSS JOIN LATERAL (
-    SELECT ($1::boolean AND t.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($1::boolean AND t.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $2::uuid, false)::boolean AS own
+    FROM fin_cash_transfers w WHERE w.id = t.id
 ) approval
-WHERE ($2::text IS NULL OR t.status = $2::text)
-  AND ($3::uuid IS NULL
-       OR t.source_cash_account_id = $3::uuid
-       OR t.destination_cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR t.document_date >= $4::date)
-  AND ($5::date IS NULL OR t.document_date <= $5::date)
+WHERE ($3::text IS NULL OR t.status = $3::text)
+  AND ($4::uuid IS NULL
+       OR t.source_cash_account_id = $4::uuid
+       OR t.destination_cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR t.document_date >= $5::date)
+  AND ($6::date IS NULL OR t.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($6::text IS NULL
-       OR t.search_text ILIKE $6::text
-       OR t.amount = $7::numeric)
+  AND ($7::text IS NULL
+       OR t.search_text ILIKE $7::text
+       OR t.amount = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $10::text
+  AND CASE $11::text
           WHEN 'SUBMITTED' THEN t.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $12::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN t.code END,
-    CASE WHEN $11::text = '-code' THEN t.code END DESC,
-    CASE WHEN $11::text = 'date' THEN t.document_date END,
-    CASE WHEN $11::text = 'total' THEN t.amount END,
-    CASE WHEN $11::text = '-total' THEN t.amount END DESC,
+    CASE WHEN $13::text = 'code' THEN t.code END,
+    CASE WHEN $13::text = '-code' THEN t.code END DESC,
+    CASE WHEN $13::text = 'date' THEN t.document_date END,
+    CASE WHEN $13::text = 'total' THEN t.amount END,
+    CASE WHEN $13::text = '-total' THEN t.amount END DESC,
     t.document_date DESC, t.created_at DESC, t.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $15::integer OFFSET $14::bigint
 `
 
 type ListCashTransfersParams struct {
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CashAccountID    *uuid.UUID
 	DateFrom         *time.Time
@@ -347,6 +350,7 @@ type ListCashTransfersParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -369,10 +373,12 @@ type ListCashTransfersRow struct {
 
 // cash_account_id keeps the transfers that leave from it or arrive at it.
 // The filters are those of SummarizeCashTransfers: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersParams) ([]ListCashTransfersRow, error) {
 	rows, err := q.db.Query(ctx, listCashTransfers,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CashAccountID,
 		arg.DateFrom,
@@ -382,6 +388,7 @@ func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersPa
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -533,37 +540,41 @@ func (q *Queries) PostCashTransfer(ctx context.Context, arg PostCashTransferPara
 
 const summarizeCashTransfers = `-- name: SummarizeCashTransfers :one
 SELECT count(*) AS all_count,
-       count(*) FILTER (WHERE t.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
-       count(*) FILTER (WHERE t.status = 'POSTED' AND $1::text = '') AS posted_count,
-       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND $1::text = ''), 0)::numeric
+       count(*) FILTER (WHERE t.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $1::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE t.status = 'POSTED' AND $2::text = '') AS posted_count,
+       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
 FROM fin_cash_transfer_list t
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND t.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM fin_cash_transfers w WHERE w.id = t.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND t.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM fin_cash_transfers w WHERE w.id = t.id
 ) approval
-WHERE ($3::text IS NULL OR t.status = $3::text)
-  AND ($4::uuid IS NULL
-       OR t.source_cash_account_id = $4::uuid
-       OR t.destination_cash_account_id = $4::uuid)
-  AND ($5::date IS NULL OR t.document_date >= $5::date)
-  AND ($6::date IS NULL OR t.document_date <= $6::date)
+WHERE ($5::text IS NULL OR t.status = $5::text)
+  AND ($6::uuid IS NULL
+       OR t.source_cash_account_id = $6::uuid
+       OR t.destination_cash_account_id = $6::uuid)
+  AND ($7::date IS NULL OR t.document_date >= $7::date)
+  AND ($8::date IS NULL OR t.document_date <= $8::date)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
-  AND ($7::text IS NULL
-       OR t.search_text ILIKE $7::text
-       OR t.amount = $8::numeric)
+  AND ($9::text IS NULL
+       OR t.search_text ILIKE $9::text
+       OR t.amount = $10::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($11::uuid IS NULL AND NOT $12::boolean)
        OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($11::uuid IS NULL OR own.created_by_user_id = $11::uuid)
+                  AND (NOT $12::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCashTransfersParams struct {
+	ForbidOwnPosting bool
 	Queue            string
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	CashAccountID    *uuid.UUID
 	DateFrom         *time.Time
@@ -584,11 +595,14 @@ type SummarizeCashTransfersRow struct {
 
 // The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
 // filters are those of ListCashTransfers: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeCashTransfers(ctx context.Context, arg SummarizeCashTransfersParams) (SummarizeCashTransfersRow, error) {
 	row := q.db.QueryRow(ctx, summarizeCashTransfers,
+		arg.ForbidOwnPosting,
 		arg.Queue,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.CashAccountID,
 		arg.DateFrom,

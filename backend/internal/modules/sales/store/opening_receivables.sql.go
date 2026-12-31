@@ -305,44 +305,47 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
                WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_opening_receivable_list o
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $3::uuid, false)::boolean AS own
+    FROM sls_opening_receivables w WHERE w.id = o.id
 ) approval
-WHERE ($3::text IS NULL OR o.status = $3::text)
-  AND ($4::date IS NULL OR o.document_date >= $4::date)
-  AND ($5::date IS NULL OR o.document_date <= $5::date)
+WHERE ($4::text IS NULL OR o.status = $4::text)
+  AND ($5::date IS NULL OR o.document_date >= $5::date)
+  AND ($6::date IS NULL OR o.document_date <= $6::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($6::text IS NULL
-       OR o.search_text ILIKE $6::text
-       OR o.total = $7::numeric)
+  AND ($7::text IS NULL
+       OR o.search_text ILIKE $7::text
+       OR o.total = $8::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($8::uuid IS NULL AND NOT $9::boolean)
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
        OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
-                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
-                  AND (NOT $9::boolean
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
-  AND CASE $10::text
+  AND CASE $11::text
           WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
           WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < $1::date
           WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED' AND NOT approval.waits
-          WHEN 'AWAITING_APPROVAL' THEN approval.waits
+              AND NOT (approval.own AND $12::boolean)
+          WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
           ELSE true
       END
 ORDER BY
-    CASE WHEN $11::text = 'code' THEN o.code END,
-    CASE WHEN $11::text = '-code' THEN o.code END DESC,
-    CASE WHEN $11::text = 'date' THEN o.document_date END,
-    CASE WHEN $11::text = 'total' THEN o.total END,
-    CASE WHEN $11::text = '-total' THEN o.total END DESC,
-    CASE WHEN $11::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
-    CASE WHEN $11::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
+    CASE WHEN $13::text = 'code' THEN o.code END,
+    CASE WHEN $13::text = '-code' THEN o.code END DESC,
+    CASE WHEN $13::text = 'date' THEN o.document_date END,
+    CASE WHEN $13::text = 'total' THEN o.total END,
+    CASE WHEN $13::text = '-total' THEN o.total END DESC,
+    CASE WHEN $13::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
+    CASE WHEN $13::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
     o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $13::integer OFFSET $12::bigint
+LIMIT $15::integer OFFSET $14::bigint
 `
 
 type ListOpeningReceivablesParams struct {
 	Today            time.Time
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Status           *string
 	DateFrom         *time.Time
 	DateTo           *time.Time
@@ -351,6 +354,7 @@ type ListOpeningReceivablesParams struct {
 	CreatedBy        *uuid.UUID
 	OnlyReturned     bool
 	Queue            string
+	ForbidOwnPosting bool
 	Sort             string
 	PageOffset       int64
 	PageSize         int32
@@ -371,11 +375,13 @@ type ListOpeningReceivablesRow struct {
 }
 
 // The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningReceivablesParams) ([]ListOpeningReceivablesRow, error) {
 	rows, err := q.db.Query(ctx, listOpeningReceivables,
 		arg.Today,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
@@ -384,6 +390,7 @@ func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningRec
 		arg.CreatedBy,
 		arg.OnlyReturned,
 		arg.Queue,
+		arg.ForbidOwnPosting,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
@@ -690,19 +697,21 @@ const summarizeOpeningReceivables = `-- name: SummarizeOpeningReceivables :one
 SELECT count(*) AS all_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.outstanding > 0) AS open_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND o.oldest_due < $1::date) AS overdue_count,
-       count(*) FILTER (WHERE o.status = 'SUBMITTED' AND NOT approval.waits) AS submitted_count,
-       count(*) FILTER (WHERE approval.waits) AS awaiting_approval_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED' AND NOT approval.waits
+           AND NOT (approval.own AND $2::boolean)) AS submitted_count,
+       count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
        count(*) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown) AS posted_count,
        COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric AS posted_total,
        COALESCE(sum(o.outstanding) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric
            AS posted_outstanding
 FROM sls_opening_receivable_list o
 CROSS JOIN LATERAL (
-    SELECT ($2::boolean AND o.status = 'SUBMITTED' AND EXISTS (
-        SELECT 1 FROM sls_opening_receivables w WHERE w.id = o.id AND w.approved_at IS NULL))::boolean AS waits
+    SELECT ($3::boolean AND o.status = 'SUBMITTED' AND w.approved_at IS NULL)::boolean AS waits,
+           COALESCE(w.submitted_by_user_id = $4::uuid, false)::boolean AS own
+    FROM sls_opening_receivables w WHERE w.id = o.id
 ) approval
 CROSS JOIN LATERAL (
-    SELECT CASE $3::text
+    SELECT CASE $5::text
                WHEN 'OPEN' THEN o.outstanding > 0
                WHEN 'OVERDUE' THEN COALESCE(o.oldest_due < $1::date, false)
                WHEN 'SUBMITTED' THEN false
@@ -710,24 +719,26 @@ CROSS JOIN LATERAL (
                ELSE true
            END AS is_shown
 ) shown
-WHERE ($4::text IS NULL OR o.status = $4::text)
-  AND ($5::date IS NULL OR o.document_date >= $5::date)
-  AND ($6::date IS NULL OR o.document_date <= $6::date)
+WHERE ($6::text IS NULL OR o.status = $6::text)
+  AND ($7::date IS NULL OR o.document_date >= $7::date)
+  AND ($8::date IS NULL OR o.document_date <= $8::date)
   -- A searched word is part of one of the texts, or is the Total exactly.
-  AND ($7::text IS NULL
-       OR o.search_text ILIKE $7::text
-       OR o.total = $8::numeric)
+  AND ($9::text IS NULL
+       OR o.search_text ILIKE $9::text
+       OR o.total = $10::numeric)
   -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
-  AND (($9::uuid IS NULL AND NOT $10::boolean)
+  AND (($11::uuid IS NULL AND NOT $12::boolean)
        OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
-                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
-                  AND (NOT $10::boolean
+                  AND ($11::uuid IS NULL OR own.created_by_user_id = $11::uuid)
+                  AND (NOT $12::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeOpeningReceivablesParams struct {
 	Today            time.Time
+	ForbidOwnPosting bool
 	ApprovalRequired bool
+	Viewer           uuid.UUID
 	Queue            string
 	Status           *string
 	DateFrom         *time.Time
@@ -751,11 +762,14 @@ type SummarizeOpeningReceivablesRow struct {
 
 // The documents in each queue, and the Total and Sisa of the posted ones of the queue shown, on every
 // page. The filters are those of ListOpeningReceivables: change both.
-// What waits for its Approval is apart from what may be posted (#678).
+// What waits for its Approval is apart from what may be posted (#678), and neither queue of a User
+// holds their own submission where the step is not theirs to take (#704, #591).
 func (q *Queries) SummarizeOpeningReceivables(ctx context.Context, arg SummarizeOpeningReceivablesParams) (SummarizeOpeningReceivablesRow, error) {
 	row := q.db.QueryRow(ctx, summarizeOpeningReceivables,
 		arg.Today,
+		arg.ForbidOwnPosting,
 		arg.ApprovalRequired,
+		arg.Viewer,
 		arg.Queue,
 		arg.Status,
 		arg.DateFrom,

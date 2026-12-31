@@ -11,13 +11,16 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// approvalOfKind reads, in the snapshot of a list, whether documents of kind t need an Approval,
-// into the parameters of its queries.
-func (s *service) approvalOfKind(ctx context.Context, t finance.JournalSourceType, into ...*bool) func(pgx.Tx) error {
+// queueRulesOfKind reads, in the snapshot of a list, what decides the queues of documents of kind t
+// (finance.Service.QueueRulesIn), into the parameters of its queries.
+func (s *service) queueRulesOfKind(ctx context.Context, t finance.JournalSourceType, required, forbidOwnPosting []*bool) func(pgx.Tx) error {
 	return func(tx pgx.Tx) error {
-		required, err := s.finance.ApprovalRequiredIn(ctx, tx, t)
-		for _, parameter := range into {
-			*parameter = required
+		needsApproval, forbids, err := s.finance.QueueRulesIn(ctx, tx, t)
+		for _, parameter := range required {
+			*parameter = needsApproval
+		}
+		for _, parameter := range forbidOwnPosting {
+			*parameter = forbids
 		}
 		return err
 	}

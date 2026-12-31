@@ -34,6 +34,9 @@ type Service interface {
 	UpdateApprovalSettings(ctx context.Context, by uuid.UUID, change ApprovalSettingsChange) (ApprovalSettings, error)
 	// ApprovalRequiredIn says whether documents of kind t need an Approval, as read inside tx.
 	ApprovalRequiredIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (bool, error)
+	// QueueRulesIn is what decides the queues of a list of kind t, as read inside tx: whether its
+	// documents need an Approval, and whether posting one's own submission is forbidden.
+	QueueRulesIn(ctx context.Context, tx pgx.Tx, t JournalSourceType) (approvalRequired, forbidOwnPosting bool, err error)
 
 	// Accounts returns the Chart of Accounts as a tree, ordered by code at each level: the
 	// whole of it, or only what filter keeps.

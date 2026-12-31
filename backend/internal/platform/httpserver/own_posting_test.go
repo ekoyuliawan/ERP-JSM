@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -119,4 +120,53 @@ func TestThePostingOfOnesOwnSubmissionIsToldBesideApproval(t *testing.T) {
 	approved := approvalOf(t, salesInvoices.mustTransition(t, url, w.head, "approve", submitted.ID, submitted.Version))
 	wantRejection(t, "post own", salesInvoices.transition(t, url, w.admin, "post", submitted.ID, approved.Version), "POSTING_OWN_SUBMISSION")
 	salesInvoices.mustTransition(t, url, w.poster, "post", submitted.ID, approved.Version)
+}
+
+// The two queues hold what waits for a step of whoever reads them: nobody approves their own
+// submission (#704), nor posts it while that is forbidden.
+func TestOnesOwnSubmissionLeavesTheQueueOfAStepOneMayNotTake(t *testing.T) {
+	w := newWorld(t)
+	url := w.srv.URL
+	permissions := everyApproval()
+	for _, kind := range documentKinds {
+		permissions = append(permissions, kind.resource+".post")
+	}
+	grantUser(t, w.Pool, "lain@jsm.co.id", map[string][]string{"Penyetuju dan pemosting": permissions})
+	other := loginAs(t, url, "lain@jsm.co.id")
+
+	for _, kind := range documentKinds {
+		t.Run(kind.name, func(t *testing.T) {
+			client := kind.client
+			body := kind.draft(t, w)
+			t.Cleanup(func() {
+				requireApproval(t, url, w.admin)
+				forbidOwnPosting(t, url, w.admin, false)
+			})
+			requireApproval(t, url, w.admin, strings.ToUpper(kind.resource))
+			draft := approvalOf(t, client.mustCreate(t, url, w.admin, body))
+			submitted := approvalOf(t, client.mustTransition(t, url, w.admin, "submit", draft.ID, draft.Version))
+
+			// wantQueued fails unless the document is in the queue for its submitter and for the other
+			// User as said, each count agreeing with its list, and stays among the Diajukan.
+			wantQueued := func(when, queue, counted string, own, others bool) {
+				t.Helper()
+				for who, want := range map[*http.Cookie]bool{w.admin: own, other: others} {
+					listed := queuedOf(t, url, who, client, "?queue="+queue)
+					count := queuedOf(t, url, who, client, "").Summary.Queues[counted]
+					if listed.holds(draft.ID) != want || count != listed.Total {
+						t.Errorf("%s: by the submitter %v: in the queue %v (want %v), counted %d, listed %d",
+							when, who == w.admin, listed.holds(draft.ID), want, count, listed.Total)
+					}
+				}
+				if !queuedOf(t, url, w.admin, client, "?status=SUBMITTED").holds(draft.ID) {
+					t.Errorf("%s: not among the Diajukan", when)
+				}
+			}
+			wantQueued("waiting for approval", "AWAITING_APPROVAL", "awaiting_approval", false, true)
+			client.mustTransition(t, url, other, "approve", draft.ID, submitted.Version)
+			wantQueued("approved, posting one's own allowed", "SUBMITTED", "submitted", true, true)
+			forbidOwnPosting(t, url, w.admin, true)
+			wantQueued("approved, posting one's own forbidden", "SUBMITTED", "submitted", false, true)
+		})
+	}
 }
