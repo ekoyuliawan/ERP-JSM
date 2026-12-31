@@ -47,8 +47,8 @@ interface SelectInputProps<Value> extends Omit<
  * are the alt of a hidden image, which describes the input without being on the page a second
  * time as text or as the label of anything.
  *
- * A value that is not among the options, such as an id from the URL that is still loading or names
- * nothing, is written as unknown: AntD would write the value itself.
+ * A value that is not among the options, such as an id from the URL that names nothing, is written as
+ * unknown, or as still loading while the options are: AntD would write the value itself.
  */
 export function SelectInput<Value extends string | number = string>({
   'aria-describedby': describedBy,
@@ -75,10 +75,11 @@ export function SelectInput<Value extends string | number = string>({
   // a choice already made.
   const repeated = placeholder !== undefined && props['aria-label']?.startsWith(placeholder);
   const empty = repeated === true ? undefined : placeholder;
+  const unlisted = props.loading === true ? messages.loadingChoice : messages.unknownChoice;
   const said =
     value === null || value === undefined
       ? empty
-      : (options.find((option) => option.value === value)?.label ?? messages.unknownChoice);
+      : (options.find((option) => option.value === value)?.label ?? unlisted);
   const ids = [said === undefined ? undefined : valueId, describedBy].filter(Boolean).join(' ');
   return (
     <>
@@ -93,9 +94,7 @@ export function SelectInput<Value extends string | number = string>({
         labelRender={
           labelRender ??
           ((chosen) =>
-            options.some((option) => option.value === chosen.value)
-              ? chosen.label
-              : messages.unknownChoice)
+            options.some((option) => option.value === chosen.value) ? chosen.label : unlisted)
         }
       />
       {said !== undefined && <img id={valueId} hidden alt={said} />}

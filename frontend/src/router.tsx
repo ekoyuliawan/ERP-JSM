@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
+import { BrokenPage, UnknownPage } from './components/BrokenPage';
 import { PrintSurface } from './components/PrintSurface';
 import { printBatchSearchSchema } from './lib/printBatch';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
@@ -1160,6 +1161,8 @@ export function createAppRouter(queryClient: QueryClient) {
     routeTree,
     context: { queryClient },
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: BrokenPage,
+    defaultNotFoundComponent: UnknownPage,
     // Beside the rail the page scrolls in its own box, which the browser does not bring back itself:
     // a new page starts at its top, and Back returns to where it was.
     scrollRestoration: true,

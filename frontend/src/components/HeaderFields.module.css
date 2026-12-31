@@ -129,6 +129,15 @@
   transform: translateY(var(--ant-padding-sm));
 }
 
+/* A second one follows the first as its next line. */
+.note:has(+ .note) {
+  padding-bottom: 0;
+}
+
+.note + .note {
+  margin-top: 0;
+}
+
 .section {
   margin-top: var(--ant-margin-xs);
 }
@@ -179,6 +188,13 @@
 
   .pair > .field:nth-child(n) {
     width: auto;
+  }
+}
+
+/* In a short window the room under an isian is 24px (shortHeadTheme). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  .fields + .note {
+    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
   }
 }
 

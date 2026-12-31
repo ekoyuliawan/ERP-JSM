@@ -15,7 +15,7 @@ export const creditNotes = {
   invoiceLineAmountLabel: 'Nilai baris faktur',
   chooseInvoice: 'Pilih Faktur Penjualan',
   invoiceOption: (number: string, customer: string, outstanding: string) =>
-    `${number} - ${customer}, sisa ${outstanding}`,
+    `${number} — ${customer}, sisa ${outstanding}`,
   customerLabel: 'Pelanggan',
   allCustomers: 'Semua',
   dateLabel: 'Tanggal Nota Kredit',

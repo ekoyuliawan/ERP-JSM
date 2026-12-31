@@ -82,6 +82,16 @@ describe('SelectInput', () => {
     expect(combobox()).toHaveAccessibleDescription('PT Sinar Jaya');
   });
 
+  it('menyebut nilai yang pilihannya masih dimuat sebagai sedang dimuat', () => {
+    render(
+      <SelectInput aria-label="Status" value="0190f1d2" loading placeholder="Semua" options={[]} />,
+    );
+
+    expect(screen.getByText(messages.loadingChoice)).toBeInTheDocument();
+    expect(combobox()).toHaveAccessibleDescription(messages.loadingChoice);
+    expect(screen.queryByText(messages.unknownChoice)).not.toBeInTheDocument();
+  });
+
   // react-hook-form focuses through a timer, which may fire once the form is gone.
   it('tidak melempar bila pemanggil memfokuskannya sesudah dilepas', () => {
     const ref = createRef<SelectHandle>();

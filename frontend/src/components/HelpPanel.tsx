@@ -22,8 +22,21 @@ function takeFocus(panel: HTMLElement | null) {
   panel?.focus({ preventScroll: true });
 }
 
+const panelId = 'bantuan';
+
+/** Whether Bantuan lies over a field or button of the page, or over the end of it. */
+export function isUnderHelp(control: Element): boolean {
+  const panel = document.getElementById(panelId)?.getBoundingClientRect();
+  // A form's bar lies over Bantuan, and a box that scrolls is reached to be scrolled.
+  if (panel === undefined || control.closest('[data-form-bar]') || control.matches('main, div')) {
+    return false;
+  }
+  return control.getBoundingClientRect().right > panel.left;
+}
+
 /**
- * Bantuan beside the page, which stays whole and fillable next to it. Closing it gives the focus
+ * Bantuan beside the page, or over its end in a narrower window, where it gives way to a field the
+ * User goes on to under it (AppShell). Closing it gives the focus
  * back to what had it, unless the User has moved on to the page since.
  */
 export function HelpPanel({ onClose, ...content }: Content & { onClose: () => void }) {
@@ -38,6 +51,7 @@ export function HelpPanel({ onClose, ...content }: Content & { onClose: () => vo
   return (
     <aside
       ref={takeFocus}
+      id={panelId}
       className={styles.panel}
       aria-labelledby={titleId}
       tabIndex={-1}

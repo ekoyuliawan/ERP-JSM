@@ -208,6 +208,20 @@ test.describe('pengukur jarak', () => {
     expect(await measured(page, key(3))).toEqual(['tepi: body>kbd dalam body>kbd']);
   });
 
+  test('dua teks yang saling menimpa dilaporkan, yang tertutup kotak berwarna tidak', async ({
+    page,
+  }) => {
+    const over = (look: string) =>
+      `<div class="_title_abcde_2" style="margin: 40px 40px 0">Pengembalian Dana</div>
+       <div class="_note_abcde_2" style="position: relative; margin: -12px 40px 0; ${look}">Kredit diambil lebih dulu</div>`;
+
+    expect(await measured(page, over(''))).toEqual(['timpa: div.title | div.note']);
+    expect(await measured(page, over('margin-top: 0'))).toEqual([]);
+    expect(await measured(page, over('background: #fff'))).not.toContainEqual(
+      expect.stringMatching(/^timpa/),
+    );
+  });
+
   // Each of these has text or a box hard against an edge on purpose.
   const crowded = (inside: string) => card('0 0', inside);
 

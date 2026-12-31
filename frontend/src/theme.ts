@@ -257,11 +257,16 @@ export const treeIndent = 27;
 /** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
 export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 
+/** An aging of 13 digits on A4, whose ten columns are else cut at the edge of the sheet. */
+export const longFiguresPaperTheme: ThemeConfig = {
+  components: { Table: { cellFontSizeSM: 8.5, cellPaddingInlineSM: 3 } },
+};
+
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;
 
-/** How wide a dialog that shows a table opens, such as a Void with its Jurnal Pembalik. */
-export const wideDialogWidth = 680;
+/** How wide a dialog that shows a table opens, such as a Kredit Pelanggan. */
+export const wideDialogWidth = 960;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;

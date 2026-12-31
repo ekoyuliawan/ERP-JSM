@@ -40,6 +40,22 @@ export const forbidden = {
   home: 'Kembali ke Beranda',
 } as const;
 
+/** A page that failed to draw itself. */
+export const brokenPage = {
+  title: 'Halaman ini gagal ditampilkan',
+  hint: 'Data yang sudah disimpan tetap aman. Muat ulang halaman ini. Kalau masih gagal, beri tahu Administrator halaman apa yang dibuka.',
+  reload: 'Muat ulang halaman',
+} as const;
+
+/** Written for a chosen value whose field is still loading its options. */
+export const loadingChoice = 'Memuat…';
+
+/** An address that names no page. */
+export const unknownPage = {
+  title: 'Halaman tidak ditemukan',
+  hint: 'Alamatnya mungkin salah ketik, atau halamannya sudah dipindah.',
+} as const;
+
 export const health = {
   title: 'Kesehatan Sistem',
   healthy: 'Aplikasi dan database berjalan normal',

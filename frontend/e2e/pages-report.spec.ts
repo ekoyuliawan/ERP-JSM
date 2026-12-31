@@ -283,6 +283,27 @@ test.describe('laporan', () => {
     await expect(page.getByText(text.linesShown(1, 50, 120))).toBeVisible();
   });
 
+  // Paper does not scroll: ten columns of 13 digits once ran off the edge of the sheet (#645).
+  for (const path of ['/print/sales/receivables-aging', '/print/purchasing/payables-aging']) {
+    test(`${path} muat selebar kertasnya dengan 13 digit di setiap kolom`, async ({ page }) => {
+      const visit = visits.find((each) => each.path.startsWith(path));
+      // A4 on its side between its margins.
+      await page.setViewportSize({ width: 1032, height: 700 });
+      await openAt(page, visit?.path ?? '', page.locator('tfoot td').last(), {
+        ...visit?.instead,
+        ...visit?.worst,
+      });
+      await printInArial(page);
+      await page.emulateMedia({ media: 'print' });
+
+      const edge = await page
+        .locator('table')
+        .evaluate((table) => table.getBoundingClientRect().right);
+      expect(edge).toBeLessThanOrEqual(1032);
+      expect(await brokenFigures(page)).toEqual([]);
+    });
+  }
+
   const ledgerPath = `/finance/general-ledger?account_id=${generalLedger.account.id}`;
   const times = (words: string, part: string) => words.split(part).length - 1;
   const numbers = (count: number) =>

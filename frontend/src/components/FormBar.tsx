@@ -74,7 +74,7 @@ export function FormBar({
     standing !== undefined &&
     [...standing.said, ...(standing.notes ?? [])].every((part) => part.length <= briefLength);
   return (
-    <div ref={bar} role="group" aria-label={text.barLabel} className={styles.bar}>
+    <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
         <div className={styles.start}>
           {hints}

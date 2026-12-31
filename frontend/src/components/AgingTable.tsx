@@ -1,4 +1,4 @@
-import { Table, type TableColumnsType } from 'antd';
+import { ConfigProvider, Table, type TableColumnsType } from 'antd';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ageGroups, creditDeduction } from '../lib/aging';
@@ -6,7 +6,7 @@ import type { AgingAmounts, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
-import { windowQueries } from '../theme';
+import { longFiguresPaperTheme, windowQueries } from '../theme';
 import { CutText } from './CutText';
 import { wholeClass } from './pageTable';
 import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
@@ -80,6 +80,9 @@ function rowsOf(parties: AgingParty[], text: AgingText): AgingRow[] {
   ]);
 }
 
+/** The longest amount, in letters, that ten columns on A4 hold: 99.999.999.999,00. */
+const longestOnPaper = 17;
+
 /** Which columns stand before the ages: without the documents' own dates where room is short. */
 const factCount = (dated: boolean) => (dated ? 4 : 3);
 
@@ -117,7 +120,10 @@ function columns(
             }
             // A number typed by hand can be as long as a name: on screen it is cut at a bound.
             return printed ? (
-              <ReportName>{row.line.label}</ReportName>
+              // As wide as a number of the company's own, which is never broken in two.
+              <div style={{ minWidth: '16ch' }}>
+                <ReportName>{row.line.label}</ReportName>
+              </div>
             ) : (
               <div className={boundedClass}>
                 <CutText whole={row.line.label} />
@@ -206,8 +212,14 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
   const narrow = useMediaQuery(windowQueries.below1366);
   const dated = printed || !narrow;
   const facts = factCount(dated);
+  // Paper does not scroll: ten columns of the longest amounts are set small enough to be whole.
+  const longest = Math.max(
+    0,
+    ...Object.values(figures?.totals.buckets ?? {}).map((amount) => money(amount).length),
+  );
+  const paperTheme = printed && longest > longestOnPaper ? longFiguresPaperTheme : {};
   const last = facts + ageGroups.length;
-  return (
+  const table = (
     <ReportTable<AgingRow>
       label={text.title}
       printed={printed}
@@ -258,4 +270,5 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
       }}
     />
   );
+  return <ConfigProvider theme={paperTheme}>{table}</ConfigProvider>;
 }

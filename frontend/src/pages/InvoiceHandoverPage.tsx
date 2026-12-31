@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Form, theme, Typography, type TableColumnsType } from 'antd';
+import { Button, Form, theme, Typography, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -11,6 +11,7 @@ import { DateField } from '../components/DocumentFormFields';
 import { DocumentSheet } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { Forbidden } from '../components/Forbidden';
+import { DialogButtons } from '../components/Dialog';
 import { FormDialog } from '../components/FormDialog';
 import { InvoiceHandoverStatusLabel } from '../components/InvoiceHandoverStatusLabel';
 import { LoadFailed } from '../components/LoadFailed';
@@ -431,12 +432,12 @@ function ReceiptDialog({ handover, onClose, onDone }: HandoverDialogProps) {
               label={text.receivedDateLabel}
               required
             />
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{text.receiptCancel}</Button>
               <Button type="primary" htmlType="submit" loading={change.isPending}>
                 {text.receiptSubmit}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}
@@ -491,12 +492,12 @@ function CancelDialog({ handover, onClose, onDone }: HandoverDialogProps) {
               required
               multiline
             />
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{text.dialogClose}</Button>
               <Button type="primary" danger htmlType="submit" loading={change.isPending}>
                 {text.confirmCancel}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

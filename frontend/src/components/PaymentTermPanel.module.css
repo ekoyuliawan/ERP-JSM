@@ -3,7 +3,9 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--ant-margin);
-  padding-bottom: var(--ant-padding-xs);
+  /* Close under the fields, in the room of their messages, as every sentence there (HeaderFields). */
+  margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
+  padding-bottom: var(--ant-padding-sm);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   line-height: var(--ant-line-height-sm);
@@ -12,6 +14,11 @@
 .line > span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* A message takes that room: the line steps under it, and nothing else moves. */
+:global([data-header-fields]):has(:global(.ant-form-item-explain)) ~ .panel > .line {
+  transform: translateY(var(--ant-padding-sm));
 }
 
 .title {
@@ -56,6 +63,20 @@
     align-self: center;
     min-width: 0;
     container-type: inline-size;
+  }
+
+  /* There the room under an isian is 24px (shortHeadTheme). */
+  .line {
+    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
+  }
+
+  /* On a row of its own it stands close under the fields, as in a tall window. Beside them it is
+     in the middle of their row. */
+  @container (max-width: 880px) {
+    :global([data-aside]) > .panel > .line {
+      margin-top: 0;
+      padding-bottom: var(--ant-padding-xxs);
+    }
   }
 
   /* The sentence that says why there is no Termin is as high as the Termin that takes its place. */
