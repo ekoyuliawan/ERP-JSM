@@ -2,7 +2,7 @@
 // The room of a page (point 8 of "What every 4B screen keeps", docs/agents/ui-ticket.md), measured
 // in the browser.
 
-export type Measure = 'tepi' | 'kolom' | 'label' | 'ikon' | 'kotak' | 'kaki' | 'timpa';
+export type Measure = 'tepi' | 'kolom' | 'label' | 'ikon' | 'kotak' | 'kaki' | 'timpa' | 'tegak';
 
 export interface Finding {
   kind: Measure;
@@ -17,7 +17,7 @@ export interface Finding {
 /** Runs inside the page (`page.evaluate`), so it holds all it uses. */
 export function measureRoom(): Finding[] {
   const tolerance = 0.5;
-  const least = { side: 8, keySide: 5, end: 4, column: 16, label: 8, icon: 6, box: 8 };
+  const least = { side: 8, keySide: 5, end: 4, column: 16, label: 8, icon: 6, box: 8, over: 4 };
   const found = new Map<string, Finding>();
   const styleOf = (element: Element) => getComputedStyle(element);
   const shown = (element: Element) =>
@@ -163,6 +163,8 @@ export function measureRoom(): Finding[] {
     }
     return 'rgb(255, 255, 255)';
   };
+  const floats = ({ boxShadow, backgroundColor }: CSSStyleDeclaration) =>
+    boxShadow !== 'none' && !boxShadow.includes('inset') && alphaOf(backgroundColor) > 0;
   type Side = 'Left' | 'Right' | 'Top' | 'Bottom';
   // What reads as the edge of a box: a border on that side, or a background of its own. A row of a
   // table takes one when hovered or marked, which makes no box of it.
@@ -175,7 +177,8 @@ export function measureRoom(): Finding[] {
     ) {
       return true;
     }
-    if (style.backgroundImage.includes('gradient')) {
+    // What floats over the page ends at its shadow, though its colour is that of the page.
+    if (style.backgroundImage.includes('gradient') || floats(style)) {
       return true;
     }
     const color = style.backgroundColor;
@@ -224,7 +227,12 @@ export function measureRoom(): Finding[] {
         while (box !== null && box !== document.body && !edged(box, at)) {
           box = scrolledOut(fragment, box) ? null : box.parentElement;
         }
-        if (box === null || box === document.body || countPill(box)) {
+        if (
+          box === null ||
+          box === document.body ||
+          countPill(box) ||
+          (/auto|scroll/.test(styleOf(box).overflowY) && scrolledOut(fragment, box))
+        ) {
           continue;
         }
         const edge = box.getBoundingClientRect();
@@ -473,6 +481,41 @@ export function measureRoom(): Finding[] {
     }
   };
 
+  // A line of text and a box with edges of its own over or under it, such as a message over the keys
+  // that save: hard against each other the two read as one.
+  const overs = (fragments: Fragment[]) => {
+    const all = [...document.querySelectorAll(`kbd, ${boxed}`)]
+      .filter((box) => shown(box) && box.closest('td, th') === null && anyEdge(box))
+      .map((box) => ({ box, at: box.getBoundingClientRect() }))
+      .filter(({ box, at }) => at.width > 4 && seenOf(box, at) !== null);
+    for (const fragment of fragments) {
+      const { holder, left, right, top, bottom } = fragment;
+      if (holder.closest('td, th') !== null || covered(fragment)) {
+        continue;
+      }
+      for (const { box, at } of all) {
+        if (
+          box.contains(holder) ||
+          frameOf(box) !== frameOf(holder) ||
+          Math.min(right, at.right) - Math.max(left, at.left) <= 8
+        ) {
+          continue;
+        }
+        // Measured to the letters: a line of text keeps half its leading over and under them.
+        const gap = Math.max(at.top - bottom, top - at.bottom);
+        if (gap <= -6 || gap >= least.over - tolerance) {
+          continue;
+        }
+        // A box scrolled under the foot of a dialog is not beside the words there.
+        const middle = (Math.max(left, at.left) + Math.min(right, at.right)) / 2;
+        const hit = document.elementFromPoint(middle, at.top > top ? at.top + 2 : at.bottom - 2);
+        if (hit !== null && (box.contains(hit) || hit.contains(box))) {
+          report('tegak', `${said(fragment)} | ${signatureOf(box)}`, gap, holder);
+        }
+      }
+    }
+  };
+
   // The foot of a list whose page is as tall as the window stands at its end, however few the rows.
   const feet = () => {
     for (const pages of document.querySelectorAll('[data-sheet="fill"] .ant-pagination')) {
@@ -535,6 +578,7 @@ export function measureRoom(): Finding[] {
   labels(fragments);
   icons(fragments);
   boxes();
+  overs(fragments);
   feet();
   overlaps(fragments);
   return [...found.values()];

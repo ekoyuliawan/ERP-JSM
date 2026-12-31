@@ -13,13 +13,13 @@ Both get the path of the filled brief, the folders it names and a folder of thei
 > 5. **Yang harus dipertahankan**.
 > 6. **Temuan**: every one with a number, P0 (blocks the work), P1 (serious), P2 (hinders, there is a way round) or P3 (polish), board and place, evidence, and a fix.
 > 7. **Yang belum digambar** and must be, and **Karakter**.
-> 8. **Yang dilihat**: every page or board with the pictures you opened, and those you did not. A page you did not open has no score to share in.
+> 8. **Yang dilihat**: every page or board with the pictures you opened, and those you did not, and for an application which states you saw (pointed at, focused, opened, refused). A page or state you did not see has no score to share in.
 >
 > The user's taste is in the brief so that you know what was asked. It earns no points.
 
 ## Judge who measures
 
-> You measure the design named in `<brief>`. Report numbers, not taste. Work on copies; the boards stay as they are. Start no agents. Read the brief and `.claude/skills/impeccable/reference/audit.md`; its detector is not installed here, so go by the numbers below. Run `node .claude/skills/rancang-tampilan/scripts/ukur.cjs <boards> --akar <selector> --cetak <evidence>`, look at each finding before you report it, and then measure what the script does not:
+> You measure the design named in `<brief>`. Report numbers, not taste. Work on copies; the boards stay as they are. Start no agents. Read the brief and `.claude/skills/impeccable/reference/audit.md`; its detector is not installed here, so go by the numbers below. Run `node .claude/skills/rancang-tampilan/scripts/ukur.cjs <boards> --akar <selector> --cetak <evidence>`, look at each finding before you report it (of an application, `npm run sweep` in `frontend/` and its `.scratch/sweep/laporan.md` instead), and then measure what the script does not:
 >
 > - the worst data of the brief, typed into copies of the list, the detail and the form
 > - contrast of borders, icons and the focus ring against what lies beside them (3:1)

@@ -23,6 +23,8 @@ Desktop screens in Indonesia, <month and year, from gs.statcounter.com>: <the fi
 
 Names of <100> characters without a space, amounts of <13> digits, <60> lines, and nothing at all. <Limits read from `api/openapi.yaml`.>
 
+**Ordinary data is the company's own shape**: numbers in the server's format with the longest code in use, a row of each status, names of three to five words. <The longest code, number and name in use, from the company's lists in the project folder; written here, never in the repo.>
+
 ## Rubric
 
 Score every item from 0 to 4: 4 genuinely excellent, 3 good with minor gaps, 2 partial with real gaps, 1 weak, 0 absent. A drawing cannot prove a behaviour: score what is designed, and list what is missing as a finding.
@@ -38,10 +40,10 @@ Score every item from 0 to 4: 4 genuinely excellent, 3 good with minor gaps, 2 p
 | E3 | Data entry | Speed with the keyboard, defaults, lines, totals in view, mistakes caught early |
 | E4 | Navigation | Reaching any page, knowing where you are, room for new modules |
 | E5 | Accounting control | Status, what Posting will do, who did what, the danger of steps that cannot be undone |
-| E6 | Eight-hour comfort | Glare, saturation, jumps of contrast, motion, visual noise |
+| E6 | Eight-hour comfort | Glare, saturation, jumps of contrast, parts that move or flash under the pointer, visual noise |
 | E7 | Colour | One meaning each, never colour alone, enough and not too much |
 | E8 | Typography | Sizes, weights, numerals, hierarchy, Indonesian labels |
-| E9 | States | Empty, loading, failed, no permission, disabled, chosen, invalid |
+| E9 | States | Empty, loading, failed, no permission, disabled, chosen, invalid, pointed at, focused, opened |
 | E10 | Accessibility | WCAG 2.2 AA |
 | E11 | Windows and zoom | The seven windows, 200% zoom, text spacing |
 | E12 | Reach | Whether it carries reports, masters, settings and long forms, and a small team can build and keep it with Ant Design |
@@ -56,5 +58,7 @@ Score every item from 0 to 4: 4 genuinely excellent, 3 good with minor gaps, 2 p
 | T2 | Alignment | Edges, baselines, columns and icons that should share a line do |
 | T3 | Rhythm | What belongs together stands closer than what does not; no hole, and no part that floats |
 | T4 | Consistency | The same part looks and stands the same on every page, dialogs and messages included |
+
+Tidiness of an application is scored in every state of E9, not at rest alone. A score rests on what was used: an item whose states nobody tried is at most 2.
 
 **Character** (no score): this company's own premium tool, or a template, a marketing page, an entertainment app?
