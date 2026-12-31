@@ -169,8 +169,8 @@
   }
 }
 
-/* Below 1240px a long number of another company is cut sooner, and whole on hover and on focus. */
-@media screen and (max-width: 1239.98px) {
+/* Below 1440px a long number of another company is cut sooner, and whole on hover and on focus. */
+@media screen and (max-width: 1439.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) .bounded {
     max-width: var(--ant-short-name-width);
   }
@@ -198,6 +198,15 @@
 @media screen {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd) {
     padding-inline-end: var(--ant-padding);
+  }
+}
+
+/* Below 1200px amounts of 10 digits in every age need the room at the end of the window too: there
+   the Jumlah stands as close to its line and to the edge as columns stand to each other. */
+@media screen and (max-width: 1199.98px) {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd),
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):last-child {
+    padding-inline-end: var(--ant-padding-xs);
   }
 }
 
