@@ -78,9 +78,10 @@
 
 /* As high as a line of text, so a row with actions is no higher than one without. */
 .scroller .table tbody td.actions :global(.ant-btn) {
+  --ant-btn-border-width: 0;
+
   height: auto;
   padding: 0;
-  border: 0;
   font-weight: inherit;
 }
 

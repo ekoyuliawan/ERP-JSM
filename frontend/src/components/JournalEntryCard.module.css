@@ -22,9 +22,11 @@
 }
 
 .toggle {
+  /* No width of a border: AntD's rule for the pointer on it would give back `border: 0`. */
+  --ant-btn-border-width: 0;
+
   height: auto;
   padding: 0;
-  border: 0;
   font-size: var(--ant-font-size-sm);
 }
 

@@ -16,7 +16,8 @@ import { messages } from '../lib/messages';
 import { workScrollerId } from '../lib/pageScroller';
 import type { Destination } from '../lib/sourceDocuments';
 import styles from './ListTable.module.css';
-import type { ListColumn } from './documentColumns';
+import { CutText } from './CutText';
+import { columnWidth, type ListColumn } from './documentColumns';
 import { codeClass, mutedRowClass } from './pageTable';
 
 interface ListTableProps<Row extends { id: string }> {
@@ -87,6 +88,10 @@ function sorting<Row>(
   };
 }
 
+/** A code too long for its column ends in an ellipsis, rather than running into the next. */
+const cutInCell = (children: ReactNode) =>
+  typeof children === 'string' ? <CutText whole={children} /> : children;
+
 /** The Kode of a row, a link to its document and the row's one stop of the Tab key. */
 export function RowLink({
   id,
@@ -111,7 +116,7 @@ export function RowLink({
         remember(id);
       })}
     >
-      {children}
+      {cutInCell(children)}
     </Link>
   );
 }
@@ -142,7 +147,7 @@ export function RowButton({
         onPress(event.currentTarget);
       }}
     >
-      {children}
+      {cutInCell(children)}
     </button>
   );
 }
@@ -222,7 +227,9 @@ export function ListTable<Row extends { id: string }>({
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
         ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
-        ...((named ? width !== 'name' : key !== 'status') && { width: widths[width] }),
+        ...((named ? width !== 'name' : key !== 'status') && {
+          width: columnWidth(widths, column),
+        }),
         ...sorting(column, sort),
         render: (_: unknown, row: Row) => render(row),
       };
@@ -238,7 +245,7 @@ export function ListTable<Row extends { id: string }>({
         tableLayout="fixed"
         scroll={{
           x: columns.reduce(
-            (sum, { width }) => sum + widths[width],
+            (sum, column) => sum + columnWidth(widths, column),
             selection === undefined ? 0 : widths.check,
           ),
         }}

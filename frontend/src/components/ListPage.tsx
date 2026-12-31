@@ -17,7 +17,7 @@ import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { CenteredNotice } from './CenteredNotice';
-import type { ListColumn } from './documentColumns';
+import { columnWidth, type ListColumn } from './documentColumns';
 import { type ActiveFilter, FilterChips } from './FilterChips';
 import { Amount } from './Amount';
 import { ListBar, type ListQueue } from './ListBar';
@@ -153,14 +153,19 @@ export function ListPage<Row extends { id: string }>({
   const [rowsBox, scrollbar] = useScrollbarRoom();
   const view = useListView(
     list,
-    columns.map((column) => ({ ...column, width: widths[column.width] })),
+    columns.map((column) => ({ ...column, width: columnWidth(widths, column) })),
     selection === undefined ? 0 : widths.check,
   );
   const shownKeys = columns.flatMap(({ key }) => (view.shows(key) ? [key] : [])).join(' ');
-  // The same array until a column comes or goes, so the table is not drawn again for nothing.
+  const { cramped } = view;
+  // The same array until a column comes or goes, so the table is not drawn again for nothing. In a
+  // cramped window a column grown for what it holds goes back to its kind's width, and is cut.
   const shownColumns = useMemo(
-    () => columns.filter(({ key }) => shownKeys.split(' ').includes(key)),
-    [columns, shownKeys],
+    () =>
+      columns
+        .filter(({ key }) => shownKeys.split(' ').includes(key))
+        .map((column) => (cramped ? { ...column, least: 0 } : column)),
+    [columns, shownKeys, cramped],
   );
   const keepFocus = useKeepFocusInPage();
   // A button that clears the search leaves the page with the focus, which goes to the search.
@@ -336,7 +341,7 @@ export function ListPage<Row extends { id: string }>({
                       ? undefined
                       : {
                           counted: sums.counted,
-                          codeWidth: widths[columns[0]?.width ?? 'code'],
+                          codeWidth: columnWidth(widths, shownColumns[0] ?? { width: 'code' }),
                           cellPadding,
                           scrollbar,
                           // From the first summed column on, so each sum stands under its own.
