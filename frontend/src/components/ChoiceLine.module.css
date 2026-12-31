@@ -1,0 +1,15 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ant-margin-sm);
+}
+
+.choice {
+  flex: 7 1 var(--ant-party-width);
+  min-width: 0;
+}
+
+.wide {
+  flex: 10 1 var(--ant-panel-width);
+  min-width: 0;
+}
