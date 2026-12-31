@@ -72,3 +72,23 @@ func TestTheStartingRolesAskForAndHandOverACustomerDepositWithoutAnAdministrator
 	}
 	mustHandover(t, cancelHandover(t, w.served, accountant, handover, "salah kirim"))
 }
+
+func TestThePimpinanApprovesWhatStaffBuyBeforeTheAccountantPostsIt(t *testing.T) {
+	p := newPaying(t)
+	url := p.srv.URL
+	purchasing := p.staff(t, "Staf Pembelian", "beli@jsm.co.id")
+	accountant := p.staff(t, "Akuntan", "akun@jsm.co.id")
+	head := p.staff(t, "Pimpinan", "pimpinan@jsm.co.id")
+	requireApproval(t, url, p.admin, "AP_BILL")
+
+	v := createVendor(t, url, purchasing, vendorBody("BARU"))
+	draft := approvalOf(t, apBills.mustCreate(t, url, purchasing,
+		apBillBody(v, "INV-1", "2026-03-10", "2026-03-10", apLine(p.salaries, "Jasa", "1", "1000000", nil))))
+	submitted := approvalOf(t, apBills.mustTransition(t, url, purchasing, "submit", draft.ID, draft.Version))
+	wantRejection(t, "the accountant posting it unapproved", apBills.transition(t, url, accountant, "post", draft.ID, submitted.Version), "APPROVAL_REQUIRED")
+	approved := approvalOf(t, apBills.mustTransition(t, url, head, "approve", draft.ID, submitted.Version))
+	posted := approvalOf(t, apBills.mustTransition(t, url, accountant, "post", draft.ID, approved.Version))
+	if posted.Status != "POSTED" || posted.Trail.ApprovedBy == nil || posted.Trail.ApprovedBy.Email != "pimpinan@jsm.co.id" {
+		t.Errorf("posted = %s approved by %v, want POSTED approved by the head", posted.Status, posted.Trail.ApprovedBy)
+	}
+}

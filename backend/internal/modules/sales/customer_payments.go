@@ -80,17 +80,19 @@ type CustomerPayment struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the document is POSTED.
-	Number       *string
-	Status       finance.DocumentStatus
-	Customer     CustomerRef
-	CashAccount  finance.CashAccountRef
-	DocumentDate time.Time
-	CashReceived decimal.Decimal
-	Reference    string
-	Notes        string
-	Currency     finance.Currency
-	ExchangeRate decimal.Decimal
-	Allocations  []PaymentAllocation
+	Number *string
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Customer      CustomerRef
+	CashAccount   finance.CashAccountRef
+	DocumentDate  time.Time
+	CashReceived  decimal.Decimal
+	Reference     string
+	Notes         string
+	Currency      finance.Currency
+	ExchangeRate  decimal.Decimal
+	Allocations   []PaymentAllocation
 	// TotalSettled is Σ Settled of the allocations.
 	TotalSettled decimal.Decimal
 	// Overpayment (Lebih bayar) is the cash received beyond Σ Cash of the allocations: once POSTED, the
@@ -136,17 +138,19 @@ type CustomerPaymentFilter struct {
 // CustomerPaymentSummary is one row of the Customer Payment list.
 type CustomerPaymentSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	Customer     CustomerRef
-	CashAccount  finance.CashAccountRef
-	DocumentDate time.Time
-	Currency     finance.Currency
-	CashReceived decimal.Decimal
-	TotalSettled decimal.Decimal
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Customer      CustomerRef
+	CashAccount   finance.CashAccountRef
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	CashReceived  decimal.Decimal
+	TotalSettled  decimal.Decimal
 }
 
 // Total counts every match of the filter, not just this page.
@@ -427,11 +431,15 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 // Get reads one with its allocations; ErrCustomerPaymentNotFound if none.
 func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPayment, error) {
 	var (
-		row  store.GetCustomerPaymentRow
-		rows []store.ListCustomerPaymentAllocationsRow
+		row      store.GetCustomerPaymentRow
+		rows     []store.ListCustomerPaymentAllocationsRow
+		required bool
 	)
-	trail, err := s.readWithTrail(ctx, "customer payment", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := s.readWithTrail(ctx, "customer payment", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceCustomerPayment); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetCustomerPayment(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return finance.DocumentTrailRecord{}, ErrCustomerPaymentNotFound
@@ -476,23 +484,24 @@ func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPaymen
 		cash = cash.Add(a.Cash)
 	}
 	return CustomerPayment{
-		ID:           row.ID,
-		DraftCode:    row.DraftCode,
-		Number:       row.Number,
-		Status:       finance.DocumentStatus(row.Status),
-		Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		CashAccount:  cashAccount,
-		DocumentDate: row.DocumentDate,
-		CashReceived: row.CashReceived,
-		Reference:    db.TextOf(row.Reference),
-		Notes:        db.TextOf(row.Notes),
-		Currency:     currency,
-		ExchangeRate: row.ExchangeRate,
-		Allocations:  allocations,
-		TotalSettled: total,
-		Overpayment:  row.CashReceived.Sub(cash),
-		Version:      row.Version,
-		Trail:        trail,
+		ID:            row.ID,
+		DraftCode:     row.DraftCode,
+		Number:        row.Number,
+		Status:        finance.DocumentStatus(row.Status),
+		ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
+		Customer:      CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		CashAccount:   cashAccount,
+		DocumentDate:  row.DocumentDate,
+		CashReceived:  row.CashReceived,
+		Reference:     db.TextOf(row.Reference),
+		Notes:         db.TextOf(row.Notes),
+		Currency:      currency,
+		ExchangeRate:  row.ExchangeRate,
+		Allocations:   allocations,
+		TotalSettled:  total,
+		Overpayment:   row.CashReceived.Sub(cash),
+		Version:       row.Version,
+		Trail:         trail,
 	}, nil
 }
 
@@ -522,6 +531,7 @@ func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "customer payments",
 		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
@@ -532,6 +542,7 @@ func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter
 			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
 		(*store.Queries).SummarizeCustomerPayments, match,
+		s.approvalOfKind(ctx, JournalSourceCustomerPayment, &required),
 	)
 	if err != nil {
 		return CustomerPaymentPage{}, fmt.Errorf("read customer payment page: %w", err)
@@ -556,7 +567,7 @@ func (s customerPayments) List(ctx context.Context, filter CustomerPaymentFilter
 		}
 		items = append(items, CustomerPaymentSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency,
 			CashReceived: row.CashReceived, TotalSettled: row.TotalSettled,
@@ -710,6 +721,7 @@ func paymentTrailRecord(row store.GetCustomerPaymentRow) finance.DocumentTrailRe
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

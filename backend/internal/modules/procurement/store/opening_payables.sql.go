@@ -13,6 +13,36 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveOpeningPayable = `-- name: ApproveOpeningPayable :execrows
+UPDATE prc_opening_payables SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveOpeningPayableParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveOpeningPayable(ctx context.Context, arg ApproveOpeningPayableParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveOpeningPayable,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSubmittedOpeningPayables = `-- name: CountSubmittedOpeningPayables :one
 SELECT count(*)
 FROM prc_opening_payables
@@ -68,7 +98,8 @@ SELECT id, draft_code, number, status, document_date, notes, currency_code, exch
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM prc_opening_payables
 WHERE id = $1
 `
@@ -101,6 +132,8 @@ type GetOpeningPayableRow struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }
 
 func (q *Queries) GetOpeningPayable(ctx context.Context, id uuid.UUID) (GetOpeningPayableRow, error) {
@@ -134,6 +167,8 @@ func (q *Queries) GetOpeningPayable(ctx context.Context, id uuid.UUID) (GetOpeni
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -306,7 +341,9 @@ const listOpeningPayables = `-- name: ListOpeningPayables :many
 SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_opening_payables back
-               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM prc_opening_payables signed
+               WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_opening_payable_list o
 WHERE ($1::text IS NULL OR o.status = $1::text)
   AND ($2::date IS NULL OR o.document_date >= $2::date)
@@ -356,6 +393,7 @@ type ListOpeningPayablesRow struct {
 	Total        decimal.Decimal
 	LineCount    int64
 	Returned     bool
+	Approved     bool
 }
 
 // The filters are those of SummarizeOpeningPayables: change both.
@@ -390,6 +428,7 @@ func (q *Queries) ListOpeningPayables(ctx context.Context, arg ListOpeningPayabl
 			&i.Total,
 			&i.LineCount,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +526,7 @@ func (q *Queries) ListPostedOpeningBillNumbers(ctx context.Context, arg ListPost
 }
 
 const lockOpeningPayable = `-- name: LockOpeningPayable :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM prc_opening_payables
 WHERE id = $1
 FOR UPDATE
@@ -498,6 +537,7 @@ type LockOpeningPayableRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockOpeningPayable(ctx context.Context, id uuid.UUID) (LockOpeningPayableRow, error) {
@@ -508,6 +548,7 @@ func (q *Queries) LockOpeningPayable(ctx context.Context, id uuid.UUID) (LockOpe
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }
@@ -640,6 +681,8 @@ UPDATE prc_opening_payables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

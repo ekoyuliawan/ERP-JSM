@@ -91,7 +91,9 @@ type VendorPayment struct {
 	// Number is nil until the document is POSTED.
 	Number *string
 	Status finance.DocumentStatus
-	Vendor VendorRef
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Vendor        VendorRef
 	// VendorBank is the account the money goes to: as the Vendor has it now while DRAFT, as frozen
 	// once submitted; nil for a Vendor who has none.
 	VendorBank   *VendorBankAccount
@@ -143,16 +145,18 @@ var paymentSortKeys = []string{"code", "vendor", "date", "total"}
 // VendorPaymentSummary is one row of the Vendor Payment list.
 type VendorPaymentSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	Vendor       VendorRef
-	CashAccount  finance.CashAccountRef
-	DocumentDate time.Time
-	Currency     finance.Currency
-	TotalCash    decimal.Decimal
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	Vendor        VendorRef
+	CashAccount   finance.CashAccountRef
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	TotalCash     decimal.Decimal
 }
 
 // Total counts every match of the filter, not just this page.
@@ -425,13 +429,17 @@ func nullDecimal(d *decimal.Decimal) decimal.NullDecimal {
 // Get reads one with its allocations.
 func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, error) {
 	var (
-		row  store.GetVendorPaymentRow
-		rows []store.ListVendorPaymentAllocationsRow
+		row      store.GetVendorPaymentRow
+		rows     []store.ListVendorPaymentAllocationsRow
+		required bool
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "vendor payment", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
 		q := s.q.WithTx(tx)
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceVendorPayment); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetVendorPayment(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return none, ErrVendorPaymentNotFound
@@ -493,6 +501,7 @@ func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, e
 		DraftCode:     row.DraftCode,
 		Number:        row.Number,
 		Status:        finance.DocumentStatus(row.Status),
+		ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
 		Vendor:        VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
 		VendorBank:    bank,
 		CashAccount:   cashAccount,
@@ -557,6 +566,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListVendorPaymentsRow, error) {
@@ -577,7 +587,8 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 			if err != nil {
 				return summary, fmt.Errorf("summarize vendor payments: %w", err)
 			}
-			return summary, nil
+			required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceVendorPayment)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -603,7 +614,7 @@ func (s vendorPayments) List(ctx context.Context, filter VendorPaymentFilter, pa
 		}
 		items = append(items, VendorPaymentSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			Vendor:      VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, TotalCash: row.TotalCash,
 		})
@@ -674,6 +685,7 @@ func vendorPaymentTrailRecord(row store.GetVendorPaymentRow) finance.DocumentTra
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

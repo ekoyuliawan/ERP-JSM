@@ -24,7 +24,8 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS i
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
-       n.returned_at, n.returned_by_user_id, n.return_reason
+       n.returned_at, n.returned_by_user_id, n.return_reason,
+       n.approved_at, n.approved_by_user_id
 FROM sls_credit_notes n
 JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
 JOIN sls_customers c ON c.id = n.customer_id
@@ -43,7 +44,7 @@ WHERE l.credit_note_id = @credit_note_id
 ORDER BY l.line_no;
 
 -- name: LockCreditNote :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_credit_notes
 WHERE id = @id
 FOR UPDATE;
@@ -101,7 +102,9 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_num
        n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total, n.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_credit_notes back
-               WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_credit_notes signed
+               WHERE signed.id = n.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_credit_note_list n
 WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
@@ -168,12 +171,23 @@ UPDATE sls_credit_notes SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = sqlc.arg(now)::timestamptz,
     returned_by_user_id  = sqlc.arg(by)::uuid,
     return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: ApproveCreditNote :execrows
+UPDATE sls_credit_notes SET
+    approved_at         = sqlc.arg(now)::timestamptz,
+    approved_by_user_id = sqlc.arg(by)::uuid,
+    updated_at          = sqlc.arg(now)::timestamptz,
+    updated_by_user_id  = sqlc.arg(by)::uuid,
+    version             = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostCreditNote :execrows

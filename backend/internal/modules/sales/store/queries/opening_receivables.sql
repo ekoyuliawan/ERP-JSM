@@ -19,7 +19,8 @@ SELECT id, draft_code, number, status, document_date, notes, currency_code, exch
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
-       returned_at, returned_by_user_id, return_reason
+       returned_at, returned_by_user_id, return_reason,
+       approved_at, approved_by_user_id
 FROM sls_opening_receivables
 WHERE id = @id;
 
@@ -32,7 +33,7 @@ WHERE l.opening_receivable_id = @opening_receivable_id
 ORDER BY l.line_no;
 
 -- name: LockOpeningReceivable :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM sls_opening_receivables
 WHERE id = @id
 FOR UPDATE;
@@ -66,7 +67,9 @@ SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code,
                      THEN sqlc.arg(today)::date - o.oldest_due END, 0)::integer AS days_overdue,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_opening_receivables back
-               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM sls_opening_receivables signed
+               WHERE signed.id = o.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM sls_opening_receivable_list o
 WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
@@ -182,12 +185,23 @@ UPDATE sls_opening_receivables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = sqlc.arg(now)::timestamptz,
     returned_by_user_id  = sqlc.arg(by)::uuid,
     return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: ApproveOpeningReceivable :execrows
+UPDATE sls_opening_receivables SET
+    approved_at         = sqlc.arg(now)::timestamptz,
+    approved_by_user_id = sqlc.arg(by)::uuid,
+    updated_at          = sqlc.arg(now)::timestamptz,
+    updated_by_user_id  = sqlc.arg(by)::uuid,
+    version             = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostOpeningReceivable :execrows

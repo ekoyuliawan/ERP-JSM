@@ -101,9 +101,21 @@ func (s *Server) SubmitCashReceipt(ctx context.Context, r gen.SubmitCashReceiptR
 	})
 }
 
+func (s *Server) ApproveCashDisbursement(ctx context.Context, r gen.ApproveCashDisbursementRequestObject) (gen.ApproveCashDisbursementResponseObject, error) {
+	return transition(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().Approve, func(d finance.CashMovement) gen.ApproveCashDisbursementResponseObject {
+		return gen.ApproveCashDisbursement200JSONResponse(toCashMovementWire(d))
+	})
+}
+
 func (s *Server) ReturnCashDisbursementToDraft(ctx context.Context, r gen.ReturnCashDisbursementToDraftRequestObject) (gen.ReturnCashDisbursementToDraftResponseObject, error) {
 	return returnToDraft(ctx, r.CashDisbursementId, r.Body, s.cashDisbursements().steps().ReturnToDraft, func(d finance.CashMovement) gen.ReturnCashDisbursementToDraftResponseObject {
 		return gen.ReturnCashDisbursementToDraft200JSONResponse(toCashMovementWire(d))
+	})
+}
+
+func (s *Server) ApproveCashReceipt(ctx context.Context, r gen.ApproveCashReceiptRequestObject) (gen.ApproveCashReceiptResponseObject, error) {
+	return transition(ctx, r.CashReceiptId, r.Body, s.cashReceipts().steps().Approve, func(d finance.CashMovement) gen.ApproveCashReceiptResponseObject {
+		return gen.ApproveCashReceipt200JSONResponse(toCashMovementWire(d))
 	})
 }
 
@@ -153,7 +165,7 @@ type (
 func toCashMovementSummaryWire(d finance.CashMovementSummary) cashMovementSummaryWire {
 	return cashMovementSummaryWire{
 		Returned: d.Returned, Provisional: d.Provisional,
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Counterparty: optionalString(d.Counterparty), Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), NetTotal: d.NetTotal,
 	}
@@ -165,7 +177,7 @@ func toCashReceiptSummary(d cashMovementSummaryWire) gen.CashReceiptSummary {
 
 func toCashMovementWire(d finance.CashMovement) cashMovementWire {
 	return cashMovementWire{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Counterparty: optionalString(d.Counterparty), Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
 		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: mapIndexed(d.Lines, toCashMovementLine),

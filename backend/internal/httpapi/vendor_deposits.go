@@ -92,6 +92,12 @@ func (s *Server) SubmitVendorDeposit(ctx context.Context, request gen.SubmitVend
 	})
 }
 
+func (s *Server) ApproveVendorDeposit(ctx context.Context, request gen.ApproveVendorDepositRequestObject) (gen.ApproveVendorDepositResponseObject, error) {
+	return transition(ctx, request.VendorDepositId, request.Body, s.procurement.VendorDeposits().Approve, func(b procurement.APBill) gen.ApproveVendorDepositResponseObject {
+		return gen.ApproveVendorDeposit200JSONResponse(toVendorDeposit(b))
+	})
+}
+
 func (s *Server) ReturnVendorDepositToDraft(ctx context.Context, request gen.ReturnVendorDepositToDraftRequestObject) (gen.ReturnVendorDepositToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.VendorDepositId, request.Body, s.procurement.VendorDeposits().ReturnToDraft, func(b procurement.APBill) gen.ReturnVendorDepositToDraftResponseObject {
 		return gen.ReturnVendorDepositToDraft200JSONResponse(toVendorDeposit(b))
@@ -185,6 +191,7 @@ func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
 		DraftCode:        b.DraftCode,
 		Number:           b.Number,
 		Status:           gen.DocumentStatus(b.Status),
+		ApprovalState:    approvalStateOf(b.ApprovalState),
 		Vendor:           toVendorRef(b.Vendor),
 		VendorBillNumber: b.VendorBillNumber,
 		BillDate:         openapi_types.Date{Time: b.BillDate},

@@ -80,7 +80,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 	for _, d := range page.Items {
 		items = append(items, gen.CustomerPaymentSummary{
 			Returned: d.Returned,
-			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 			Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), CashReceived: d.CashReceived, TotalSettled: d.TotalSettled,
@@ -150,6 +150,12 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 func (s *Server) SubmitCustomerPayment(ctx context.Context, request gen.SubmitCustomerPaymentRequestObject) (gen.SubmitCustomerPaymentResponseObject, error) {
 	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().Submit, func(d sales.CustomerPayment) gen.SubmitCustomerPaymentResponseObject {
 		return gen.SubmitCustomerPayment200JSONResponse(toCustomerPayment(d))
+	})
+}
+
+func (s *Server) ApproveCustomerPayment(ctx context.Context, request gen.ApproveCustomerPaymentRequestObject) (gen.ApproveCustomerPaymentResponseObject, error) {
+	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.CustomerPayments().Approve, func(d sales.CustomerPayment) gen.ApproveCustomerPaymentResponseObject {
+		return gen.ApproveCustomerPayment200JSONResponse(toCustomerPayment(d))
 	})
 }
 
@@ -241,23 +247,24 @@ func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
 		})
 	}
 	return gen.CustomerPayment{
-		Id:           d.ID,
-		DraftCode:    d.DraftCode,
-		Number:       d.Number,
-		Status:       gen.DocumentStatus(d.Status),
-		Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
-		CashAccount:  toCashMovementCashAccount(d.CashAccount),
-		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-		CashReceived: d.CashReceived,
-		Reference:    optionalString(d.Reference),
-		Notes:        optionalString(d.Notes),
-		Currency:     toCurrency(d.Currency),
-		ExchangeRate: d.ExchangeRate,
-		Allocations:  allocations,
-		TotalSettled: d.TotalSettled,
-		Overpayment:  d.Overpayment,
-		Version:      int(d.Version),
-		Trail:        toDocumentTrail(d.Trail),
+		Id:            d.ID,
+		DraftCode:     d.DraftCode,
+		Number:        d.Number,
+		Status:        gen.DocumentStatus(d.Status),
+		ApprovalState: approvalStateOf(d.ApprovalState),
+		Customer:      gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
+		CashAccount:   toCashMovementCashAccount(d.CashAccount),
+		DocumentDate:  openapi_types.Date{Time: d.DocumentDate},
+		CashReceived:  d.CashReceived,
+		Reference:     optionalString(d.Reference),
+		Notes:         optionalString(d.Notes),
+		Currency:      toCurrency(d.Currency),
+		ExchangeRate:  d.ExchangeRate,
+		Allocations:   allocations,
+		TotalSettled:  d.TotalSettled,
+		Overpayment:   d.Overpayment,
+		Version:       int(d.Version),
+		Trail:         toDocumentTrail(d.Trail),
 	}
 }
 

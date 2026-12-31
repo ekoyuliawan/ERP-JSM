@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ type approvalSettings struct {
 	UpdatedBy  *userRef `json:"updated_by"`
 }
 
-type approvalInvoice struct {
+type approvalDocument struct {
 	ID            string  `json:"id"`
 	Status        string  `json:"status"`
 	Version       int     `json:"version"`
@@ -55,13 +56,13 @@ func requireApproval(t *testing.T, baseURL string, admin *http.Cookie, types ...
 	}
 }
 
-func approvalOf(t *testing.T, res response) approvalInvoice {
+func approvalOf(t *testing.T, res response) approvalDocument {
 	t.Helper()
-	return decodeInto[approvalInvoice](t, res)
+	return decodeInto[approvalDocument](t, res)
 }
 
-// stateOf is the approval state the invoice answers, or "" for none.
-func stateOf(i approvalInvoice) string {
+// stateOf is the approval state the document answers, or "" for none.
+func stateOf(i approvalDocument) string {
 	if i.ApprovalState == nil {
 		return ""
 	}
@@ -101,7 +102,7 @@ func newApprovalWorld(t *testing.T) approvalWorld {
 }
 
 // submittedBy saves a draft and submits it as cookie.
-func (w approvalWorld) submittedBy(t *testing.T, cookie *http.Cookie) approvalInvoice {
+func (w approvalWorld) submittedBy(t *testing.T, cookie *http.Cookie) approvalDocument {
 	t.Helper()
 	body := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "1000000", &w.ppn))
 	body["lines"].([]map[string]any)[0]["cost_center_id"] = w.bpo.ID
@@ -227,7 +228,7 @@ func TestApprovalSettingsReachTheInvoicesAlreadySubmitted(t *testing.T) {
 		t.Errorf("state %q once switched on, want WAITING", stateOf(got))
 	}
 	approved := approvalOf(t, salesInvoices.mustTransition(t, url, w.head, "approve", waiting.ID, waiting.Version))
-	states := listedApprovalStates(t, url, w.reader)
+	states := listedApprovalStates(t, url, w.reader, salesInvoices)
 	if states[approved.ID] != "APPROVED" || states[other.ID] != "WAITING" {
 		t.Errorf("list states = %v, want %s APPROVED and %s WAITING", states, approved.ID, other.ID)
 	}
@@ -239,17 +240,17 @@ func TestApprovalSettingsReachTheInvoicesAlreadySubmitted(t *testing.T) {
 	salesInvoices.mustTransition(t, url, w.poster, "post", other.ID, other.Version)
 }
 
-func listedApprovalStates(t *testing.T, baseURL string, cookie *http.Cookie) map[string]string {
+func listedApprovalStates(t *testing.T, baseURL string, cookie *http.Cookie, client documentClient) map[string]string {
 	t.Helper()
 	page := decodeInto[struct {
 		Items []struct {
 			ID            string  `json:"id"`
 			ApprovalState *string `json:"approval_state"`
 		} `json:"items"`
-	}](t, salesInvoices.must(t, http.StatusOK, "list", call(t, http.MethodGet, baseURL+string(salesInvoices), nil, cookie)))
+	}](t, client.must(t, http.StatusOK, "list", call(t, http.MethodGet, baseURL+string(client), nil, cookie)))
 	states := map[string]string{}
 	for _, i := range page.Items {
-		states[i.ID] = stateOf(approvalInvoice{ApprovalState: i.ApprovalState})
+		states[i.ID] = stateOf(approvalDocument{ApprovalState: i.ApprovalState})
 	}
 	return states
 }
@@ -259,8 +260,13 @@ func TestApprovalSettingsStartEmptyAndKeepWhoChangedThem(t *testing.T) {
 	url, admin := in.srv.URL, in.admin
 
 	empty := readApprovalSettings(t, url, admin)
-	if len(empty.Required) != 0 || !slices.Equal(empty.Approvable, []string{"SALES_INVOICE"}) || empty.UpdatedBy != nil {
-		t.Errorf("settings at first = %+v, want nothing required, Faktur Penjualan approvable, unchanged by anyone", empty)
+	kinds := make([]string, 0, len(documentKinds))
+	for _, kind := range documentKinds {
+		kinds = append(kinds, strings.ToUpper(kind.resource))
+	}
+	slices.Sort(kinds)
+	if len(empty.Required) != 0 || !slices.Equal(slices.Sorted(slices.Values(empty.Approvable)), kinds) || empty.UpdatedBy != nil {
+		t.Errorf("settings at first = %+v, want nothing required, every Source Document approvable, unchanged by anyone", empty)
 	}
 
 	res := saveApprovalSettings(t, url, admin, empty.Version, "SALES_INVOICE")
@@ -275,8 +281,8 @@ func TestApprovalSettingsStartEmptyAndKeepWhoChangedThem(t *testing.T) {
 	if res := saveApprovalSettings(t, url, admin, empty.Version); res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("save at the old version: status %d body %s, want 409", res.status, res.body)
 	}
-	// Uang Muka Pelanggan shares the invoice's table and code, and takes no approval yet.
-	for _, types := range [][]string{{"CUSTOMER_DEPOSIT"}, {"SALES_INVOICE", "MANUAL_JOURNAL"}, {"GUDANG"}} {
+	// A Closing Entry is no Source Document.
+	for _, types := range [][]string{{"CLOSING_ENTRY"}, {"SALES_INVOICE", "CLOSING_ENTRY"}, {"GUDANG"}} {
 		res := saveApprovalSettings(t, url, admin, saved.Version, types...)
 		if got := res.invalidFields(t); !slices.Equal(got, []string{"required_document_types"}) {
 			t.Errorf("save %v: fields %v body %s, want required_document_types refused", types, got, res.body)

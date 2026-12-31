@@ -85,4 +85,6 @@ type FinManualJournal struct {
 	ReturnedAt             *time.Time
 	ReturnedByUserID       *uuid.UUID
 	ReturnReason           *string
+	ApprovedAt             *time.Time
+	ApprovedByUserID       *uuid.UUID
 }

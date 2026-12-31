@@ -47,13 +47,15 @@ type OpeningReceivable struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the document is POSTED.
-	Number       *string
-	Status       finance.DocumentStatus
-	DocumentDate time.Time
-	Notes        string
-	Currency     finance.Currency
-	ExchangeRate decimal.Decimal
-	Lines        []OpeningReceivableLine
+	Number *string
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	DocumentDate  time.Time
+	Notes         string
+	Currency      finance.Currency
+	ExchangeRate  decimal.Decimal
+	Lines         []OpeningReceivableLine
 	// Total is Σ OutstandingAmount.
 	Total   decimal.Decimal
 	Version int32
@@ -100,15 +102,17 @@ type OpeningReceivableFilter struct {
 // OpeningReceivableSummary is one row of the Opening Receivable list.
 type OpeningReceivableSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	DocumentDate time.Time
-	Currency     finance.Currency
-	Total        decimal.Decimal
-	LineCount    int64
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	Total         decimal.Decimal
+	LineCount     int64
 	// DaysOverdue is how long past due its oldest old invoice still owed is, of a POSTED one.
 	DaysOverdue *int
 }
@@ -359,12 +363,16 @@ func openingAmountViolations(l *OpeningReceivableLineInput, currency finance.Cur
 // Get reads one with its lines; ErrOpeningReceivableNotFound if none.
 func (s openingReceivables) Get(ctx context.Context, id uuid.UUID) (OpeningReceivable, error) {
 	var (
-		row  store.GetOpeningReceivableRow
-		rows []store.ListOpeningReceivableLinesRow
-		paid map[uuid.UUID][]finance.Reduction
+		row      store.GetOpeningReceivableRow
+		rows     []store.ListOpeningReceivableLinesRow
+		paid     map[uuid.UUID][]finance.Reduction
+		required bool
 	)
-	trail, err := s.readWithTrail(ctx, "opening receivable", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := s.readWithTrail(ctx, "opening receivable", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningReceivable); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetOpeningReceivable(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return finance.DocumentTrailRecord{}, ErrOpeningReceivableNotFound
@@ -409,18 +417,19 @@ func (s openingReceivables) Get(ctx context.Context, id uuid.UUID) (OpeningRecei
 		})
 	}
 	return OpeningReceivable{
-		ID:           row.ID,
-		DraftCode:    row.DraftCode,
-		Number:       row.Number,
-		Status:       finance.DocumentStatus(row.Status),
-		DocumentDate: row.DocumentDate,
-		Notes:        db.TextOf(row.Notes),
-		Currency:     currency,
-		ExchangeRate: row.ExchangeRate,
-		Lines:        lines,
-		Total:        row.Total,
-		Version:      row.Version,
-		Trail:        trail,
+		ID:            row.ID,
+		DraftCode:     row.DraftCode,
+		Number:        row.Number,
+		Status:        finance.DocumentStatus(row.Status),
+		ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
+		DocumentDate:  row.DocumentDate,
+		Notes:         db.TextOf(row.Notes),
+		Currency:      currency,
+		ExchangeRate:  row.ExchangeRate,
+		Lines:         lines,
+		Total:         row.Total,
+		Version:       row.Version,
+		Trail:         trail,
 	}, nil
 }
 
@@ -451,6 +460,7 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := readList(ctx, s.service, "opening receivables",
 		(*store.Queries).ListOpeningReceivables, store.ListOpeningReceivablesParams{
@@ -461,6 +471,7 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
 		(*store.Queries).SummarizeOpeningReceivables, match,
+		s.approvalOfKind(ctx, JournalSourceOpeningReceivable, &required),
 	)
 	if err != nil {
 		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)
@@ -473,7 +484,7 @@ func (s openingReceivables) List(ctx context.Context, filter OpeningReceivableFi
 		}
 		items = append(items, OpeningReceivableSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 			DaysOverdue: daysPastDue(row.DaysOverdue),
 		})
@@ -527,6 +538,7 @@ func openingTrailRecord(row store.GetOpeningReceivableRow) finance.DocumentTrail
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

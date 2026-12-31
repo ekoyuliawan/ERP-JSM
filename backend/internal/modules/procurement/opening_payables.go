@@ -43,13 +43,15 @@ type OpeningPayable struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the document is POSTED.
-	Number       *string
-	Status       finance.DocumentStatus
-	DocumentDate time.Time
-	Notes        string
-	Currency     finance.Currency
-	ExchangeRate decimal.Decimal
-	Lines        []OpeningPayableLine
+	Number *string
+	Status finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	DocumentDate  time.Time
+	Notes         string
+	Currency      finance.Currency
+	ExchangeRate  decimal.Decimal
+	Lines         []OpeningPayableLine
 	// Total is Σ OutstandingAmount.
 	Total   decimal.Decimal
 	Version int32
@@ -91,15 +93,17 @@ var openingSortKeys = []string{"code", "date", "total"}
 // OpeningPayableSummary is one row of the Opening Payable list.
 type OpeningPayableSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       finance.DocumentStatus
-	DocumentDate time.Time
-	Currency     finance.Currency
-	Total        decimal.Decimal
-	LineCount    int64
+	Returned  bool
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
+	ApprovalState finance.ApprovalState
+	DocumentDate  time.Time
+	Currency      finance.Currency
+	Total         decimal.Decimal
+	LineCount     int64
 }
 
 // Total counts every match of the filter, not just this page.
@@ -318,14 +322,18 @@ func openingDateViolations(l *OpeningPayableLineInput, documentDate time.Time, a
 // Get reads one with its lines.
 func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable, error) {
 	var (
-		row  store.GetOpeningPayableRow
-		rows []store.ListOpeningPayableLinesRow
-		paid map[uuid.UUID][]finance.Reduction
+		row      store.GetOpeningPayableRow
+		rows     []store.ListOpeningPayableLinesRow
+		paid     map[uuid.UUID][]finance.Reduction
+		required bool
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "opening payable", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
 		q := s.q.WithTx(tx)
 		var err error
+		if required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningPayable); err != nil {
+			return finance.DocumentTrailRecord{}, err
+		}
 		row, err = q.GetOpeningPayable(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return none, ErrOpeningPayableNotFound
@@ -369,18 +377,19 @@ func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable,
 		})
 	}
 	return OpeningPayable{
-		ID:           row.ID,
-		DraftCode:    row.DraftCode,
-		Number:       row.Number,
-		Status:       finance.DocumentStatus(row.Status),
-		DocumentDate: row.DocumentDate,
-		Notes:        db.TextOf(row.Notes),
-		Currency:     currency,
-		ExchangeRate: row.ExchangeRate,
-		Lines:        lines,
-		Total:        row.Total,
-		Version:      row.Version,
-		Trail:        trail,
+		ID:            row.ID,
+		DraftCode:     row.DraftCode,
+		Number:        row.Number,
+		Status:        finance.DocumentStatus(row.Status),
+		ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.ApprovedAt != nil),
+		DocumentDate:  row.DocumentDate,
+		Notes:         db.TextOf(row.Notes),
+		Currency:      currency,
+		ExchangeRate:  row.ExchangeRate,
+		Lines:         lines,
+		Total:         row.Total,
+		Version:       row.Version,
+		Trail:         trail,
 	}, nil
 }
 
@@ -409,6 +418,7 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
+	var required bool
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
@@ -428,7 +438,8 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 			if err != nil {
 				return summary, fmt.Errorf("summarize opening payables: %w", err)
 			}
-			return summary, nil
+			required, err = s.finance.ApprovalRequiredIn(ctx, tx, JournalSourceOpeningPayable)
+			return summary, err
 		},
 	)
 	if err != nil {
@@ -442,7 +453,7 @@ func (s openingPayables) List(ctx context.Context, filter OpeningPayableFilter, 
 		}
 		items = append(items, OpeningPayableSummary{
 			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status), ApprovalState: finance.ApprovalStateOf(required, finance.DocumentStatus(row.Status), row.Approved),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 		})
 	}
@@ -486,6 +497,7 @@ func openingPayableTrailRecord(row store.GetOpeningPayableRow) finance.DocumentT
 		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
 		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
 		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		ApprovedAt: row.ApprovedAt, ApprovedByUserID: row.ApprovedByUserID,
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,

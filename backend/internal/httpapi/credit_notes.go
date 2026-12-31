@@ -76,7 +76,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 	items := mapSlice(page.Items, func(d sales.CreditNoteSummary) gen.CreditNoteSummary {
 		return gen.CreditNoteSummary{
 			Returned: d.Returned, Provisional: d.Provisional,
-			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 			Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), Total: d.Total,
@@ -141,6 +141,12 @@ func (s *Server) SubmitCreditNote(ctx context.Context, request gen.SubmitCreditN
 	})
 }
 
+func (s *Server) ApproveCreditNote(ctx context.Context, request gen.ApproveCreditNoteRequestObject) (gen.ApproveCreditNoteResponseObject, error) {
+	return transition(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().Approve, func(d sales.CreditNote) gen.ApproveCreditNoteResponseObject {
+		return gen.ApproveCreditNote200JSONResponse(toCreditNote(d))
+	})
+}
+
 func (s *Server) ReturnCreditNoteToDraft(ctx context.Context, request gen.ReturnCreditNoteToDraftRequestObject) (gen.ReturnCreditNoteToDraftResponseObject, error) {
 	return returnToDraft(ctx, request.CreditNoteId, request.Body, s.sales.CreditNotes().ReturnToDraft, func(d sales.CreditNote) gen.ReturnCreditNoteToDraftResponseObject {
 		return gen.ReturnCreditNoteToDraft200JSONResponse(toCreditNote(d))
@@ -196,7 +202,7 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		return line
 	})
 	return gen.CreditNote{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status), ApprovalState: approvalStateOf(d.ApprovalState),
 		Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 		SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), InvoiceTax: toCreditNoteInvoiceTax(d.InvoiceTax), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),

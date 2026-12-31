@@ -122,13 +122,52 @@ func (e AgingBucket) Valid() bool {
 
 // Defines values for ApprovableDocumentType.
 const (
-	ApprovableSalesInvoice ApprovableDocumentType = "SALES_INVOICE"
+	ApprovableApBill            ApprovableDocumentType = "AP_BILL"
+	ApprovableCashDisbursement  ApprovableDocumentType = "CASH_DISBURSEMENT"
+	ApprovableCashReceipt       ApprovableDocumentType = "CASH_RECEIPT"
+	ApprovableCashTransfer      ApprovableDocumentType = "CASH_TRANSFER"
+	ApprovableCreditNote        ApprovableDocumentType = "CREDIT_NOTE"
+	ApprovableCustomerDeposit   ApprovableDocumentType = "CUSTOMER_DEPOSIT"
+	ApprovableCustomerPayment   ApprovableDocumentType = "CUSTOMER_PAYMENT"
+	ApprovableCustomerRefund    ApprovableDocumentType = "CUSTOMER_REFUND"
+	ApprovableManualJournal     ApprovableDocumentType = "MANUAL_JOURNAL"
+	ApprovableOpeningPayable    ApprovableDocumentType = "OPENING_PAYABLE"
+	ApprovableOpeningReceivable ApprovableDocumentType = "OPENING_RECEIVABLE"
+	ApprovableSalesInvoice      ApprovableDocumentType = "SALES_INVOICE"
+	ApprovableVendorDeposit     ApprovableDocumentType = "VENDOR_DEPOSIT"
+	ApprovableVendorPayment     ApprovableDocumentType = "VENDOR_PAYMENT"
 )
 
 // Valid indicates whether the value is a known member of the ApprovableDocumentType enum.
 func (e ApprovableDocumentType) Valid() bool {
 	switch e {
+	case ApprovableApBill:
+		return true
+	case ApprovableCashDisbursement:
+		return true
+	case ApprovableCashReceipt:
+		return true
+	case ApprovableCashTransfer:
+		return true
+	case ApprovableCreditNote:
+		return true
+	case ApprovableCustomerDeposit:
+		return true
+	case ApprovableCustomerPayment:
+		return true
+	case ApprovableCustomerRefund:
+		return true
+	case ApprovableManualJournal:
+		return true
+	case ApprovableOpeningPayable:
+		return true
+	case ApprovableOpeningReceivable:
+		return true
 	case ApprovableSalesInvoice:
+		return true
+	case ApprovableVendorDeposit:
+		return true
+	case ApprovableVendorPayment:
 		return true
 	default:
 		return false
@@ -752,6 +791,7 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
+	PermissionAPBillApprove                      Permission = "ap_bill.approve"
 	PermissionAPBillCreate                       Permission = "ap_bill.create"
 	PermissionAPBillPost                         Permission = "ap_bill.post"
 	PermissionAPBillRead                         Permission = "ap_bill.read"
@@ -771,16 +811,19 @@ const (
 	PermissionCashAccountCreate                  Permission = "cash_account.create"
 	PermissionCashAccountRead                    Permission = "cash_account.read"
 	PermissionCashAccountUpdate                  Permission = "cash_account.update"
+	PermissionCashDisbursementApprove            Permission = "cash_disbursement.approve"
 	PermissionCashDisbursementCreate             Permission = "cash_disbursement.create"
 	PermissionCashDisbursementPost               Permission = "cash_disbursement.post"
 	PermissionCashDisbursementRead               Permission = "cash_disbursement.read"
 	PermissionCashDisbursementSubmit             Permission = "cash_disbursement.submit"
 	PermissionCashDisbursementVoid               Permission = "cash_disbursement.void"
+	PermissionCashReceiptApprove                 Permission = "cash_receipt.approve"
 	PermissionCashReceiptCreate                  Permission = "cash_receipt.create"
 	PermissionCashReceiptPost                    Permission = "cash_receipt.post"
 	PermissionCashReceiptRead                    Permission = "cash_receipt.read"
 	PermissionCashReceiptSubmit                  Permission = "cash_receipt.submit"
 	PermissionCashReceiptVoid                    Permission = "cash_receipt.void"
+	PermissionCashTransferApprove                Permission = "cash_transfer.approve"
 	PermissionCashTransferCreate                 Permission = "cash_transfer.create"
 	PermissionCashTransferPost                   Permission = "cash_transfer.post"
 	PermissionCashTransferRead                   Permission = "cash_transfer.read"
@@ -791,23 +834,27 @@ const (
 	PermissionCostCenterCreate                   Permission = "cost_center.create"
 	PermissionCostCenterRead                     Permission = "cost_center.read"
 	PermissionCostCenterUpdate                   Permission = "cost_center.update"
+	PermissionCreditNoteApprove                  Permission = "credit_note.approve"
 	PermissionCreditNoteCreate                   Permission = "credit_note.create"
 	PermissionCreditNotePost                     Permission = "credit_note.post"
 	PermissionCreditNoteRead                     Permission = "credit_note.read"
 	PermissionCreditNoteSubmit                   Permission = "credit_note.submit"
 	PermissionCreditNoteVoid                     Permission = "credit_note.void"
 	PermissionCustomerCreate                     Permission = "customer.create"
+	PermissionCustomerDepositApprove             Permission = "customer_deposit.approve"
 	PermissionCustomerDepositCreate              Permission = "customer_deposit.create"
 	PermissionCustomerDepositPost                Permission = "customer_deposit.post"
 	PermissionCustomerDepositRead                Permission = "customer_deposit.read"
 	PermissionCustomerDepositSubmit              Permission = "customer_deposit.submit"
 	PermissionCustomerDepositVoid                Permission = "customer_deposit.void"
+	PermissionCustomerPaymentApprove             Permission = "customer_payment.approve"
 	PermissionCustomerPaymentCreate              Permission = "customer_payment.create"
 	PermissionCustomerPaymentPost                Permission = "customer_payment.post"
 	PermissionCustomerPaymentRead                Permission = "customer_payment.read"
 	PermissionCustomerPaymentSubmit              Permission = "customer_payment.submit"
 	PermissionCustomerPaymentVoid                Permission = "customer_payment.void"
 	PermissionCustomerRead                       Permission = "customer.read"
+	PermissionCustomerRefundApprove              Permission = "customer_refund.approve"
 	PermissionCustomerRefundCreate               Permission = "customer_refund.create"
 	PermissionCustomerRefundPost                 Permission = "customer_refund.post"
 	PermissionCustomerRefundRead                 Permission = "customer_refund.read"
@@ -827,16 +874,19 @@ const (
 	PermissionItemRead                           Permission = "item.read"
 	PermissionItemUpdate                         Permission = "item.update"
 	PermissionJournalEntryRead                   Permission = "journal_entry.read"
+	PermissionManualJournalApprove               Permission = "manual_journal.approve"
 	PermissionManualJournalCreate                Permission = "manual_journal.create"
 	PermissionManualJournalPost                  Permission = "manual_journal.post"
 	PermissionManualJournalRead                  Permission = "manual_journal.read"
 	PermissionManualJournalSubmit                Permission = "manual_journal.submit"
 	PermissionManualJournalVoid                  Permission = "manual_journal.void"
+	PermissionOpeningPayableApprove              Permission = "opening_payable.approve"
 	PermissionOpeningPayableCreate               Permission = "opening_payable.create"
 	PermissionOpeningPayablePost                 Permission = "opening_payable.post"
 	PermissionOpeningPayableRead                 Permission = "opening_payable.read"
 	PermissionOpeningPayableSubmit               Permission = "opening_payable.submit"
 	PermissionOpeningPayableVoid                 Permission = "opening_payable.void"
+	PermissionOpeningReceivableApprove           Permission = "opening_receivable.approve"
 	PermissionOpeningReceivableCreate            Permission = "opening_receivable.create"
 	PermissionOpeningReceivablePost              Permission = "opening_receivable.post"
 	PermissionOpeningReceivableRead              Permission = "opening_receivable.read"
@@ -861,11 +911,13 @@ const (
 	PermissionUserRead                           Permission = "user.read"
 	PermissionUserUpdate                         Permission = "user.update"
 	PermissionVendorCreate                       Permission = "vendor.create"
+	PermissionVendorDepositApprove               Permission = "vendor_deposit.approve"
 	PermissionVendorDepositCreate                Permission = "vendor_deposit.create"
 	PermissionVendorDepositPost                  Permission = "vendor_deposit.post"
 	PermissionVendorDepositRead                  Permission = "vendor_deposit.read"
 	PermissionVendorDepositSubmit                Permission = "vendor_deposit.submit"
 	PermissionVendorDepositVoid                  Permission = "vendor_deposit.void"
+	PermissionVendorPaymentApprove               Permission = "vendor_payment.approve"
 	PermissionVendorPaymentCreate                Permission = "vendor_payment.create"
 	PermissionVendorPaymentPost                  Permission = "vendor_payment.post"
 	PermissionVendorPaymentRead                  Permission = "vendor_payment.read"
@@ -882,6 +934,8 @@ const (
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
+	case PermissionAPBillApprove:
+		return true
 	case PermissionAPBillCreate:
 		return true
 	case PermissionAPBillPost:
@@ -920,6 +974,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionCashAccountUpdate:
 		return true
+	case PermissionCashDisbursementApprove:
+		return true
 	case PermissionCashDisbursementCreate:
 		return true
 	case PermissionCashDisbursementPost:
@@ -930,6 +986,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionCashDisbursementVoid:
 		return true
+	case PermissionCashReceiptApprove:
+		return true
 	case PermissionCashReceiptCreate:
 		return true
 	case PermissionCashReceiptPost:
@@ -939,6 +997,8 @@ func (e Permission) Valid() bool {
 	case PermissionCashReceiptSubmit:
 		return true
 	case PermissionCashReceiptVoid:
+		return true
+	case PermissionCashTransferApprove:
 		return true
 	case PermissionCashTransferCreate:
 		return true
@@ -960,6 +1020,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionCostCenterUpdate:
 		return true
+	case PermissionCreditNoteApprove:
+		return true
 	case PermissionCreditNoteCreate:
 		return true
 	case PermissionCreditNotePost:
@@ -972,6 +1034,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionCustomerCreate:
 		return true
+	case PermissionCustomerDepositApprove:
+		return true
 	case PermissionCustomerDepositCreate:
 		return true
 	case PermissionCustomerDepositPost:
@@ -981,6 +1045,8 @@ func (e Permission) Valid() bool {
 	case PermissionCustomerDepositSubmit:
 		return true
 	case PermissionCustomerDepositVoid:
+		return true
+	case PermissionCustomerPaymentApprove:
 		return true
 	case PermissionCustomerPaymentCreate:
 		return true
@@ -993,6 +1059,8 @@ func (e Permission) Valid() bool {
 	case PermissionCustomerPaymentVoid:
 		return true
 	case PermissionCustomerRead:
+		return true
+	case PermissionCustomerRefundApprove:
 		return true
 	case PermissionCustomerRefundCreate:
 		return true
@@ -1032,6 +1100,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionJournalEntryRead:
 		return true
+	case PermissionManualJournalApprove:
+		return true
 	case PermissionManualJournalCreate:
 		return true
 	case PermissionManualJournalPost:
@@ -1042,6 +1112,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionManualJournalVoid:
 		return true
+	case PermissionOpeningPayableApprove:
+		return true
 	case PermissionOpeningPayableCreate:
 		return true
 	case PermissionOpeningPayablePost:
@@ -1051,6 +1123,8 @@ func (e Permission) Valid() bool {
 	case PermissionOpeningPayableSubmit:
 		return true
 	case PermissionOpeningPayableVoid:
+		return true
+	case PermissionOpeningReceivableApprove:
 		return true
 	case PermissionOpeningReceivableCreate:
 		return true
@@ -1100,6 +1174,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorCreate:
 		return true
+	case PermissionVendorDepositApprove:
+		return true
 	case PermissionVendorDepositCreate:
 		return true
 	case PermissionVendorDepositPost:
@@ -1109,6 +1185,8 @@ func (e Permission) Valid() bool {
 	case PermissionVendorDepositSubmit:
 		return true
 	case PermissionVendorDepositVoid:
+		return true
+	case PermissionVendorPaymentApprove:
 		return true
 	case PermissionVendorPaymentCreate:
 		return true
@@ -1484,7 +1562,9 @@ func (e WithholdingCertificateStatus) Valid() bool {
 
 // APBill defines model for APBill.
 type APBill struct {
-	BillDate openapi_types.Date `json:"bill_date"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState     `json:"approval_state,omitempty"`
+	BillDate      openapi_types.Date `json:"bill_date"`
 
 	// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
 	BilledVendor BilledVendor      `json:"billed_vendor"`
@@ -1824,6 +1904,9 @@ type APBillSettlement struct {
 
 // APBillSummary defines model for APBillSummary.
 type APBillSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// AwaitingTaxInvoice Tagihan POSTED ber-PPN yang Faktur Pajaknya belum diterima, sama dengan yang dimuat filter `tax_invoice_recorded=false`
 	AwaitingTaxInvoice bool               `json:"awaiting_tax_invoice"`
 	BillDate           openapi_types.Date `json:"bill_date"`
@@ -2376,6 +2459,9 @@ type CashAccountRef struct {
 
 // CashDisbursement defines model for CashDisbursement.
 type CashDisbursement struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -2439,6 +2525,9 @@ type CashDisbursementPage struct {
 
 // CashDisbursementSummary defines model for CashDisbursementSummary.
 type CashDisbursementSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -2577,6 +2666,9 @@ type CashMovementLineInput struct {
 
 // CashReceipt defines model for CashReceipt.
 type CashReceipt struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -2640,6 +2732,9 @@ type CashReceiptPage struct {
 
 // CashReceiptSummary defines model for CashReceiptSummary.
 type CashReceiptSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -2674,8 +2769,11 @@ type CashTransfer struct {
 	//
 	//
 	// Example: 1250000.5000
-	Amount   Decimal4 `json:"amount"`
-	Currency Currency `json:"currency"`
+	Amount Decimal4 `json:"amount"`
+
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+	Currency      Currency       `json:"currency"`
 
 	// DestinationCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	DestinationCashAccount CashMovementCashAccount `json:"destination_cash_account"`
@@ -2785,8 +2883,11 @@ type CashTransferSummary struct {
 	//
 	//
 	// Example: 1250000.5000
-	Amount   Decimal4 `json:"amount"`
-	Currency Currency `json:"currency"`
+	Amount Decimal4 `json:"amount"`
+
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+	Currency      Currency       `json:"currency"`
 
 	// DestinationCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	DestinationCashAccount CashMovementCashAccount `json:"destination_cash_account"`
@@ -3080,6 +3181,8 @@ type CreateVendorRequest struct {
 
 // CreditNote defines model for CreditNote.
 type CreditNote struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState   *ApprovalState      `json:"approval_state,omitempty"`
 	BuyerNoteDate   *openapi_types.Date `json:"buyer_note_date,omitempty"`
 	BuyerNoteNumber *string             `json:"buyer_note_number,omitempty"`
 
@@ -3246,11 +3349,13 @@ type CreditNotePage struct {
 
 // CreditNoteSummary defines model for CreditNoteSummary.
 type CreditNoteSummary struct {
-	Currency     Currency           `json:"currency"`
-	Customer     CustomerRef        `json:"customer"`
-	DocumentDate openapi_types.Date `json:"document_date"`
-	DraftCode    string             `json:"draft_code"`
-	Id           openapi_types.UUID `json:"id"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState     `json:"approval_state,omitempty"`
+	Currency      Currency           `json:"currency"`
+	Customer      CustomerRef        `json:"customer"`
+	DocumentDate  openapi_types.Date `json:"document_date"`
+	DraftCode     string             `json:"draft_code"`
+	Id            openapi_types.UUID `json:"id"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
@@ -3369,6 +3474,9 @@ type CustomerCredit struct {
 type CustomerDeposit struct {
 	// Amount Nominal uang muka sebelum PPN; tidak ada pada Draf yang belum mengisinya
 	Amount *Decimal4 `json:"amount,omitempty"`
+
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
 
 	// Balance Sisa uang muka dan faktur yang memotongnya; baru ada setelah POSTED
 	Balance *CustomerDepositBalance `json:"balance,omitempty"`
@@ -3573,6 +3681,9 @@ type CustomerPage struct {
 type CustomerPayment struct {
 	Allocations []CustomerPaymentAllocation `json:"allocations"`
 
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount CashMovementCashAccount `json:"cash_account"`
 
@@ -3715,6 +3826,9 @@ type CustomerPaymentPage struct {
 
 // CustomerPaymentSummary defines model for CustomerPaymentSummary.
 type CustomerPaymentSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount CashMovementCashAccount `json:"cash_account"`
 
@@ -3756,6 +3870,9 @@ type CustomerRefund struct {
 	//
 	// Example: 1250000.5000
 	Amount Decimal4 `json:"amount"`
+
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
 
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount CashMovementCashAccount `json:"cash_account"`
@@ -3840,6 +3957,9 @@ type CustomerRefundSummary struct {
 	//
 	// Example: 1250000.5000
 	Amount Decimal4 `json:"amount"`
+
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
 
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
@@ -4482,9 +4602,11 @@ type LoginRequest struct {
 
 // ManualJournal defines model for ManualJournal.
 type ManualJournal struct {
-	Currency    Currency `json:"currency"`
-	Description string   `json:"description"`
-	DraftCode   string   `json:"draft_code"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+	Currency      Currency       `json:"currency"`
+	Description   string         `json:"description"`
+	DraftCode     string         `json:"draft_code"`
 
 	// ExchangeRate Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency
 	ExchangeRate      Decimal6            `json:"exchange_rate"`
@@ -4583,8 +4705,10 @@ type ManualJournalPage struct {
 
 // ManualJournalSummary defines model for ManualJournalSummary.
 type ManualJournalSummary struct {
-	Currency    Currency `json:"currency"`
-	Description string   `json:"description"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+	Currency      Currency       `json:"currency"`
+	Description   string         `json:"description"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode         string             `json:"draft_code"`
@@ -4804,8 +4928,10 @@ type OpenVendorDepositPage struct {
 
 // OpeningPayable defines model for OpeningPayable.
 type OpeningPayable struct {
-	Currency     Currency           `json:"currency"`
-	DocumentDate openapi_types.Date `json:"document_date"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState     `json:"approval_state,omitempty"`
+	Currency      Currency           `json:"currency"`
+	DocumentDate  openapi_types.Date `json:"document_date"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string `json:"draft_code"`
@@ -4896,10 +5022,12 @@ type OpeningPayablePage struct {
 
 // OpeningPayableSummary defines model for OpeningPayableSummary.
 type OpeningPayableSummary struct {
-	Currency     Currency           `json:"currency"`
-	DocumentDate openapi_types.Date `json:"document_date"`
-	DraftCode    string             `json:"draft_code"`
-	Id           openapi_types.UUID `json:"id"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState     `json:"approval_state,omitempty"`
+	Currency      Currency           `json:"currency"`
+	DocumentDate  openapi_types.Date `json:"document_date"`
+	DraftCode     string             `json:"draft_code"`
+	Id            openapi_types.UUID `json:"id"`
 
 	// LineCount Jumlah tagihan lama di dokumen
 	LineCount int `json:"line_count"`
@@ -4922,8 +5050,10 @@ type OpeningPayableSummary struct {
 
 // OpeningReceivable defines model for OpeningReceivable.
 type OpeningReceivable struct {
-	Currency     Currency           `json:"currency"`
-	DocumentDate openapi_types.Date `json:"document_date"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState     `json:"approval_state,omitempty"`
+	Currency      Currency           `json:"currency"`
+	DocumentDate  openapi_types.Date `json:"document_date"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string `json:"draft_code"`
@@ -5024,7 +5154,9 @@ type OpeningReceivablePage struct {
 
 // OpeningReceivableSummary defines model for OpeningReceivableSummary.
 type OpeningReceivableSummary struct {
-	Currency Currency `json:"currency"`
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+	Currency      Currency       `json:"currency"`
 
 	// DaysOverdue Hari lewat jatuh tempo faktur lama terlama yang masih bersisa; hanya ada bila POSTED dan sudah lewat
 	DaysOverdue  *int               `json:"days_overdue,omitempty"`
@@ -6880,6 +7012,9 @@ type VendorDeposit struct {
 	// Amount Nominal uang muka sebelum PPN
 	Amount *Decimal4 `json:"amount,omitempty"`
 
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// Balance Sisa uang muka; hanya pada yang POSTED
 	Balance  *VendorDepositBalance `json:"balance,omitempty"`
 	BillDate openapi_types.Date    `json:"bill_date"`
@@ -7085,6 +7220,9 @@ type VendorPage struct {
 type VendorPayment struct {
 	Allocations []VendorPaymentAllocation `json:"allocations"`
 
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -7223,6 +7361,9 @@ type VendorPaymentPage struct {
 
 // VendorPaymentSummary defines model for VendorPaymentSummary.
 type VendorPaymentSummary struct {
+	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
+	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount  CashMovementCashAccount `json:"cash_account"`
 	Currency     Currency                `json:"currency"`
@@ -9155,6 +9296,9 @@ type CreateAPBillJSONRequestBody = APBillInput
 // UpdateAPBillJSONRequestBody defines body for UpdateAPBill for application/json ContentType.
 type UpdateAPBillJSONRequestBody = UpdateAPBillRequest
 
+// ApproveAPBillJSONRequestBody defines body for ApproveAPBill for application/json ContentType.
+type ApproveAPBillJSONRequestBody = DocumentTransitionRequest
+
 // PostAPBillJSONRequestBody defines body for PostAPBill for application/json ContentType.
 type PostAPBillJSONRequestBody = DocumentTransitionRequest
 
@@ -9200,6 +9344,9 @@ type CreateCashDisbursementJSONRequestBody = CashDisbursementInput
 // UpdateCashDisbursementJSONRequestBody defines body for UpdateCashDisbursement for application/json ContentType.
 type UpdateCashDisbursementJSONRequestBody = UpdateCashDisbursementRequest
 
+// ApproveCashDisbursementJSONRequestBody defines body for ApproveCashDisbursement for application/json ContentType.
+type ApproveCashDisbursementJSONRequestBody = DocumentTransitionRequest
+
 // PostCashDisbursementJSONRequestBody defines body for PostCashDisbursement for application/json ContentType.
 type PostCashDisbursementJSONRequestBody = DocumentTransitionRequest
 
@@ -9218,6 +9365,9 @@ type CreateCashReceiptJSONRequestBody = CashReceiptInput
 // UpdateCashReceiptJSONRequestBody defines body for UpdateCashReceipt for application/json ContentType.
 type UpdateCashReceiptJSONRequestBody = UpdateCashReceiptRequest
 
+// ApproveCashReceiptJSONRequestBody defines body for ApproveCashReceipt for application/json ContentType.
+type ApproveCashReceiptJSONRequestBody = DocumentTransitionRequest
+
 // PostCashReceiptJSONRequestBody defines body for PostCashReceipt for application/json ContentType.
 type PostCashReceiptJSONRequestBody = DocumentTransitionRequest
 
@@ -9235,6 +9385,9 @@ type CreateCashTransferJSONRequestBody = CashTransferInput
 
 // UpdateCashTransferJSONRequestBody defines body for UpdateCashTransfer for application/json ContentType.
 type UpdateCashTransferJSONRequestBody = UpdateCashTransferRequest
+
+// ApproveCashTransferJSONRequestBody defines body for ApproveCashTransfer for application/json ContentType.
+type ApproveCashTransferJSONRequestBody = DocumentTransitionRequest
 
 // PostCashTransferJSONRequestBody defines body for PostCashTransfer for application/json ContentType.
 type PostCashTransferJSONRequestBody = DocumentTransitionRequest
@@ -9263,6 +9416,9 @@ type CreateCreditNoteJSONRequestBody = CreditNoteInput
 // UpdateCreditNoteJSONRequestBody defines body for UpdateCreditNote for application/json ContentType.
 type UpdateCreditNoteJSONRequestBody = UpdateCreditNoteRequest
 
+// ApproveCreditNoteJSONRequestBody defines body for ApproveCreditNote for application/json ContentType.
+type ApproveCreditNoteJSONRequestBody = DocumentTransitionRequest
+
 // PostCreditNoteJSONRequestBody defines body for PostCreditNote for application/json ContentType.
 type PostCreditNoteJSONRequestBody = DocumentTransitionRequest
 
@@ -9280,6 +9436,9 @@ type CreateCustomerDepositJSONRequestBody = CustomerDepositInput
 
 // UpdateCustomerDepositJSONRequestBody defines body for UpdateCustomerDeposit for application/json ContentType.
 type UpdateCustomerDepositJSONRequestBody = UpdateCustomerDepositRequest
+
+// ApproveCustomerDepositJSONRequestBody defines body for ApproveCustomerDeposit for application/json ContentType.
+type ApproveCustomerDepositJSONRequestBody = DocumentTransitionRequest
 
 // PostCustomerDepositJSONRequestBody defines body for PostCustomerDeposit for application/json ContentType.
 type PostCustomerDepositJSONRequestBody = DocumentTransitionRequest
@@ -9302,6 +9461,9 @@ type CreateCustomerPaymentJSONRequestBody = CustomerPaymentInput
 // UpdateCustomerPaymentJSONRequestBody defines body for UpdateCustomerPayment for application/json ContentType.
 type UpdateCustomerPaymentJSONRequestBody = UpdateCustomerPaymentRequest
 
+// ApproveCustomerPaymentJSONRequestBody defines body for ApproveCustomerPayment for application/json ContentType.
+type ApproveCustomerPaymentJSONRequestBody = DocumentTransitionRequest
+
 // PostCustomerPaymentJSONRequestBody defines body for PostCustomerPayment for application/json ContentType.
 type PostCustomerPaymentJSONRequestBody = DocumentTransitionRequest
 
@@ -9319,6 +9481,9 @@ type CreateCustomerRefundJSONRequestBody = CustomerRefundInput
 
 // UpdateCustomerRefundJSONRequestBody defines body for UpdateCustomerRefund for application/json ContentType.
 type UpdateCustomerRefundJSONRequestBody = UpdateCustomerRefundRequest
+
+// ApproveCustomerRefundJSONRequestBody defines body for ApproveCustomerRefund for application/json ContentType.
+type ApproveCustomerRefundJSONRequestBody = DocumentTransitionRequest
 
 // PostCustomerRefundJSONRequestBody defines body for PostCustomerRefund for application/json ContentType.
 type PostCustomerRefundJSONRequestBody = DocumentTransitionRequest
@@ -9368,6 +9533,9 @@ type CreateManualJournalJSONRequestBody = ManualJournalInput
 // UpdateManualJournalJSONRequestBody defines body for UpdateManualJournal for application/json ContentType.
 type UpdateManualJournalJSONRequestBody = UpdateManualJournalRequest
 
+// ApproveManualJournalJSONRequestBody defines body for ApproveManualJournal for application/json ContentType.
+type ApproveManualJournalJSONRequestBody = DocumentTransitionRequest
+
 // PostManualJournalJSONRequestBody defines body for PostManualJournal for application/json ContentType.
 type PostManualJournalJSONRequestBody = DocumentTransitionRequest
 
@@ -9389,6 +9557,9 @@ type CreateOpeningPayableJSONRequestBody = OpeningPayableInput
 // UpdateOpeningPayableJSONRequestBody defines body for UpdateOpeningPayable for application/json ContentType.
 type UpdateOpeningPayableJSONRequestBody = UpdateOpeningPayableRequest
 
+// ApproveOpeningPayableJSONRequestBody defines body for ApproveOpeningPayable for application/json ContentType.
+type ApproveOpeningPayableJSONRequestBody = DocumentTransitionRequest
+
 // PostOpeningPayableJSONRequestBody defines body for PostOpeningPayable for application/json ContentType.
 type PostOpeningPayableJSONRequestBody = DocumentTransitionRequest
 
@@ -9406,6 +9577,9 @@ type CreateOpeningReceivableJSONRequestBody = OpeningReceivableInput
 
 // UpdateOpeningReceivableJSONRequestBody defines body for UpdateOpeningReceivable for application/json ContentType.
 type UpdateOpeningReceivableJSONRequestBody = UpdateOpeningReceivableRequest
+
+// ApproveOpeningReceivableJSONRequestBody defines body for ApproveOpeningReceivable for application/json ContentType.
+type ApproveOpeningReceivableJSONRequestBody = DocumentTransitionRequest
 
 // PostOpeningReceivableJSONRequestBody defines body for PostOpeningReceivable for application/json ContentType.
 type PostOpeningReceivableJSONRequestBody = DocumentTransitionRequest
@@ -9476,6 +9650,9 @@ type CreateVendorDepositJSONRequestBody = VendorDepositInput
 // UpdateVendorDepositJSONRequestBody defines body for UpdateVendorDeposit for application/json ContentType.
 type UpdateVendorDepositJSONRequestBody = UpdateVendorDepositRequest
 
+// ApproveVendorDepositJSONRequestBody defines body for ApproveVendorDeposit for application/json ContentType.
+type ApproveVendorDepositJSONRequestBody = DocumentTransitionRequest
+
 // PostVendorDepositJSONRequestBody defines body for PostVendorDeposit for application/json ContentType.
 type PostVendorDepositJSONRequestBody = DocumentTransitionRequest
 
@@ -9496,6 +9673,9 @@ type CreateVendorPaymentJSONRequestBody = VendorPaymentInput
 
 // UpdateVendorPaymentJSONRequestBody defines body for UpdateVendorPayment for application/json ContentType.
 type UpdateVendorPaymentJSONRequestBody = UpdateVendorPaymentRequest
+
+// ApproveVendorPaymentJSONRequestBody defines body for ApproveVendorPayment for application/json ContentType.
+type ApproveVendorPaymentJSONRequestBody = DocumentTransitionRequest
 
 // PostVendorPaymentJSONRequestBody defines body for PostVendorPayment for application/json ContentType.
 type PostVendorPaymentJSONRequestBody = DocumentTransitionRequest
@@ -9574,6 +9754,9 @@ type ServerInterface interface {
 	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/ap-bills/{apBillId})
 	UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// ApproveAPBill Menyetujui Tagihan Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/ap-bills/{apBillId}/approve)
+	ApproveAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
 	// PreviewAPBillJournal Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
 	// (GET /api/v1/ap-bills/{apBillId}/journal-preview)
 	PreviewAPBillJournal(w http.ResponseWriter, r *http.Request, apBillId APBillId)
@@ -9661,6 +9844,9 @@ type ServerInterface interface {
 	// UpdateCashDisbursement Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-disbursements/{cashDisbursementId})
 	UpdateCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
+	// ApproveCashDisbursement Menyetujui Kas Keluar SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-disbursements/{cashDisbursementId}/approve)
+	ApproveCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
 	// PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
 	// (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
 	PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
@@ -9700,6 +9886,9 @@ type ServerInterface interface {
 	// UpdateCashReceipt Mengganti header dan seluruh baris Kas Masuk DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-receipts/{cashReceiptId})
 	UpdateCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
+	// ApproveCashReceipt Menyetujui Kas Masuk SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-receipts/{cashReceiptId}/approve)
+	ApproveCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
 	// PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
 	// (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
 	PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
@@ -9739,6 +9928,9 @@ type ServerInterface interface {
 	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-transfers/{cashTransferId})
 	UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// ApproveCashTransfer Menyetujui Transfer Kas/Bank SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-transfers/{cashTransferId}/approve)
+	ApproveCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
 	// PreviewCashTransferJournal Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
 	// (GET /api/v1/cash-transfers/{cashTransferId}/journal-preview)
 	PreviewCashTransferJournal(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
@@ -9805,6 +9997,9 @@ type ServerInterface interface {
 	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
 	// (PUT /api/v1/credit-notes/{creditNoteId})
 	UpdateCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// ApproveCreditNote Menyetujui Nota Kredit SUBMITTED sebelum diposting
+	// (POST /api/v1/credit-notes/{creditNoteId}/approve)
+	ApproveCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
 	// PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
 	// (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
 	PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
@@ -9844,6 +10039,9 @@ type ServerInterface interface {
 	// UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-deposits/{customerDepositId})
 	UpdateCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
+	// ApproveCustomerDeposit Menyetujui Uang Muka Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-deposits/{customerDepositId}/approve)
+	ApproveCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
 	// PreviewCustomerDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
 	// (GET /api/v1/customer-deposits/{customerDepositId}/journal-preview)
 	PreviewCustomerDepositJournal(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
@@ -9889,6 +10087,9 @@ type ServerInterface interface {
 	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-payments/{customerPaymentId})
 	UpdateCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// ApproveCustomerPayment Menyetujui Penerimaan Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-payments/{customerPaymentId}/approve)
+	ApproveCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
 	// PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
 	// (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
 	PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
@@ -9928,6 +10129,9 @@ type ServerInterface interface {
 	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-refunds/{customerRefundId})
 	UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// ApproveCustomerRefund Menyetujui Pengembalian Dana Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-refunds/{customerRefundId}/approve)
+	ApproveCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
 	// PreviewCustomerRefundJournal Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
 	// (GET /api/v1/customer-refunds/{customerRefundId}/journal-preview)
 	PreviewCustomerRefundJournal(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
@@ -10027,6 +10231,9 @@ type ServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
+	// ApproveManualJournal Menyetujui Jurnal Umum SUBMITTED sebelum diposting
+	// (POST /api/v1/manual-journals/{manualJournalId}/approve)
+	ApproveManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 	PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
@@ -10069,6 +10276,9 @@ type ServerInterface interface {
 	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-payables/{openingPayableId})
 	UpdateOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// ApproveOpeningPayable Menyetujui Saldo Awal Utang SUBMITTED sebelum diposting
+	// (POST /api/v1/opening-payables/{openingPayableId}/approve)
+	ApproveOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
 	// PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
 	// (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
 	PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
@@ -10105,6 +10315,9 @@ type ServerInterface interface {
 	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-receivables/{openingReceivableId})
 	UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// ApproveOpeningReceivable Menyetujui Saldo Awal Piutang SUBMITTED sebelum diposting
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/approve)
+	ApproveOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
 	// PreviewOpeningReceivableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
 	// (GET /api/v1/opening-receivables/{openingReceivableId}/journal-preview)
 	PreviewOpeningReceivableJournal(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
@@ -10315,6 +10528,9 @@ type ServerInterface interface {
 	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
 	UpdateVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// ApproveVendorDeposit Menyetujui Uang Muka Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/approve)
+	ApproveVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
 	// PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
 	// (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
 	PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
@@ -10360,6 +10576,9 @@ type ServerInterface interface {
 	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
 	UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// ApproveVendorPayment Menyetujui Pembayaran Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/approve)
+	ApproveVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
 	// PreviewVendorPaymentJournal Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
 	// (GET /api/v1/vendor-payments/{vendorPaymentId}/journal-preview)
 	PreviewVendorPaymentJournal(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
@@ -10503,6 +10722,12 @@ func (_ Unimplemented) GetAPBill(w http.ResponseWriter, r *http.Request, apBillI
 // UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 // (PUT /api/v1/ap-bills/{apBillId})
 func (_ Unimplemented) UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveAPBill Menyetujui Tagihan Vendor SUBMITTED sebelum diposting
+// (POST /api/v1/ap-bills/{apBillId}/approve)
+func (_ Unimplemented) ApproveAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10680,6 +10905,12 @@ func (_ Unimplemented) UpdateCashDisbursement(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveCashDisbursement Menyetujui Kas Keluar SUBMITTED sebelum diposting
+// (POST /api/v1/cash-disbursements/{cashDisbursementId}/approve)
+func (_ Unimplemented) ApproveCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
 // (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
 func (_ Unimplemented) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
@@ -10758,6 +10989,12 @@ func (_ Unimplemented) UpdateCashReceipt(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveCashReceipt Menyetujui Kas Masuk SUBMITTED sebelum diposting
+// (POST /api/v1/cash-receipts/{cashReceiptId}/approve)
+func (_ Unimplemented) ApproveCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
 // (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
 func (_ Unimplemented) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
@@ -10833,6 +11070,12 @@ func (_ Unimplemented) GetCashTransfer(w http.ResponseWriter, r *http.Request, c
 // UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 // (PUT /api/v1/cash-transfers/{cashTransferId})
 func (_ Unimplemented) UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveCashTransfer Menyetujui Transfer Kas/Bank SUBMITTED sebelum diposting
+// (POST /api/v1/cash-transfers/{cashTransferId}/approve)
+func (_ Unimplemented) ApproveCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10968,6 +11211,12 @@ func (_ Unimplemented) UpdateCreditNote(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveCreditNote Menyetujui Nota Kredit SUBMITTED sebelum diposting
+// (POST /api/v1/credit-notes/{creditNoteId}/approve)
+func (_ Unimplemented) ApproveCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
 // (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
 func (_ Unimplemented) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
@@ -11043,6 +11292,12 @@ func (_ Unimplemented) GetCustomerDeposit(w http.ResponseWriter, r *http.Request
 // UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 // (PUT /api/v1/customer-deposits/{customerDepositId})
 func (_ Unimplemented) UpdateCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveCustomerDeposit Menyetujui Uang Muka Pelanggan SUBMITTED sebelum diposting
+// (POST /api/v1/customer-deposits/{customerDepositId}/approve)
+func (_ Unimplemented) ApproveCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11136,6 +11391,12 @@ func (_ Unimplemented) UpdateCustomerPayment(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveCustomerPayment Menyetujui Penerimaan Pelanggan SUBMITTED sebelum diposting
+// (POST /api/v1/customer-payments/{customerPaymentId}/approve)
+func (_ Unimplemented) ApproveCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
 // (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
 func (_ Unimplemented) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
@@ -11211,6 +11472,12 @@ func (_ Unimplemented) GetCustomerRefund(w http.ResponseWriter, r *http.Request,
 // UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 // (PUT /api/v1/customer-refunds/{customerRefundId})
 func (_ Unimplemented) UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveCustomerRefund Menyetujui Pengembalian Dana Pelanggan SUBMITTED sebelum diposting
+// (POST /api/v1/customer-refunds/{customerRefundId}/approve)
+func (_ Unimplemented) ApproveCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11412,6 +11679,12 @@ func (_ Unimplemented) UpdateManualJournal(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveManualJournal Menyetujui Jurnal Umum SUBMITTED sebelum diposting
+// (POST /api/v1/manual-journals/{manualJournalId}/approve)
+func (_ Unimplemented) ApproveManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 // (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 func (_ Unimplemented) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
@@ -11496,6 +11769,12 @@ func (_ Unimplemented) UpdateOpeningPayable(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveOpeningPayable Menyetujui Saldo Awal Utang SUBMITTED sebelum diposting
+// (POST /api/v1/opening-payables/{openingPayableId}/approve)
+func (_ Unimplemented) ApproveOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
 // (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
 func (_ Unimplemented) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
@@ -11565,6 +11844,12 @@ func (_ Unimplemented) GetOpeningReceivable(w http.ResponseWriter, r *http.Reque
 // UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 // (PUT /api/v1/opening-receivables/{openingReceivableId})
 func (_ Unimplemented) UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveOpeningReceivable Menyetujui Saldo Awal Piutang SUBMITTED sebelum diposting
+// (POST /api/v1/opening-receivables/{openingReceivableId}/approve)
+func (_ Unimplemented) ApproveOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11988,6 +12273,12 @@ func (_ Unimplemented) UpdateVendorDeposit(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveVendorDeposit Menyetujui Uang Muka Vendor SUBMITTED sebelum diposting
+// (POST /api/v1/vendor-deposits/{vendorDepositId}/approve)
+func (_ Unimplemented) ApproveVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
 // (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
 func (_ Unimplemented) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
@@ -12075,6 +12366,12 @@ func (_ Unimplemented) GetVendorPayment(w http.ResponseWriter, r *http.Request, 
 // UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 // (PUT /api/v1/vendor-payments/{vendorPaymentId})
 func (_ Unimplemented) UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveVendorPayment Menyetujui Pembayaran Vendor SUBMITTED sebelum diposting
+// (POST /api/v1/vendor-payments/{vendorPaymentId}/approve)
+func (_ Unimplemented) ApproveVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12891,6 +13188,32 @@ func (siw *ServerInterfaceWrapper) UpdateAPBill(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveAPBill operation middleware
+func (siw *ServerInterfaceWrapper) ApproveAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveAPBill(w, r, apBillId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13878,6 +14201,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashDisbursement(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveCashDisbursement operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCashDisbursement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashDisbursementId" -------------
+	var cashDisbursementId CashDisbursementId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashDisbursementId", chi.URLParam(r, "cashDisbursementId"), &cashDisbursementId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashDisbursementId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCashDisbursement(w, r, cashDisbursementId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewCashDisbursementJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -14457,6 +14806,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashReceipt(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveCashReceipt operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCashReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashReceiptId" -------------
+	var cashReceiptId CashReceiptId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashReceiptId", chi.URLParam(r, "cashReceiptId"), &cashReceiptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashReceiptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCashReceipt(w, r, cashReceiptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewCashReceiptJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -15027,6 +15402,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashTransfer(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCashTransfer(w, r, cashTransferId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15830,6 +16231,32 @@ func (siw *ServerInterfaceWrapper) UpdateCreditNote(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCreditNote(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewCreditNoteJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -16504,6 +16931,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerDeposit(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCustomerDeposit(w, r, customerDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveCustomerDeposit operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCustomerDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerDepositId" -------------
+	var customerDepositId CustomerDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerDepositId", chi.URLParam(r, "customerDepositId"), &customerDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCustomerDeposit(w, r, customerDepositId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17190,6 +17643,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerPayment(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewCustomerPaymentJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -17786,6 +18265,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerRefund(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCustomerRefund(w, r, customerRefundId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19081,6 +19586,32 @@ func (siw *ServerInterfaceWrapper) UpdateManualJournal(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveManualJournal operation middleware
+func (siw *ServerInterfaceWrapper) ApproveManualJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveManualJournal(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewManualJournalJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -19648,6 +20179,32 @@ func (siw *ServerInterfaceWrapper) UpdateOpeningPayable(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) ApproveOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewOpeningPayableJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -20178,6 +20735,32 @@ func (siw *ServerInterfaceWrapper) UpdateOpeningReceivable(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) ApproveOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveOpeningReceivable(w, r, openingReceivableId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23248,6 +23831,32 @@ func (siw *ServerInterfaceWrapper) UpdateVendorDeposit(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) ApproveVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewVendorDepositJournal operation middleware
 func (siw *ServerInterfaceWrapper) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -23916,6 +24525,32 @@ func (siw *ServerInterfaceWrapper) UpdateVendorPayment(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) ApproveVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveVendorPayment(w, r, vendorPaymentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24872,6 +25507,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/submit", wrapper.SubmitCustomerDeposit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/approve", wrapper.ApproveCustomerDeposit)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/return-to-draft", wrapper.ReturnCustomerDepositToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -24983,6 +25621,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/ap-bills/{apBillId}/tax-invoice", wrapper.RecordAPBillTaxInvoice)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/approve", wrapper.ApproveAPBill)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/return-to-draft", wrapper.ReturnAPBillToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25025,6 +25666,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/tax-invoice", wrapper.RecordVendorDepositTaxInvoice)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/approve", wrapper.ApproveVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/return-to-draft", wrapper.ReturnVendorDepositToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25061,6 +25705,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/void", wrapper.VoidOpeningReceivable)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/approve", wrapper.ApproveOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/return-to-draft", wrapper.ReturnOpeningReceivableToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25095,6 +25742,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/void", wrapper.VoidOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/approve", wrapper.ApproveOpeningPayable)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/return-to-draft", wrapper.ReturnOpeningPayableToDraft)
@@ -25139,6 +25789,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/void", wrapper.VoidCustomerPayment)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/approve", wrapper.ApproveCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25181,6 +25834,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/void", wrapper.VoidVendorPayment)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/approve", wrapper.ApproveVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/return-to-draft", wrapper.ReturnVendorPaymentToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25218,6 +25874,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/void", wrapper.VoidCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/approve", wrapper.ApproveCustomerRefund)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/return-to-draft", wrapper.ReturnCustomerRefundToDraft)
@@ -25260,6 +25919,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/void", wrapper.VoidCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/approve", wrapper.ApproveCreditNote)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/return-to-draft", wrapper.ReturnCreditNoteToDraft)
@@ -25334,6 +25996,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/void", wrapper.VoidCashDisbursement)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/approve", wrapper.ApproveCashDisbursement)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/return-to-draft", wrapper.ReturnCashDisbursementToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25371,6 +26036,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/void", wrapper.VoidCashReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/approve", wrapper.ApproveCashReceipt)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/return-to-draft", wrapper.ReturnCashReceiptToDraft)
@@ -25412,6 +26080,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/void", wrapper.VoidCashTransfer)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/approve", wrapper.ApproveCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/return-to-draft", wrapper.ReturnCashTransferToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -25449,6 +26120,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/submit", wrapper.SubmitManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/approve", wrapper.ApproveManualJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/return-to-draft", wrapper.ReturnManualJournalToDraft)
@@ -26718,6 +27392,125 @@ func (response UpdateAPBill422ApplicationProblemPlusJSONResponse) VisitUpdateAPB
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *ApproveAPBillJSONRequestBody
+}
+
+type ApproveAPBillResponseObject interface {
+	VisitApproveAPBillResponse(w http.ResponseWriter) error
+}
+
+type ApproveAPBill200JSONResponse APBill
+
+func (response ApproveAPBill200JSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill400ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill401ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill403ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill404ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill409ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAPBill422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAPBill422ApplicationProblemPlusJSONResponse) VisitApproveAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -29361,6 +30154,125 @@ func (response UpdateCashDisbursement422ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ApproveCashDisbursementRequestObject struct {
+	CashDisbursementId CashDisbursementId `json:"cashDisbursementId"`
+	Body               *ApproveCashDisbursementJSONRequestBody
+}
+
+type ApproveCashDisbursementResponseObject interface {
+	VisitApproveCashDisbursementResponse(w http.ResponseWriter) error
+}
+
+type ApproveCashDisbursement200JSONResponse CashDisbursement
+
+func (response ApproveCashDisbursement200JSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement400ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement401ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement403ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement404ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement409ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashDisbursement422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashDisbursement422ApplicationProblemPlusJSONResponse) VisitApproveCashDisbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewCashDisbursementJournalRequestObject struct {
 	CashDisbursementId CashDisbursementId `json:"cashDisbursementId"`
 }
@@ -30649,6 +31561,125 @@ func (response UpdateCashReceipt422ApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type ApproveCashReceiptRequestObject struct {
+	CashReceiptId CashReceiptId `json:"cashReceiptId"`
+	Body          *ApproveCashReceiptJSONRequestBody
+}
+
+type ApproveCashReceiptResponseObject interface {
+	VisitApproveCashReceiptResponse(w http.ResponseWriter) error
+}
+
+type ApproveCashReceipt200JSONResponse CashReceipt
+
+func (response ApproveCashReceipt200JSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt400ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt401ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt403ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt404ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt409ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashReceipt422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashReceipt422ApplicationProblemPlusJSONResponse) VisitApproveCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewCashReceiptJournalRequestObject struct {
 	CashReceiptId CashReceiptId `json:"cashReceiptId"`
 }
@@ -31929,6 +32960,125 @@ func (response UpdateCashTransfer422ApplicationProblemPlusJSONResponse) VisitUpd
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *ApproveCashTransferJSONRequestBody
+}
+
+type ApproveCashTransferResponseObject interface {
+	VisitApproveCashTransferResponse(w http.ResponseWriter) error
+}
+
+type ApproveCashTransfer200JSONResponse CashTransfer
+
+func (response ApproveCashTransfer200JSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer400ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer401ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer403ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer404ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer409ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCashTransfer422ApplicationProblemPlusJSONResponse) VisitApproveCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -33967,6 +35117,125 @@ func (response UpdateCreditNote422ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type ApproveCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *ApproveCreditNoteJSONRequestBody
+}
+
+type ApproveCreditNoteResponseObject interface {
+	VisitApproveCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type ApproveCreditNote200JSONResponse CreditNote
+
+func (response ApproveCreditNote200JSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote400ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote401ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote403ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote404ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote409ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCreditNote422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCreditNote422ApplicationProblemPlusJSONResponse) VisitApproveCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewCreditNoteJournalRequestObject struct {
 	CreditNoteId CreditNoteId `json:"creditNoteId"`
 }
@@ -35247,6 +36516,125 @@ func (response UpdateCustomerDeposit422ApplicationProblemPlusJSONResponse) Visit
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDepositRequestObject struct {
+	CustomerDepositId CustomerDepositId `json:"customerDepositId"`
+	Body              *ApproveCustomerDepositJSONRequestBody
+}
+
+type ApproveCustomerDepositResponseObject interface {
+	VisitApproveCustomerDepositResponse(w http.ResponseWriter) error
+}
+
+type ApproveCustomerDeposit200JSONResponse CustomerDeposit
+
+func (response ApproveCustomerDeposit200JSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit400ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit401ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit403ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit404ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit409ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerDeposit422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerDeposit422ApplicationProblemPlusJSONResponse) VisitApproveCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -36732,6 +38120,125 @@ func (response UpdateCustomerPayment422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ApproveCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *ApproveCustomerPaymentJSONRequestBody
+}
+
+type ApproveCustomerPaymentResponseObject interface {
+	VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type ApproveCustomerPayment200JSONResponse CustomerPayment
+
+func (response ApproveCustomerPayment200JSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment400ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment401ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment403ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment404ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment409ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerPayment422ApplicationProblemPlusJSONResponse) VisitApproveCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewCustomerPaymentJournalRequestObject struct {
 	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
 }
@@ -38012,6 +39519,125 @@ func (response UpdateCustomerRefund422ApplicationProblemPlusJSONResponse) VisitU
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *ApproveCustomerRefundJSONRequestBody
+}
+
+type ApproveCustomerRefundResponseObject interface {
+	VisitApproveCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type ApproveCustomerRefund200JSONResponse CustomerRefund
+
+func (response ApproveCustomerRefund200JSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund400ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund401ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund403ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund404ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund409ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveCustomerRefund422ApplicationProblemPlusJSONResponse) VisitApproveCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -41129,6 +42755,125 @@ func (response UpdateManualJournal422ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type ApproveManualJournalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+	Body            *ApproveManualJournalJSONRequestBody
+}
+
+type ApproveManualJournalResponseObject interface {
+	VisitApproveManualJournalResponse(w http.ResponseWriter) error
+}
+
+type ApproveManualJournal200JSONResponse ManualJournal
+
+func (response ApproveManualJournal200JSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal400ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal401ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal403ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal404ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal409ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveManualJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveManualJournal422ApplicationProblemPlusJSONResponse) VisitApproveManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewManualJournalJournalRequestObject struct {
 	ManualJournalId ManualJournalId `json:"manualJournalId"`
 }
@@ -42463,6 +44208,125 @@ func (response UpdateOpeningPayable422ApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type ApproveOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *ApproveOpeningPayableJSONRequestBody
+}
+
+type ApproveOpeningPayableResponseObject interface {
+	VisitApproveOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type ApproveOpeningPayable200JSONResponse OpeningPayable
+
+func (response ApproveOpeningPayable200JSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable400ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable401ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable403ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable404ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable409ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningPayable422ApplicationProblemPlusJSONResponse) VisitApproveOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewOpeningPayableJournalRequestObject struct {
 	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
 }
@@ -43690,6 +45554,125 @@ func (response UpdateOpeningReceivable422ApplicationProblemPlusJSONResponse) Vis
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *ApproveOpeningReceivableJSONRequestBody
+}
+
+type ApproveOpeningReceivableResponseObject interface {
+	VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type ApproveOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response ApproveOpeningReceivable200JSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitApproveOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -50307,6 +52290,125 @@ func (response UpdateVendorDeposit422ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type ApproveVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *ApproveVendorDepositJSONRequestBody
+}
+
+type ApproveVendorDepositResponseObject interface {
+	VisitApproveVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type ApproveVendorDeposit200JSONResponse VendorDeposit
+
+func (response ApproveVendorDeposit200JSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit400ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit401ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit403ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit404ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit409ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorDeposit422ApplicationProblemPlusJSONResponse) VisitApproveVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewVendorDepositJournalRequestObject struct {
 	VendorDepositId VendorDepositId `json:"vendorDepositId"`
 }
@@ -51776,6 +53878,125 @@ func (response UpdateVendorPayment422ApplicationProblemPlusJSONResponse) VisitUp
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *ApproveVendorPaymentJSONRequestBody
+}
+
+type ApproveVendorPaymentResponseObject interface {
+	VisitApproveVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type ApproveVendorPayment200JSONResponse VendorPayment
+
+func (response ApproveVendorPayment200JSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment400ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment401ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment403ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment404ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment409ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveVendorPayment422ApplicationProblemPlusJSONResponse) VisitApproveVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -53530,6 +55751,9 @@ type StrictServerInterface interface {
 	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/ap-bills/{apBillId})
 	UpdateAPBill(ctx context.Context, request UpdateAPBillRequestObject) (UpdateAPBillResponseObject, error)
+	// ApproveAPBill Menyetujui Tagihan Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/ap-bills/{apBillId}/approve)
+	ApproveAPBill(ctx context.Context, request ApproveAPBillRequestObject) (ApproveAPBillResponseObject, error)
 	// PreviewAPBillJournal Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
 	// (GET /api/v1/ap-bills/{apBillId}/journal-preview)
 	PreviewAPBillJournal(ctx context.Context, request PreviewAPBillJournalRequestObject) (PreviewAPBillJournalResponseObject, error)
@@ -53617,6 +55841,9 @@ type StrictServerInterface interface {
 	// UpdateCashDisbursement Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-disbursements/{cashDisbursementId})
 	UpdateCashDisbursement(ctx context.Context, request UpdateCashDisbursementRequestObject) (UpdateCashDisbursementResponseObject, error)
+	// ApproveCashDisbursement Menyetujui Kas Keluar SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-disbursements/{cashDisbursementId}/approve)
+	ApproveCashDisbursement(ctx context.Context, request ApproveCashDisbursementRequestObject) (ApproveCashDisbursementResponseObject, error)
 	// PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
 	// (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
 	PreviewCashDisbursementJournal(ctx context.Context, request PreviewCashDisbursementJournalRequestObject) (PreviewCashDisbursementJournalResponseObject, error)
@@ -53656,6 +55883,9 @@ type StrictServerInterface interface {
 	// UpdateCashReceipt Mengganti header dan seluruh baris Kas Masuk DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-receipts/{cashReceiptId})
 	UpdateCashReceipt(ctx context.Context, request UpdateCashReceiptRequestObject) (UpdateCashReceiptResponseObject, error)
+	// ApproveCashReceipt Menyetujui Kas Masuk SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-receipts/{cashReceiptId}/approve)
+	ApproveCashReceipt(ctx context.Context, request ApproveCashReceiptRequestObject) (ApproveCashReceiptResponseObject, error)
 	// PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
 	// (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
 	PreviewCashReceiptJournal(ctx context.Context, request PreviewCashReceiptJournalRequestObject) (PreviewCashReceiptJournalResponseObject, error)
@@ -53695,6 +55925,9 @@ type StrictServerInterface interface {
 	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-transfers/{cashTransferId})
 	UpdateCashTransfer(ctx context.Context, request UpdateCashTransferRequestObject) (UpdateCashTransferResponseObject, error)
+	// ApproveCashTransfer Menyetujui Transfer Kas/Bank SUBMITTED sebelum diposting
+	// (POST /api/v1/cash-transfers/{cashTransferId}/approve)
+	ApproveCashTransfer(ctx context.Context, request ApproveCashTransferRequestObject) (ApproveCashTransferResponseObject, error)
 	// PreviewCashTransferJournal Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
 	// (GET /api/v1/cash-transfers/{cashTransferId}/journal-preview)
 	PreviewCashTransferJournal(ctx context.Context, request PreviewCashTransferJournalRequestObject) (PreviewCashTransferJournalResponseObject, error)
@@ -53761,6 +55994,9 @@ type StrictServerInterface interface {
 	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
 	// (PUT /api/v1/credit-notes/{creditNoteId})
 	UpdateCreditNote(ctx context.Context, request UpdateCreditNoteRequestObject) (UpdateCreditNoteResponseObject, error)
+	// ApproveCreditNote Menyetujui Nota Kredit SUBMITTED sebelum diposting
+	// (POST /api/v1/credit-notes/{creditNoteId}/approve)
+	ApproveCreditNote(ctx context.Context, request ApproveCreditNoteRequestObject) (ApproveCreditNoteResponseObject, error)
 	// PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
 	// (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
 	PreviewCreditNoteJournal(ctx context.Context, request PreviewCreditNoteJournalRequestObject) (PreviewCreditNoteJournalResponseObject, error)
@@ -53800,6 +56036,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-deposits/{customerDepositId})
 	UpdateCustomerDeposit(ctx context.Context, request UpdateCustomerDepositRequestObject) (UpdateCustomerDepositResponseObject, error)
+	// ApproveCustomerDeposit Menyetujui Uang Muka Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-deposits/{customerDepositId}/approve)
+	ApproveCustomerDeposit(ctx context.Context, request ApproveCustomerDepositRequestObject) (ApproveCustomerDepositResponseObject, error)
 	// PreviewCustomerDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
 	// (GET /api/v1/customer-deposits/{customerDepositId}/journal-preview)
 	PreviewCustomerDepositJournal(ctx context.Context, request PreviewCustomerDepositJournalRequestObject) (PreviewCustomerDepositJournalResponseObject, error)
@@ -53845,6 +56084,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-payments/{customerPaymentId})
 	UpdateCustomerPayment(ctx context.Context, request UpdateCustomerPaymentRequestObject) (UpdateCustomerPaymentResponseObject, error)
+	// ApproveCustomerPayment Menyetujui Penerimaan Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-payments/{customerPaymentId}/approve)
+	ApproveCustomerPayment(ctx context.Context, request ApproveCustomerPaymentRequestObject) (ApproveCustomerPaymentResponseObject, error)
 	// PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
 	// (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
 	PreviewCustomerPaymentJournal(ctx context.Context, request PreviewCustomerPaymentJournalRequestObject) (PreviewCustomerPaymentJournalResponseObject, error)
@@ -53884,6 +56126,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-refunds/{customerRefundId})
 	UpdateCustomerRefund(ctx context.Context, request UpdateCustomerRefundRequestObject) (UpdateCustomerRefundResponseObject, error)
+	// ApproveCustomerRefund Menyetujui Pengembalian Dana Pelanggan SUBMITTED sebelum diposting
+	// (POST /api/v1/customer-refunds/{customerRefundId}/approve)
+	ApproveCustomerRefund(ctx context.Context, request ApproveCustomerRefundRequestObject) (ApproveCustomerRefundResponseObject, error)
 	// PreviewCustomerRefundJournal Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
 	// (GET /api/v1/customer-refunds/{customerRefundId}/journal-preview)
 	PreviewCustomerRefundJournal(ctx context.Context, request PreviewCustomerRefundJournalRequestObject) (PreviewCustomerRefundJournalResponseObject, error)
@@ -53983,6 +56228,9 @@ type StrictServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(ctx context.Context, request UpdateManualJournalRequestObject) (UpdateManualJournalResponseObject, error)
+	// ApproveManualJournal Menyetujui Jurnal Umum SUBMITTED sebelum diposting
+	// (POST /api/v1/manual-journals/{manualJournalId}/approve)
+	ApproveManualJournal(ctx context.Context, request ApproveManualJournalRequestObject) (ApproveManualJournalResponseObject, error)
 	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 	PreviewManualJournalJournal(ctx context.Context, request PreviewManualJournalJournalRequestObject) (PreviewManualJournalJournalResponseObject, error)
@@ -54025,6 +56273,9 @@ type StrictServerInterface interface {
 	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-payables/{openingPayableId})
 	UpdateOpeningPayable(ctx context.Context, request UpdateOpeningPayableRequestObject) (UpdateOpeningPayableResponseObject, error)
+	// ApproveOpeningPayable Menyetujui Saldo Awal Utang SUBMITTED sebelum diposting
+	// (POST /api/v1/opening-payables/{openingPayableId}/approve)
+	ApproveOpeningPayable(ctx context.Context, request ApproveOpeningPayableRequestObject) (ApproveOpeningPayableResponseObject, error)
 	// PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
 	// (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
 	PreviewOpeningPayableJournal(ctx context.Context, request PreviewOpeningPayableJournalRequestObject) (PreviewOpeningPayableJournalResponseObject, error)
@@ -54061,6 +56312,9 @@ type StrictServerInterface interface {
 	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-receivables/{openingReceivableId})
 	UpdateOpeningReceivable(ctx context.Context, request UpdateOpeningReceivableRequestObject) (UpdateOpeningReceivableResponseObject, error)
+	// ApproveOpeningReceivable Menyetujui Saldo Awal Piutang SUBMITTED sebelum diposting
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/approve)
+	ApproveOpeningReceivable(ctx context.Context, request ApproveOpeningReceivableRequestObject) (ApproveOpeningReceivableResponseObject, error)
 	// PreviewOpeningReceivableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
 	// (GET /api/v1/opening-receivables/{openingReceivableId}/journal-preview)
 	PreviewOpeningReceivableJournal(ctx context.Context, request PreviewOpeningReceivableJournalRequestObject) (PreviewOpeningReceivableJournalResponseObject, error)
@@ -54271,6 +56525,9 @@ type StrictServerInterface interface {
 	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
 	UpdateVendorDeposit(ctx context.Context, request UpdateVendorDepositRequestObject) (UpdateVendorDepositResponseObject, error)
+	// ApproveVendorDeposit Menyetujui Uang Muka Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/approve)
+	ApproveVendorDeposit(ctx context.Context, request ApproveVendorDepositRequestObject) (ApproveVendorDepositResponseObject, error)
 	// PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
 	// (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
 	PreviewVendorDepositJournal(ctx context.Context, request PreviewVendorDepositJournalRequestObject) (PreviewVendorDepositJournalResponseObject, error)
@@ -54316,6 +56573,9 @@ type StrictServerInterface interface {
 	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
 	UpdateVendorPayment(ctx context.Context, request UpdateVendorPaymentRequestObject) (UpdateVendorPaymentResponseObject, error)
+	// ApproveVendorPayment Menyetujui Pembayaran Vendor SUBMITTED sebelum diposting
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/approve)
+	ApproveVendorPayment(ctx context.Context, request ApproveVendorPaymentRequestObject) (ApproveVendorPaymentResponseObject, error)
 	// PreviewVendorPaymentJournal Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
 	// (GET /api/v1/vendor-payments/{vendorPaymentId}/journal-preview)
 	PreviewVendorPaymentJournal(ctx context.Context, request PreviewVendorPaymentJournalRequestObject) (PreviewVendorPaymentJournalResponseObject, error)
@@ -54800,6 +57060,39 @@ func (sh *strictHandler) UpdateAPBill(w http.ResponseWriter, r *http.Request, ap
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAPBillResponseObject); ok {
 		if err := validResponse.VisitUpdateAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveAPBill operation middleware
+func (sh *strictHandler) ApproveAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request ApproveAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	var body ApproveAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveAPBill(ctx, request.(ApproveAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveAPBillResponseObject); ok {
+		if err := validResponse.VisitApproveAPBillResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -55645,6 +57938,39 @@ func (sh *strictHandler) UpdateCashDisbursement(w http.ResponseWriter, r *http.R
 	}
 }
 
+// ApproveCashDisbursement operation middleware
+func (sh *strictHandler) ApproveCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
+	var request ApproveCashDisbursementRequestObject
+
+	request.CashDisbursementId = cashDisbursementId
+
+	var body ApproveCashDisbursementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCashDisbursement(ctx, request.(ApproveCashDisbursementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCashDisbursement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCashDisbursementResponseObject); ok {
+		if err := validResponse.VisitApproveCashDisbursementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewCashDisbursementJournal operation middleware
 func (sh *strictHandler) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
 	var request PreviewCashDisbursementJournalRequestObject
@@ -56020,6 +58346,39 @@ func (sh *strictHandler) UpdateCashReceipt(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ApproveCashReceipt operation middleware
+func (sh *strictHandler) ApproveCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
+	var request ApproveCashReceiptRequestObject
+
+	request.CashReceiptId = cashReceiptId
+
+	var body ApproveCashReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCashReceipt(ctx, request.(ApproveCashReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCashReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCashReceiptResponseObject); ok {
+		if err := validResponse.VisitApproveCashReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewCashReceiptJournal operation middleware
 func (sh *strictHandler) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
 	var request PreviewCashReceiptJournalRequestObject
@@ -56388,6 +58747,39 @@ func (sh *strictHandler) UpdateCashTransfer(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCashTransferResponseObject); ok {
 		if err := validResponse.VisitUpdateCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveCashTransfer operation middleware
+func (sh *strictHandler) ApproveCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request ApproveCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body ApproveCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCashTransfer(ctx, request.(ApproveCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCashTransferResponseObject); ok {
+		if err := validResponse.VisitApproveCashTransferResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -57015,6 +59407,39 @@ func (sh *strictHandler) UpdateCreditNote(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ApproveCreditNote operation middleware
+func (sh *strictHandler) ApproveCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request ApproveCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body ApproveCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCreditNote(ctx, request.(ApproveCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCreditNoteResponseObject); ok {
+		if err := validResponse.VisitApproveCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewCreditNoteJournal operation middleware
 func (sh *strictHandler) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
 	var request PreviewCreditNoteJournalRequestObject
@@ -57383,6 +59808,39 @@ func (sh *strictHandler) UpdateCustomerDeposit(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCustomerDepositResponseObject); ok {
 		if err := validResponse.VisitUpdateCustomerDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveCustomerDeposit operation middleware
+func (sh *strictHandler) ApproveCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
+	var request ApproveCustomerDepositRequestObject
+
+	request.CustomerDepositId = customerDepositId
+
+	var body ApproveCustomerDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCustomerDeposit(ctx, request.(ApproveCustomerDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCustomerDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCustomerDepositResponseObject); ok {
+		if err := validResponse.VisitApproveCustomerDepositResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -57824,6 +60282,39 @@ func (sh *strictHandler) UpdateCustomerPayment(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// ApproveCustomerPayment operation middleware
+func (sh *strictHandler) ApproveCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request ApproveCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body ApproveCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCustomerPayment(ctx, request.(ApproveCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitApproveCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewCustomerPaymentJournal operation middleware
 func (sh *strictHandler) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
 	var request PreviewCustomerPaymentJournalRequestObject
@@ -58192,6 +60683,39 @@ func (sh *strictHandler) UpdateCustomerRefund(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCustomerRefundResponseObject); ok {
 		if err := validResponse.VisitUpdateCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveCustomerRefund operation middleware
+func (sh *strictHandler) ApproveCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request ApproveCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body ApproveCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveCustomerRefund(ctx, request.(ApproveCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitApproveCustomerRefundResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -59153,6 +61677,39 @@ func (sh *strictHandler) UpdateManualJournal(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ApproveManualJournal operation middleware
+func (sh *strictHandler) ApproveManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request ApproveManualJournalRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	var body ApproveManualJournalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveManualJournal(ctx, request.(ApproveManualJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveManualJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveManualJournalResponseObject); ok {
+		if err := validResponse.VisitApproveManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewManualJournalJournal operation middleware
 func (sh *strictHandler) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	var request PreviewManualJournalJournalRequestObject
@@ -59559,6 +62116,39 @@ func (sh *strictHandler) UpdateOpeningPayable(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ApproveOpeningPayable operation middleware
+func (sh *strictHandler) ApproveOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request ApproveOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body ApproveOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveOpeningPayable(ctx, request.(ApproveOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitApproveOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewOpeningPayableJournal operation middleware
 func (sh *strictHandler) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
 	var request PreviewOpeningPayableJournalRequestObject
@@ -59903,6 +62493,39 @@ func (sh *strictHandler) UpdateOpeningReceivable(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateOpeningReceivableResponseObject); ok {
 		if err := validResponse.VisitUpdateOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveOpeningReceivable operation middleware
+func (sh *strictHandler) ApproveOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request ApproveOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body ApproveOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveOpeningReceivable(ctx, request.(ApproveOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitApproveOpeningReceivableResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -61864,6 +64487,39 @@ func (sh *strictHandler) UpdateVendorDeposit(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ApproveVendorDeposit operation middleware
+func (sh *strictHandler) ApproveVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request ApproveVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body ApproveVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveVendorDeposit(ctx, request.(ApproveVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveVendorDepositResponseObject); ok {
+		if err := validResponse.VisitApproveVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewVendorDepositJournal operation middleware
 func (sh *strictHandler) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
 	var request PreviewVendorDepositJournalRequestObject
@@ -62291,6 +64947,39 @@ func (sh *strictHandler) UpdateVendorPayment(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateVendorPaymentResponseObject); ok {
 		if err := validResponse.VisitUpdateVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveVendorPayment operation middleware
+func (sh *strictHandler) ApproveVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request ApproveVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body ApproveVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveVendorPayment(ctx, request.(ApproveVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitApproveVendorPaymentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

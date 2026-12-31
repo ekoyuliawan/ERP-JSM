@@ -13,6 +13,36 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const approveVendorPayment = `-- name: ApproveVendorPayment :execrows
+UPDATE prc_vendor_payments SET
+    approved_at         = $1::timestamptz,
+    approved_by_user_id = $2::uuid,
+    updated_at          = $1::timestamptz,
+    updated_by_user_id  = $2::uuid,
+    version             = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ApproveVendorPaymentParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+func (q *Queries) ApproveVendorPayment(ctx context.Context, arg ApproveVendorPaymentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveVendorPayment,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSubmittedVendorPayments = `-- name: CountSubmittedVendorPayments :one
 SELECT count(*)
 FROM prc_vendor_payments
@@ -100,7 +130,8 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_cod
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
        p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id,
-       p.returned_at, p.returned_by_user_id, p.return_reason
+       p.returned_at, p.returned_by_user_id, p.return_reason,
+       p.approved_at, p.approved_by_user_id
 FROM prc_vendor_payments p
 JOIN prc_vendors v ON v.id = p.vendor_id
 WHERE p.id = $1
@@ -147,6 +178,8 @@ type GetVendorPaymentRow struct {
 	ReturnedAt               *time.Time
 	ReturnedByUserID         *uuid.UUID
 	ReturnReason             *string
+	ApprovedAt               *time.Time
+	ApprovedByUserID         *uuid.UUID
 }
 
 // The Vendor's account as it is now; a payment no longer DRAFT reads the frozen columns instead.
@@ -194,6 +227,8 @@ func (q *Queries) GetVendorPayment(ctx context.Context, id uuid.UUID) (GetVendor
 		&i.ReturnedAt,
 		&i.ReturnedByUserID,
 		&i.ReturnReason,
+		&i.ApprovedAt,
+		&i.ApprovedByUserID,
 	)
 	return i, err
 }
@@ -344,7 +379,9 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, p.vendor_code, p.ven
        p.cash_account_id, p.document_date, p.currency_code, p.total_cash,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_vendor_payments back
-               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
+               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned,
+       EXISTS (SELECT 1 FROM prc_vendor_payments signed
+               WHERE signed.id = p.id AND signed.approved_at IS NOT NULL)::boolean AS approved
 FROM prc_vendor_payment_list p
 WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($2::uuid IS NULL OR p.vendor_id = $2::uuid)
@@ -403,6 +440,7 @@ type ListVendorPaymentsRow struct {
 	CurrencyCode  string
 	TotalCash     decimal.Decimal
 	Returned      bool
+	Approved      bool
 }
 
 // The filters are those of SummarizeVendorPayments: change both.
@@ -442,6 +480,7 @@ func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPayments
 			&i.CurrencyCode,
 			&i.TotalCash,
 			&i.Returned,
+			&i.Approved,
 		); err != nil {
 			return nil, err
 		}
@@ -454,7 +493,7 @@ func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPayments
 }
 
 const lockVendorPayment = `-- name: LockVendorPayment :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
 FROM prc_vendor_payments
 WHERE id = $1
 FOR UPDATE
@@ -465,6 +504,7 @@ type LockVendorPaymentRow struct {
 	Version           int32
 	JournalEntryID    *uuid.UUID
 	SubmittedByUserID *uuid.UUID
+	ApprovedAt        *time.Time
 }
 
 func (q *Queries) LockVendorPayment(ctx context.Context, id uuid.UUID) (LockVendorPaymentRow, error) {
@@ -475,6 +515,7 @@ func (q *Queries) LockVendorPayment(ctx context.Context, id uuid.UUID) (LockVend
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.ApprovedAt,
 	)
 	return i, err
 }
@@ -557,6 +598,8 @@ UPDATE prc_vendor_payments SET
     vendor_bank_account_holder = NULL,
     submitted_at               = NULL,
     submitted_by_user_id       = NULL,
+    approved_at          = NULL,
+    approved_by_user_id  = NULL,
     returned_at          = $1::timestamptz,
     returned_by_user_id  = $2::uuid,
     return_reason        = $3,

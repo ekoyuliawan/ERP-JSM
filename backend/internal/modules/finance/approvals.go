@@ -19,7 +19,7 @@ import (
 // ApprovalSettings are the kinds of Source Document that need an Approval before Posting.
 type ApprovalSettings struct {
 	Required []JournalSourceType
-	// Approvable are the kinds that may be required: those registered with a MarkApproved.
+	// Approvable are the kinds that may be required: every registered Source Document.
 	Approvable []JournalSourceType
 	Version    int
 	// UpdatedAt and UpdatedBy are nil until someone first changes the settings.
@@ -62,9 +62,6 @@ func (s *service) ApprovalSettings(ctx context.Context) (ApprovalSettings, error
 	}
 	settings := ApprovalSettings{Version: int(row.Version), UpdatedAt: row.UpdatedAt, Required: []JournalSourceType{}}
 	for _, d := range s.documents {
-		if d.MarkApproved == nil {
-			continue
-		}
 		settings.Approvable = append(settings.Approvable, d.Type)
 		if slices.Contains(row.DocumentTypes, string(d.Type)) {
 			settings.Required = append(settings.Required, d.Type)
@@ -86,8 +83,8 @@ func (s *service) UpdateApprovalSettings(ctx context.Context, by uuid.UUID, chan
 	}
 	types := make([]string, 0, len(change.Required))
 	for _, t := range change.Required {
-		if doc, err := s.document(t); err != nil || doc.MarkApproved == nil {
-			return ApprovalSettings{}, core.InvalidField("required_document_types", fmt.Sprintf("%s belum bisa diwajibkan disetujui", t))
+		if _, err := s.document(t); err != nil {
+			return ApprovalSettings{}, core.InvalidField("required_document_types", fmt.Sprintf("%s bukan jenis dokumen", t))
 		}
 		types = append(types, string(t))
 	}
@@ -132,7 +129,7 @@ func (s *service) ApproveDocument(ctx context.Context, by uuid.UUID, ref Documen
 			return err
 		}
 		switch {
-		case !required || doc.MarkApproved == nil:
+		case !required:
 			return approvalRejected(PostingApprovalNotRequired, doc.Label+" tidak diwajibkan disetujui di Persetujuan Dokumen")
 		case locked.Approved:
 			return ErrVersionConflict
