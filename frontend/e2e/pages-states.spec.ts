@@ -5,7 +5,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
-import { answerHealth, busy, open } from './browser.ts';
+import { answerHealth, busy, open, refuseSaves } from './browser.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { installProbe } from './spacing/states.ts';
@@ -19,6 +19,7 @@ async function openForm(page: Page, { path, instead }: Visit) {
   await page.addInitScript(installProbe);
   await answerHealth(page);
   await open(page, path, instead);
+  await refuseSaves(page);
   await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(page.locator(busy)).toHaveCount(0);
@@ -38,6 +39,10 @@ for (const visit of forms) {
 
     await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
     await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
+    // A message still coming in is not yet where it stays.
+    await expect(
+      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
 
     expect(said(await page.evaluate(measureRoom))).toEqual([]);
   });

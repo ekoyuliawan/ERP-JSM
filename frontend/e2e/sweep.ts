@@ -15,7 +15,7 @@ import { type Browser, type Page, chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 
 import config from '../playwright.config.ts';
-import { answer, answerHealth, busy } from './browser.ts';
+import { answer, answerHealth, busy, refuseSaves } from './browser.ts';
 import { today } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
@@ -331,7 +331,25 @@ async function run(browser: Browser, baseURL: string | undefined) {
               Object.entries(own).map(([path, body]) => [path, asUsed(path, body)]),
             ),
           );
+          await refuseSaves(page);
+          const broken: string[] = [];
+          page.on('pageerror', ({ message }) => broken.push(message));
+          page.on('console', (said) => {
+            if (said.type() === 'error' && /^\w*Error: /.test(said.text())) {
+              broken.push(said.text());
+            }
+          });
           await sweep(page, next);
+          // A page that breaks shows a tidy message, which every measure passes.
+          for (const message of new Set(broken.map((each) => each.split('\n')[0] ?? ''))) {
+            await keep(page, {
+              kind: 'halaman rusak',
+              element: message,
+              detail: 'galat saat dipakai',
+              page: pageOf(visit),
+              window: `${String(window.width)}x${String(window.height)}`,
+            });
+          }
           console.log(`${pageOf(visit)} ${String(window.width)}`);
         } catch (error) {
           failed.push(`${pageOf(visit)} ${String(window.width)}: ${String(error).split('\n')[0]}`);
