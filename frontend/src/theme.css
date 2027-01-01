@@ -27,6 +27,12 @@ body {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
 }
 
+/* A word with no end of it in a message, such as a number the server quotes, wraps under its own
+   isian instead of running over the next one (#727). */
+.ant-form-item-explain {
+  overflow-wrap: anywhere;
+}
+
 /* As large to point at as the least WCAG 2.2 asks, without moving the icon in it. */
 .app-theme .ant-input-password-icon {
   padding: 5px;
