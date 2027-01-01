@@ -784,9 +784,51 @@ test.describe('pencarian dan daftar pintasan', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: messages.unsavedChanges.stay }).click();
 
+    await expect(page.getByRole('button', { name: messages.unsavedChanges.stay })).toBeHidden();
     await expect(name).toBeFocused();
     await expect(name).toHaveValue('PT Baru');
     await expect(page).toHaveURL(/\/finance\/tax-codes$/);
+  });
+
+  // An opening animation is drawn first as it starts, and a busy machine holds it there for some
+  // frames: the button must already be where it ends, or it leaves the pointer between the press
+  // and the release and the click is lost (#723).
+  test('jawaban yang diklik saat kotak tanya baru muncul tetap diterima', async ({ page }) => {
+    await openAt(
+      page,
+      '/finance/tax-codes',
+      page.getByRole('heading', { level: 1 }),
+      masterData.answers(masterData.short),
+    );
+    await page.getByRole('button', { name: messages.taxCodes.add }).click();
+    const form = page.getByRole('dialog', { name: messages.taxCodes.addTitle });
+    const name = form.getByLabel(messages.taxCodes.nameLabel, { exact: true });
+    await name.fill('PT Baru');
+    await expect(form).not.toHaveClass(/ant-zoom/);
+    await page.addStyleTag({
+      content: '.ant-zoom-appear-active { animation-delay: 60s !important; }',
+    });
+    await page.evaluate(() => {
+      window.addEventListener(
+        'mousedown',
+        () => {
+          for (const animation of document.getAnimations()) {
+            animation.finish();
+          }
+        },
+        { capture: true, once: true },
+      );
+    });
+
+    await name.press('Escape');
+    const stay = page.getByRole('button', { name: messages.unsavedChanges.stay });
+    await expect(page.getByRole('dialog').filter({ has: stay })).toHaveClass(
+      /ant-zoom-appear-active/,
+    );
+    await stay.click();
+
+    await expect(stay).toBeHidden();
+    await expect(name).toBeFocused();
   });
 
   test('pencarian menutupi konfirmasi Posting yang sedang terbuka', async ({ page }) => {
