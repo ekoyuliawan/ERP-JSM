@@ -11,6 +11,7 @@ import { type CustomerPaymentSearch, customerPaymentDateRange } from '../lib/cus
 import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { customerPayments } from '../lib/sourceDocuments';
+import { listNameLeast } from '../theme';
 
 const text = messages.customerPayments;
 const route = getRouteApi('/shell/sales/customer-payments');
@@ -47,6 +48,7 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
       refColumn('customer', text.customerLabel, ({ customer }) => customer, {
         always: true,
         sortKey: 'customer',
+        least: listNameLeast,
       }),
       dateColumn('date', text.dateColumnLabel, (payment) => payment.document_date, {
         sortKey: 'date',

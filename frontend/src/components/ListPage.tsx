@@ -12,6 +12,7 @@ import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
 import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
+import { listNameLeast } from '../theme';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
@@ -107,11 +108,26 @@ export interface ListSums {
 
 /** The columns from the first one summed on, whose widths put each sum under its own. */
 function fromFirstSummed<Column extends { key: string }>(
-  columns: Column[],
+  columns: readonly Column[],
   amounts: ListSums['amounts'],
-): Column[] {
+): readonly Column[] {
   const first = columns.findIndex(({ key }) => amounts[key] !== undefined);
   return first === -1 ? [] : columns.slice(first);
+}
+
+/**
+ * The name columns of a table stand equally wide (ListTable), so what one of them keeps, or
+ * `least`, each of them keeps.
+ */
+function sharingNameRoom<Row>(
+  columns: readonly ListColumn<Row>[],
+  least = 0,
+): readonly ListColumn<Row>[] {
+  const most = Math.max(
+    least,
+    ...columns.map((column) => (column.width === 'name' ? (column.least ?? 0) : 0)),
+  );
+  return columns.map((column) => (column.width === 'name' ? { ...column, least: most } : column));
 }
 
 /**
@@ -153,22 +169,27 @@ export function ListPage<Row extends { id: string }>({
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
   const [rowsBox, scrollbar] = useScrollbarRoom();
+  const sorted = sort?.value.replace(/^-/, '');
   const view = useListView(
     list,
-    columns.map((column) => ({ ...column, width: columnWidth(widths, column) })),
+    sharingNameRoom(columns).map(({ yields, ...column }) => ({
+      ...column,
+      width: columnWidth(widths, column),
+      // The column the rows stand in order of does not give way: the next one does (#765).
+      ...(yields !== undefined &&
+        (sorted === undefined || column.sortKey !== sorted) && { yields }),
+    })),
     selection === undefined ? 0 : widths.check,
   );
   const shownKeys = columns.flatMap(({ key }) => (view.shows(key) ? [key] : [])).join(' ');
   const { cramped } = view;
   // The same array until a column comes or goes, so the table is not drawn again for nothing. In a
-  // cramped window a column grown for what it holds goes back to its kind's width, and is cut.
-  const shownColumns = useMemo(
-    () =>
-      columns
-        .filter(({ key }) => shownKeys.split(' ').includes(key))
-        .map((column) => (cramped ? { ...column, least: 0 } : column)),
-    [columns, shownKeys, cramped],
-  );
+  // cramped window the table scrolls sideways anyway, so its party keeps a name of 25 letters.
+  const shownColumns = useMemo(() => {
+    const shown = columns.filter(({ key }) => shownKeys.split(' ').includes(key));
+    const party = shown.some(({ width, always }) => width === 'name' && always === true);
+    return sharingNameRoom(shown, cramped && party ? listNameLeast : 0);
+  }, [columns, shownKeys, cramped]);
   const keepFocus = useKeepFocusInPage();
   // A button that clears the search leaves the page with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);

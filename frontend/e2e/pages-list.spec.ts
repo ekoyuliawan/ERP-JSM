@@ -30,6 +30,7 @@ import {
   unbroken,
 } from './fixtures.ts';
 import { handovers as handoverFixtures } from './fixtures/handovers.ts';
+import { asUsed } from './fixtures/asUsed.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { certificates, reconciliation } from './fixtures/records.ts';
@@ -792,16 +793,14 @@ test.describe('daftar dokumen', () => {
               .map((cell) => cell.textContent),
           );
         expect(cut, `${String(width)}px`).toEqual([]);
-        // The code of a row is what it is known by: its column is as wide as it needs, but for a
-        // window too narrow for the list at all, where the pointer shows it whole.
+        // The code of a row is what it is known by: its column is as wide as it needs, also in a
+        // window too narrow for the list, where the table scrolls sideways instead (#765).
         const cutCodes = await page
           .locator('main table tbody a > span')
           .evaluateAll((codes) =>
             codes.filter((code) => code.scrollWidth > code.clientWidth).map((c) => c.textContent),
           );
-        if (width >= 1200) {
-          expect(cutCodes, `${String(width)}px`).toEqual([]);
-        }
+        expect(cutCodes, `${String(width)}px`).toEqual([]);
         // A heading that sorts ends its words inside its cell, by a part of a pixel too, which the
         // cell's own width does not show.
         const headings = await page
@@ -818,11 +817,14 @@ test.describe('daftar dokumen', () => {
               .map((title) => title.textContent),
           );
         expect(headings, `${String(width)}px`).toEqual([]);
-        // An amount half past the edge reads as another amount: a column goes instead.
-        const aside = await page
-          .locator(workScrollerSelector)
-          .evaluate((rows) => rows.scrollWidth - rows.clientWidth);
-        expect(aside, `${String(width)}px`).toBeLessThanOrEqual(0);
+        // An amount half past the edge reads as another amount: from 1200px a column goes instead.
+        // Below that the table may scroll in its sheet (ADR 0018), the page never.
+        if (width >= 1200) {
+          const aside = await page
+            .locator(workScrollerSelector)
+            .evaluate((rows) => rows.scrollWidth - rows.clientWidth);
+          expect(aside, `${String(width)}px`).toBeLessThanOrEqual(0);
+        }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       }
     });
@@ -1721,4 +1723,76 @@ test('tombol kepala daftar yang turun baris tetap di tepi kanan pada 1024', asyn
   expect(button?.y).toBeGreaterThan((heading?.y ?? 0) + (heading?.height ?? 0) - 1);
   const edge = await page.getByRole('main').evaluate((main) => main.getBoundingClientRect().right);
   expect(edge - ((button?.x ?? 0) + (button?.width ?? 0))).toBeLessThanOrEqual(32);
+});
+
+// A narrow window with names and codes as long as the company's own: a party of 25 letters, a
+// number with a Rekening Kas/Bank of 12 (#765).
+test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', () => {
+  const parties = ['PT Sinar Jaya Makmur Raya', 'PT Mitra Teknik Utama'];
+  const openList = async (page: Page, route: string, width: number) => {
+    const { path = route, instead } =
+      visits.find((visit) => visit.route === route && visit.state === undefined) ?? {};
+    const answers = Object.fromEntries(
+      Object.entries({ ...responses, ...instead }).map(([api, body]) => [api, asUsed(api, body)]),
+    );
+    await page.setViewportSize({ width, height: 650 });
+    await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), answers);
+    await expect(page.locator(busy)).toHaveCount(0);
+  };
+  /** The words of the rows, among `words`, that are not read whole. */
+  const cutAmong = (page: Page, words: (text: string) => boolean) =>
+    page
+      .locator('main tbody tr[data-row-key] td *')
+      .evaluateAll((all) =>
+        all
+          .filter((each) => each.scrollWidth > each.clientWidth && each.checkVisibility())
+          .map((each) => each.textContent),
+      )
+      .then((cut) => [...new Set(cut.filter(words))]);
+
+  // Faktur Penjualan is not among them at 1280px: its Faktur Pajak stays there (board Daftar-1280).
+  for (const [route, narrow] of [
+    ['/sales/invoices', [1200, 1024]],
+    ['/sales/deposits', [1280, 1200, 1024]],
+    ['/sales/customer-payments', [1280, 1200, 1024]],
+    ['/sales/credit-notes', [1280, 1200, 1024]],
+    ['/sales/customer-refunds', [1280, 1200, 1024]],
+    ['/sales/invoice-handovers', [1280, 1200, 1024]],
+    ['/purchasing/bills', [1280, 1200, 1024]],
+    ['/purchasing/deposits', [1280, 1200, 1024]],
+    ['/purchasing/payments', [1280, 1200, 1024]],
+    ['/cash-bank/receipts', [1280, 1200, 1024]],
+    ['/cash-bank/disbursements', [1280, 1200, 1024]],
+    ['/cash-bank/transfers', [1280, 1200, 1024]],
+  ] as const) {
+    test(`nama pihak dan Kode utuh di ${route}`, async ({ page }) => {
+      await openList(page, route, narrow[0]);
+      for (const width of narrow) {
+        await page.setViewportSize({ width, height: 650 });
+        await expect.poll(() => cutAmong(page, (text) => parties.includes(text))).toEqual([]);
+        // A number or a Draf's code.
+        await expect
+          .poll(() => cutAmong(page, (text) => /^(DRAFT-|[A-Z]+\/)/.test(text)))
+          .toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  for (const [route, column] of [
+    ['/sales/invoices', messages.salesInvoices.dateColumn],
+    ['/sales/deposits', messages.customerDeposits.invoiceDateLabel],
+    ['/purchasing/bills', messages.apBills.postingDateLabel],
+    ['/purchasing/deposits', messages.vendorDeposits.postingDateLabel],
+  ] as const) {
+    test(`kolom tanggal yang dipakai mengurutkan tetap ada di ${route}`, async ({ page }) => {
+      await openList(page, route, 1200);
+      for (const width of [1200, 1024]) {
+        await page.setViewportSize({ width, height: 650 });
+        await expect(
+          page.getByRole('columnheader', { name: new RegExp(`^${column}`) }),
+        ).toHaveAttribute('aria-sort', 'descending');
+      }
+    });
+  }
 });

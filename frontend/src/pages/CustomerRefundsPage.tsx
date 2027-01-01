@@ -8,6 +8,7 @@ import { type CustomerRefundSearch, customerRefundDateRange } from '../lib/custo
 import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { customerRefunds } from '../lib/sourceDocuments';
+import { listNameLeast } from '../theme';
 
 const text = messages.customerRefunds;
 const route = getRouteApi('/shell/sales/customer-refunds');
@@ -43,6 +44,7 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
     refColumn('customer', text.customerLabel, ({ customer }) => customer, {
       always: true,
       sortKey: 'customer',
+      least: listNameLeast,
     }),
     dateColumn('date', text.dateColumnLabel, (refund) => refund.document_date, {
       sortKey: 'date',

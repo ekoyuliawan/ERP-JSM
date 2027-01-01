@@ -8,6 +8,7 @@ import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { vendorPayments } from '../lib/sourceDocuments';
 import { type VendorPaymentSearch, vendorPaymentDateRange } from '../lib/vendorPaymentSearch';
+import { listNameLeast } from '../theme';
 
 const text = messages.vendorPayments;
 const route = getRouteApi('/shell/purchasing/payments');
@@ -43,6 +44,7 @@ const vendorPaymentList: DocumentListDeclaration<VendorPaymentSummary, VendorPay
     refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, {
       always: true,
       sortKey: 'vendor',
+      least: listNameLeast,
     }),
     dateColumn('date', text.dateLabel, (payment) => payment.document_date, {
       sortKey: 'date',
