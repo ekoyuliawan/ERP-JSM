@@ -97,6 +97,16 @@ describe('memuat pertama kali', () => {
     expect(tabs).toBeVisible();
   });
 
+  it('tetap menampilkan tab antrean bila daftarnya tidak diminta, karena rentangnya terbalik', async () => {
+    server.use(signedInAs(admin), filterOptions);
+    renderApp('/sales/invoices?invoice_date_from=2026-04-10&invoice_date_to=2026-04-01');
+
+    // No answer is on its way, so nothing is waited for.
+    expect(
+      await screen.findByRole('radiogroup', { name: messages.documentList.queues }),
+    ).toBeVisible();
+  });
+
   it('tetap menampilkan tab antrean bila daftarnya gagal dimuat', async () => {
     server.use(
       signedInAs(admin),

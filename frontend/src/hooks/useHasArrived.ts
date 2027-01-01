@@ -12,13 +12,18 @@ export function useHasArrived(arrived: boolean): boolean {
   return seen || arrived;
 }
 
-/** Whether a query has been answered, by what was asked or by its first failure. */
+/**
+ * Whether a query has been answered: with what was asked, or with a failure that is not being asked
+ * again. A part asked again after it failed draws its outline, which is not its last size.
+ */
 export function answered({
   data,
   errorUpdateCount,
+  fetchStatus,
 }: {
   data: unknown;
   errorUpdateCount: number;
+  fetchStatus: 'fetching' | 'paused' | 'idle';
 }): boolean {
-  return data !== undefined || errorUpdateCount > 0;
+  return data !== undefined || (errorUpdateCount > 0 && fetchStatus !== 'fetching');
 }

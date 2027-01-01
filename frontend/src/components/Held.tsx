@@ -13,11 +13,13 @@ export function Held({ held, children }: { held: boolean; children: ReactNode })
   return (
     <div className={styles.held}>
       {held && (
-        <Card>
+        <Card className={styles.outline ?? ''}>
           <ContentOutline />
         </Card>
       )}
-      <div style={held ? { visibility: 'hidden' } : undefined}>{children}</div>
+      <div className={styles.content} style={held ? { visibility: 'hidden' } : undefined}>
+        {children}
+      </div>
     </div>
   );
 }

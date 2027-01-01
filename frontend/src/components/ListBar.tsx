@@ -34,6 +34,8 @@ export interface ListQueue {
   onChange: (value: string) => void;
   /** The list failed to load: a count not known stays away rather than seem on its way. */
   failed?: boolean;
+  /** The counts are on their way. */
+  counting?: boolean;
 }
 
 interface QueueTabsProps extends ListQueue {
@@ -133,11 +135,18 @@ export function ListBar({
 }
 
 /** The few views of a list, such as its queues, named over a line as tabs are. */
-export function QueueTabs({ label, value, options, onChange, failed = false }: QueueTabsProps) {
+export function QueueTabs({
+  label,
+  value,
+  options,
+  onChange,
+  failed = false,
+  counting = false,
+}: QueueTabsProps) {
   // A count of three digits or more widens its tab, and moves those after it: the first time, the
-  // tabs are shown once their counts are known (#750).
+  // tabs are shown once their counts are known, or none is on its way (#750).
   const counted = useHasArrived(
-    failed || options.every((queue) => !('count' in queue) || queue.count !== undefined),
+    !counting || options.every((queue) => !('count' in queue) || queue.count !== undefined),
   );
   return (
     <Radio.Group

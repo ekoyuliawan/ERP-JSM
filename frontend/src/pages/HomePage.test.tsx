@@ -813,6 +813,35 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  it('menahan lagi isi pada kunjungan berikutnya selagi bagian yang gagal diminta ulang', async () => {
+    const again = deferred();
+    let asked = 0;
+    server.use(
+      signedInAs(holding('cash_account.read')),
+      anyRequest.get('*/api/v1/cash-accounts', async () => {
+        asked += 1;
+        if (asked > 1) {
+          await again.promise;
+        }
+        return serverError();
+      }),
+    );
+    const { router } = renderApp('/');
+    expect(await screen.findByText(text.cashLoadFailed)).toBeVisible();
+
+    await act(() => router.navigate({ to: '/cash-bank/accounts' }));
+    await act(() => router.navigate({ to: '/' }));
+
+    // The part draws its outline until it is answered, which is not its last size.
+    await waitFor(() => {
+      expect(document.querySelectorAll('[aria-busy="true"]').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByRole('region', { name: text.cash })).not.toBeInTheDocument();
+
+    again.resolve();
+    expect(await screen.findByText(text.cashLoadFailed)).toBeVisible();
+  });
+
   it('menawarkan Coba lagi pada bagian yang gagal saja', async () => {
     let failing = true;
     server.use(

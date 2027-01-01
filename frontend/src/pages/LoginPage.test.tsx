@@ -172,6 +172,27 @@ describe('halaman login', () => {
     });
   });
 
+  it('menahan nama aplikasi selama tanda perusahaan masih dicoba ulang', async () => {
+    let asked = 0;
+    server.use(
+      http.get('/api/v1/sign-in-brand', ({ response }) => {
+        asked += 1;
+        return asked === 1
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : new Promise<never>(() => undefined);
+      }),
+    );
+    renderApp('/login', { retry: 1 });
+
+    await waitFor(
+      () => {
+        expect(asked).toBe(2);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.getByText(messages.appName)).not.toBeVisible();
+  });
+
   it('memvalidasi email sebelum mengirim', async () => {
     renderApp('/login');
 

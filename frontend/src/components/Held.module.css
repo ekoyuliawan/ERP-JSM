@@ -9,3 +9,14 @@
   grid-area: 1 / 1;
   min-width: 0;
 }
+
+/* Paper has no second try: it takes what there is of what is held. */
+@media print {
+  .held > .content {
+    visibility: visible !important;
+  }
+
+  .held > .outline {
+    display: none;
+  }
+}
