@@ -26,8 +26,8 @@ function OutlineRows() {
 
 /**
  * What a table is given of its rows, and what it says when it has none. Before the first rows
- * arrive its column heads stay readable over rows in outline; loading again over rows keeps AntD's
- * spinner.
+ * arrive they stand in outline under its column heads, which a report keeps out of sight until then
+ * (ReportSheet.module.css); loading again over rows keeps AntD's spinner.
  */
 export function tableContent<Row>(
   { dataSource, loading }: { dataSource: Row[] | undefined; loading: boolean },

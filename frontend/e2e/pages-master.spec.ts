@@ -677,14 +677,17 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     await page.setViewportSize({ width: 1366, height: 650 });
     await still(page);
     await answer(page, visitOf('/')?.instead ?? {});
-    // Never answered, so the card stays loading.
+    // Never answered, so the page stays loading.
     await page.route(
       ({ pathname }) => pathname === '/api/v1/cash-accounts',
       () => undefined,
     );
     await page.goto('/');
 
-    const card = page.getByRole('region', { name: messages.home.cash }).locator('.ant-card');
+    // One outline stands for the whole page (#750); the cards of its parts are out of sight.
+    const card = page
+      .locator('.ant-card')
+      .filter({ has: page.locator('.ant-skeleton-title'), visible: true });
     const bar = card.locator('.ant-skeleton-title');
     await expect(bar).toBeVisible();
     const [outer, inner] = [await card.boundingBox(), await bar.boundingBox()];

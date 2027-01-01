@@ -7,6 +7,7 @@ import type { DocumentStatus } from '../lib/api/client';
 import { formatAmount } from '../lib/money';
 import { narrowScreen } from '../lib/pageScroller';
 import { Amount } from './Amount';
+import { Held } from './Held';
 import styles from './DocumentSheet.module.css';
 import pageHead from './PageHead.module.css';
 
@@ -76,6 +77,8 @@ interface DocumentSheetProps {
   asideStays?: boolean;
   /** Set while the column carries something to decide by, so it leads once the columns stack. */
   asideLeads?: boolean;
+  /** Set while what stands under the head would still move, as its data arrives (#750). */
+  held?: boolean;
   /** A card above the sheet, as wide as it, read before the lines. */
   above?: ReactNode;
   /** The sheet itself: the document's lines and what is read with them. */
@@ -102,6 +105,7 @@ export function DocumentSheet({
   aside,
   asideStays = false,
   asideLeads = false,
+  held = false,
   above,
   children,
   below,
@@ -163,10 +167,12 @@ export function DocumentSheet({
         )}
       </header>
       {notices}
-      <div className={`${styles.body ?? ''} ${asideLeads ? (styles.leads ?? '') : ''}`}>
-        {/* What there is to decide by is read, and tabbed through, before the lines. */}
-        {asideLeads ? [column, main] : [main, column]}
-      </div>
+      <Held held={held}>
+        <div className={`${styles.body ?? ''} ${asideLeads ? (styles.leads ?? '') : ''}`}>
+          {/* What there is to decide by is read, and tabbed through, before the lines. */}
+          {asideLeads ? [column, main] : [main, column]}
+        </div>
+      </Held>
     </StickyOffsetContext>
   );
 }

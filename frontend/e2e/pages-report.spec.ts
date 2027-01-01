@@ -6,13 +6,16 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
+import { deferred } from '../src/test/deferred.ts';
 import {
+  answer,
   brokenFigures,
   busy,
   clippedText,
   openAt,
   pageOverflow,
   printInArial,
+  still,
   wcag,
   widths,
 } from './browser.ts';
@@ -611,6 +614,36 @@ test.describe('laporan', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
   }
+
+  // While the rows are in outline the columns have no widths yet (#750).
+  test('Neraca Saldo memuat dengan pita kepala tanpa nama kolom, setinggi kepalanya nanti', async ({
+    page,
+  }) => {
+    const answered = deferred();
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await still(page);
+    await answer(page, answers);
+    await page.route('**/api/v1/reports/trial-balance*', async (route) => {
+      await answered.promise;
+      await route.fallback();
+    });
+    await page.goto('/finance/trial-balance');
+
+    const table = page.locator('main table');
+    const head = table.locator('thead');
+    const name = head.getByText(text.openingGroup);
+    await expect(page.locator(busy)).not.toHaveCount(0);
+    await expect(name).toBeHidden();
+    // The band of heads is drawn all the same.
+    const band = await table.evaluate((each) => getComputedStyle(each).backgroundColor);
+    const height = (await head.boundingBox())?.height;
+
+    answered.resolve();
+
+    await expect(name).toBeVisible();
+    await expect(head.locator('th').first()).toHaveCSS('background-color', band);
+    expect((await head.boundingBox())?.height).toBe(height);
+  });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });

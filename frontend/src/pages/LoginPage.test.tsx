@@ -114,6 +114,7 @@ describe('halaman login', () => {
     expect(name.compareDocumentPosition(screen.getByText(messages.appName))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+    expect(screen.getByText(messages.appName)).toBeVisible();
   });
 
   it.each([
@@ -135,15 +136,18 @@ describe('halaman login', () => {
   it.each([
     [
       'gagal',
+      true,
       http.get('/api/v1/sign-in-brand', ({ response }) =>
         response.untyped(new HttpResponse(null, { status: 500 })),
       ),
     ],
     [
       'belum menjawab',
+      // Its name would move under a company's name, so it waits.
+      false,
       http.get('/api/v1/sign-in-brand', () => new Promise<never>(() => undefined)),
     ],
-  ])('tetap bisa dipakai masuk bila tanda perusahaan %s', async (_, handler) => {
+  ])('tetap bisa dipakai masuk bila tanda perusahaan %s', async (_, named, handler) => {
     server.use(
       handler,
       http.post('/api/v1/auth/login', ({ response }) => response(200).json(admin)),
@@ -153,12 +157,40 @@ describe('halaman login', () => {
     const { router } = renderApp('/login');
 
     expect(await screen.findByLabelText(messages.auth.emailLabel)).toHaveFocus();
-    expect(screen.getByText(messages.appName)).toBeInTheDocument();
+    await waitFor(() => {
+      const application = screen.getByText(messages.appName);
+      if (named) {
+        expect(application).toBeVisible();
+      } else {
+        expect(application).not.toBeVisible();
+      }
+    });
     await submitLogin(admin.email, password);
 
     await waitFor(() => {
       expect(router.state.location.href).toBe('/');
     });
+  });
+
+  it('menahan nama aplikasi selama tanda perusahaan masih dicoba ulang', async () => {
+    let asked = 0;
+    server.use(
+      http.get('/api/v1/sign-in-brand', ({ response }) => {
+        asked += 1;
+        return asked === 1
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : new Promise<never>(() => undefined);
+      }),
+    );
+    renderApp('/login', { retry: 1 });
+
+    await waitFor(
+      () => {
+        expect(asked).toBe(2);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.getByText(messages.appName)).not.toBeVisible();
   });
 
   it('memvalidasi email sebelum mengirim', async () => {

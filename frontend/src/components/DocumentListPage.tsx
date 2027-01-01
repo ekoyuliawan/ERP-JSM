@@ -630,6 +630,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           can(me.data, documentPermission(document, 'approve')),
         ),
         failed: query.isError,
+        counting: query.isFetching,
         onChange: (chosen) => {
           onSearch(listQueueChange(addressed, chosen));
         },
