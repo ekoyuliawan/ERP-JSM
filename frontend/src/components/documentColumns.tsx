@@ -60,8 +60,11 @@ export function nameColumn<Row>(
   of: (row: Row) => string | undefined,
   {
     whole,
+    isNumber = false,
     ...options
   }: ColumnOptions & {
+    /** The number of a document, which paper does not break in two. */
+    isNumber?: boolean;
     width?: ListColumnWidth;
     /** What the pointer is shown, where it says more than the row does. */
     whole?: (row: Row) => string;
@@ -76,6 +79,13 @@ export function nameColumn<Row>(
       const name = of(row) ?? '';
       if (name === '') {
         return nothing;
+      }
+      if (isNumber) {
+        return (
+          <span className={styles.number}>
+            <CutText whole={name} />
+          </span>
+        );
       }
       return whole === undefined ? (
         <CutText whole={name} />

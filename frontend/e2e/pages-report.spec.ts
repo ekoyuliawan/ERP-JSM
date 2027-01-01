@@ -17,7 +17,7 @@ import {
   widths,
 } from './browser.ts';
 import { type Schemas, customer, huge, me, unbroken } from './fixtures.ts';
-import { aging, certificates, unreceived } from './fixtures/records.ts';
+import { aging, certificates, reconciliation, unreceived } from './fixtures/records.ts';
 import {
   cashAccounts,
   holding,
@@ -28,6 +28,7 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
+import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { sheetsOf } from './pdf.ts';
 import { fiscalYears } from './fixtures/ownPages.ts';
 import { measureRoom } from './spacing/measure.ts';
@@ -1150,6 +1151,102 @@ test.describe('Umur Utang dengan kolom yang lega', () => {
 
       expect((await clippedText(page)).filter((words) => words.includes('UMV/'))).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+// Ctrl P of the reports of one party's rows, looked at on the paper itself (#712).
+test.describe('isi kertas Rekonsiliasi Bank dan Umur Piutang', () => {
+  const paperOf = async (page: Page) => {
+    await printInArial(page);
+    return sheetsOf(await page.pdf({ preferCSSPageSize: true }));
+  };
+
+  // A Kas/Bank document's words hold its number, which the column beside them has already (#712).
+  test('cetakan Rekonsiliasi Bank menulis tiap nomor sekali dan utuh', async ({ page }) => {
+    const numbers = Array.from({ length: 6 }, (_, index) => {
+      return `BKK/MANDIRIGIRO1/2027/01/000${String(index + 1)}`;
+    });
+    const answer = {
+      ...reconciliation,
+      lines: numbers.map((number, index) => ({
+        id: `0190f1d2-0000-7000-8000-000000c9000${String(index)}`,
+        entry_date: '2027-01-01',
+        source_type: 'CASH_DISBURSEMENT',
+        source_number: number,
+        description: `Kas Keluar ${number} kepada PT PLN Persero Area Jakarta`,
+        side: 'CREDIT',
+        amount: '9999999999999.99',
+        is_ticked: false,
+      })),
+    };
+    await openAt(
+      page,
+      `/print/cash-bank/reconciliations/${reconciliation.id}`,
+      page.getByRole('button', { name: messages.reports.print }),
+      {
+        ...reconciliationAnswers,
+        [`/api/v1/bank-reconciliations/${reconciliation.id}`]: answer,
+      },
+    );
+
+    const paper = (await paperOf(page)).join('\n');
+
+    for (const number of numbers) {
+      expect(paper.split(number)).toHaveLength(2);
+    }
+    // The number is gone from the words, which the sheet may still turn to a second line.
+    expect(paper.replaceAll('\n', ' ')).toContain('Kas Keluar kepada PT PLN');
+  });
+
+  // A sheet once began with a Pelanggan's total alone, its rows left on the sheet before.
+  for (const path of ['/print/sales/receivables-aging', '/sales/receivables-aging']) {
+    test(`total Pelanggan di ${path} tidak terpisah dari baris terakhirnya`, async ({ page }) => {
+      const [first] = reportData.receivablesAging.customers;
+      const [invoice] = first.invoices;
+      const customers = Array.from({ length: 60 }, (_, index) => ({
+        ...first,
+        customer: {
+          id: `0190f1d2-0000-7000-8000-00000c${String(200000 + index)}`,
+          code: `PLG-${String(100 + index)}`,
+          name: `Pelanggan ${String(index)}`,
+        },
+        // One, two, or three rows, so that the sheets end at every place of a party.
+        invoices: Array.from({ length: 1 + ((index * 7) % 3) }, (_, at) => ({
+          ...invoice,
+          id: `0190f1d2-0000-7000-8000-00000d${String(200000 + index * 10 + at)}`,
+          number: `FP-${String(100 + index)}-${String(at)}`,
+        })),
+        credit: '0',
+      }));
+      await openAt(
+        page,
+        path,
+        path.startsWith('/print')
+          ? page.getByRole('button', { name: messages.reports.print })
+          : page.getByRole('cell', { name: /FP-100-0/ }),
+        {
+          ...reportData.paperAnswers,
+          '/api/v1/reports/receivables-aging': { ...reportData.receivablesAging, customers },
+        },
+      );
+
+      const sheets = await paperOf(page);
+
+      expect(sheets.length).toBeGreaterThan(3);
+      const parted = sheets.flatMap((sheet, index) =>
+        [...sheet.matchAll(/Total (PLG-\d+)/g)]
+          .map(([, code = '']) => code.slice(4))
+          .filter((code) => !sheet.includes(`FP-${code}-`))
+          .map((code) => `lembar ${String(index + 1)}: PLG-${code}`),
+      );
+      expect(parted).toEqual([]);
+      // Nor is a Pelanggan's name left at a sheet's foot, its rows on the next.
+      const orphaned = sheets.flatMap((sheet, index) => {
+        const last = [...sheet.matchAll(/PLG-(\d+) —|FP-(\d+)-|Total PLG-(\d+)/g)].at(-1);
+        return last?.[1] === undefined ? [] : [`lembar ${String(index + 1)}: PLG-${last[1]}`];
+      });
+      expect(orphaned).toEqual([]);
     });
   }
 });

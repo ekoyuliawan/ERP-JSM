@@ -257,7 +257,7 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       always: true,
       sortKey: 'code',
       render: ({ id, number, draft_code }) => (
-        <RowLink id={id} to={document.routes.detail(id)}>
+        <RowLink id={id} to={document.routes.detail(id)} isNumber>
           {number ?? draft_code}
         </RowLink>
       ),

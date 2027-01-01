@@ -105,12 +105,15 @@ export function RowLink({
   id,
   to,
   label,
+  isNumber = false,
   children,
 }: {
   id: string;
   to: Destination;
   /** Names the link where its words alone do not say what it does, as Ubah on a master's. */
   label?: string;
+  /** A document's number or a Draf's code, which paper does not break in two. */
+  isNumber?: boolean;
   children: ReactNode;
 }) {
   const remember = useRememberRow();
@@ -118,7 +121,7 @@ export function RowLink({
     <Link
       {...to}
       {...useRowStop(id)}
-      className={codeClass}
+      className={isNumber ? `${codeClass} ${styles.number ?? ''}` : codeClass}
       aria-label={label}
       onClick={whenFollowedHere(() => {
         remember(id);

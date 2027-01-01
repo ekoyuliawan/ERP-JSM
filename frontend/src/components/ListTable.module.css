@@ -248,6 +248,11 @@
     box-shadow: none;
   }
 
+  /* A number broken in two reads as two. */
+  .scroller .table tbody .number > span {
+    white-space: nowrap;
+  }
+
   /* Choosing is for the screen. */
   .scroller .table :global(.ant-table-selection-column),
   .scroller .table :global(.ant-table-selection-col) {

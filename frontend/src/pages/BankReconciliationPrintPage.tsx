@@ -96,7 +96,7 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
           aria-label={text.inTransitTitle}
           rowKey="id"
           size="small"
-          columns={reconciliationLineColumns(format, wholeClass)}
+          columns={reconciliationLineColumns(format, wholeClass, true)}
           dataSource={inTransit}
           pagination={false}
           locale={{ emptyText: text.noInTransit }}

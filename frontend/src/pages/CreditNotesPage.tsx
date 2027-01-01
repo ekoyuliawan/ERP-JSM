@@ -43,6 +43,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
     }),
     nameColumn('invoice', text.invoiceLabel, ({ sales_invoice }) => sales_invoice.number, {
       width: 'reference',
+      isNumber: true,
     }),
   ],
   amounts: [

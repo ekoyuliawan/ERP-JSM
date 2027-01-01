@@ -33,6 +33,22 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* A box ticked is a tick on a ground of colour, which a browser leaves off paper unless told: it
+   would then read as an empty one (#712). */
+@media print {
+  .ant-checkbox {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* A page of settings, or of a Role, prints what it holds: nothing on paper can be pressed. */
+@media print {
+  main:has([data-no-buttons-on-paper]) :is(button, [data-form-bar]) {
+    display: none !important;
+  }
+}
+
 /* As large to point at as the least WCAG 2.2 asks, without moving the icon in it. */
 .app-theme .ant-input-password-icon {
   padding: 5px;
