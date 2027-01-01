@@ -200,4 +200,14 @@ describe('halaman login', () => {
 
     expect(await screen.findByText(messages.auth.emailInvalid)).toBeInTheDocument();
   });
+
+  it('menyebut Email yang kosong wajib diisi, bukan tidak valid', async () => {
+    const user = userEvent.setup();
+    renderApp('/login');
+
+    await user.click(await screen.findByRole('button', { name: messages.auth.submit }));
+
+    expect(await screen.findByText(messages.auth.emailRequired)).toBeInTheDocument();
+    expect(screen.queryByText(messages.auth.emailInvalid)).not.toBeInTheDocument();
+  });
 });

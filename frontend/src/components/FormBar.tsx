@@ -27,6 +27,8 @@ export interface FormStanding {
   said: readonly string[];
   /** Each on a line of its own under them, such as a tax that differs from what is worked out. */
   notes?: readonly string[] | undefined;
+  /** Stays under the count of wrong isian, which hides the rest of what is said. */
+  besideCount?: string | undefined;
 }
 
 interface FormBarProps {
@@ -70,15 +72,30 @@ export function FormBar({
   );
   const mark = counted !== null ? 'wrong' : standing?.isReady === true ? 'ready' : 'open';
   const Mark = marks[mark];
+  const besideCount =
+    counted === null || standing?.besideCount === undefined ? undefined : [standing.besideCount];
   const isBrief =
     standing !== undefined &&
-    [...standing.said, ...(standing.notes ?? [])].every((part) => part.length <= briefLength);
+    [...standing.said, ...(standing.notes ?? []), ...(besideCount ?? [])].every(
+      (part) => part.length <= briefLength,
+    );
   return (
     <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
         <div className={styles.start}>
           {hints}
-          {count}
+          {/* The mark and its count stay together where the bar wraps. */}
+          <span className={styles.counted}>
+            {counted !== null && (
+              <WarningCircleIcon
+                aria-hidden
+                weight="fill"
+                className={styles.mark}
+                data-mark="wrong"
+              />
+            )}
+            {count}
+          </span>
         </div>
       ) : (
         <div
@@ -101,12 +118,11 @@ export function FormBar({
                 {counted === null ? saved : undefined}
               </span>
             </div>
-            {counted === null &&
-              standing.notes?.map((note) => (
-                <div key={note} className={styles.note}>
-                  {note}
-                </div>
-              ))}
+            {(counted === null ? standing.notes : besideCount)?.map((note) => (
+              <div key={note} className={styles.note}>
+                {note}
+              </div>
+            ))}
             {/* While something is wrong that is all there is to say: beside it the keys that
                 save would read as part of it. */}
             {counted === null && <div className={styles.keys}>{hints}</div>}

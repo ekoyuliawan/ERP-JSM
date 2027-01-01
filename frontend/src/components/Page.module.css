@@ -34,6 +34,11 @@
   min-width: 0;
 }
 
+/* Turned under the title and its search, they stay at the edge they stand at beside them. */
+.actions {
+  margin-inline-start: auto;
+}
+
 /* Takes back the space the head keeps below itself. */
 .band {
   margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);

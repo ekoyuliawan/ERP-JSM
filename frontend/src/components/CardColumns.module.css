@@ -24,6 +24,17 @@
   flex: 1 1 var(--ant-side-column-width);
 }
 
+/* Under a message stands the note of its isian or the name of the next one: clear of both, and
+   nearer its own isian than that name (FieldMessage). */
+.sections :global(.ant-form-item-explain) {
+  padding-bottom: var(--ant-padding-xxs);
+}
+
+/* A hint that stands under its message reaches the name of the next isian: 8px keeps it its own. */
+.sections :global(.ant-form-item-has-error) :global(.ant-form-item-extra) {
+  padding-bottom: var(--ant-padding-xs);
+}
+
 .heading {
   margin: 0 0 var(--ant-margin-sm);
   font-size: var(--ant-font-size-heading-5);

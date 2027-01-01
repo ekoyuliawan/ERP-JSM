@@ -48,6 +48,8 @@ export const documentForm = {
   provisionalNetTotalLabel: 'Tagihan bersih sementara',
   incompleteLabel: 'Belum lengkap',
   draftStillSaves: 'Draf tetap bisa disimpan',
+  /** Under the count of wrong isian: what else Ajukan will not take, which they would hide. */
+  lackingToSubmit: (lacking: string) => `Untuk diajukan: ${lacking}`,
   incompleteLines: (lines: readonly number[]) =>
     lines.length > 3
       ? `${String(lines.length)} baris belum lengkap`

@@ -1640,6 +1640,20 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     expect(await scrolledDown(page)).toBe(0);
   });
 
+  // A sum of 60 lines of 13 digits is longer than any amount above it (#741).
+  test('jumlah di kaki tabel Pembayaran Vendor terbaca utuh pada 1366px', async ({ page }) => {
+    const visit = visits.find(
+      ({ route }) => route === '/purchasing/payments/$vendorPaymentId/edit',
+    );
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, visit?.path ?? '', page.getByText(shared.save, { exact: true }), {
+      ...instead,
+      ...visit?.worst,
+    });
+
+    await expect.poll(() => cutFigures(page)).toEqual([]);
+  });
+
   for (const [kind, path] of forms) {
     for (const width of widths) {
       test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({

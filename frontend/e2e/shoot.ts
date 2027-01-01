@@ -1,8 +1,13 @@
 /// <reference lib="dom" />
-// `npm run shoot -- <route atau alamat> [--keadaan memuat|kosong|sedikit|gagal|terburuk]`
-// photographs one page, answered with the data of the browser checks, at 1440 × 900, 1366 × 650, and
-// 1200 × 900 into .scratch/.
-// It starts its own Vite server, so it needs no build, backend, or Docker.
+// `npm run shoot -- <route atau alamat> [--keadaan memuat|kosong|sedikit|gagal|terburuk|ditolak]
+// [--diajukan pengaju|pimpinan] [--jendela 1366x650,1024x650]` photographs one page, answered with
+// the data of the browser checks, at 1440 × 900, 1366 × 650, and 1200 × 900, or the windows asked
+// for, into .scratch/. `ditolak` is a form after a save was refused (refused.ts), with the data of
+// `terburuk`. An address with `?status=DRAFT` or `VOIDED`, or `?queue=SUBMITTED`, opens a list whose
+// rows are all of that status. `--diajukan` shows a document as Diajukan, to who sent it or to who
+// approves it.
+// It starts its own Vite server, so it needs no build, backend, or Docker, unless E2E_BASE_URL
+// names one, such as `vite preview`, which is several times faster for many pictures.
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -11,13 +16,16 @@ import { createServer } from 'vite';
 
 import config from '../playwright.config.ts';
 import { busy, fewOf, listKeys, still } from './browser.ts';
-import { healthy } from './fixtures.ts';
+import { healthy, journalPreview } from './fixtures.ts';
+import { asQueried, asSubmitted } from './fixtures/statuses.ts';
 import { responses } from './fixtures/responses.ts';
+import { hasForm, refuseForm } from './refused.ts';
 import { type Visit, visits } from './visits.ts';
 
-const states = ['memuat', 'kosong', 'sedikit', 'gagal', 'terburuk'];
-const usage = `Pemakaian: npm run shoot -- <route atau alamat> [--keadaan ${states.join('|')}]`;
-const sizes = [
+const states = ['memuat', 'kosong', 'sedikit', 'gagal', 'terburuk', 'ditolak'];
+const viewers = ['pengaju', 'pimpinan'] as const;
+const usage = `Pemakaian: npm run shoot -- <route atau alamat> [--keadaan ${states.join('|')}] [--diajukan ${viewers.join('|')}] [--jendela 1366x650,1024x650]`;
+const usualSizes = [
   { width: 1440, height: 900 },
   { width: 1366, height: 650 },
   { width: 1200, height: 900 },
@@ -31,15 +39,31 @@ class Refusal extends Error {}
 function readArguments() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { keadaan: { type: 'string' } },
+    options: {
+      keadaan: { type: 'string' },
+      diajukan: { type: 'string' },
+      jendela: { type: 'string' },
+    },
   });
   const given = positionals.at(0);
   const state = values.keadaan;
-  if (given === undefined || positionals.length > 1 || (state && !states.includes(state))) {
+  const viewer = viewers.find((each) => each === values.diajukan);
+  const sizes =
+    values.jendela?.split(',').map((each) => {
+      const [width = 0, height = 0] = each.split('x').map(Number);
+      return { width, height };
+    }) ?? usualSizes;
+  if (
+    given === undefined ||
+    positionals.length > 1 ||
+    (state && !states.includes(state)) ||
+    viewer !== values.diajukan ||
+    sizes.some(({ width, height }) => !(width > 0 && height > 0))
+  ) {
     throw new Refusal(usage);
   }
   const target = new URL(given.startsWith('/') ? given : `/${given}`, 'http://shoot');
-  return { target, state };
+  return { target, state, viewer, sizes };
 }
 
 /** The visit of a route of src/router.tsx, or of an address that fits one. */
@@ -68,6 +92,8 @@ function visitOf({ pathname }: URL): Visit {
 
 /** What is opened, and how the API answers it. */
 function plan(target: URL, state: string | undefined) {
+  // `ditolak` is the worst data, saved and refused.
+  const crowded = state === 'terburuk' || state === 'ditolak';
   const visit = visitOf(target);
   const known = new URL(visit.path, target);
   // A route with `$` opens the record of the fixtures; an address is opened as typed.
@@ -75,7 +101,8 @@ function plan(target: URL, state: string | undefined) {
   const pathname = isRoute ? known.pathname : target.pathname;
   const address = pathname + (target.search || known.search);
 
-  const answers = state === 'terburuk' ? visit.worst : (visit.instead ?? {});
+  const usualWorst = state === 'ditolak' ? (visit.instead ?? {}) : undefined;
+  const answers = crowded ? (visit.worst ?? usualWorst) : (visit.instead ?? {});
   if (answers === undefined) {
     throw new Refusal(`Halaman ${visit.route} tidak punya keadaan terburuk.`);
   }
@@ -98,7 +125,7 @@ function plan(target: URL, state: string | undefined) {
     const own = [answers[asked], answers[swapped]];
     const usual = [responses[asked], responses[swapped]];
     // The crowded record stands in for any other.
-    const found = state === 'terburuk' ? [...own, ...usual] : [own[0], usual[0], own[1], usual[1]];
+    const found = crowded ? [...own, ...usual] : [own[0], usual[0], own[1], usual[1]];
     return found.find((body) => body !== undefined);
   };
   const name = (isRoute ? visit.route : pathname).replaceAll('$', '').split('/').filter(Boolean);
@@ -148,14 +175,35 @@ function answeredIn(state: string | undefined, pathname: string, body: unknown) 
   return few === body ? undefined : few;
 }
 
+/** What the server says to a save of `ditolak`: each field emptied before it is wrong. */
+const refusalOf = (fields: readonly string[]) => ({
+  type: 'about:blank',
+  title: 'Unprocessable Entity',
+  status: 422,
+  code: 'VALIDATION_FAILED',
+  errors: (fields.length === 0 ? ['description'] : fields).map((field) => ({
+    field,
+    message: 'wajib diisi',
+  })),
+});
+
 /** Answers the API for `page` in `state`, and keeps count of what that did. */
 async function serve(page: Page, state: string | undefined, bodyFor: (path: string) => unknown) {
-  const seen = { asked: Date.now(), changed: 0, unanswered: new Set<string>() };
+  const seen = {
+    asked: Date.now(),
+    changed: 0,
+    unanswered: new Set<string>(),
+    emptied: [] as readonly string[],
+  };
   await page.route(
     ({ pathname }) => pathname.startsWith('/api/') || pathname === '/healthz',
     async (route) => {
       const { pathname } = new URL(route.request().url());
       seen.asked = Date.now();
+      if (state === 'ditolak' && route.request().method() !== 'GET') {
+        await route.fulfill({ status: 422, json: refusalOf(seen.emptied) });
+        return;
+      }
       const data = pathname !== me;
       if (data && state === 'memuat') {
         // Never answered: the page stays loading.
@@ -202,21 +250,33 @@ async function settle(page: Page, seen: { asked: number }, state: string | undef
 }
 
 async function main() {
-  const { target, state } = readArguments();
-  const { visit, address, bodyFor, name } = plan(target, state);
-  const server = await createServer({
-    root: fileURLToPath(new URL('..', import.meta.url)),
-    logLevel: 'error',
-    // The page's own errors are printed below; its warnings would only bury them.
-    server: { forwardConsole: false },
-  });
+  const { target, state, viewer, sizes } = readArguments();
+  const planned = plan(target, state);
+  const { visit, address, name } = planned;
+  // The status the address or `--diajukan` asks for.
+  const bodyFor = (asked: string) => {
+    const body =
+      planned.bodyFor(asked) ??
+      (viewer !== undefined && asked.endsWith('/journal-preview') ? journalPreview : undefined);
+    return viewer === undefined ? asQueried(target, asked, body) : asSubmitted(viewer, asked, body);
+  };
+  const given = process.env.E2E_BASE_URL;
+  const server =
+    given === undefined
+      ? await createServer({
+          root: fileURLToPath(new URL('..', import.meta.url)),
+          logLevel: 'error',
+          // The page's own errors are printed below; its warnings would only bury them.
+          server: { forwardConsole: false },
+        })
+      : null;
   try {
-    await server.listen();
+    await server?.listen();
     const browser = await chromium.launch(config.use?.launchOptions);
     try {
       const page = await browser.newPage({
         ...devices['Desktop Chrome'],
-        baseURL: server.resolvedUrls?.local[0],
+        baseURL: given ?? server?.resolvedUrls?.local[0],
         viewport: sizes[0] ?? null,
       });
       const errors: string[] = [];
@@ -227,13 +287,30 @@ async function main() {
 
       for (const { width, height } of sizes) {
         await page.setViewportSize({ width, height });
+        // A save is refused to each window on its own: focus and scroll follow its size.
+        if (state === 'ditolak') {
+          await page.goto('about:blank');
+          await page.goto(address);
+        }
         await settle(page, seen, state);
-        if (state !== undefined && state !== 'terburuk' && seen.changed === 0) {
+        if (state === 'ditolak') {
+          if (!(await hasForm(page))) {
+            throw new Refusal(`Halaman ${visit.route} tidak punya keadaan ${state}.`);
+          }
+          await refuseForm(page, visit.route.endsWith('/new'), (fields) => {
+            seen.emptied = fields;
+          });
+          await settle(page, seen, state);
+        } else if (state !== undefined && state !== 'terburuk' && seen.changed === 0) {
           throw new Refusal(`Halaman ${visit.route} tidak punya keadaan ${state}.`);
         }
+        const filter = [target.searchParams.get('status'), target.searchParams.get('queue')]
+          .filter(Boolean)
+          .map((each) => `-${each ?? ''}`)
+          .join('');
         const file = fileURLToPath(
           new URL(
-            `../../.scratch/${name}-${state ?? 'biasa'}-${String(width)}.png`,
+            `../../.scratch/${name}${filter}${viewer === undefined ? '' : `-diajukan-${viewer}`}-${state ?? 'biasa'}-${String(width)}.png`,
             import.meta.url,
           ),
         );
@@ -253,7 +330,7 @@ async function main() {
       await browser.close();
     }
   } finally {
-    await server.close();
+    await server?.close();
   }
 }
 

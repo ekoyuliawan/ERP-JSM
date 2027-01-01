@@ -8,7 +8,7 @@ import { handovers } from './handovers.ts';
 import { found } from './search.ts';
 
 /** How the server begins the numbers of each list of documents. */
-const numbers: Partial<Record<string, string>> = {
+export const numbers: Partial<Record<string, string>> = {
   '/api/v1/ap-bills': 'TV',
   '/api/v1/cash-disbursements': 'BKK/MANDIRIGIRO1',
   '/api/v1/cash-receipts': 'BKM/MANDIRIGIRO1',

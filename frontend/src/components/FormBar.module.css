@@ -27,6 +27,18 @@
   gap: var(--ant-margin-xs) var(--ant-margin);
 }
 
+/* The count of wrong isian on a form that says nothing else of how it stands. */
+.counted {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ant-margin-xs);
+}
+
+/* Nothing is wrong, and the region that will say so takes no room. */
+.counted:not(:has(.mark)) {
+  position: absolute;
+}
+
 /* How a document's form stands: its mark, what is said, and the keys that save it under that. */
 .standing {
   display: flex;

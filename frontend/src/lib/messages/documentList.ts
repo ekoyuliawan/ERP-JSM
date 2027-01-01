@@ -7,6 +7,7 @@ export const documentList = {
   allQueue: 'Semua',
   approvalQueue: 'Menunggu persetujuan',
   submittedQueue: 'Menunggu Posting',
+  emptyQueue: (noun: string, queue: string) => `Tidak ada ${noun} di antrean ${queue}.`,
   /** At the foot of a queue, status, or filter that holds nothing posted to add up (#710). */
   waitingApproval: (total: number, noun: string) => `${count(total)} ${noun} menunggu persetujuan`,
   waitingPosting: (total: number, noun: string) => `${count(total)} ${noun} menunggu Posting`,

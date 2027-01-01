@@ -1178,7 +1178,14 @@ function DocumentForm<
                 errorCount={mistakes.length}
                 submitCount={form.formState.submitCount}
                 isValid={form.formState.isValid}
+                // A wrong isian that holds something is not one still to be filled in.
+                holdsWrong={fields.some((name) => {
+                  const value: unknown = form.getValues(name);
+                  const held = typeof value === 'string' ? value.trim() : value;
+                  return get(form.formState.errors, name) !== undefined && Boolean(held);
+                })}
                 lacksLines={hasGrid && edits.lineIds.length === 0}
+                serverNamedAll={serverError instanceof ServerValidationError}
                 canSubmit={canSubmit}
                 refusedDraft={
                   submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
@@ -1216,8 +1223,12 @@ interface DocumentBarProps<
   submitCount: number;
   /** Whether the schema holds nothing against what is filled in. */
   isValid: boolean;
+  /** Some wrong isian is filled, with what the form cannot take. */
+  holdsWrong: boolean;
   /** Whether a document made of lines has none. */
   lacksLines: boolean;
+  /** The last save was refused by the server, which said what is wrong field by field. */
+  serverNamedAll: boolean;
   canSubmit: boolean;
   /** The Draf the server kept but refused to submit, while nothing has been typed since. */
   refusedDraft: string | undefined;
@@ -1246,7 +1257,9 @@ function DocumentBar<
   errorCount,
   submitCount,
   isValid,
+  holdsWrong,
   lacksLines,
+  serverNamedAll,
   canSubmit,
   refusedDraft,
   untouchedSinceReturn,
@@ -1270,6 +1283,11 @@ function DocumentBar<
     lacking === undefined || savedNote !== undefined
       ? standing?.notes
       : [text.draftStillSaves, ...(standing?.notes ?? [])];
+  // "Belum lengkap" alone says nothing the count of isian has not.
+  const named = standing?.lacking
+    ?.split('; ')
+    .filter((part) => part !== text.incompleteLabel)
+    .join('; ');
   const said = [
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
@@ -1277,7 +1295,7 @@ function DocumentBar<
     ...(isReady
       ? [canSubmit ? text.readyToSubmit : text.readyToSave]
       : !isValid
-        ? [text.incomplete]
+        ? [holdsWrong ? text.notSubmittable : text.incomplete]
         : lacking !== undefined
           ? [lacking]
           : standing?.said === undefined && refusedDraft === undefined
@@ -1289,7 +1307,16 @@ function DocumentBar<
       errorCount={errorCount}
       submitCount={submitCount}
       total={<Total {...parts} />}
-      standing={{ isReady, said, notes }}
+      standing={{
+        isReady,
+        said,
+        notes,
+        // A server that refused has named all it lacks.
+        besideCount:
+          canSubmit && !serverNamedAll && named !== undefined && named !== ''
+            ? text.lackingToSubmit(named)
+            : undefined,
+      }}
       saved={savedNote}
       hints={hints}
     >

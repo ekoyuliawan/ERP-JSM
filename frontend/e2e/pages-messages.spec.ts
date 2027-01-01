@@ -358,3 +358,41 @@ test('pesan urutan tanggal di Tagihan Vendor tidak menutupi apa pun', async ({ p
   await inPlace(page);
   expect(await covered(page)).toEqual([]);
 });
+
+// A hint stands under its message, and the name of the next isian under the hint: with no room
+// between the two, the hint reads as that name's (#741).
+for (const route of ['/purchasing/vendors/new', '/sales/customers/new']) {
+  test(`keterangan di bawah pesan salah di ${route} berjarak dari nama isian berikutnya`, async ({
+    page,
+  }) => {
+    const visit = visitOf(route);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openForm(page, visit);
+    await reload(page, visit);
+    await page.getByLabel(messages.vendors.npwpLabel).fill('abc');
+    await page.getByRole('button', { name: messages.vendors.submit, exact: true }).click();
+    await expect(page.locator('main .ant-form-item-explain-error').first()).toBeVisible();
+    await inPlace(page);
+
+    const near = await page.locator('main').evaluate((main) => {
+      const names = [...main.querySelectorAll('label')].map((name) => name.getBoundingClientRect());
+      return [...main.querySelectorAll('.ant-form-item-has-error .ant-form-item-extra')].flatMap(
+        (hint) => {
+          const words = document.createRange();
+          words.selectNodeContents(hint);
+          const box = words.getBoundingClientRect();
+          return names
+            .filter(
+              (name) =>
+                name.top > box.bottom - 2 &&
+                name.top < box.bottom + 7.5 &&
+                name.left < box.right &&
+                name.right > box.left,
+            )
+            .map(() => hint.textContent);
+        },
+      );
+    });
+    expect(near).toEqual([]);
+  });
+}

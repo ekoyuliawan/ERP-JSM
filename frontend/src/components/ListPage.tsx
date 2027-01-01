@@ -38,6 +38,8 @@ export interface ListText {
   title: string;
   empty: string;
   emptyFiltered: string;
+  /** In place of `empty` on a queue with nothing waiting, which no filter emptied. */
+  emptyQueue?: string | undefined;
   total: (total: number) => string;
   create: string;
 }
@@ -173,7 +175,8 @@ export function ListPage<Row extends { id: string }>({
   const total = valid ? (query.data?.total ?? 0) : 0;
   const choosing = selection !== undefined && selection.keys.length > 0;
   const word = search?.word.trim() ?? '';
-  const empty = word !== '' ? text.noMatch(word) : filtered ? own.emptyFiltered : own.empty;
+  const unfiltered = own.emptyQueue ?? own.empty;
+  const empty = word !== '' ? text.noMatch(word) : filtered ? own.emptyFiltered : unfiltered;
 
   return (
     <Page
@@ -308,7 +311,8 @@ export function ListPage<Row extends { id: string }>({
             ) : (
               <CenteredNotice
                 Icon={TrayIcon}
-                {...(create !== undefined && { hint: text.createHint(own.create) })}
+                {...(create !== undefined &&
+                  own.emptyQueue === undefined && { hint: text.createHint(own.create) })}
               >
                 {empty}
               </CenteredNotice>
