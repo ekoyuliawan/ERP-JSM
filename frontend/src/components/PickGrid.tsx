@@ -5,6 +5,8 @@ import {
   type ReactNode,
   memo,
   useCallback,
+  useContext,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -12,7 +14,7 @@ import { flushSync } from 'react-dom';
 
 import { useLineGridTheme } from '../hooks/useContentTheme';
 import { rowKey } from '../lib/gridKeys';
-import { InGrid } from '../lib/lineCells';
+import { InGrid, Unpicked } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import lineStyles from './LineGrid.module.css';
 import styles from './PickGrid.module.css';
@@ -125,6 +127,7 @@ function isSameRow<Row extends GridRow>(before: RowProps<Row>, after: RowProps<R
     before.cells === after.cells &&
     before.note === after.note &&
     before.canPick === after.canPick &&
+    before.wrong === after.wrong &&
     before.label === after.label &&
     before.onToggle === after.onToggle
   );
@@ -154,6 +157,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   // Made once for this grid's kind of row, which a memo of the module could not name.
   const [RowView] = useState(() => memo(PickRowView<Row>, isSameRow<Row>));
   const body = useRef<HTMLTableSectionElement>(null);
+  const unpicked = useContext(Unpicked);
   const widths = columnWidths(largest);
   const pickable = rows.filter(canPick);
   const picked = rows.filter((row) => row.line !== undefined);
@@ -271,6 +275,8 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
                 note={note}
                 noteSpan={columns.length}
                 canPick={canPick(row)}
+                // The first row that can be picked is the first isian of the list.
+                wrong={row === pickable[0] ? unpicked : undefined}
                 label={pickLabel(row)}
                 onToggle={toggle}
               />
@@ -311,6 +317,8 @@ interface RowProps<Row extends GridRow> {
   noteSpan: number;
   canPick: boolean;
   label: string;
+  /** What is wrong with the row's checkbox, if anything. */
+  wrong: string | undefined;
   onToggle: (row: Row) => void;
 }
 
@@ -322,9 +330,11 @@ function PickRowView<Row extends GridRow>({
   noteSpan,
   canPick,
   label,
+  wrong,
   onToggle,
 }: RowProps<Row>) {
   const picked = row.line !== undefined;
+  const wrongId = useId();
   return (
     <>
       <tr data-line={no - 1} data-key={row.key} data-picked={picked ? true : undefined}>
@@ -334,10 +344,17 @@ function PickRowView<Row extends GridRow>({
             checked={picked}
             disabled={!picked && !canPick}
             aria-keyshortcuts={picked ? 'Alt+Delete' : undefined}
+            aria-invalid={wrong !== undefined}
+            aria-describedby={wrong === undefined ? undefined : wrongId}
             onChange={() => {
               onToggle(row);
             }}
           />
+          {wrong !== undefined && (
+            <span id={wrongId} className={styles.said}>
+              {wrong}
+            </span>
+          )}
         </td>
         {cells(row, no)}
       </tr>

@@ -3,7 +3,7 @@ import { count, documentNotFound } from './shared.ts';
 export const invoiceHandovers = {
   title: 'Tanda Terima Faktur',
   detailTitle: (number: string) => `Tanda Terima Faktur ${number}`,
-  newTitle: 'Buat Tanda Terima Faktur',
+  newTitle: 'Tanda Terima Faktur baru',
   create: 'Buat Tanda Terima',
   empty: 'Belum ada Tanda Terima Faktur.',
   emptyFiltered: 'Tidak ada Tanda Terima Faktur yang cocok dengan filter.',

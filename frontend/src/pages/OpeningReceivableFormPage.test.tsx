@@ -428,3 +428,31 @@ describe('Form Saldo Awal Piutang', () => {
     expect(unloadPrevented()).toBe(false);
   });
 });
+
+describe('Simpan & ajukan Saldo Awal Piutang tanpa baris', () => {
+  it('tidak mengirim apa pun, dan memberi satu baris untuk diisi', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/opening-receivables', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(openingReceivable.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/opening-receivables/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const first = await screen.findByRole('combobox', {
+      name: shared.inLine(text.customerLabel, 1),
+    });
+    await waitFor(() => {
+      expect(first).toHaveAttribute('aria-invalid', 'true');
+    });
+    expect(sent).toEqual([]);
+  });
+});

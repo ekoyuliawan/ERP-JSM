@@ -176,6 +176,7 @@ const manualJournalForm: DocumentFormDeclaration<
   focusFirstEmpty: ['journal_date', 'description'],
   useStanding: ({ form }) => useWatch({ control: form.control, compute: journalStanding }),
   dropsBlankLines: true,
+  needsLine: { field: 'account_id', message: text.accountRequired },
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

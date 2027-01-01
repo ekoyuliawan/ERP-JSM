@@ -150,6 +150,12 @@
   background: var(--ant-color-bg-container);
 }
 
+/* What takes a page's place by itself, such as that it is not permitted, stands in its middle. */
+.page:has(> [data-alone]) {
+  display: flex;
+  flex-direction: column;
+}
+
 /* A form's bar stands at the foot of the window (FormBar), so nothing is kept below it. */
 .page:has([data-stage]) {
   display: flex;

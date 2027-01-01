@@ -1195,3 +1195,31 @@ describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
     });
   });
 });
+
+describe('Simpan & ajukan Tagihan Vendor tanpa baris', () => {
+  it('tidak mengirim apa pun, dan menandai Akun baris 1 yang tetap ada', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+    );
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await chooseVendor(user, mitra);
+    await user.type(screen.getByLabelText(text.billNumberLabel), 'F-1');
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const account = screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) });
+    await waitFor(() => {
+      expect(account).toHaveFocus();
+    });
+    expect(account).toHaveAccessibleDescription(text.accountRequired);
+    expect(screen.getByText(shared.errorOnLine(1, text.accountRequired))).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});

@@ -92,6 +92,7 @@ export const vendorPayments = {
   cashAccountRequired: 'Pilih Rekening Kas/Bank',
   dateRequired: 'Tanggal pembayaran wajib diisi',
   billRequired: 'Pilih tagihan yang dibayar',
+  lineRequired: 'Centang minimal satu tagihan',
   cashRequired: 'Tunai wajib diisi',
   cashInvalid: 'Tulis Tunai seperti 1.500.000,50',
   cashPositive: 'Tunai harus lebih dari 0 bila tanpa Potongan',

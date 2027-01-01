@@ -256,6 +256,8 @@ export const shortcuts = {
     uncheckHint: 'lepas centang',
     saveHint: 'simpan draf',
     submitHint: 'simpan & ajukan',
+    // A form saved once, with no Draf and nothing to submit, such as a Tanda Terima.
+    saveOnceHint: 'simpan',
   },
   rows: {
     title: 'Di daftar dokumen',

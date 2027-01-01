@@ -2164,3 +2164,31 @@ describe('Hal dan Periode jasa', () => {
     });
   });
 });
+
+describe('Simpan & ajukan Faktur Penjualan tanpa baris', () => {
+  it('tidak mengirim apa pun, dan menandai Barang/Jasa baris 1 yang tetap ada', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(salesInvoice.draft());
+      }),
+    );
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const item = screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) });
+    await waitFor(() => {
+      expect(item).toHaveFocus();
+    });
+    expect(item).toHaveAttribute('aria-invalid', 'true');
+    expect(item).toHaveAccessibleDescription(text.itemRequired);
+    expect(screen.getByText(shared.errorOnLine(1, text.itemRequired))).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});

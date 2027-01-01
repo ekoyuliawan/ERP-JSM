@@ -1,0 +1,13 @@
+/* Stands in the middle of the page it takes the place of (AppShell gives it the room). */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Two sentences apart, neither ending on a word alone. */
+.why {
+  display: grid;
+  gap: var(--ant-margin-xs);
+  text-wrap: balance;
+}
