@@ -13,7 +13,7 @@ export function HeaderFields({ children }: { children: ReactNode }) {
   );
 }
 
-/** Two fields that are read together, such as a fee's Akun and its Nominal: never on two lines. */
+/** Two fields that stay together, such as a fee's Akun and its Nominal: never on two lines. */
 export function HeaderPair({ children }: { children: ReactNode }) {
   return <div className={styles.pair}>{children}</div>;
 }

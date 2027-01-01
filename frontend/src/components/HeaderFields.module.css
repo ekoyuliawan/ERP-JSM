@@ -54,6 +54,10 @@
   width: var(--ant-field-date-width);
 }
 
+.pair > .field[data-holds='range'] {
+  width: auto;
+}
+
 .pair > .field[data-holds='account'] {
   flex-basis: var(--ant-field-paired-account-width);
   width: var(--ant-field-paired-account-width);

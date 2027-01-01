@@ -2169,6 +2169,35 @@ describe('Hal dan Periode jasa', () => {
   });
 });
 
+describe('Fokus sesudah simpan ditolak', () => {
+  // Hal stands after Periode jasa on screen, so the focus goes to the earlier of the two (#748).
+  it('pergi ke Periode jasa lebih dulu, baru Hal', async () => {
+    const draft = salesInvoice.draft({ service_period_from: '2026-02-01' });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(draft),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(422).json(
+          rejected([
+            { field: 'subject', code: 'VALIDATION_FAILED', message: 'terlalu panjang' },
+            { field: 'service_period_from', code: 'VALIDATION_FAILED', message: 'di luar periode' },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveFocus();
+    });
+  });
+});
+
 describe('Simpan & ajukan Faktur Penjualan tanpa baris', () => {
   it('tidak mengirim apa pun, dan menandai Barang/Jasa baris 1 yang tetap ada', async () => {
     const sent: unknown[] = [];

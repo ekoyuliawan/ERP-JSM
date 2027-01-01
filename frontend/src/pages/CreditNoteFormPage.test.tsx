@@ -1002,7 +1002,17 @@ describe('Form Nota Kredit', () => {
     expect(screen.queryByText(text.invoiceUnchosen)).not.toBeInTheDocument();
   });
 
-  it('cukup menyebut Pelanggan untuk Draf yang fakturnya sudah tidak punya sisa', async () => {
+  it('cukup menyebut Pelanggan untuk faktur yang sisanya nol', async () => {
+    server.use(signedInAs(admin), serveOptions('0'), serveInvoiceLines);
+    const user = await openNew();
+
+    await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
+    await user.click(await screen.findByTitle(/INV\/2026\/03\/0001/));
+
+    expect(screen.getByText(text.invoiceSettled(sinar.name))).toBeInTheDocument();
+  });
+
+  it('cukup menyebut Pelanggan untuk Draf yang fakturnya tidak lagi ditawarkan', async () => {
     const draft = creditNote.draft();
     server.use(
       signedInAs(admin),

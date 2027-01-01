@@ -96,42 +96,54 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
     : [...offered, { value: held.id, label: `${held.number} — ${saved?.customer.name ?? ''}` }];
 }
 
+/**
+ * What is known of an invoice: as the form offers it, and as the Draf holds it. One with nothing
+ * left to cancel is no longer offered to the Draf that follows it.
+ */
+function invoiceOf({ options, saved }: PartProps, id: string) {
+  return {
+    offered: options.invoices.find((invoice) => invoice.id === id),
+    held: saved?.sales_invoice.id === id ? saved : undefined,
+  };
+}
+
 /** The number of the invoice chosen, all that its isian has room to show of its choice. */
-function invoiceNumber({ options, saved }: PartProps, id: string): string {
-  return (
-    options.invoices.find((invoice) => invoice.id === id)?.number ??
-    (saved?.sales_invoice.id === id ? saved.sales_invoice.number : messages.unknownChoice)
-  );
+function invoiceNumber(props: PartProps, id: string): string {
+  const { offered, held } = invoiceOf(props, id);
+  return offered?.number ?? held?.sales_invoice.number ?? messages.unknownChoice;
 }
 
 /** Under the fields, what the isian of the chosen invoice leaves out: its Pelanggan and sisa. */
-function ChosenInvoice({ form, options, saved, currency }: PartProps) {
+function ChosenInvoice(props: PartProps) {
+  const { form, currency } = props;
   const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
-  const invoice = options.invoices.find(({ id }) => id === invoiceId);
-  // A Draf whose invoice no longer owes anything is not offered it, and still names its Pelanggan.
-  const customer =
-    invoice?.customer.name ??
-    (saved?.sales_invoice.id === invoiceId ? saved.customer.name : undefined);
-  const said =
-    customer === undefined
-      ? text.invoiceUnchosen
-      : invoice === undefined || !isPositive(invoice.outstanding)
-        ? text.invoiceSettled(customer)
-        : text.invoiceOwes(customer, formatAmount(invoice.outstanding, currency.minor_unit));
-  return <HeaderNote>{said}</HeaderNote>;
+  if (invoiceId === '') {
+    return <HeaderNote>{text.invoiceUnchosen}</HeaderNote>;
+  }
+  const { offered, held } = invoiceOf(props, invoiceId);
+  const customer = offered?.customer.name ?? held?.customer.name;
+  if (customer === undefined) {
+    return null;
+  }
+  return (
+    <HeaderNote>
+      {offered !== undefined && isPositive(offered.outstanding)
+        ? text.invoiceOwes(customer, formatAmount(offered.outstanding, currency.minor_unit))
+        : text.invoiceSettled(customer)}
+    </HeaderNote>
+  );
 }
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
-function BuyerNoteGaps({ form, options, saved }: PartProps) {
-  const { control } = form;
+function BuyerNoteGaps(props: PartProps) {
+  const { control } = props.form;
   const [invoiceId, document_date, buyer_note_number, buyer_note_date] = useWatch({
     control,
     name: ['sales_invoice_id', 'document_date', 'buyer_note_number', 'buyer_note_date'],
   });
-  // A Draf whose invoice no longer owes anything still names it: its tax comes with the Draf.
-  const tax =
-    options.invoices.find((invoice) => invoice.id === invoiceId)?.tax ??
-    (saved?.sales_invoice.id === invoiceId ? saved.invoice_tax : undefined);
+  // A Draf whose invoice has nothing left to cancel still names it: its tax comes with the Draf.
+  const { offered, held } = invoiceOf(props, invoiceId);
+  const tax = offered?.tax ?? held?.invoice_tax;
   return (
     <BuyerNoteWarning
       gaps={buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date })}

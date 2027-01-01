@@ -296,10 +296,20 @@ test.describe('form dokumen', () => {
     }) => {
       await openForm(page, width, undefined, 650);
 
-      const tops = await page
-        .locator('[data-header-fields] label')
-        .evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().top)));
-      expect(new Set(tops).size).toBeLessThanOrEqual(2);
+      const rowsOfHead = await page.locator('[data-header-fields] > *').evaluateAll((all) =>
+        all
+          .map((each) => each.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top)
+          // A row begins where something starts under all that came before it.
+          .reduce<{ count: number; foot: number }>(
+            (so, box) => ({
+              count: so.count + (box.top >= so.foot - 1 ? 1 : 0),
+              foot: Math.max(so.foot, box.bottom),
+            }),
+            { count: 0, foot: 0 },
+          ),
+      );
+      expect(rowsOfHead.count).toBe(width > 1600 ? 1 : 2);
       const narrowest = await lines(page)
         .locator('thead th')
         .evaluateAll((all) => Math.min(...all.map((each) => each.getBoundingClientRect().width)));
@@ -2717,7 +2727,7 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
           if (group.closest('button[aria-expanded] + div') !== null) {
             return [];
           }
-          const lines: { bottom: number; labels: string[]; count: number }[] = [];
+          const lines: { bottom: number; labels: string[]; count: number; hal: boolean }[] = [];
           for (const part of group.children) {
             const { top, bottom, height } = part.getBoundingClientRect();
             if (height === 0) {
@@ -2727,16 +2737,21 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
             const count = folded ? Number(buttons) : part.querySelectorAll('.ant-form-item').length;
             let line = lines.at(-1);
             if (line === undefined || top >= line.bottom) {
-              line = { bottom, labels: [], count: 0 };
+              line = { bottom, labels: [], count: 0, hal: false };
               lines.push(line);
             }
             line.bottom = Math.max(line.bottom, bottom);
             line.count += count;
+            line.hal ||= part.matches('[data-holds="subject"]');
             line.labels.push(part.textContent);
           }
-          return lines
-            .slice(1)
-            .flatMap((line) => (line.count < 2 ? [line.labels.join(' | ')] : []));
+          return (
+            lines
+              .slice(1)
+              // The Hal of a Faktur is a sentence of its own on the second row, with the Termin
+              // beside it in a short window (#748).
+              .flatMap((line) => (line.count < 2 && !line.hal ? [line.labels.join(' | ')] : []))
+          );
         }),
       buttons,
     );
@@ -2890,8 +2905,10 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
     expect((table?.y ?? 0) - (hint.y + hint.height)).toBeGreaterThanOrEqual(12);
   });
 
+  // The Termin goes with the Hal, the last row of isian of a Faktur (#748): beside it in a short
+  // window, and close under it in a taller one.
   for (const height of [650, 800]) {
-    test(`Termin pembayaran di bawah isiannya, dan turun untuk pesan salah, pada tinggi ${String(height)}`, async ({
+    test(`Termin pembayaran bersama Hal, dan pesan salah tidak menggeser kisi, pada tinggi ${String(height)}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1366, height });
@@ -2899,31 +2916,42 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
       const save = page.getByRole('button', { name: shared.saveAndSubmit });
       await openAt(page, invoice?.path ?? '', save, invoice?.instead);
       const customer = page.getByRole('combobox', { name: messages.salesInvoices.customerLabel });
-      const field = page.locator('[data-header-fields] .ant-select').first();
+      const field = page.getByRole('textbox', { name: messages.salesInvoices.subjectLabel });
       const term = page.getByRole('heading', { name: messages.salesInvoices.termTitle });
       const lines = page.getByRole('table', { name: shared.linesTitle });
       const edges = async () => {
         const [above, title, below] = await Promise.all(
           [field, term, lines].map((part) => part.boundingBox()),
         );
+        const foot = (above?.y ?? 0) + (above?.height ?? 0);
         return {
-          under: (title?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0)),
+          beside:
+            (title?.x ?? 0) > (above?.x ?? 0) + (above?.width ?? 0) &&
+            (title?.y ?? 0) >= (above?.y ?? 0) &&
+            (title?.y ?? 0) + (title?.height ?? 0) <= foot,
+          under: (title?.y ?? 0) - foot,
           over: (below?.y ?? 0) - ((title?.y ?? 0) + (title?.height ?? 0)),
           table: below?.y,
         };
       };
+      const isShort = height === 650;
       const calm = await edges();
-      expect(calm.under).toBeGreaterThanOrEqual(7);
-      expect(calm.under).toBeLessThanOrEqual(10);
-      expect(calm.over).toBeGreaterThanOrEqual(calm.under);
+      expect(calm.beside).toBe(isShort);
+      if (!isShort) {
+        expect(calm.under).toBeGreaterThanOrEqual(7);
+        expect(calm.under).toBeLessThanOrEqual(10);
+        expect(calm.over).toBeGreaterThanOrEqual(calm.under);
+      }
 
       await save.click();
       await expect(customer).toHaveAttribute('aria-invalid', 'true');
       const message = page.getByText(messages.salesInvoices.customerRequired, { exact: true });
       await expect(message.first()).toBeVisible();
-      await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
+      if (!isShort) {
+        await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
+      }
       // Nothing else moves.
-      expect((await edges()).table).toBe(calm.table);
+      await expect.poll(async () => (await edges()).table).toBe(calm.table);
     });
   }
 });

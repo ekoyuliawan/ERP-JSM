@@ -16,7 +16,7 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
-import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderPair } from '../components/HeaderFields';
 import { CopyNotice } from '../components/CopyNotice';
 import { ItemChoiceFooter, itemChoiceTable, LastPriceOffer } from '../components/LastPrices';
 import { MonthRangeField } from '../components/MonthRangeField';
@@ -179,24 +179,27 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.customerReferenceLabel}
         />
       </HeaderField>
-      <HeaderField holds="range">
-        <MonthRangeField
-          control={control}
-          idPrefix={idPrefix}
-          label={text.servicePeriodLabel}
-          from={{
-            name: 'service_period_from',
-            label: text.servicePeriodFromLabel,
-            placeholder: shared.rangeFrom,
-          }}
-          to={{
-            name: 'service_period_to',
-            label: text.servicePeriodToLabel,
-            placeholder: shared.rangeTo,
-          }}
-        />
-      </HeaderField>
-      <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
+      {/* Together, so Catatan never starts a row: its panel would lie over what is under it. */}
+      <HeaderPair>
+        <HeaderField holds="range">
+          <MonthRangeField
+            control={control}
+            idPrefix={idPrefix}
+            label={text.servicePeriodLabel}
+            from={{
+              name: 'service_period_from',
+              label: text.servicePeriodFromLabel,
+              placeholder: shared.rangeFrom,
+            }}
+            to={{
+              name: 'service_period_to',
+              label: text.servicePeriodToLabel,
+              placeholder: shared.rangeTo,
+            }}
+          />
+        </HeaderField>
+        <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
+      </HeaderPair>
       <HeaderField holds="subject">
         <TextField control={control} idPrefix={idPrefix} name="subject" label={text.subjectLabel} />
       </HeaderField>

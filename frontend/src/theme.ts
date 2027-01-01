@@ -193,8 +193,8 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
     // A Pelanggan beside many fields; from 1280px its name of 25 letters is whole (#735). Its least,
-    // from which it grows into what the line has left: below 1366px it is small enough that the
-    // line of a Faktur still holds Catatan.
+    // from which it grows into what the line has left: from 1240 to 1365px it is small enough that
+    // the line of a Faktur still holds Catatan.
     fieldPartyWidth: below1240 ? 340 : below1366 ? 212 : 280,
     // The Hal of a Faktur, a sentence of 30 to 60 letters (#748).
     fieldSubjectWidth: 480,
