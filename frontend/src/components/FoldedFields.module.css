@@ -110,8 +110,10 @@
 }
 
 /* With no room for a message under its isian, one line of fields is no taller than the row. A message
-   makes the panel taller, which floats, so it moves nothing of the form. */
-.panel[data-opens] :global(.ant-form-item) {
+   makes the panel taller, which floats, so it moves nothing of the form. Also while folded: AntD
+   reads this room as a message comes, and takes as much off under it, which in an open panel with no
+   room would lay the message over what follows (#727). */
+.panel :global(.ant-form-item) {
   margin-bottom: 0;
 }
 

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // No message of a wrong field lies over a text or an isian, however long it is (#727): the server
-// writes some of them, so no list of the short ones holds this. A message of one line moves nothing.
+// writes some of them, so no list of the short ones holds this. In the head of a document a message
+// of one line moves nothing.
 // The message of a line's cell is a box that opens over the lines while the cell has the focus or
 // the pointer (LineGrid), and is not measured here.
 import { type Page, expect, test } from '@playwright/test';
@@ -11,9 +12,10 @@ import { type Visit, visits } from './visits.ts';
 
 const text = messages.documentForm;
 
-/** Longer than any the application writes, for a field as narrow as a date. */
+/** Longer than any the application writes, for a field as narrow as a date, with a number as the
+    server may quote it, which has no place to wrap. */
 const long =
-  'Jatuh tempo tidak boleh lebih awal dari tanggal tagihan, juga tidak boleh lebih awal dari tanggal pembukuan dokumen yang sedang diisi ini';
+  'Jatuh tempo tidak boleh lebih awal dari tanggal tagihan, juga tidak boleh lebih awal dari tanggal pembukuan dokumen INV/PT-SUMBERMAKMURSEJAHTERA/2026/0000001';
 
 /** A tall window, and the short ones where the room under an isian is smallest. */
 const windows = [
@@ -63,10 +65,12 @@ const inPlace = (page: Page) =>
     page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
   ).toHaveCount(0);
 
-/** Where the names above the lines and the column names stand, from the top of the first. */
+/** Where the names of the isian and the column names stand, from the top of the first. */
 const places = (page: Page) =>
   page.locator('main').evaluate((main) => {
-    const marks = [...main.querySelectorAll('[data-header-fields] label, thead th:first-child')];
+    const marks = [
+      ...main.querySelectorAll('.ant-form-item-label label, thead th:first-child'),
+    ].filter((mark) => mark.closest('td') === null);
     const top = marks[0]?.getBoundingClientRect().top ?? 0;
     return marks
       .filter((mark) => {
@@ -83,6 +87,9 @@ const places = (page: Page) =>
         return `${mark.textContent}: ${String(Math.round(x))},${String(Math.round(y - top))}`;
       });
   });
+
+/** Across the page: a message, however long its words, makes no isian wider. */
+const across = async (page: Page) => (await places(page)).map((place) => place.split(',')[0]);
 
 /** What a message lies over, or stands hard on, of what is not its own isian. */
 const covered = (page: Page) =>
@@ -162,6 +169,7 @@ for (const visit of forms) {
       await reload(page, visit);
       const at = `${String(size.width)}x${String(size.height)}`;
       const before = await places(page);
+      expect(before.length).toBeGreaterThan(0);
 
       // A date left empty is marked too, as every other isian a save asks for.
       for (const date of await page.locator('main [data-header-fields] .ant-picker input').all()) {
@@ -175,12 +183,19 @@ for (const visit of forms) {
       found.push(...(await covered(page)).map((each) => `${at}: ${each}`));
 
       const oneLine = await said.evaluateAll((all) =>
-        all.every((message) => message.getBoundingClientRect().height <= 24),
+        all.every((message) => {
+          const range = document.createRange();
+          range.selectNodeContents(message);
+          return range.getBoundingClientRect().height <= 24;
+        }),
       );
-      if (oneLine) {
+      // A master page keeps less room under its isian, and steps down for its messages.
+      const isDocument = (await page.locator('main [data-header-fields]').count()) > 0;
+      if (isDocument && oneLine) {
         expect(await places(page), `tidak ada yang bergeser pada ${at}`).toEqual(before);
       }
 
+      const columns = await across(page);
       await said.evaluateAll((all, words) => {
         for (const message of all) {
           const span = message.querySelector('span') ?? message;
@@ -188,8 +203,69 @@ for (const visit of forms) {
         }
       }, long);
       found.push(...(await covered(page)).map((each) => `${at}, pesan panjang: ${each}`));
+      expect(await across(page), `tidak ada isian yang melebar pada ${at}`).toEqual(columns);
     }
     expect(found).toEqual([]);
+  });
+}
+
+/** The messages of the open panel of folded fields that do not end inside it, 4px clear. */
+const outOfPanel = (page: Page) =>
+  page.locator('[data-opens]').evaluate((panel) => {
+    const { bottom, left, right } = panel.getBoundingClientRect();
+    return [...panel.querySelectorAll('.ant-form-item-explain-error')]
+      .filter((message) => {
+        const box = message.getBoundingClientRect();
+        return box.bottom > bottom - 3.5 || box.left < left || box.right > right;
+      })
+      .map((message) => message.textContent);
+  });
+
+// The panel floats over the form, so what is wrong in it must not reach past it onto the lines.
+for (const size of windows) {
+  const at = `${String(size.width)}x${String(size.height)}`;
+
+  test(`pesan di panel Lainnya tetap di dalam panel pada ${at}`, async ({ page }) => {
+    const visit = visitOf('/purchasing/bills/new');
+    await page.setViewportSize(size);
+    await openForm(page, visit);
+    await reload(page, visit);
+    const number = page.getByLabel(messages.apBills.taxInvoiceNumberLabel);
+    await number.fill('010.000-26.00000001');
+    await number.press('Tab');
+    await page.getByRole('button', { name: text.save, exact: true }).click();
+    await number.focus();
+    await expect(page.getByText(messages.apBills.taxInvoiceNumberInvalid)).toBeVisible();
+    await inPlace(page);
+    expect(await outOfPanel(page)).toEqual([]);
+  });
+
+  test(`jawaban server untuk Catatan tetap di dalam panelnya pada ${at}`, async ({ page }) => {
+    const visit = visitOf('/purchasing/deposits/$vendorDepositId/edit');
+    await page.setViewportSize(size);
+    await openForm(page, visit);
+    await page.route(/\/api\/v1\/[a-z-]+\/[^/]+$/, async (route) => {
+      if (route.request().method() !== 'PUT') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 422,
+        json: {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'notes', message: long }],
+        },
+      });
+    });
+    await reload(page, visit);
+    await page.getByRole('button', { name: text.save, exact: true }).click();
+    await expect(page.locator('main .ant-form-item-explain-error')).not.toHaveCount(0);
+    await page.locator('main textarea').focus();
+    await inPlace(page);
+    expect(await outOfPanel(page)).toEqual([]);
   });
 }
 

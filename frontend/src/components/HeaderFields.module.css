@@ -23,8 +23,10 @@
 /* Under each isian is room for a line of message, 4px off its edge, so that nothing below moves
    when it comes. A longer one pushes what follows down and keeps clear of it, also of a sentence
    that stands in that room: it lies over nothing, however long the server writes it (#727). */
+/* However long its words, the message makes its isian no wider. */
 .field :global(.ant-form-item-explain) {
   padding-bottom: var(--ant-padding-xs);
+  contain: inline-size;
 }
 
 .fields .field :global(.ant-form-item-explain) > * {
@@ -131,7 +133,8 @@
   color: var(--ant-color-text-secondary);
 }
 
-/* A message takes that room: the sentence steps under it, 4px clear, and nothing else moves. */
+/* A message takes that room: the sentence steps under it, 4px clear. For one of one line nothing
+   else moves. */
 .fields:has(:global(.ant-form-item-explain)) ~ .note {
   transform: translateY(var(--ant-padding));
 }

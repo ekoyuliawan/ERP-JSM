@@ -17,7 +17,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A message takes that room: the line steps under it, 4px clear, and nothing else moves. */
+/* A message takes that room: the line steps under it, 4px clear. For one of one line nothing else
+   moves. */
 :global([data-header-fields]):has(:global(.ant-form-item-explain)) ~ .panel > .line {
   transform: translateY(var(--ant-padding));
 }
