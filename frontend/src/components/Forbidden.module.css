@@ -4,3 +4,10 @@
   flex: 1;
   min-height: calc(var(--ant-control-height) * 10);
 }
+
+/* Two sentences apart, neither ending on a word alone. */
+.why {
+  display: grid;
+  gap: var(--ant-margin-xs);
+  text-wrap: balance;
+}

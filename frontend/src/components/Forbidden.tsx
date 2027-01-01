@@ -19,10 +19,10 @@ export function Forbidden() {
       <CenteredNotice
         Icon={LockSimpleIcon}
         hint={
-          <>
+          <div className={styles.why}>
             <div>{text.description}</div>
             {roles !== undefined && <div>{text.roles(roles)}</div>}
-          </>
+          </div>
         }
         action={<ButtonLink to="/">{text.home}</ButtonLink>}
       >

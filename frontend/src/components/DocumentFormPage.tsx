@@ -42,7 +42,14 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { formatClock, today } from '../lib/dates';
-import { type Ref, heldRefs, isBlankLine, lineCopy } from '../lib/documentForm';
+import {
+  type Ref,
+  firstLinePath,
+  heldRefs,
+  isBlankLine,
+  lineCopy,
+  linesOf,
+} from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
@@ -624,8 +631,7 @@ function DocumentForm<
   const persist = (way: SaveWay, onSaved: () => void) => {
     // Refused here, so no Draf is left behind by a Simpan & ajukan the server would not take.
     const needed = way === 'submit' ? declaration.needsLine : undefined;
-    const rows = () =>
-      needed === undefined ? [] : (form.getValues(linesName as Path<Values>) as object[]);
+    const rows = () => linesOf(form.getValues());
     const hasNoLine = () => needed !== undefined && rows().every(isBlankLine);
     // Every line was removed: one is put back to be filled in, as a new form starts with it.
     if (needed?.field !== undefined && emptyLine !== undefined && rows().length === 0) {
@@ -638,7 +644,7 @@ function DocumentForm<
         setAskedUnpicked(true);
         return;
       }
-      const name = `lines.0.${needed.field}` as Path<Values>;
+      const name = firstLinePath<Values>(needed.field);
       if (!form.getFieldState(name).invalid) {
         form.setError(name, { message: needed.message });
       }
@@ -652,7 +658,7 @@ function DocumentForm<
         focusFirstPick();
       } else {
         // The line just put back is not among the fields of this render yet.
-        form.setFocus(`lines.0.${needed.field}` as Path<Values>);
+        form.setFocus(firstLinePath<Values>(needed.field));
       }
     };
     const saveDraft = async (values: Values) => {
@@ -1247,9 +1253,6 @@ const copyNothing = () => undefined;
 
 /** Stands for the rows as a whole among the mistakes, which no field is. */
 const wholeLines = 'lines';
-
-/** The form value of the lines, as the path of any form's values. */
-const linesName = 'lines' as const;
 
 /** What is wrong with a field, after the row it stands in, if it stands in one. */
 function whereWrong(
