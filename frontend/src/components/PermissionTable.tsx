@@ -108,6 +108,7 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
   const { token } = theme.useToken();
   const label = `${text.permissionsTitle} ${group.module}`;
   const scrollRegion = useScrollRegion(label);
+  const printing = usePrinting();
   const stickyTable = useStickyTable(true, true);
   const held = new Set(value);
 
@@ -132,8 +133,9 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
       title: text.actions[action],
       key: action,
       align: 'center' as const,
-      // Every action as wide as the next, whatever its name is long.
-      width: '10%',
+      // Every action as wide as the next, whatever its name is long. Narrower on paper, where the
+      // pages' names would otherwise take two lines.
+      width: printing ? '8%' : '10%',
       onCell: (row: TableRow) => (row.section === undefined ? {} : { colSpan: 0 }),
       render: (_: unknown, row: TableRow) => {
         if (row.section !== undefined) {

@@ -72,7 +72,9 @@
 .paperTitle {
   display: flex;
   justify-content: space-between;
-  margin: var(--ant-margin) 0 var(--ant-margin-xs);
+  align-items: baseline;
+  /* Nearer to the table it names than to the one before it. */
+  margin: var(--ant-margin-lg) 0 var(--ant-margin-xxs);
   font-size: var(--ant-font-size-lg);
 }
 

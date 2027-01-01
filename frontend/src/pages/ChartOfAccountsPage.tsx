@@ -215,6 +215,8 @@ function ChartOfAccountsContent() {
     {
       title: text.kindLabel,
       key: 'kind',
+      // One line on paper too, where Nama would otherwise take the room.
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (_, { account }) => (account.is_postable ? text.kind.detail : text.kind.header),
     },
     {

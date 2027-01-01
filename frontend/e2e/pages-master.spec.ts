@@ -837,6 +837,10 @@ test('Role mencetak semua modul, bukan hanya yang sedang dibuka', async ({ page 
   for (const row of rows) {
     expect(paper).toContain(row.replaceAll(/\s/g, ''));
   }
+  // Each module's name and how much of it the Role holds, as its tab says them.
+  for (const module of await tabs.allInnerTexts()) {
+    expect(paper).toContain(module.replaceAll(/\s/g, ''));
+  }
 
   // The boxes of the paper: one for every Permission, ticked where the Role holds it.
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
