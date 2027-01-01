@@ -87,6 +87,21 @@ func (s *Server) CreateManualJournal(ctx context.Context, request gen.CreateManu
 	return gen.CreateManualJournal201JSONResponse(toManualJournal(created)), nil
 }
 
+func (s *Server) CreateAccrualReversal(ctx context.Context, request gen.CreateAccrualReversalRequestObject) (gen.CreateAccrualReversalResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.finance.ManualJournals().CreateAccrualReversal(ctx, user.ID, request.ManualJournalId, request.Body.JournalDate.Time)
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateAccrualReversal201JSONResponse(toManualJournal(created)), nil
+}
+
 func (s *Server) UpdateManualJournal(ctx context.Context, request gen.UpdateManualJournalRequestObject) (gen.UpdateManualJournalResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -198,7 +213,33 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		Version:           int(j.Version),
 		Trail:             toDocumentTrail(j.Trail),
 		Provisional:       j.Provisional,
+		Reverses:          optionalJournalLink(j.Reverses),
+		Reversals:         journalLinks(j.Reversals),
 	}
+}
+
+func toJournalLink(l finance.ManualJournalLink) gen.ManualJournalLink {
+	return gen.ManualJournalLink{
+		Id: l.ID, DraftCode: l.DraftCode, Number: l.Number,
+		JournalDate: openapi_types.Date{Time: l.JournalDate}, Status: gen.DocumentStatus(l.Status),
+	}
+}
+
+func optionalJournalLink(l *finance.ManualJournalLink) *gen.ManualJournalLink {
+	if l == nil {
+		return nil
+	}
+	link := toJournalLink(*l)
+	return &link
+}
+
+// journalLinks is nil when there are none, so the field is left out.
+func journalLinks(links []finance.ManualJournalLink) *[]gen.ManualJournalLink {
+	if len(links) == 0 {
+		return nil
+	}
+	mapped := mapSlice(links, toJournalLink)
+	return &mapped
 }
 
 func toJournalEntryLine(l finance.JournalEntryLine) gen.JournalEntryLine {

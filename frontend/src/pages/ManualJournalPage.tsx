@@ -1,9 +1,13 @@
 import { getRouteApi, linkOptions } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
+import { useState } from 'react';
 
+import { AccrualReversalDialog } from '../components/AccrualReversalDialog';
 import { Amount } from '../components/Amount';
+import { DocumentStatusLabel } from '../components/DocumentStatusLabel';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { RelatedDocuments } from '../components/RelatedDocuments';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineAccount,
@@ -14,14 +18,15 @@ import {
 } from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import type { VoidBlock } from '../components/VoidBlockedDialog';
 import { useMe } from '../hooks/useAuth';
-import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
+import type { ManualJournal, ManualJournalLine, ManualJournalLink } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { compareAmounts, shownAmount, subtractAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
-import { manualJournals } from '../lib/sourceDocuments';
+import { documentPage, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
 const shared = messages.documentForm;
@@ -42,18 +47,27 @@ export function ManualJournalPage() {
         incomplete: (journal) => journal.provisional,
         entryRepeatsSheet: true,
         sheet: (journal) => <JournalSheet journal={journal} />,
+        related: (journal) => <ReversalLinks journal={journal} />,
         useActions: useJournalActions,
       }}
     />
   );
 }
 
-/** Salin jurnal, whatever its status, to a User who may create them. */
+/**
+ * Salin jurnal, whatever its status, and Buat pembalikan of a posted one that has none, both to a
+ * User who may create them; and why Void is refused while its reversal stands.
+ */
 function useJournalActions(journal: ManualJournal): DocumentActions {
   const me = useMe();
+  const [reversing, setReversing] = useState(false);
+  const live = journal.reversals?.find((reversal) => reversal.status !== 'VOIDED');
+  const voidBlock = live && reversedVoidBlock(live);
   if (me.data === undefined || !can(me.data, 'manual_journal.create')) {
-    return { more: [] };
+    return { more: [], voidBlock };
   }
+  const reversible =
+    journal.status === 'POSTED' && journal.reverses === undefined && live === undefined;
   return {
     more: [
       {
@@ -61,8 +75,73 @@ function useJournalActions(journal: ManualJournal): DocumentActions {
         label: text.copy,
         link: linkOptions({ to: '/finance/manual-journals/new', search: { copy_of: journal.id } }),
       },
+      ...(reversible
+        ? [
+            {
+              key: 'reverse',
+              label: text.reverse,
+              onSelect: () => {
+                setReversing(true);
+              },
+            },
+          ]
+        : []),
+    ],
+    // Stays while open whatever the journal reloads as, to say why it was refused.
+    dialogs: reversing && (
+      <AccrualReversalDialog
+        journal={journal}
+        onClose={() => {
+          setReversing(false);
+        }}
+      />
+    ),
+    voidBlock,
+  };
+}
+
+/** Why a journal with a reversal that is not voided cannot be voided yet. */
+function reversedVoidBlock(reversal: ManualJournalLink): VoidBlock | undefined {
+  const { status } = reversal;
+  if (status === 'VOIDED') {
+    return undefined;
+  }
+  return {
+    title: text.voidReversedTitle,
+    help: [text.voidReversedHelp[status]],
+    documents: [
+      {
+        id: reversal.id,
+        number: codeOf(reversal),
+        page: documentPage(manualJournals, reversal.id),
+      },
     ],
   };
+}
+
+function codeOf(journal: ManualJournalLink): string {
+  return journal.number ?? journal.draft_code;
+}
+
+/** The journal it reverses, or the reversals made of it, each with its status. */
+function ReversalLinks({ journal }: { journal: ManualJournal }) {
+  const entry = (other: ManualJournalLink) => ({
+    id: other.id,
+    page: documentPage(manualJournals, other.id),
+    number: codeOf(other),
+    detail: formatDate(other.journal_date),
+    note: <DocumentStatusLabel status={other.status} />,
+  });
+  return (
+    <>
+      {journal.reverses !== undefined && (
+        <RelatedDocuments title={text.reversesTitle} entries={[entry(journal.reverses)]} />
+      )}
+      {journal.reversals !== undefined && (
+        <RelatedDocuments title={text.reversedByTitle} entries={journal.reversals.map(entry)} />
+      )}
+    </>
+  );
 }
 
 /** Whether its totals leave something out: no line yet, or one that is incomplete. */

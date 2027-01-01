@@ -136,7 +136,7 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id
+       approved_at, approved_by_user_id, reverses_manual_journal_id
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -174,6 +174,7 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 		&i.ReturnReason,
 		&i.ApprovedAt,
 		&i.ApprovedByUserID,
+		&i.ReversesManualJournalID,
 	)
 	return i, err
 }
@@ -181,23 +182,24 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 const insertManualJournal = `-- name: InsertManualJournal :one
 INSERT INTO fin_manual_journals (
     draft_code, journal_date, description, external_reference, currency_code, exchange_rate,
-    created_at, created_by_user_id, updated_at, updated_by_user_id
+    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id
 ) VALUES (
     $1, $2, $3, $4, $5,
-    $6::numeric, $7, $8, $7, $8
+    $6::numeric, $7, $8, $7, $8, $9
 )
 RETURNING id
 `
 
 type InsertManualJournalParams struct {
-	DraftCode         string
-	JournalDate       time.Time
-	Description       string
-	ExternalReference *string
-	CurrencyCode      string
-	ExchangeRate      decimal.Decimal
-	Now               time.Time
-	By                uuid.UUID
+	DraftCode               string
+	JournalDate             time.Time
+	Description             string
+	ExternalReference       *string
+	CurrencyCode            string
+	ExchangeRate            decimal.Decimal
+	Now                     time.Time
+	By                      uuid.UUID
+	ReversesManualJournalID *uuid.UUID
 }
 
 func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJournalParams) (uuid.UUID, error) {
@@ -210,6 +212,7 @@ func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJourn
 		arg.ExchangeRate,
 		arg.Now,
 		arg.By,
+		arg.ReversesManualJournalID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -273,6 +276,51 @@ func (q *Queries) ListAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListA
 	for rows.Next() {
 		var i ListAccountRefsRow
 		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAccrualReversals = `-- name: ListAccrualReversals :many
+SELECT id, draft_code, number, journal_date, status, void_date
+FROM fin_manual_journals
+WHERE reverses_manual_journal_id = $1::uuid
+ORDER BY created_at, id
+`
+
+type ListAccrualReversalsRow struct {
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	JournalDate time.Time
+	Status      string
+	VoidDate    *time.Time
+}
+
+// The accrual reversals made of a journal, voided ones too, in the order they were made. At most
+// one of them is not VOIDED.
+func (q *Queries) ListAccrualReversals(ctx context.Context, id uuid.UUID) ([]ListAccrualReversalsRow, error) {
+	rows, err := q.db.Query(ctx, listAccrualReversals, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccrualReversalsRow
+	for rows.Next() {
+		var i ListAccrualReversalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DraftCode,
+			&i.Number,
+			&i.JournalDate,
+			&i.Status,
+			&i.VoidDate,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -8,10 +8,10 @@ SELECT nextval('fin_manual_journal_draft_seq')::bigint;
 -- name: InsertManualJournal :one
 INSERT INTO fin_manual_journals (
     draft_code, journal_date, description, external_reference, currency_code, exchange_rate,
-    created_at, created_by_user_id, updated_at, updated_by_user_id
+    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id
 ) VALUES (
     @draft_code, @journal_date, @description, sqlc.narg(external_reference), @currency_code,
-    sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by
+    sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by, sqlc.narg(reverses_manual_journal_id)
 )
 RETURNING id;
 
@@ -30,9 +30,17 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id
+       approved_at, approved_by_user_id, reverses_manual_journal_id
 FROM fin_manual_journals
 WHERE id = @id;
+
+-- name: ListAccrualReversals :many
+-- The accrual reversals made of a journal, voided ones too, in the order they were made. At most
+-- one of them is not VOIDED.
+SELECT id, draft_code, number, journal_date, status, void_date
+FROM fin_manual_journals
+WHERE reverses_manual_journal_id = sqlc.arg(id)::uuid
+ORDER BY created_at, id;
 
 -- name: ListManualJournalLines :many
 SELECT l.account_id, COALESCE(a.code, '')::text AS account_code, COALESCE(a.name, '')::text AS account_name,

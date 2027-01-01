@@ -1,3 +1,5 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
 import {
   api,
   type ManualJournal,
@@ -9,6 +11,7 @@ import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
 import type { ManualJournalSearch } from '../lib/manualJournalSearch';
+import { invalidateEntity } from '../lib/queryKeys';
 
 /** One page of the list, for the document list module. */
 export async function fetchManualJournals(search: ManualJournalSearch): Promise<ManualJournalPage> {
@@ -16,6 +19,28 @@ export async function fetchManualJournals(search: ManualJournalSearch): Promise<
     await api.GET('/api/v1/manual-journals', { params: { query: documentListQuery(search) } }),
     'daftar Jurnal Umum',
   );
+}
+
+/** Makes the accrual reversal of the posted journal `id`: a new Draf dated as asked. */
+export function useCreateAccrualReversal(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (journalDate: string): Promise<ManualJournal> =>
+      unwrap(
+        await api.POST('/api/v1/manual-journals/{manualJournalId}/reversal', {
+          params: { path: { manualJournalId: id } },
+          body: { journal_date: journalDate },
+        }),
+        'pembalikan Jurnal Umum',
+      ),
+    // The journal reversed now names the Draf, and a refusal says its page is out of date.
+    onSuccess: () => {
+      void invalidateEntity(queryClient, 'manualJournals');
+    },
+    onError: () => {
+      void invalidateEntity(queryClient, 'manualJournals');
+    },
+  });
 }
 
 /** The form endpoints of Jurnal Umum, for the document form module. */

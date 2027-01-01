@@ -44,6 +44,14 @@ const (
 	// PostingCashBalanceNegative: a cash document would take the balance of a Cash Account that
 	// may not overdraw below zero, on its date or on a later one.
 	PostingCashBalanceNegative PostingCode = "CASH_BALANCE_NEGATIVE"
+	// PostingAccrualReversalExists: a Void would take away a journal whose accrual reversal is not
+	// VOIDED, or was voided on a later date.
+	PostingAccrualReversalExists PostingCode = "ACCRUAL_REVERSAL_EXISTS"
+	// PostingAccrualReversalMismatch: an accrual reversal is no longer the exact opposite of its
+	// journal, or not dated after it.
+	PostingAccrualReversalMismatch PostingCode = "ACCRUAL_REVERSAL_MISMATCH"
+	// PostingAccrualReversalNotAllowed: an accrual reversal is not reversed again.
+	PostingAccrualReversalNotAllowed PostingCode = "ACCRUAL_REVERSAL_NOT_ALLOWED"
 	// PostingDocumentSettled: a Void would take away an invoice that a POSTED Customer Payment
 	// settled.
 	PostingDocumentSettled PostingCode = "DOCUMENT_SETTLED"
