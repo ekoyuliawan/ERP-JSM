@@ -967,7 +967,7 @@ describe('Simpan & ajukan Jurnal Umum tanpa baris', () => {
     expect(sent).toEqual([]);
   });
 
-  it('mencabut tanda baris 1 begitu baris lain yang diisi, karena baris 1 tidak ikut disimpan', async () => {
+  it('mencabut tanda baris 1 begitu dua baris lain terisi, karena baris 1 tidak ikut disimpan', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
@@ -978,11 +978,65 @@ describe('Simpan & ajukan Jurnal Umum tanpa baris', () => {
       expect(account).toHaveAttribute('aria-invalid', 'true');
     });
 
+    // One line filled in elsewhere is not yet a journal: line 1 is still needed.
     await user.type(field(text.amountLabel, 2), '5');
+    expect(account).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.type(field(text.amountLabel, 3), '5');
 
     await waitFor(() => {
       expect(account).not.toHaveAttribute('aria-invalid', 'true');
     });
     expect(screen.queryByText(shared.errorOnLine(1, text.accountRequired))).not.toBeInTheDocument();
+  });
+});
+
+describe('Simpan & ajukan Jurnal Umum satu baris', () => {
+  it('tidak mengirim apa pun, dan menandai Akun baris 2 karena jurnal butuh dua baris', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/manual-journals', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(journal());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel(cash.code, cash.name));
+    await user.type(field(text.amountLabel, 1), '5');
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const account = screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) });
+    await waitFor(() => {
+      expect(account).toHaveFocus();
+    });
+    expect(account).toHaveAccessibleDescription(text.accountRequired);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('Simpan & ajukan Jurnal Umum yang baris keduanya sudah dicabut', () => {
+  it('menaruh baris 2 kembali dan menandainya, tanpa mengirim apa pun', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.type(field(text.amountLabel, 1), '5');
+    await user.click(screen.getByRole('button', { name: shared.removeLine(2) }));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const account = await screen.findByRole('combobox', {
+      name: shared.inLine(text.accountLabel, 2),
+    });
+    await waitFor(() => {
+      expect(account).toHaveAttribute('aria-invalid', 'true');
+    });
   });
 });

@@ -303,6 +303,11 @@ const customerDepositForm: DocumentFormDeclaration<
   toInput: customerDepositInput,
   held: (deposit) => [deposit.customer, deposit.tax_code],
   focusFirstEmpty: ['customer_id', 'invoice_date', 'description', 'amount'],
+  // Its one line: a Draf may leave them blank, Ajukan may not.
+  needsFilled: [
+    { field: 'description', message: text.descriptionRequired },
+    { field: 'amount', message: text.amountRequired },
+  ],
   useStanding: useDepositStanding,
   Header: DepositHeader,
   framed: { Aside: DepositAside, Total: DepositTotal },
