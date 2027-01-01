@@ -94,7 +94,7 @@ const crowdedMessages = (page: Page) =>
 const isMaster = ({ route }: Visit) => /\/(customers|vendors)\//.test(route);
 
 const forms = visits.filter(
-  ({ route }) => route.endsWith('/new') && !/roles|handovers|customers|vendors\//.test(route),
+  ({ route }) => route.endsWith('/new') && !/roles|handovers|customers|vendors/.test(route),
 );
 
 /** The two master pages, and the one draft whose Keterangan the server still asks for (#716). */
@@ -367,12 +367,34 @@ for (const route of [
     await settled(page);
     const names = page.locator('main thead th').first();
     const before = (await names.boundingBox())?.y;
+    // Where the column names stood before the head made its room, so as many lines show.
+    expect(before).toBeLessThanOrEqual(197);
 
     await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
     await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
     expect((await names.boundingBox())?.y).toBe(before);
   });
 }
+
+test('kalimat di kepala Saldo Awal Piutang satu ukuran huruf di jendela pendek', async ({
+  page,
+}) => {
+  await openForm(page, newForm('/sales/opening-receivables/new'));
+  await page.setViewportSize({ width: 1366, height: 650 });
+  const sizes = await page.locator('[data-header-note]').evaluateAll((notes) =>
+    notes.flatMap((note) => {
+      const walker = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+      const found: string[] = [];
+      while (walker.nextNode()) {
+        const holder = walker.currentNode.parentElement ?? note;
+        found.push(getComputedStyle(holder).fontSize);
+      }
+      return found;
+    }),
+  );
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(new Set(sizes).size).toBe(1);
+});
 
 // A name of 30 letters, under a code as long as the company's own.
 const longAccountName = {
