@@ -56,7 +56,11 @@ export function HeaderField({
 
 /** What goes with the fields above the lines, under them: a sentence, or the button that fills them. */
 export function HeaderNote({ children }: { children: ReactNode }) {
-  return <div className={styles.note}>{children}</div>;
+  return (
+    <div className={styles.note} data-header-note>
+      {children}
+    </div>
+  );
 }
 
 /** Fields of a form that stand apart under a name of their own, such as a transfer's fee. */

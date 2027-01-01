@@ -313,7 +313,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
               )
             }
           >
-            <Card>
+            <Card className={own.card ?? ''}>
               <h2 className={own.heading}>{text.identity}</h2>
               <Flex gap={token.marginSM} wrap>
                 <div className={own.code}>

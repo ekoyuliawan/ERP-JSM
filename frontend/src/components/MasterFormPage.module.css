@@ -3,6 +3,12 @@
   font-size: var(--ant-font-size-heading-5);
 }
 
+/* Under a message stands the note of its isian or the name of the next one: clear of both, and
+   nearer its own isian than that name (FieldMessage). */
+.card :global(.ant-form-item-explain) {
+  padding-bottom: var(--ant-padding-xxs);
+}
+
 /* The Kode beside the Nama, which has twice its room. What does not fit goes under them. */
 .code {
   flex: 1;
