@@ -2184,7 +2184,7 @@ test.describe('form Tagihan Vendor', () => {
     });
   }
 
-  // The lines of a bill are what is checked against the paper one (#637). Below 1536px the taxes
+  // The lines of a bill are what is checked against the paper one (#637). Below 1680px the taxes
   // of the line in use keep a second line under them, one row of the grid (#773).
   for (const [width, height, least] of [
     [1280, 600, 6],
@@ -3319,6 +3319,7 @@ test.describe('form yang lapang', () => {
     [1366, 650],
     [1440, 900],
     [1536, 750],
+    [1680, 950],
   ] as const) {
     test(`mengubah PPh 23 lalu PPN tidak memindahkan isian atau tombol pada ${String(width)} × ${String(height)}`, async ({
       page,
@@ -3328,7 +3329,12 @@ test.describe('form yang lapang', () => {
       const taxOf = (label: string) =>
         group.getByRole('textbox', { name: shared.inLine(label, 1), exact: true });
       const submit = bar(page).getByRole('button', { name: shared.saveAndSubmit, exact: true });
+      // An invoice of Rp1 milyar: at 1536px its two messages do not fit beside the isian.
+      await page
+        .getByRole('textbox', { name: shared.inLine(billText.unitPriceLabel, 1), exact: true })
+        .fill('1000000000');
       await taxOf(billText.ppnLabel).focus();
+      await page.clock.runFor(1_000);
       const places = async () => ({
         ppn: await boxOf(taxOf(billText.ppnLabel)),
         pph23: await boxOf(taxOf(billText.pph23Label)),
@@ -3352,9 +3358,35 @@ test.describe('form yang lapang', () => {
           group.getByRole('button', { name: shared.inLine(name, 1), exact: true }),
         ).toBeInViewport({ ratio: 1 });
       }
-      await expect(group).toContainText(billText.pph23Differs('200.000,00'));
+      await expect(group).toContainText(billText.pph23Differs('20.000.000,00'));
     });
   }
+
+  test('sesudah disimpan, waktunya tampil dan peringatan tinggal hitungannya', async ({ page }) => {
+    await openBill(page, 1280, 600);
+    await page.route('**/api/v1/ap-bills/*', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ json: { ...billForms.usualBill, version: 2 } })
+        : route.fallback(),
+    );
+    const group = page.getByRole('group', { name: billText.taxLane(1), exact: true });
+    const input = group.getByRole('textbox', {
+      name: shared.inLine(billText.ppnLabel, 1),
+      exact: true,
+    });
+    await input.fill('1');
+    await input.press('Tab');
+    await page.clock.runFor(1_000);
+    const height = (await boxOf(bar(page))).height;
+    await page.keyboard.press('Control+s');
+
+    await expect(bar(page).getByText(/^Draf tersimpan pukul /)).toBeInViewport();
+    const count = bar(page).getByRole('button', { name: shared.warningCount(2) });
+    await expect(count).toBeInViewport({ ratio: 1 });
+    expect((await boxOf(bar(page))).height).toBe(height);
+    await count.focus();
+    await expect(page.getByRole('tooltip')).toContainText(billText.ppnDiffersOnLine(1));
+  });
 
   test('keterangan di kaki form dua baris, dan peringatan lainnya dibuka dengan fokus', async ({
     page,

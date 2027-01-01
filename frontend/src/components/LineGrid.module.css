@@ -333,7 +333,7 @@
     pointer-events: none;
   }
 
-  /* A line more for two things said of the taxes. The place kept for the lane grows with it
+  /* A line more for all three things said of the taxes. The place kept for the lane grows with it
      (DocumentFormPage), so it covers no line. */
   .lane:has([data-crowded]) {
     height: calc(var(--ant-lane-height) + var(--ant-margin));
@@ -358,9 +358,9 @@
   }
 }
 
-/* Below 1536px what is said of the taxes keeps a line of its own under them, as high while nothing
+/* Below 1680px what is said of the taxes keeps a line of its own under them, as high while nothing
    is said, so nothing in the lane moves when it comes (#773). */
-@media screen and (min-width: 1024px) and (max-width: 1535.98px) {
+@media screen and (min-width: 1024px) and (max-width: 1679.98px) {
   .lane [data-tax-said] {
     flex-basis: 100%;
     min-height: var(--ant-control-height-sm);

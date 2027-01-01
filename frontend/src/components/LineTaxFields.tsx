@@ -194,7 +194,7 @@ export function LineTaxFields({
     showsPph23 &&
     differsFrom(held.pph23, computed.pph23) &&
     warnsIndividual;
-  // What is typed comes first, then what differs from the computation: beside it from 1536px, and
+  // What is typed comes first, then what differs from the computation: beside it from 1680px, and
   // in a lane below that on a line of its own (LineGrid.module.css).
   return (
     <Flex

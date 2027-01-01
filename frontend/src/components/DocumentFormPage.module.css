@@ -202,13 +202,15 @@
     padding-top: var(--ant-padding-xs);
   }
 
-  /* The strip is as high as its buttons, which are lower here: its own room goes to the lines, also
-     the 8px the head takes over its first isian (#773). */
+  /* The strip is as high as its buttons, which are a step lower here: its own room goes to the
+     lines, as half of the 8px the head takes over its first isian does; the bar gives the other
+     half (FormBar). */
   .strip {
     padding-block: 0;
   }
 
-  .strip :global(.ant-btn) {
+  .strip > :global(.ant-btn),
+  .stripEnd > :global(.ant-btn) {
     height: var(--ant-strip-height);
   }
 

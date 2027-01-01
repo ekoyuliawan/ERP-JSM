@@ -13,35 +13,48 @@ import styles from './FormBar.module.css';
 const text = messages.documentForm;
 
 /**
- * The second line of how a form stands: the first warning, and a way to the rest. All of them show
- * on hover and focus, and are read with that way to them.
+ * One line of how a form stands. What the room cuts short, and the `rest` that stands on no line,
+ * is whole on hover and focus, and is read with the way to it.
  */
-function Notes({ notes }: { notes: readonly string[] }) {
-  const [first = '', ...rest] = notes;
-  const { ref, cut } = useCutText(first);
-  const firstId = useId();
+function Line({
+  shown,
+  rest = [],
+  className,
+}: {
+  shown: readonly string[];
+  rest?: readonly string[];
+  className: string | undefined;
+}) {
+  const { ref, cut } = useCutText(shown.join(' '));
+  const shownId = useId();
   const restId = useId();
   const opens = rest.length > 0 || cut;
   return (
     <Tooltip
       trigger={['hover', 'focus']}
-      title={opens ? notes.map((note) => <div key={note}>{note}</div>) : null}
+      title={opens ? [...shown, ...rest].map((each) => <div key={each}>{each}</div>) : null}
     >
-      <div className={styles.note}>
-        <span ref={ref} id={firstId} className={styles.noteText}>
-          {first}
+      <div className={className}>
+        <span ref={ref} id={shownId} className={styles.lineText}>
+          {shown.map((each) => (
+            <span key={each}>{each}</span>
+          ))}
         </span>
         {opens && (
           <Button
             type="link"
             size="small"
             className={styles.others ?? ''}
-            aria-describedby={rest.length > 0 ? restId : firstId}
+            aria-describedby={rest.length > 0 ? restId : shownId}
           >
-            {rest.length > 0 ? text.moreNotes(rest.length) : text.wholeNote}
+            {rest.length === 0
+              ? text.wholeNote
+              : shown.length > 0
+                ? text.moreNotes(rest.length)
+                : text.warningCount(rest.length)}
           </Button>
         )}
-        {/* The first is there to be read whole; the others only for who asks for them. */}
+        {/* What is on the line is there to be read; the others only for who asks for them. */}
         {rest.length > 0 && (
           <span id={restId} hidden>
             {rest.join('. ')}
@@ -64,9 +77,9 @@ const marks = {
 /** How a document's form stands, while a save has nothing against it. */
 export interface FormStanding {
   isReady: boolean;
-  /** Each said apart, such as "Seimbang" and "Siap diajukan". */
+  /** The first line, what is still to be filled in, or that the document is ready, first. */
   said: readonly string[];
-  /** Each on a line of its own under them, such as a tax that differs from what is worked out. */
+  /** Under it, the first of them and how many more, such as a tax that differs. */
   notes?: readonly string[] | undefined;
   /** Stays under the count of wrong isian, which hides the rest of what is said. */
   besideCount?: string | undefined;
@@ -117,7 +130,7 @@ export function FormBar({
     counted === null || standing?.besideCount === undefined ? undefined : [standing.besideCount];
   // The line under it is cut to the room there is, so it does not count.
   const isBrief = standing?.said.every((part) => part.length <= briefLength) === true;
-  const notes = counted === null ? standing?.notes : besideCount;
+  const [first, ...rest] = (counted === null ? standing?.notes : besideCount) ?? [];
   return (
     <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
@@ -151,16 +164,21 @@ export function FormBar({
           <div>
             <div className={styles.said}>
               {count}
-              {counted === null && standing.said.map((part) => <span key={part}>{part}</span>)}
+              {counted === null && <Line shown={standing.said} className={styles.line} />}
             </div>
             {/* Always here, so the bar is as high with a warning as without one. */}
             <div className={styles.under}>
               {/* Always here: a region that arrives with its words is not read out. */}
-              <span role="status" className={styles.saved}>
+              <span role="status" className={styles.saved} title={saved}>
                 {counted === null ? saved : undefined}
               </span>
-              {notes !== undefined && notes.length > 0 ? (
-                <Notes notes={notes} />
+              {first !== undefined ? (
+                // Beside what is said of a save there is no room for its words, only their count.
+                <Line
+                  shown={counted === null && saved !== undefined ? [] : [first]}
+                  rest={counted === null && saved !== undefined ? [first, ...rest] : rest}
+                  className={styles.note}
+                />
               ) : (
                 // While something is wrong that is all there is to say: beside it the keys that
                 // save would read as part of it.

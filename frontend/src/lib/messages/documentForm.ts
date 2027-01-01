@@ -46,6 +46,7 @@ export const documentForm = {
   moreNotes: (count: number) => `dan ${String(count)} lainnya`,
   /** Beside a warning cut short where it is the only one. */
   wholeNote: 'selengkapnya',
+  warningCount: (count: number) => `${String(count)} peringatan`,
   /** Opens what a copy changed and left empty. */
   copyDetails: 'Rincian',
   closeCopyNotice: 'Tutup pemberitahuan salinan',

@@ -86,48 +86,72 @@
 
 .said {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--ant-margin-xs);
+  gap: var(--ant-margin-xs);
+  min-width: 0;
 }
 
-.said > :not([role]) + span {
-  color: var(--ant-color-text-secondary);
+/* Nothing is wrong, and the region that will say so takes no gap. */
+.said > :empty {
+  position: absolute;
 }
 
-/* What stands under how the form stands takes the place of the keys that save it. */
+/* A line of what is said: one line however long, and the way to the whole of it after it. */
+.line,
 .note {
   display: flex;
   align-items: center;
   gap: var(--ant-margin-xs);
   min-width: 0;
-  color: var(--ant-color-text-secondary);
-  font-size: var(--ant-font-size-sm);
 }
 
-.noteText {
+.lineText {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.lineText > span + span {
+  margin-inline-start: var(--ant-margin-xs);
+  color: var(--ant-color-text-secondary);
+}
+
+/* What stands under how the form stands takes the place of the keys that save it. */
+.note {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.note .lineText > span + span {
+  color: inherit;
+}
+
 /* A link among the words, as low as their line. */
-.note > .others {
-  border: 0 !important;
+.line > .others:global(.ant-btn),
+.note > .others:global(.ant-btn) {
   flex: none;
   height: auto;
   padding: 0;
+  border: 0;
   font-size: var(--ant-font-size-sm);
   line-height: var(--ant-line-height-sm);
 }
 
-/* Before the warnings, which give way to it. */
+/* Before the warnings, and cut before the way to them is. */
 .saved {
-  flex: none;
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-width: 0;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The count of the warnings beside it stays whole. */
+.saved:not(:empty) ~ .note {
+  flex: none;
 }
 
 /* Nothing is said yet, and the region that says it takes no gap. */
@@ -144,9 +168,14 @@
   }
 }
 
-/* On a narrower window the figures need the room; the list of shortcuts names these keys too. */
+/* On a narrower window the figures need the room; the list of shortcuts names these keys too.
+   A key the line has no room for is not shown rather than drawn over the line above. */
 .keys {
   display: none;
+  overflow: clip;
+  overflow-clip-margin: calc(2 * var(--ant-line-width));
+  min-width: 0;
+  height: 100%;
   font-size: var(--ant-font-size-sm);
 }
 
@@ -163,7 +192,7 @@
   }
 
   .bar {
-    padding-block: var(--ant-padding-xxs);
+    padding-block: calc(var(--ant-padding-xxs) / 2);
   }
 
   /* No key stands here, so its two lines are as near as lines of text, and as high as their words. */
@@ -173,9 +202,14 @@
     gap: 0 var(--ant-margin);
   }
 
-  /* Beside the first where the figures took a row of their own and left it the width. */
+  /* Beside the first where the figures took a row of their own and left it the width: each half of
+     it, so neither moves with what the other says. */
+  .said,
   .under {
     flex: 1 1 var(--ant-field-name-max-width);
+  }
+
+  .under {
     height: calc(var(--ant-line-height-sm) * var(--ant-font-size-sm));
   }
 

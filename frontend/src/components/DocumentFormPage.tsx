@@ -1317,31 +1317,34 @@ function DocumentBar<
     refusedDraft === undefined;
   // Said only where Simpan would take the Draf as it stands.
   const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
-  // Said only where nothing else is told, which the line under the readiness has no room beside
-  // (#773). Once it is saved there is no need to say that it can be.
-  const notes =
-    lacking === undefined || savedNote !== undefined || (standing?.notes?.length ?? 0) > 0
-      ? standing?.notes
-      : [text.draftStillSaves];
   // "Belum lengkap" alone says nothing the count of isian has not.
   const named = standing?.lacking
     ?.split('; ')
     .filter((part) => part !== text.incompleteLabel)
     .join('; ');
+  // First what is still to be filled in, or that it is ready: the bar cuts the end of its line
+  // where there is no room (#773).
+  const readiness = isReady
+    ? [canSubmit ? text.readyToSubmit : text.readyToSave]
+    : !isValid
+      ? [holdsWrong ? text.notSubmittable : text.incomplete]
+      : lacking !== undefined
+        ? [lacking]
+        : standing?.said === undefined && refusedDraft === undefined
+          ? [lacksLines ? text.noLines : text.notSubmittable]
+          : [];
   const said = [
+    ...readiness,
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
     ...(refusedDraft === undefined ? [] : [text.submitRefused(refusedDraft)]),
-    ...(isReady
-      ? [canSubmit ? text.readyToSubmit : text.readyToSave]
-      : !isValid
-        ? [holdsWrong ? text.notSubmittable : text.incomplete]
-        : lacking !== undefined
-          ? [lacking]
-          : standing?.said === undefined && refusedDraft === undefined
-            ? [lacksLines ? text.noLines : text.notSubmittable]
-            : []),
   ];
+  // Said only where there is no warning, which the line under the first has no room beside. Once it
+  // is saved there is no need to say that it can be.
+  const notes =
+    (standing?.notes?.length ?? 0) > 0 || lacking === undefined || savedNote !== undefined
+      ? standing?.notes
+      : [text.draftStillSaves];
   return (
     <FormBar
       errorCount={errorCount}

@@ -156,7 +156,6 @@ export const windowQueries = {
   below1240: '(max-width: 1239.98px)',
   below1366: '(max-width: 1365.98px)',
   below1440: '(max-width: 1439.98px)',
-  below1536: '(max-width: 1535.98px)',
   from1680: '(min-width: 1680px)',
 } as const;
 
@@ -185,11 +184,12 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // description may run in a list before it wraps, and the least room it keeps. Then a document's line
 // grid, whose text is a size smaller where its many columns would not fit: the text, the room at the
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
-function sized({ short, below1240, below1366, below1440, below1536, from1680 }: WindowSize) {
+function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
   return {
     // The lane under a line grid: a line of isian with the same room above and under it, and below
-    // 1536px a second one under it for what is said of the taxes, there also while nothing is (#773).
-    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (below1536 ? 26 : 0),
+    // 1680px a second one under it for what is said of the taxes, there also while nothing is (#773).
+    // Beside the isian, two amounts of some hundred million do not fit a window of 1536px.
+    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (from1680 ? 0 : 26),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
@@ -212,9 +212,9 @@ function sized({ short, below1240, below1366, below1440, below1536, from1680 }: 
     fieldReadWidth: below1366 ? 88 : 104,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
-    stripHeight: short ? 28 : 44,
+    stripHeight: short ? 32 : 44,
     gridRowHeight: gridRowHeight(short),
-    footHeight: short ? 52 : 60,
+    footHeight: short ? 48 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1440 ? 304 : from1680 ? 400 : 336,
     listTextWidth: below1240 ? 240 : 320,
