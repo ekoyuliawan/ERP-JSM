@@ -371,3 +371,31 @@ describe('Form Kas Keluar', () => {
     expect(screen.getByLabelText(text.payeeLabel)).toHaveValue('PT Graha Sewa Baru');
   });
 });
+
+describe('Simpan & ajukan Kas Keluar tanpa baris', () => {
+  it('tidak mengirim apa pun, dan memberi satu baris untuk diisi', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/cash-disbursements', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(cashDisbursement.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/disbursements/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const first = await screen.findByRole('combobox', {
+      name: shared.inLine(text.accountLabel, 1),
+    });
+    await waitFor(() => {
+      expect(first).toHaveAttribute('aria-invalid', 'true');
+    });
+    expect(sent).toEqual([]);
+  });
+});

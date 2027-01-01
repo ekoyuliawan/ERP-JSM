@@ -119,6 +119,7 @@ const openingReceivableForm: DocumentFormDeclaration<
   fields: openingReceivableFields,
   toInput: openingReceivableInput,
   emptyLine,
+  needsLine: { field: 'customer_id', message: text.customerRequired },
   held: (document) => document.lines.map((line) => line.customer),
   focusFirstEmpty: ['document_date'],
   Header: DocumentHeader,
