@@ -356,10 +356,8 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   for (const month of monthNames) {
     const period = `${month} ${String(year)}`;
     await rowOf(page, period).getByRole('button', { name: periods.close }).click();
-    // Each confirmation stays in the page, hidden, once used.
     await page
-      .locator('.ant-popconfirm')
-      .filter({ hasText: periods.closeConfirm(period) })
+      .getByRole('dialog', { name: periods.closeConfirm(period) })
       .getByRole('button', { name: periods.confirmClose })
       .click();
     await expect(page.getByText(periods.closedDone(period))).toBeVisible();

@@ -155,10 +155,12 @@ const kinds: Kind[] = [
       await page
         .getByRole('button', { name: messages.users.resetRow(userData.list.items[1].name) })
         .click();
-      const question = page.locator('.ant-popconfirm');
+      const question = page.getByRole('dialog', {
+        name: messages.users.resetTitle(userData.list.items[1].name),
+      });
       await settled(question);
       return {
-        box: popoverBox(page),
+        box: dialogBox(page),
         primary: question.getByRole('button', { name: messages.users.resetConfirm }),
       };
     },
@@ -304,7 +306,10 @@ for (const window of windows) {
         }
         if (await box.evaluate((element) => element.matches('.ant-modal-container'))) {
           expect.soft(gaps.height).toBeLessThanOrEqual(window.height - dialogMargin);
-          await expect.soft(page.locator('.ant-modal-close')).toBeVisible();
+          // A confirmation has no close button: Batal is its way out.
+          if (kind.name !== 'konfirmasi') {
+            await expect.soft(page.locator('.ant-modal-close')).toBeVisible();
+          }
         }
         if (primary !== undefined) {
           await seenWhole(primary);
@@ -474,9 +479,9 @@ for (const window of windows) {
         answers: { '/api/v1/me': userData.manager, '/api/v1/users': userData.worstList },
       });
       await page.getByRole('button', { name: messages.users.resetRow(name) }).click();
-      await settled(page.locator('.ant-popconfirm'));
+      await settled(page.getByRole('dialog'));
 
-      const { width } = await fromEdges(page, popoverBox(page));
+      const { width } = await fromEdges(page, dialogBox(page));
 
       expect(width).toBeLessThanOrEqual(480);
     });

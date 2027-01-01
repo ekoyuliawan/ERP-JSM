@@ -98,6 +98,7 @@ function Refusals({
   fields: readonly FieldError[];
   note: string | undefined;
 }) {
+  const { token } = theme.useToken();
   return (
     <Alert
       type="error"
@@ -109,7 +110,7 @@ function Refusals({
         <>
           <ViolationList fields={fields} lineError={cycleText(document).lineError} />
           <RefusalFixes fields={fields} />
-          {note}
+          {note !== undefined && <div style={{ marginTop: token.marginXS }}>{note}</div>}
         </>
       }
     />

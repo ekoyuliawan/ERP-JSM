@@ -746,7 +746,7 @@ test.describe('pencarian dan daftar pintasan', () => {
         exact: true,
       })
       .click();
-    const question = page.getByRole('tooltip');
+    const question = page.getByRole('dialog');
     await expect(question).toBeVisible();
     const confirm = question.getByRole('button').last();
     const covered = () =>

@@ -167,7 +167,7 @@ test.describe('tambah User dan Password sementara', () => {
       await opened(theirs);
       await theirs.getByLabel(messages.users.activeLabel).uncheck();
       await theirs.getByRole('button', { name: messages.users.submit }).press('Enter');
-      const asked = page.getByRole('tooltip').filter({ hasText: messages.users.deactivateHelp });
+      const asked = page.getByRole('dialog').filter({ hasText: messages.users.deactivateHelp });
       await expect(asked.getByRole('button', cancel)).toBeFocused();
       await holds(page);
       await page.keyboard.press('Tab');
@@ -177,7 +177,7 @@ test.describe('tambah User dan Password sementara', () => {
 
       const reset = page.getByRole('button', { name: messages.users.resetRow(other.name) });
       await reset.press('Enter');
-      const question = page.getByRole('tooltip').filter({ hasText: messages.users.resetHelp });
+      const question = page.getByRole('dialog').filter({ hasText: messages.users.resetHelp });
       await expect(question.getByRole('button', cancel)).toBeFocused();
       await holds(page);
       await page.keyboard.press('Tab');
