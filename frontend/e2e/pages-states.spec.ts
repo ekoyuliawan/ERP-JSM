@@ -8,9 +8,11 @@ import { messages } from '../src/lib/messages/index.ts';
 import { answerHealth, busy, open, refuseSaves } from './browser.ts';
 import { idr } from './fixtures.ts';
 import { bankAccount } from './fixtures/records.ts';
+import { installFaults } from './spacing/faults.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { installProbe } from './spacing/states.ts';
+import { arrowFaults, choiceFaults, focusFaults, installUses } from './spacing/uses.ts';
 import { type Visit, visits } from './visits.ts';
 
 const size = { width: 1440, height: 900 };
@@ -582,6 +584,8 @@ test.describe('alat keadaan', () => {
     await page.setViewportSize(size);
     await page.setContent(`<style>body { margin: 0; font: 14px/20px sans-serif }</style>${body}`);
     await page.evaluate(installProbe);
+    await page.evaluate(installFaults);
+    await page.evaluate(installUses);
   };
   const pointedAt = async (page: Page) => {
     const id = await page.evaluate(() => {
@@ -648,6 +652,330 @@ test.describe('alat keadaan', () => {
     expect((await page.evaluate(measureRoom)).map(({ kind }) => kind)).toEqual(['tegak']);
     await draw(page, message(4));
     expect(await page.evaluate(measureRoom)).toEqual([]);
+  });
+
+  const cutStyle = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap';
+
+  test('teks, isi isian, dan pilihan yang terpotong dilaporkan', async ({ page }) => {
+    await draw(
+      page,
+      `<div style="width: 60px; ${cutStyle}">TV/2026/03/1000 (INV-0)</div>
+       <input style="width: 40px" value="PPN12-PPH23">
+       <textarea style="width: 60px; height: 20px" rows="1">Pemeliharaan bulan Maret</textarea>
+       <div class="ant-select-dropdown"><div style="width: 60px; ${cutStyle}">MANDIRI — BCA Operasional</div></div>`,
+    );
+    const words = async (within?: string) =>
+      (await page.evaluate((root) => window.faults.cut(root), within)).map(
+        ({ detail }) => detail.split('"')[1],
+      );
+    expect(await words()).toEqual([
+      'TV/2026/03/1000 (INV-0)',
+      'PPN12-PPH23',
+      'Pemeliharaan bulan Maret',
+      'MANDIRI — BCA Operasional',
+    ]);
+    expect(await words('.ant-select-dropdown')).toEqual(['MANDIRI — BCA Operasional']);
+  });
+
+  test('nama lebih dari 25 huruf, Deskripsi baris, dan panel terlipat tidak dilaporkan', async ({
+    page,
+  }) => {
+    await draw(
+      page,
+      `<div style="width: 60px; ${cutStyle}">PT Pembangunan Kawasan Industri Terpadu</div>
+       <div style="width: 60px; ${cutStyle}">1101 — PT Sinar Jaya Abadi Makmur Sentosa</div>
+       <table><tbody><tr><td><textarea style="width: 60px; height: 20px">Jasa pengamanan gudang</textarea></td></tr></tbody></table>
+       <div style="clip-path: inset(50%); width: 40px; overflow: hidden"><input style="width: 40px" value="PPN12-PPH23"></div>
+       <div style="width: 200px; ${cutStyle}">Muat</div>`,
+    );
+    expect(await page.evaluate(() => window.faults.cut())).toEqual([]);
+  });
+
+  const key = (size: string) =>
+    `<p><kbd style="font-size: ${size}">Ctrl K</kbd>
+     <span style="position: absolute; clip-path: inset(50%); font-size: 10px">dibacakan</span></p>`;
+
+  test('huruf di bawah 13px dilaporkan', async ({ page }) => {
+    await draw(page, key('12.6px'));
+    expect(await page.evaluate(() => window.faults.small())).toMatchObject([
+      { kind: 'huruf kecil', detail: '12.6px "Ctrl K"' },
+    ]);
+  });
+
+  test('huruf 13px dan teks pembaca layar tidak dilaporkan', async ({ page }) => {
+    await draw(page, key('13px'));
+    expect(await page.evaluate(() => window.faults.small())).toEqual([]);
+  });
+
+  const accounts = (first: string, second: string) =>
+    `<ul style="display: flex; align-items: flex-start; list-style: none; width: 400px">
+       <li class="holding" style="width: 200px">${first}</li>
+       <li class="holding" style="width: 200px">${second}</li></ul>`;
+  const held = (name: string, balance: string) =>
+    `<span class="name" style="display: block">${name}</span><span class="balance" style="display: block">${balance}</span>`;
+
+  test('angka yang tidak sebaris dengan sesamanya di sebelah dilaporkan', async ({ page }) => {
+    await draw(
+      page,
+      accounts(held('Kas Kecil<br>Cabang Surabaya', '250.000'), held('BCA', '7.500')),
+    );
+    expect(await page.evaluate(() => window.faults.uneven())).toMatchObject([
+      { kind: 'tidak sebaris', detail: 'selisih 20px: "250.000" dan "7.500"' },
+    ]);
+  });
+
+  test('nilai dua baris yang mulai sama tinggi tidak dilaporkan', async ({ page }) => {
+    await draw(
+      page,
+      accounts(held('Dibayar dari', 'BCA<br>Operasional'), held('Tanggal', '20 Mar')),
+    );
+    expect(await page.evaluate(() => window.faults.uneven())).toEqual([]);
+  });
+
+  const stuck = (raised: string) =>
+    `<div class="ant-table" style="height: 100px; overflow: auto"><table style="border-collapse: collapse">
+       <thead><tr><th style="position: sticky; top: 0; z-index: 2; background: #fff">Nama</th>
+         <th style="position: sticky; top: 0; ${raised}; background: #fff">Aksi</th></tr></thead>
+       <tbody>${'<tr><td style="position: relative; background: #eee">a</td><td style="position: relative; background: #eee">b</td></tr>'.repeat(20)}</tbody>
+     </table></div>`;
+  const headsScrolled = async (page: Page) => {
+    await page.locator('.ant-table').evaluate((table) => {
+      table.scrollTop = 50;
+    });
+    return (await page.evaluate(() => window.faults.heads())).map(({ detail }) => detail);
+  };
+
+  test('sel kepala yang tertutup baris sesudah digulir dilaporkan', async ({ page }) => {
+    await draw(page, stuck('z-index: auto'));
+    expect(await headsScrolled(page)).toEqual(['kepala "Aksi" tertutup isi tabel']);
+  });
+
+  test('sel kepala yang tetap di atas barisnya tidak dilaporkan', async ({ page }) => {
+    await draw(page, stuck('z-index: 2'));
+    expect(await headsScrolled(page)).toEqual([]);
+  });
+
+  const wrongField = (room: number, inCell = false) => {
+    const item = `<div class="ant-form-item"><input style="display: block" placeholder="Pilih">
+       <div class="ant-form-item-explain-error" style="background: #fff">Pilih Vendor</div></div>
+       <div style="margin-top: ${String(room)}px">Termin pembayaran</div>`;
+    return inCell ? `<table><tbody><tr><td>${item}</td></tr></tbody></table>` : item;
+  };
+
+  test('pesan salah yang menempel dilaporkan, juga bila berlatar', async ({ page }) => {
+    await draw(page, wrongField(-2));
+    expect(await page.evaluate(() => window.faults.crowded())).toMatchObject([
+      { element: '«Pilih Vendor»', detail: expect.stringContaining('«Termin pembayaran»') },
+    ]);
+  });
+
+  test('pesan salah yang berjarak dan pesan sel di kisi baris tidak dilaporkan', async ({
+    page,
+  }) => {
+    await draw(page, wrongField(8));
+    expect(await page.evaluate(() => window.faults.crowded())).toEqual([]);
+    await draw(page, wrongField(-2, true));
+    expect(await page.evaluate(() => window.faults.crowded())).toEqual([]);
+  });
+
+  const onPaper = async (page: Page, body: string) => {
+    await draw(page, `<main>${body}</main>`);
+    await page.emulateMedia({ media: 'print' });
+    return (await page.evaluate(() => window.faults.paper())).map(({ detail }) => detail);
+  };
+
+  test('tombol tercetak, centang tanpa latar, dan nomor patah di kertas dilaporkan', async ({
+    page,
+  }) => {
+    const found = await onPaper(
+      page,
+      `<button>Simpan</button>
+       <label><input type="checkbox" checked>Faktur</label>
+       <div style="width: 40px; overflow-wrap: anywhere">INV/2026/03/0001</div>`,
+    );
+    expect(found).toEqual([
+      'tombol «Simpan» tercetak',
+      expect.stringContaining('centang'),
+      expect.stringContaining('INV/2026/03/0001 patah'),
+    ]);
+  });
+
+  test('tautan, centang yang dicetak, dan nomor satu baris tidak dilaporkan', async ({ page }) => {
+    const found = await onPaper(
+      page,
+      `<button style="border: 0; background: none">INV/2026/03/0001</button>
+       <label><input type="checkbox" checked style="print-color-adjust: exact">Faktur</label>
+       <style>@media print { .key { display: none } }</style><button class="key">Simpan</button>`,
+    );
+    expect(found).toEqual([]);
+  });
+
+  /** Tabs once, then says what that changed. */
+  const tabbed = async (page: Page) => {
+    await page.evaluate(() => {
+      window.uses.hold();
+    });
+    await page.keyboard.press('Tab');
+    return (await focusFaults(page)).map(({ kind }) => kind);
+  };
+
+  test('isian yang melebar dan menutupi saat difokus dilaporkan', async ({ page }) => {
+    await draw(
+      page,
+      `<style>input:focus { position: relative; width: 300px; margin-left: -200px }</style>
+       <div style="margin: 20px 0 0 200px; display: flex"><label style="position: absolute; left: 20px">No. PO</label>
+       <input style="width: 100px"></div>`,
+    );
+    expect(await tabbed(page)).toEqual(['berubah saat fokus', 'menutupi saat fokus']);
+  });
+
+  test('Deskripsi yang membuka ke bawah dan gulir ke yang difokus tidak dilaporkan', async ({
+    page,
+  }) => {
+    await draw(
+      page,
+      `<style>textarea { height: 20px; width: 200px } textarea:focus { position: absolute; top: 0; height: 60px }</style>
+       <table style="border-collapse: collapse"><tbody><tr><td style="position: relative; height: 24px; width: 204px; padding: 0">
+         <textarea></textarea></td></tr><tr><td><input placeholder="baris dua"></td></tr></tbody></table>`,
+    );
+    expect(await tabbed(page)).toEqual([]);
+    await draw(
+      page,
+      `<style>input:focus { outline: 2px solid red; transition: outline-color 200ms }</style>
+       <div style="height: 1500px">atas</div><input>`,
+    );
+    expect(await tabbed(page)).toEqual([]);
+  });
+
+  const framed = (height: number) =>
+    `<style>.cell { position: relative; width: 200px } .cell:focus-within::before {
+       content: ''; position: absolute; inset: 0 0 auto 0; height: ${String(height)}px; border: 2px solid #000 }</style>
+     <div class="cell"><textarea style="height: 49px; display: block"></textarea></div>`;
+
+  test('bingkai fokus yang lebih pendek dari kotaknya dilaporkan', async ({ page }) => {
+    await draw(page, framed(27));
+    expect(await tabbed(page)).toEqual(['bingkai fokus memotong']);
+  });
+
+  test('bingkai fokus setinggi kotaknya tidak dilaporkan', async ({ page }) => {
+    await draw(page, framed(49));
+    expect(await tabbed(page)).toEqual([]);
+  });
+
+  /** Lets the page paint, changes it, and asks what moved. */
+  const shifted = async (page: Page, body: string, change: string) => {
+    await draw(page, body);
+    // A shift within 500ms of a change of the window counts as the User's own.
+    await page.waitForTimeout(600);
+    await page.evaluate(change);
+    await page.waitForTimeout(200);
+    return (await page.evaluate(() => window.uses.shifts())).map(({ kind }) => kind);
+  };
+
+  test('isi yang bergeser saat data datang dilaporkan', async ({ page }) => {
+    const found = await shifted(
+      page,
+      '<div id="tabs"></div><p>Semua tanggal</p>',
+      `document.getElementById('tabs').style.height = '40px'`,
+    );
+    expect(found).toEqual(['bergeser saat memuat']);
+  });
+
+  test('geseran di bawah 3px dan baris yang menggantikan kerangka tidak dilaporkan', async ({
+    page,
+  }) => {
+    const found = await shifted(
+      page,
+      `<div id="tabs"></div><table><tbody><tr id="first"><td>a</td></tr></tbody></table>`,
+      `document.getElementById('tabs').style.height = '2px';
+       document.getElementById('first').insertAdjacentHTML('beforebegin', '<tr style="height: 40px"><td>b</td></tr>')`,
+    );
+    expect(found).toEqual([]);
+  });
+
+  // The bar over a page: what arrives late stands before what was there, which stays.
+  test('kotak tanpa rupa yang hanya memanjang ke awalnya tidak dilaporkan', async ({ page }) => {
+    const found = await shifted(
+      page,
+      '<div style="display: flex; justify-content: end"><div id="tools" style="display: flex"><span>Ctrl K</span></div></div>',
+      `document.getElementById('tools').insertAdjacentHTML('afterbegin', '<span style="width: 90px">Terbuka</span>')`,
+    );
+    expect(found).toEqual([]);
+  });
+
+  const choices = (chosen: string) =>
+    `<style>[role="option"] { height: 36px; width: 120px; overflow: hidden } [aria-selected="true"] { ${chosen} }</style>
+     <input><div role="listbox"><div role="option" aria-selected="true">PT Cakra Buana Logistik Nusantara</div>
+     <div role="option">PT Cakra Buana Logistik Nusantara Jaya</div><div role="option">Lain</div></div>
+     <script>document.querySelector('input').addEventListener('keydown', () => {
+       const all = [...document.querySelectorAll('[role="option"]')];
+       const at = all.findIndex((each) => each.hasAttribute('aria-selected'));
+       all[at].removeAttribute('aria-selected');
+       all[(at + 1) % all.length].setAttribute('aria-selected', 'true');
+     });</script>`;
+  const arrowed = async (page: Page, chosen: string) => {
+    await draw(page, choices(chosen));
+    await page.locator('input').focus();
+    return (await choiceFaults(page, 'Ctrl K')).map(({ kind }) => kind);
+  };
+
+  test('pilihan yang bertambah tinggi saat dipilih panah dilaporkan', async ({ page }) => {
+    expect(await arrowed(page, 'height: auto')).toEqual(['pilihan berubah tinggi']);
+  });
+
+  test('pilihan yang hanya berganti latar tidak dilaporkan', async ({ page }) => {
+    expect(await arrowed(page, 'background: #eee')).toEqual([]);
+  });
+
+  const asked = async (page: Page, panel: string) => {
+    await draw(
+      page,
+      `<main><button>Setujui</button></main><div id="over" hidden style="position: absolute; top: 60px; left: 60px">${panel}</div>`,
+    );
+    await page.evaluate(() => {
+      window.probe.rest();
+      document.getElementById('over')?.removeAttribute('hidden');
+    });
+    return (await page.evaluate(() => window.uses.asks('button «Setujui»'))).map(
+      ({ detail }) => detail,
+    );
+  };
+  const shadowed = (attributes: string) =>
+    `<div ${attributes} style="width: 200px; height: 60px; background: #fff; box-shadow: 0 2px 8px #0004">Setujui? <button>Ya</button></div>`;
+
+  test('pertanyaan yang terbuka tanpa peran dialog bernama dilaporkan', async ({ page }) => {
+    expect(await asked(page, shadowed('role="tooltip"'))).toEqual([
+      'berperan tooltip, bukan dialog',
+    ]);
+    expect(await asked(page, shadowed('role="dialog"'))).toEqual(['dialog tanpa nama']);
+  });
+
+  test('dialog bernama dan menu tidak dilaporkan', async ({ page }) => {
+    expect(await asked(page, shadowed('role="dialog" aria-label="Setujui faktur"'))).toEqual([]);
+    expect(await asked(page, shadowed('role="menu"'))).toEqual([]);
+    // A module of the menu, and a panel as tall as the window, ask nothing.
+    expect(await asked(page, `<nav>${shadowed('role="group"')}</nav>`)).toEqual([]);
+    const side = shadowed('role="group"').replace('height: 60px', 'height: 800px');
+    expect(await asked(page, side)).toEqual([]);
+  });
+
+  const list = (handler: string, hint = '↑↓') =>
+    `<table><tbody><tr tabindex="-1"><td>Satu</td></tr></tbody></table><kbd>${hint}</kbd>
+     <script>addEventListener('keydown', () => { ${handler} })</script>`;
+  const moved = async (page: Page, body: string) => {
+    await draw(page, body);
+    return (await arrowFaults(page)).map(({ kind }) => kind);
+  };
+
+  test('panah yang disebut kaki daftar tetapi tidak memilih baris dilaporkan', async ({ page }) => {
+    expect(await moved(page, list(''))).toEqual(['petunjuk tidak bekerja']);
+  });
+
+  test('panah yang memilih baris, dan daftar tanpa petunjuk, tidak dilaporkan', async ({
+    page,
+  }) => {
+    expect(await moved(page, list(`document.querySelector('tr').focus()`))).toEqual([]);
+    expect(await moved(page, list('', 'Enter'))).toEqual([]);
   });
 });
 
