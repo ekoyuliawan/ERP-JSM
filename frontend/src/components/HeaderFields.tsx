@@ -1,6 +1,7 @@
 import { Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
 
+import { InDateWidth } from '../lib/dateIsian';
 import styles from './HeaderFields.module.css';
 
 /** The fields of a form above its lines: beside each other, on as many lines as they need. */
@@ -49,7 +50,7 @@ export function HeaderField({
 }) {
   return (
     <div className={styles.field} data-holds={holds}>
-      {children}
+      <InDateWidth value={holds === 'date'}>{children}</InDateWidth>
     </div>
   );
 }

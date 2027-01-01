@@ -4,6 +4,7 @@ import { type ClipboardEvent, createContext, type ReactNode, useContext } from '
 import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
 import { useLastFound } from '../hooks/useLastFound';
+import { InDateWidth, underDate } from '../lib/dateIsian';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
@@ -338,6 +339,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   extra,
   onChanged,
 }: DateFieldProps<Values, Name>) {
+  const isNarrow = useContext(InDateWidth);
   return (
     <FormField
       control={control}
@@ -347,6 +349,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       id={id}
       required={required}
       extra={extra}
+      says={isNarrow ? underDate : undefined}
     >
       {(field, describedBy) => (
         <DateInput
