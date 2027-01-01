@@ -704,7 +704,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveAccessibleDescription(
-        'harus 2027 agar menyambung TF 2026',
+        'Harus 2027 agar menyambung TF 2026',
       );
     });
     expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveFocus();

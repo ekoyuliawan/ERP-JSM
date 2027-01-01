@@ -598,7 +598,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         onClose={closeVoid}
       />
     ) : (
-      <VoidBlockedDialog {...voidBlock} closeLabel={text.cancel} onClose={closeVoid} />
+      <VoidBlockedDialog {...voidBlock} closeLabel={text.close} onClose={closeVoid} />
     ));
 
   // One's own submission may be withdrawn without a reason; the server holds others to one.

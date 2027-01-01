@@ -11,7 +11,13 @@ export function SuccessMessage({ message, action }: { message: string; action?: 
   const { token } = theme.useToken();
   const ref = useFocusWhenShown<HTMLDivElement>(message);
   return (
-    <div ref={ref} role="status" tabIndex={-1} style={{ marginBottom: token.marginMD }}>
+    <div
+      ref={ref}
+      role="status"
+      tabIndex={-1}
+      data-message
+      style={{ marginBottom: token.marginMD }}
+    >
       <Alert type="success" showIcon role="none" title={message} action={action} />
     </div>
   );

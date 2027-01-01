@@ -494,7 +494,7 @@ describe('Bagan Akun', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
-        'sudah dipakai Akun lain',
+        'Sudah dipakai Akun lain',
       );
     });
   });
@@ -581,7 +581,7 @@ describe('Bagan Akun', () => {
     await waitFor(() => {
       expect(active).toHaveFocus();
     });
-    expect(active).toHaveAccessibleDescription('nonaktifkan dulu Akun anak');
+    expect(active).toHaveAccessibleDescription('Nonaktifkan dulu Akun anak');
   });
 
   it('memfokuskan pilihan yang belum dipilih saat disimpan', async () => {

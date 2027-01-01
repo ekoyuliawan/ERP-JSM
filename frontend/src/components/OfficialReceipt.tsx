@@ -4,6 +4,7 @@ import type { Currency, Me } from '../lib/api/client';
 import { formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 import { CompanySignature } from './CompanySignature';
@@ -43,7 +44,11 @@ export function OfficialReceipt(props: OfficialReceiptProps) {
     { label: text.purposeLabel, value: props.purpose.join('\n') },
   ];
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(`${text.runningTitle} ${source.number}`, props.receivedFrom)}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0, textAlign: 'center' }}>
         {text.title}
       </h1>

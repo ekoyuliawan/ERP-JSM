@@ -270,7 +270,7 @@ describe('Termin pembayaran', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
-        'sudah dipakai Termin pembayaran lain',
+        'Sudah dipakai Termin pembayaran lain',
       );
     });
   });
@@ -330,7 +330,7 @@ describe('Termin pembayaran', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.netDaysLabel)).toHaveAccessibleDescription(
-        'tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
+        'Tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
       );
     });
   });

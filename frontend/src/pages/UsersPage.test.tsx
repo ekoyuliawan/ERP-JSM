@@ -247,7 +247,7 @@ describe('Tambah User', () => {
     await fillBudi(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText('sudah dipakai User lain')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Sudah dipakai User lain')).toBeInTheDocument();
     const email = within(dialog).getByLabelText(text.emailLabel);
     await waitFor(() => {
       expect(email).toHaveFocus();

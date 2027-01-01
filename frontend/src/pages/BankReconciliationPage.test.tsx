@@ -711,7 +711,7 @@ describe('Rekonsiliasi Bank', () => {
     await user.click(screen.getByRole('button', { name: text.complete }));
 
     expect(
-      await screen.findByText('harus 0 sebelum rekonsiliasi diselesaikan'),
+      await screen.findByText('Harus 0 sebelum rekonsiliasi diselesaikan'),
     ).toBeInTheDocument();
 
     server.use(

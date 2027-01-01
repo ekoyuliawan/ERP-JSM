@@ -93,6 +93,7 @@ export const creditNotes = {
 
 export const creditNotePrint = {
   title: 'NOTA KREDIT',
+  runningTitle: 'Nota Kredit',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   customerLabel: 'Kepada',

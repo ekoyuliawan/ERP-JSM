@@ -29,6 +29,7 @@ import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { type BalanceSheetSearch, balanceSheetQuery } from '../lib/reportSearch';
+import { asSentence } from '../lib/serverErrors';
 
 const text = messages.reports;
 const route = getRouteApi('/shell/finance/balance-sheet');
@@ -59,10 +60,11 @@ function BalanceSheetContent() {
   };
   const data = report.data;
   // A date outside every Fiscal Year is refused on the date field.
-  const asOfError =
+  const refusedAsOf =
     report.error instanceof ServerValidationError
       ? report.error.fields.find((f) => f.field === 'as_of')?.message
       : undefined;
+  const asOfError = refusedAsOf === undefined ? undefined : asSentence(refusedAsOf);
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
 
   const table = (

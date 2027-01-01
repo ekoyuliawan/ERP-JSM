@@ -711,6 +711,22 @@ test.describe('alat keadaan', () => {
     expect(await page.evaluate(() => window.faults.small())).toEqual([]);
   });
 
+  test('tulisan berhuruf lain dari huruf aplikasi dilaporkan, kecuali di kertas', async ({
+    page,
+  }) => {
+    const app = "font-family: 'Instrument Sans Variable', sans-serif";
+    await draw(
+      page,
+      `<div style="${app}"><button>Apr</button><input placeholder="Cari">
+       <span>Faktur</span></div>
+       <div class="printed-report">Kuitansi</div><button style="${app}">2026</button>`,
+    );
+    expect(await page.evaluate(() => window.faults.fonts())).toMatchObject([
+      { kind: 'huruf lain', detail: expect.stringContaining('"Apr"') },
+      { kind: 'huruf lain', detail: expect.stringContaining('"Cari"') },
+    ]);
+  });
+
   const accounts = (first: string, second: string) =>
     `<ul style="display: flex; align-items: flex-start; list-style: none; width: 400px">
        <li class="holding" style="width: 200px">${first}</li>

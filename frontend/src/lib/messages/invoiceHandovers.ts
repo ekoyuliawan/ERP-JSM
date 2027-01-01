@@ -93,6 +93,7 @@ export const invoiceHandovers = {
 
 export const invoiceHandoverPrint = {
   title: 'TANDA TERIMA FAKTUR',
+  runningTitle: 'Tanda Terima Faktur',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   customerLabel: 'Kepada',

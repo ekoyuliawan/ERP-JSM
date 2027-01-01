@@ -80,6 +80,7 @@ export function LoadFailed({
       style={{ ...(centered && { display: 'flex', flex: 1 }), ...style }}
       tabIndex={-1}
       data-load-failed
+      data-message
     >
       {/* A live region is read out whole, so only the sentence is one: a busy Coba lagi beside it
           would have all of it said again. A new failure makes a new one, so that the same sentence

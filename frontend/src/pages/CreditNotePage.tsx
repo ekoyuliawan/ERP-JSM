@@ -8,7 +8,7 @@ import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineName, LineNote, LineText, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { SideSection } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -208,7 +208,9 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
       key: 'invoice-line',
       render: (_, line) => (
         <>
-          <LineName>{`${String(line.invoice_line_no)}. ${line.description}`}</LineName>
+          <LineName>
+            <LineText text={`${String(line.invoice_line_no)}. ${line.description}`} />
+          </LineName>
           {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
         </>
       ),

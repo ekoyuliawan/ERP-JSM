@@ -40,6 +40,46 @@
   overflow-wrap: anywhere;
 }
 
+/* The two rows of a line's name keep one line each. They ask for no width of their own: the name
+   takes what the figures leave. */
+.first,
+.second {
+  width: 0;
+  min-width: 100%;
+  overflow-wrap: normal;
+}
+
+.number,
+.kept {
+  font-weight: var(--ant-font-weight-strong);
+  white-space: nowrap;
+}
+
+/* As wide as it is, up to what a text of a list takes. */
+.kept {
+  width: max-content;
+  max-width: var(--ant-list-text-width);
+}
+
+.second {
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
+  color: var(--ant-color-text-secondary);
+}
+
+/* A row with a name gives it all the room the other columns do not need. Not on paper, whose
+   columns would each be left a few letters wide. */
+@media screen {
+  .lines tr:has(.name) > .cell:not(:has(.name)) {
+    width: var(--ant-line-width) !important;
+  }
+}
+
+/* Two rows of text make a line of 50px, as on the 4B board. */
+.lines tr:has(.second, .figureNote) > .cell {
+  padding-block: calc(var(--ant-padding-xxs) + var(--ant-line-width) * 1.5) !important;
+}
+
 .note,
 .figureNote {
   font-size: var(--ant-font-size-sm);
@@ -74,7 +114,7 @@
 }
 
 /* Read out, and drawn on paper only. */
-.codeName {
+.paperOnly {
   position: absolute;
   overflow: hidden;
   min-width: 0;
@@ -98,12 +138,16 @@
 
 /* A table with few figures has room for the name at every window. */
 .centre.roomy {
-  width: var(--ant-line-name-width);
+  width: calc(var(--ant-line-name-width) + var(--ant-padding-lg));
 }
 
 .more {
-  padding-inline: var(--ant-padding-xs);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* Its words stand under the first column's, inside a border AntD draws unseen. */
+.more > button {
+  padding-inline: calc(var(--ant-padding) - var(--ant-line-width)) !important;
 }
 
 .foot {
@@ -151,6 +195,10 @@
   .centre,
   .centre.roomy {
     width: auto;
+    min-width: var(--ant-line-note-width);
+  }
+
+  .centre .note {
     min-width: 0;
   }
 
@@ -163,6 +211,15 @@
     min-width: 0;
   }
 
+  .first,
+  .second,
+  .kept {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   /* No pointer on paper: a long code turns to the next line. */
   .namedCode {
     overflow: visible;
@@ -170,7 +227,7 @@
     white-space: normal;
   }
 
-  .codeName {
+  .paperOnly {
     display: block;
     position: static;
     width: auto;
@@ -178,5 +235,25 @@
     clip-path: none;
     opacity: 1;
     white-space: normal;
+  }
+
+  /* Seven columns and more on a sheet of paper: drawn smaller, and with less room at their sides,
+     the names keep words whole. */
+  .lines {
+    zoom: 0.85;
+  }
+
+  .lines .headCell,
+  .lines .cell {
+    padding-inline: var(--ant-padding-xxs) !important;
+  }
+
+  .lines .cell {
+    font-size: var(--ant-font-size-sm);
+  }
+
+  /* A figure stays beside its label. */
+  .paperFigure {
+    white-space: nowrap !important;
   }
 }

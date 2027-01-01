@@ -11,4 +11,4 @@ export const InDateWidth = createContext(false);
  * says the whole of it (#724).
  */
 export const underDate = (message: string) =>
-  message.endsWith('wajib diisi') ? messages.date.required : message;
+  /wajib diisi$/i.test(message) ? messages.date.required : message;

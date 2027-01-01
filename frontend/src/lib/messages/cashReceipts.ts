@@ -48,6 +48,7 @@ export const cashReceipts = {
 
 export const cashReceiptPrint = {
   title: 'BUKTI KAS MASUK',
+  runningTitle: 'Bukti Kas Masuk',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   cashAccountLabel: 'Rekening Kas/Bank',

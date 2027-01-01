@@ -72,7 +72,7 @@ describe('Detail Saldo Awal Utang', () => {
     expect(screen.getByText('Go-live Januari')).toBeInTheDocument();
     const first = within(lineRow('LAMA-0412'));
     expect(first.getByText('MT-01 — PT Mitra Teknik')).toBeInTheDocument();
-    expect(first.getByText('20 Nov 2025')).toBeInTheDocument();
+    expect(first.getByText(`${text.billDateLabel}: 20 Nov 2025`)).toBeInTheDocument();
     expect(first.getByText('20 Des 2025')).toBeInTheDocument();
     expect(first.getByText(amountText('13.320.000,00'))).toBeInTheDocument();
     expect(figure(text.totalLabel)).toHaveTextContent('18.320.000,50');

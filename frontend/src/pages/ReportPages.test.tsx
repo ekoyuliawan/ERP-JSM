@@ -366,7 +366,7 @@ describe('laporan', () => {
     );
     renderApp(path);
 
-    await screen.findByText('tanggal ditolak');
+    await screen.findByText('Tanggal ditolak');
     await waitFor(() => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });

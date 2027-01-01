@@ -48,15 +48,18 @@
   margin-inline-start: auto;
 }
 
-/* The memo after its Account, on the next line where both do not fit. */
+/* The memo after its Account, on the same line: the Account takes its room first. */
 .account {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--ant-margin-xs);
+  gap: var(--ant-margin-xs);
   min-width: 0;
 }
 
 .name {
+  min-width: 0;
+}
+
+.wrapped {
   overflow-wrap: anywhere;
 }
 
@@ -72,9 +75,19 @@ a.name:focus-visible {
 }
 
 .memo {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 0;
+  min-width: var(--ant-line-note-width);
   color: var(--ant-color-text-secondary);
+}
+
+@media print {
+  .account {
+    flex-wrap: wrap;
+  }
+
+  .memo {
+    flex-basis: auto;
+  }
 }
 
 /* Never broken: its column holds 13 digits and the sen. */

@@ -17,7 +17,7 @@ interface FailureMessageProps {
 export function FailureMessage({ failure, mayFocus, children }: FailureMessageProps) {
   const ref = useFocusWhenShown<HTMLDivElement>(failure, mayFocus);
   return (
-    <div ref={ref} tabIndex={-1}>
+    <div ref={ref} tabIndex={-1} data-message>
       {children}
     </div>
   );

@@ -324,7 +324,7 @@ describe('Bukti Potong Vendor', () => {
     await user.type(number, '2600009999');
     await user.click(dialog.getByRole('button', { name: text.submit }));
 
-    expect(await dialog.findByText(/semua harus tagihan satu Vendor/)).toBeInTheDocument();
+    expect(await dialog.findByText(/Semua harus tagihan satu Vendor/)).toBeInTheDocument();
     expect(number).toHaveValue('2600009999');
   });
 

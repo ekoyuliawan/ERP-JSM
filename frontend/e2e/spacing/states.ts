@@ -8,6 +8,7 @@ export type StateKind =
   | 'goyang'
   | 'kilat'
   | 'fokus tak terlihat'
+  | 'huruf lain'
   | 'cincin fokus terpotong'
   | 'panel menempel'
   | 'panel menutupi barisnya'

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { cashReceipts, cycleText } from '../lib/sourceDocuments';
+import { asSentence } from '../lib/serverErrors';
 import { admin, cashReceiptReader, signedInAs } from '../test/auth';
 import { amountText } from '../test/amount';
 import { chooseAction, confirmPosting } from '../test/cycle';
@@ -137,7 +138,7 @@ describe('Detail Kas Masuk', () => {
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah input');
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
-    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(await within(dialog).findByText(asSentence(message))).toBeInTheDocument();
     expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 

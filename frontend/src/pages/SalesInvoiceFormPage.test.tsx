@@ -361,13 +361,13 @@ describe('Form Faktur Penjualan', () => {
     await user.type(field(text.unitPriceLabel, 1), '1000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    await screen.findByText('belum punya Akun Pendapatan');
+    await screen.findByText('Belum punya Akun Pendapatan');
     expect(
       screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) }),
     ).toHaveAccessibleDescription(
-      `${shared.refLabel('REIMB', 'Reimbursement')} belum punya Akun Pendapatan`,
+      `${shared.refLabel('REIMB', 'Reimbursement')} Belum punya Akun Pendapatan`,
     );
-    expect(screen.getByText('harus Pelanggan yang terdaftar')).toBeInTheDocument();
+    expect(screen.getByText('Harus Pelanggan yang terdaftar')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 
@@ -619,7 +619,7 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
   async function submitRefused(user: User) {
     await chooseOption(user, document.body, itemLabel, shared.refLabel('REIMB', 'Reimbursement'));
     await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
-    await screen.findByText('belum punya Akun Pendapatan');
+    await screen.findByText('Belum punya Akun Pendapatan');
   }
 
   it('membaca keterangan dari simpanan form sendiri bila pengajuannya ditolak', async () => {
@@ -970,7 +970,7 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     });
     expect(screen.getByLabelText(text.customerLabel)).toHaveFocus();
     // The one without an isian is said above the form, and nothing is there to put right.
-    expect(screen.getByText('mata uang salah')).toBeInTheDocument();
+    expect(screen.getByText('Mata uang salah')).toBeInTheDocument();
   });
 
   it('menggambar ulang hanya baris yang diketik', async () => {
@@ -1317,6 +1317,7 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
 
   it('menyebut di atas form galat server atas jatuh tempo, yang tidak punya isian', async () => {
     const message = 'tidak boleh lebih awal dari tanggal faktur';
+    const said = 'Tidak boleh lebih awal dari tanggal faktur';
     server.use(
       signedInAs(admin),
       serveOptions,
@@ -1331,7 +1332,7 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect((await screen.findByText(message)).closest('[role="alert"]')).not.toBeNull();
+    expect((await screen.findByText(said)).closest('[role="alert"]')).not.toBeNull();
   });
 
   it('menampilkan Termin pembayaran dan alamat Pelanggan yang dipilih di samping form', async () => {
@@ -2168,7 +2169,7 @@ describe('Hal dan Periode jasa', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     await waitFor(() => {
-      expect(hal()).toHaveAccessibleDescription('terlalu panjang');
+      expect(hal()).toHaveAccessibleDescription('Terlalu panjang');
     });
   });
 });

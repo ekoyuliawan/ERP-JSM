@@ -54,7 +54,7 @@ import {
   lineCopy,
   linesOf,
 } from '../lib/documentForm';
-import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
+import { focusFirstError, wholeLinesError, wholeLinesWords } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove, Unpicked } from '../lib/lineCells';
 import { messages } from '../lib/messages';
@@ -62,7 +62,12 @@ import { type HelpEntry, OpenHelpContext } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
-import { amongBlankLines, placeServerErrors } from '../lib/serverErrors';
+import {
+  amongBlankLines,
+  asSentence,
+  placeServerErrors,
+  wordsAfterName,
+} from '../lib/serverErrors';
 import { formShortcuts, withCommand } from '../lib/shortcuts';
 import {
   type Destination,
@@ -555,6 +560,9 @@ function DocumentForm<
   const linesError =
     wholeLinesError(form.formState.errors) ??
     wholeLinesError(form.formState.errors, declaration.framed.more?.name);
+  const linesWords =
+    wholeLinesWords(form.formState.errors) ??
+    wholeLinesWords(form.formState.errors, declaration.framed.more?.name);
   const { more, pick } = framed;
   const edits = useLineEdits(form, { emptyLine, moreName: more?.name });
   const title =
@@ -642,14 +650,14 @@ function DocumentForm<
   const mistakes: FormMistake[] = refused
     ? [
         ...fields.flatMap((name) => {
-          const wrong: unknown = get(form.formState.errors, `${name}.message`);
-          return typeof wrong === 'string'
+          const wrong = wordsAfterName(get(form.formState.errors, name));
+          return wrong !== undefined
             ? [{ name, said: whereWrong(name, wrong, labels.get(name), more, lineNameOf) }]
             : [];
         }),
-        ...(linesError === undefined
+        ...(linesWords === undefined
           ? []
-          : [{ name: wholeLines, said: text.errorInAllLines(linesError) }]),
+          : [{ name: wholeLines, said: text.errorInAllLines(linesWords) }]),
         ...(unpicked === undefined ? [] : [{ name: wholeLines, said: unpicked }]),
       ]
     : [];
@@ -1414,7 +1422,7 @@ function whereWrong(
       : text.errorInField(label, said);
   }
   // The rows of a `Section`, which have no number, say it all in their message.
-  return rows === more?.name ? text.errorInRow(more.title, row, said) : said;
+  return rows === more?.name ? text.errorInRow(more.title, row, said) : asSentence(said);
 }
 
 /** What is said of the last thing done to the rows, by the numbers they have on the screen. */

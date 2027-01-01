@@ -253,6 +253,8 @@ async function tryOut(
           window.faults.cut('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'),
         ),
       );
+      // What opened, such as a calendar or a dialog, draws on the body of the page.
+      await say(await page.evaluate(() => window.faults.fonts()));
       await say(await choiceFaults(page, name));
     }
     const early = await page.locator('.ant-form-item-explain-error').allTextContents();
@@ -297,6 +299,7 @@ async function sweep(page: Page, { visit, window: size, turn, withFrame }: Job) 
       await page.evaluate(() => [
         ...window.faults.cut(),
         ...window.faults.small(),
+        ...window.faults.fonts(),
         ...window.faults.uneven(),
       ]),
     );

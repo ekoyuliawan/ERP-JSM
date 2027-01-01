@@ -382,7 +382,7 @@ describe('Form Jurnal Umum', () => {
         screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
       ).toHaveAccessibleDescription('4101 — Pendapatan Jasa Akun tidak ditemukan');
     });
-    expect(field(text.memoLabel, 1)).toHaveAccessibleDescription('paling banyak 500 karakter');
+    expect(field(text.memoLabel, 1)).toHaveAccessibleDescription('Paling banyak 500 karakter');
   });
 
   it('menyimpan lalu mengajukan, dan menempatkan penolakan Posting Engine pada barisnya', async () => {
@@ -446,7 +446,7 @@ describe('Form Jurnal Umum', () => {
         screen.getByRole('combobox', { name: shared.inLine(text.costCenterLabel, 1) }),
       ).toHaveAccessibleDescription('Akun 1101 mewajibkan Pusat Biaya');
     });
-    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByText('Total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
 
     // The draft is saved already, so trying again updates it instead of creating another.
