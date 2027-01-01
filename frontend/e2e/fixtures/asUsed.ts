@@ -3,7 +3,7 @@
 // only with data this long was not seen with the short one (30 December 2026, #714). Every name and
 // code is made up.
 import { type Schemas, idr, user } from '../fixtures.ts';
-import { fiscalYears, period } from './ownPages.ts';
+import { period } from './ownPages.ts';
 import { handovers } from './handovers.ts';
 import { found } from './search.ts';
 
@@ -54,11 +54,20 @@ const olderYear = (year: number): Schemas['FiscalYear'] => {
     closing_entry_numbers: [`JP/${String(year)}/01`],
   };
 };
-const fourYears: Schemas['FiscalYearPage'] = {
-  ...fiscalYears,
-  items: [...fiscalYears.items, ...[2025, 2024, 2023].map(olderYear)],
-  total: 4,
-};
+/** A list of one Tahun Fiskal, with three older: it scrolls, and its head stays. */
+function fourYears(body: unknown): unknown {
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    !('items' in body) ||
+    !Array.isArray(body.items) ||
+    body.items.length !== 1
+  ) {
+    return body;
+  }
+  const items: unknown[] = body.items;
+  return { ...body, items: [...items, ...[2025, 2024, 2023].map(olderYear)], total: 4 };
+}
 
 /** A Tanda Terima Faktur of each status. */
 const everyStatus: Schemas['InvoiceHandoverPage'] = {
@@ -88,7 +97,6 @@ const foundLong: Schemas['SearchResults'] = {
 
 /** An answer of the fixtures that holds too little, and what the sweep answers instead. */
 const fuller = new Map<unknown, unknown>([
-  [fiscalYears, fourYears],
   [handovers, everyStatus],
   [found, foundLong],
 ]);
@@ -130,9 +138,11 @@ function lengthened(value: unknown): unknown {
  * the name beside it (30 December 2026).
  */
 export function asUsed(path: string, body: unknown): unknown {
+  // By its path: a visit may hold a copy of the fixtures' list.
+  const held = path === '/api/v1/fiscal-years' ? fourYears(body) : (fuller.get(body) ?? body);
   const named: unknown = lengthened(
     JSON.parse(
-      JSON.stringify(fuller.get(body) ?? body).replace(
+      JSON.stringify(held).replace(
         /"(PAY|PP|PV|BKM|BKK|TRF|PDP)(?:\/[A-Z\d]+)?\/(\d{4}\/\d{2}\/\d{4})"/g,
         (_, kind: string, rest: string) => `"${kind === 'PAY' ? 'PP' : kind}/MANDIRIGIRO1/${rest}"`,
       ),

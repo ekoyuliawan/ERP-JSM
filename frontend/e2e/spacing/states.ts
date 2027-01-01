@@ -11,7 +11,21 @@ export type StateKind =
   | 'cincin fokus terpotong'
   | 'panel menempel'
   | 'panel menutupi barisnya'
-  | 'panel di tepi jendela';
+  | 'panel di tepi jendela'
+  // Those of faults.ts and uses.ts.
+  | 'terpotong'
+  | 'huruf kecil'
+  | 'tidak sebaris'
+  | 'kepala tabel tertutup'
+  | 'pesan salah menempel'
+  | 'kertas'
+  | 'berubah saat fokus'
+  | 'menutupi saat fokus'
+  | 'bingkai fokus memotong'
+  | 'bergeser saat memuat'
+  | 'pilihan berubah tinggi'
+  | 'tanya tanpa peran'
+  | 'petunjuk tidak bekerja';
 
 export interface StateFinding {
   kind: StateKind;
@@ -48,6 +62,8 @@ export interface Probe {
   unfocused: (id: string, element: string) => StateFinding[];
   /** What stands open over the page and did not at its rest. */
   opened: (id: string, element: string) => { found: StateFinding[]; count: number };
+  /** The boxes that lie over the page now and did not at its rest. */
+  surfaces: () => Element[];
 }
 
 declare global {
@@ -433,5 +449,14 @@ export function installProbe() {
     return { found, count: over.length };
   };
 
-  window.probe = { targets, rest, watch, watched, focused, unfocused, opened };
+  window.probe = {
+    targets,
+    rest,
+    watch,
+    watched,
+    focused,
+    unfocused,
+    opened,
+    surfaces: () => surfaces().map(({ surface }) => surface),
+  };
 }

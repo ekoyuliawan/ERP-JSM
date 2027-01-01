@@ -4,7 +4,9 @@
 // .scratch/sweep/laporan.md, with a picture of each: points at every kind of control and row, Tabs
 // through the page, presses what may open something, and asks a form to save with nothing in it.
 // The answers are those of the page checks, with data as long as the company's own
-// (fixtures/asUsed.ts). `--bagian i/n` uses the i-th of n parts of the pages. It judges nothing:
+// (fixtures/asUsed.ts). In the first window alone it also measures what is cut, small or out of
+// line, what the focus, a slow load, a scroll and a print change (spacing/faults.ts, uses.ts).
+// `--bagian i/n` uses the i-th of n parts of the pages. It judges nothing:
 // look at each finding before it is reported (docs/agents/ui-ticket.md). `--periksa`, which CI
 // runs, fails on a finding that spacing/sapuan-sisa.ts does not list and on a page not looked at.
 // It starts its own Vite server unless E2E_BASE_URL names one, such as `vite preview`, which is
@@ -21,10 +23,12 @@ import { answer, answerHealth, busy, refuseSaves } from './browser.ts';
 import { today } from './fixtures.ts';
 import { asUsed } from './fixtures/asUsed.ts';
 import { responses } from './fixtures/responses.ts';
+import { installFaults } from './spacing/faults.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { sisa } from './spacing/sapuan-sisa.ts';
 import { type StateFinding, installProbe } from './spacing/states.ts';
+import { arrowFaults, choiceFaults, focusFaults, installUses, loadFaults } from './spacing/uses.ts';
 import { type Visit, visits } from './visits.ts';
 
 const { values, positionals } = parseArgs({
@@ -185,6 +189,7 @@ async function tryOut(
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     window.probe.rest();
+    window.uses.hold();
   });
   let last: { id: string; name: string } | null = null;
   for (let stop = 0; stop < 45; stop += 1) {
@@ -197,6 +202,7 @@ async function tryOut(
     if (now === null) {
       break;
     }
+    await say(await focusFaults(page));
     last = now;
   }
 
@@ -234,6 +240,13 @@ async function tryOut(
     await say(over.found);
     if (over.count > 0) {
       await roomLost(atRest, `sesudah ${name} ditekan`);
+      await say(await page.evaluate((one) => window.uses.asks(one), name));
+      await say(
+        await page.evaluate(() =>
+          window.faults.cut('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'),
+        ),
+      );
+      await say(await choiceFaults(page, name));
     }
     const early = await page.locator('.ant-form-item-explain-error').allTextContents();
     if (early.length > 0 && !target.saves) {
@@ -249,8 +262,8 @@ async function tryOut(
   }
 }
 
-async function sweep(page: Page, { visit, window, turn, withFrame }: Job) {
-  const at = { page: pageOf(visit), window: `${String(window.width)}x${String(window.height)}` };
+async function sweep(page: Page, { visit, window: size, turn, withFrame }: Job) {
+  const at = { page: pageOf(visit), window: `${String(size.width)}x${String(size.height)}` };
   const say = async (all: readonly StateFinding[]) => {
     for (const one of all) {
       await keep(page, { ...one, ...at });
@@ -272,17 +285,91 @@ async function sweep(page: Page, { visit, window, turn, withFrame }: Job) {
   const atRest = await roomNow(page);
 
   if (turn !== undefined) {
+    await say(
+      await page.evaluate(() => [
+        ...window.faults.cut(),
+        ...window.faults.small(),
+        ...window.faults.uneven(),
+      ]),
+    );
     await tryOut(page, visit, { turn, atRest, withFrame, say, roomLost, at });
   }
 
   // A form asked to save with nothing in it.
   const save = page.locator('form button[type="submit"], [data-form-bar] button').last();
   await openVisit(page, visit);
+  // Signing in is a form too.
+  const form = /\/(new|edit)$|^\/login$/.test(visit.route);
   if (/\/(new|edit)$/.test(visit.route) && (await save.count()) > 0) {
     await save.click({ timeout: 1500 }).catch(() => null);
     await page.waitForTimeout(500);
     await roomLost(atRest, 'sesudah simpan ditolak');
+    if (turn !== undefined) {
+      await say(await page.evaluate(() => window.faults.crowded()));
+    }
   }
+  if (turn !== undefined) {
+    await sweepOnce(page, visit, { form, say });
+  }
+}
+
+/** What is tried in the first window alone, each on the page opened anew. */
+async function sweepOnce(
+  page: Page,
+  visit: Visit,
+  { form, say }: { form: boolean; say: Swept['say'] },
+) {
+  await say(await loadFaults(page, () => openVisit(page, visit)));
+
+  // Scrolled down, as far as each box goes up to 300px.
+  await page.evaluate(() => {
+    for (const box of document.querySelectorAll('*')) {
+      if (/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        box.scrollTop = 300;
+      }
+    }
+    scrollTo(0, 300);
+  });
+  await page.waitForTimeout(200);
+  await say(await page.evaluate(() => window.faults.heads()));
+
+  if (form) {
+    // A date that cannot be read, in every date of the head.
+    await openVisit(page, visit);
+    const dates = page.locator('main .ant-picker input');
+    const count = await dates.count();
+    for (let at = 0; at < count && at < 3; at += 1) {
+      const date = dates.nth(at);
+      if ((await date.evaluate((input) => input.closest('td'))) === null) {
+        await date.fill('32/13', { timeout: 1500 }).catch(() => null);
+        // Left, not Tabbed on: the next stop may unfold a panel over the message.
+        await date.blur({ timeout: 1500 }).catch(() => null);
+        await page.waitForTimeout(500);
+        await say(await page.evaluate(() => window.faults.crowded()));
+      }
+    }
+    return;
+  }
+
+  await openVisit(page, visit);
+  await say(await arrowFaults(page));
+
+  // Ctrl K is on every page, so one page opens it.
+  if (visit.route === '/sales/invoices' && visit.state === undefined) {
+    await openVisit(page, visit);
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('sinar');
+    await page.waitForTimeout(900);
+    await say(await page.evaluate(() => window.faults.cut('.ant-modal')));
+    await say(await choiceFaults(page, 'Ctrl K'));
+  }
+
+  // On paper, as wide as an A4 sheet.
+  await openVisit(page, visit);
+  await page.emulateMedia({ media: 'print' });
+  await page.setViewportSize({ width: 718, height: 1000 });
+  await page.waitForTimeout(300);
+  await say(await page.evaluate(() => window.faults.paper()));
 }
 
 interface Job {
@@ -335,6 +422,8 @@ async function run(browser: Browser, baseURL: string | undefined) {
           // The clock stands still and the page does not: what moves is what is looked for.
           await page.clock.setFixedTime(today);
           await page.addInitScript(installProbe);
+          await page.addInitScript(installFaults);
+          await page.addInitScript(installUses);
           await answerHealth(page);
           const own = { ...responses, ...visit.instead };
           await answer(
