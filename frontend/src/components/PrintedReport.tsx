@@ -55,6 +55,7 @@ export function PrintedReport({
       dense={dense}
       running={runningWords(
         title,
+        me.data.company.legal_name,
         account !== undefined && text.printAccount(text.refLabel(account.code, account.name)),
         period,
         costCenter != null && text.printCostCenter(costCenter.code, costCenter.name),

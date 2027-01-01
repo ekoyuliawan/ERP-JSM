@@ -123,6 +123,13 @@ export function PrintedPage({
       .printed-report h2 + .ant-alert,
       .printed-report h2 + .ant-typography { break-after: avoid; }
       .printed-report .ant-table-wrapper::before { display: none; }
+      /* A table with no rules down its sides stands as wide as the text over and under it. */
+      .printed-report .ant-table:not(.ant-table-bordered) tr > :first-child {
+        padding-inline-start: 0 !important;
+      }
+      .printed-report .ant-table:not(.ant-table-bordered) tr > :last-child {
+        padding-inline-end: 0 !important;
+      }
       /* A table's left rule belongs to its cells: drawn by the box around them, it runs on to the
          foot of every sheet the table breaks over. */
       .printed-report .ant-table-bordered > .ant-table-container { border-inline-start: 0 !important; }

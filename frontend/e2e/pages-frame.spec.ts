@@ -1180,6 +1180,25 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  for (const { route, path, worst } of visits.filter((visit) =>
+    visit.route.startsWith('/print/'),
+  )) {
+    test(`${route} dengan data terburuk: lembar lanjutan menyebut cetakannya`, async ({ page }) => {
+      await page.setViewportSize({ width: paper.portrait, height: 800 });
+      await open(page, path, worst);
+      await expect(page.locator('td, dd').first()).toBeVisible();
+      await expect(page.locator(busy)).toHaveCount(0);
+      await printInArial(page);
+      const title = await page.locator('.printed-report h1').first().textContent();
+
+      const [, ...later] = await sheetsOf(await page.pdf({ preferCSSPageSize: true }));
+
+      const named = (title ?? '').toLowerCase();
+      expect(named).not.toBe('');
+      expect(later.filter((sheet) => !sheet.toLowerCase().includes(named))).toEqual([]);
+    });
+  }
+
   test('dua Faktur yang dicetak sekaligus masing-masing mulai di lembar baru', async ({ page }) => {
     const print = visits.find((visit) => visit.route === '/print/documents');
     expect(print).toBeDefined();

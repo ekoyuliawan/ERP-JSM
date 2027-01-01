@@ -165,6 +165,7 @@ export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps
   const { token } = theme.useToken();
   // Several documents on one page each name their own block.
   const headingId = `${id}-${useId()}`;
+  const dueLook = useDueLook();
   return (
     <Flex justify="end">
       {/* Never parted by a page break: a sheet that ended on Total would read as the amount due. */}
@@ -178,9 +179,7 @@ export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps
         <table style={{ borderCollapse: 'collapse' }}>
           <tbody>
             {rows.map(({ label, amount, due = false }) => {
-              const look = due
-                ? { fontWeight: token.fontWeightStrong, fontSize: 'larger' }
-                : { fontWeight: 'normal' };
+              const look = due ? dueLook : { fontWeight: 'normal' };
               return (
                 <tr key={label}>
                   <th
@@ -202,8 +201,13 @@ export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps
 
 /** The total closing a printed table, which stands out as the amount the document is about. */
 export function DueFigure({ children }: { children: ReactNode }) {
+  return <span style={useDueLook()}>{children}</span>;
+}
+
+/** Heavier, and one size up from whatever stands around it. */
+function useDueLook() {
   const { token } = theme.useToken();
-  return <span style={{ fontWeight: token.fontWeightStrong, fontSize: 'larger' }}>{children}</span>;
+  return { fontWeight: token.fontWeightStrong, fontSize: 'larger' };
 }
 
 /** The mark across a printed document that has been voided. */

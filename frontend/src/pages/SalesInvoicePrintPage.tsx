@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { ConfigProvider, Table, type TableColumnsType, theme } from 'antd';
 
 import { PrintedBill } from '../components/PrintedBill';
+import { wholeClass } from '../components/pageTable';
 import { PrintedName } from '../components/PrintedPage';
 import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
@@ -30,7 +31,9 @@ export function SalesInvoicePrint({ id }: { id: string }) {
   );
 }
 
-function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
+/** `apart` stands between two amounts, which would otherwise read as one. */
+function lineColumns(minorUnit: number, apart: number): TableColumnsType<SalesInvoiceLine> {
+  const roomy = () => ({ style: { paddingInline: apart } });
   return [
     { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -54,19 +57,31 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
       align: 'right',
       render: (_, { quantity }) => quantity !== undefined && formatQuantity(quantity),
     },
-    { title: text.unitLabel, dataIndex: 'unit', key: 'unit' },
+    {
+      title: text.unitLabel,
+      key: 'unit',
+      // An ordinary one, such as Orang per bulan, keeps to its line; a very long one turns.
+      render: (_, { unit }) => (
+        <span className={unit !== undefined && unit.length <= 16 ? wholeClass : undefined}>
+          {unit}
+        </span>
+      ),
+    },
     {
       title: text.unitPriceLabel,
       key: 'unit-price',
       align: 'right',
       // On one line, as every other column's name: a wrapped one makes the whole row two lines high.
-      onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      onHeaderCell: () => ({ style: { whiteSpace: 'nowrap', paddingInline: apart } }),
+      onCell: roomy,
       render: (_, { unit_price }) => shownAmount(unit_price, minorUnit),
     },
     {
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
+      onHeaderCell: roomy,
+      onCell: roomy,
       render: (_, { amount }) => shownAmount(amount, minorUnit),
     },
   ];
@@ -124,11 +139,11 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       totals={totals}
       amountDue={invoice.net_total}
     >
-      {/* Six columns on paper held upright: less beside each leaves the name its line. */}
+      {/* Six columns on paper held upright: less beside the narrow ones leaves the name its line. */}
       <ConfigProvider theme={{ components: { Table: { cellPaddingInlineSM: token.paddingXXS } } }}>
         <Table<SalesInvoiceLine>
           rowKey="line_no"
-          columns={lineColumns(minorUnit)}
+          columns={lineColumns(minorUnit, token.paddingXS)}
           dataSource={invoice.lines}
           pagination={false}
           style={{ marginTop: token.margin }}

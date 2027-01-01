@@ -67,8 +67,10 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
       orientation="portrait"
       running={runningWords(
         text.printTitle,
+        company.legal_name,
         text.printAccount(reconciliation.cash_account.code, reconciliation.cash_account.name),
-        messages.reports.printAsOf(formatLongDate(reconciliation.statement_date)),
+        // A later sheet of one still in Draf must not read as final.
+        `${messages.reports.printAsOf(formatLongDate(reconciliation.statement_date))} (${text.status[reconciliation.status]})`,
       )}
     >
       <header style={{ marginBottom: token.marginLG }}>
