@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 
 import { RefSelect } from '../components/DocumentFormFields';
@@ -113,7 +112,7 @@ const openingReceivableForm: DocumentFormDeclaration<
   fetchOptions: openingReceivableFormApi.fetchOptions,
   create: openingReceivableFormApi.create,
   update: openingReceivableFormApi.update,
-  resolver: (currency) => zodResolver(openingReceivableSchema(currency)),
+  schema: (currency) => openingReceivableSchema(currency),
   defaults: (document, day) =>
     document === undefined ? newOpeningReceivableValues(day) : openingReceivableValues(document),
   fields: openingReceivableFields,

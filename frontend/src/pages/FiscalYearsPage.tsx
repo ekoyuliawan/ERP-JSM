@@ -33,7 +33,13 @@ import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { PartHead } from '../components/PartHead';
 import { PastEndNotice } from '../components/PastEndNotice';
-import { pageTableLook, rowActionClass, wholeClass } from '../components/pageTable';
+import {
+  actionsColumnClass,
+  keptOnSheetClass,
+  pageTableLook,
+  rowActionClass,
+  wholeClass,
+} from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
@@ -324,6 +330,8 @@ interface FiscalYearSectionProps {
   ) => Promise<void>;
 }
 
+const oneLine = () => ({ style: { whiteSpace: 'nowrap' as const } });
+
 function FiscalYearSection({
   year,
   canUpdate,
@@ -333,10 +341,12 @@ function FiscalYearSection({
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
   const columns: TableColumnsType<FiscalPeriod> = [
-    { title: text.periodLabel, key: 'period', render: (_, period) => periodName(period) },
+    // A name and a date range read in pieces where Riwayat takes the room, on paper above all.
+    { title: text.periodLabel, key: 'period', onCell: oneLine, render: (_, p) => periodName(p) },
     {
       title: text.datesLabel,
       key: 'dates',
+      onCell: oneLine,
       render: (_, period) => formatDateRange(period),
     },
     {
@@ -365,6 +375,7 @@ function FiscalYearSection({
       title: text.actionsLabel,
       key: 'actions',
       fixed: 'end',
+      className: actionsColumnClass,
       render: (_, period) => {
         // As wide in every year, whatever its buttons say, so they stand in one column.
         const room = { width: token.controlHeight * 3 };
@@ -394,7 +405,7 @@ function FiscalYearSection({
     });
   }
   return (
-    <section>
+    <section className={keptOnSheetClass}>
       <PartHead title={year.name}>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
         {year.closing_entry_numbers.length > 0 && (

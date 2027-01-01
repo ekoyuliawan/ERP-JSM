@@ -31,6 +31,27 @@ const bodyMargin = 8;
 const cssString = (words: string) =>
   `"${words.replace(/["\\\n\r\f]/g, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`;
 
+/**
+ * The rules of `@page` that say `words` at the top of every sheet after the first, which has lost
+ * the title: what the sheets are of.
+ */
+function runningRules(words: string, fontFamily: string, inset: string) {
+  return {
+    margin: `@top-left { content: ${cssString(words)}; font-family: ${fontFamily}; font-size: 9pt; padding-inline-start: ${inset}; }`,
+    first: '@page :first { @top-left { content: none; } }',
+  };
+}
+
+/** The same for a page of the application printed as it stands, such as a Role's. */
+export function RunningHead({ words }: { words: string }) {
+  const { token } = theme.useToken();
+  // In line with what is on the sheet under it, which keeps the page's own padding.
+  const inset = `${String(token.paddingLG)}px`;
+  const { margin, first } = runningRules(words, token.fontFamily, inset);
+  // Room for the words, which a sheet printed with no margin of its own has none of.
+  return <style>{`@page { margin: 15mm 12mm; ${margin} } ${first}`}</style>;
+}
+
 /** A document sets its lines close, so that an ordinary one and its signatures fit one sheet. */
 const closeLines = '.printed-report, .printed-report .ant-table { line-height: 1.35; }';
 
@@ -69,6 +90,7 @@ export function PrintedPage({
         font-family: ${token.fontFamily};
         font-size: 9pt;
       }`;
+  const head = running === undefined ? undefined : runningRules(running, token.fontFamily, inset);
   const page = `
     /* Paper does not scroll, and a browser shrinks a page only so far before it cuts the columns
        at the right. So text turns to the next line wherever it must; figures, dates and numbers
@@ -80,13 +102,9 @@ export function PrintedPage({
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
       ${batch === undefined ? numbered : ''}
-      ${
-        running === undefined
-          ? ''
-          : `@top-left { content: ${cssString(running)}; font-family: ${token.fontFamily}; font-size: 9pt; padding-inline-start: ${inset}; }`
-      }
+      ${head?.margin ?? ''}
     }
-    ${running === undefined ? '' : `@page :first { @top-left { content: none; } }`}
+    ${head?.first ?? ''}
     ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}

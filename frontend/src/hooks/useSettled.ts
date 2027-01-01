@@ -8,6 +8,8 @@ interface SettledOptions {
   firstAtOnce?: boolean;
   /** When this changes, the value takes its place at once, as after a save refused again. */
   atOnceOnChangeOf?: number;
+  /** The value held as the caller is first drawn is there from the start. */
+  heldFromStart?: boolean;
 }
 
 /**
@@ -16,10 +18,10 @@ interface SettledOptions {
  */
 export function useSettled<Value extends string | number>(
   value: Value | null,
-  { firstAtOnce = false, atOnceOnChangeOf = 0 }: SettledOptions = {},
+  { firstAtOnce = false, atOnceOnChangeOf = 0, heldFromStart = false }: SettledOptions = {},
 ): Value | null {
   const [held, setHeld] = useState<{ value: Value | null; on: number }>({
-    value: null,
+    value: heldFromStart ? value : null,
     on: atOnceOnChangeOf,
   });
   const atOnce =

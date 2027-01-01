@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button, Typography } from 'antd';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
@@ -31,6 +30,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
 import { TermDiscountAmount } from '../components/TermDiscountAmount';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -849,6 +849,18 @@ function usePaymentStanding({ form, currency }: PartProps) {
   };
 }
 
+/**
+ * The rows of a Draf and its figures are read against the invoices open on its date, and the
+ * strip under them says the Kredit Pelanggan there is to draw.
+ */
+function useInvoicesAndCreditAnswered(draft: CustomerPayment | undefined) {
+  const customerId = draft?.customer.id ?? '';
+  const date = draft?.document_date ?? '';
+  const invoices = useOpenInvoices(customerId, date);
+  const credit = useCustomerCredit(customerId, date);
+  return answeredSinceOpened(invoices) && answeredSinceOpened(credit);
+}
+
 const customerPaymentForm: DocumentFormDeclaration<
   CustomerPayment,
   CustomerPaymentFormOptions,
@@ -861,7 +873,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   fetchOptions: customerPaymentFormApi.fetchOptions,
   create: customerPaymentFormApi.create,
   update: customerPaymentFormApi.update,
-  resolver: (currency) => zodResolver(customerPaymentSchema(currency)),
+  schema: (currency) => customerPaymentSchema(currency),
   defaults: (document, day) =>
     document === undefined ? newCustomerPaymentValues(day) : customerPaymentValues(document),
   fields: customerPaymentFields,
@@ -870,6 +882,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
   useStanding: usePaymentStanding,
+  useAnswered: useInvoicesAndCreditAnswered,
   needsLine: { message: text.lineRequired, after: 'customer_id' },
   Header: DocumentHeader,
   framed: {

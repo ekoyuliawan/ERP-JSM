@@ -37,35 +37,4 @@ export const sisa: Sisa[] = [
     alasan:
       'Bukan cacat (#707): data uji memuat rekening sama di kedua sisi, yang tidak bisa disimpan.',
   },
-  // What #715 began to measure.
-  {
-    kind: 'bergeser saat memuat',
-    element: 'form.sheet.form>div.bar>div.standing',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'form.sheet.form>div.bar>div.end',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'div.bar>div.standing>div.note',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'div.fill>form.sheet.form>div.strip',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'form.sheet.form>div.strip>button.shortcutsLink.button',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'div.through>div.work>div.under',
-    alasan: '#730: isi bergeser saat data datang.',
-  },
 ];

@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { type Control, useWatch } from 'react-hook-form';
@@ -297,7 +296,7 @@ const customerDepositForm: DocumentFormDeclaration<
   fetchOptions: customerDepositFormApi.fetchOptions,
   create: customerDepositFormApi.create,
   update: customerDepositFormApi.update,
-  resolver: (currency) => zodResolver(customerDepositSchema(currency)),
+  schema: (currency) => customerDepositSchema(currency),
   defaults: (deposit, day) =>
     deposit === undefined ? newCustomerDepositValues(day) : customerDepositValues(deposit),
   fields: () => customerDepositFields,

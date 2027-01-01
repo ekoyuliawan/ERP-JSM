@@ -17,11 +17,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { type Control, type FieldPath, type RefCallBack, useWatch } from 'react-hook-form';
 
-import {
-  AccountExpandIcon,
-  accountActionsClass,
-  accountTreeClass,
-} from '../components/AccountExpandIcon';
+import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
 import { ListSearch } from '../components/ListSearch';
 import { Forbidden } from '../components/Forbidden';
@@ -35,7 +31,13 @@ import {
 import { ListNotices } from '../components/MasterList';
 import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
-import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
+import {
+  actionsColumnClass,
+  codeClass,
+  mutedRowClass,
+  pageTableLook,
+  rowActionClass,
+} from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
@@ -235,7 +237,7 @@ function ChartOfAccountsContent() {
       title: text.actionsLabel,
       key: 'actions',
       fixed: 'end',
-      className: accountActionsClass,
+      className: actionsColumnClass,
       render: (_, { account }) => (
         <Button
           type="link"

@@ -107,7 +107,7 @@
   padding-inline: 0;
 }
 
-/* Stands in for the keys where a short window hides them. */
+/* Stands in for the keys where a short window hides them, at the end of the strip as they are. */
 .strip .shortcutsLink {
   display: none;
   padding: 0;
@@ -207,8 +207,9 @@
     padding-block: 0;
   }
 
+  /* A box of its own, so the line it would stand on adds no room under it. */
   .strip .shortcutsLink {
-    display: inline-flex;
+    display: flex;
   }
 
   /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). The

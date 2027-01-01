@@ -16,6 +16,7 @@ import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { CustomerPaymentSearch } from '../lib/customerPaymentSearch';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
+import { useAskedAhead } from './useAskedAhead';
 
 /** One page of the list, for the document list module. */
 export async function fetchCustomerPayments(
@@ -81,7 +82,9 @@ async function fetchOpenInvoices(customerId: string, date: string): Promise<Open
 /** The invoices a Pelanggan has open on a date; nothing is asked until both are chosen. */
 export function useOpenInvoices(customerId: string, date: string) {
   const asked = customerId !== '' && isDate(date);
+  const askedAhead = useAskedAhead();
   return useQuery({
+    ...askedAhead,
     queryKey: queryKeys.customerPayments.openInvoicesOf(customerId, date),
     queryFn: () => fetchOpenInvoices(customerId, date),
     enabled: asked,

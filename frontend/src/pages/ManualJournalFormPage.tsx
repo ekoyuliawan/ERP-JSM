@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
@@ -166,7 +165,7 @@ const manualJournalForm: DocumentFormDeclaration<
   fetchOptions: manualJournalFormApi.fetchOptions,
   create: manualJournalFormApi.create,
   update: manualJournalFormApi.update,
-  resolver: (currency) => zodResolver(manualJournalSchema(currency)),
+  schema: (currency) => manualJournalSchema(currency),
   defaults: (journal, day) =>
     journal === undefined ? newManualJournalValues(day) : manualJournalValues(journal),
   fields: manualJournalFields,

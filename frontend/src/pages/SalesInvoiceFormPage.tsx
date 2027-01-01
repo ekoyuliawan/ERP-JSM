@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { useMemo, useState } from 'react';
@@ -28,6 +27,7 @@ import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SalesInvoiceDeposits } from '../components/SalesInvoiceDeposits';
 import { TextField } from '../components/TextField';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { useMe } from '../hooks/useAuth';
 import { useLastFound } from '../hooks/useLastFound';
 import {
@@ -582,6 +582,11 @@ function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
   };
 }
 
+/** The Uang Muka a Draf may deduct stand under its lines and take from its figures. */
+function useDepositsAnswered(draft: SalesInvoice | undefined) {
+  return answeredSinceOpened(useOpenCustomerDeposits(draft?.customer.id ?? ''));
+}
+
 const salesInvoiceForm: DocumentFormDeclaration<
   SalesInvoice,
   SalesInvoiceFormOptions,
@@ -594,7 +599,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
   fetchOptions: salesInvoiceFormApi.fetchOptions,
   create: salesInvoiceFormApi.create,
   update: salesInvoiceFormApi.update,
-  resolver: (currency) => zodResolver(salesInvoiceSchema(currency)),
+  schema: (currency) => salesInvoiceSchema(currency),
   defaults: (invoice, day) =>
     invoice === undefined ? newSalesInvoiceValues(day) : salesInvoiceValues(invoice),
   fields: (lines, _more, values) => salesInvoiceFields(lines, values.deposits.length),
@@ -606,6 +611,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['customer_id', 'invoice_date'],
   useStanding: useInvoiceStanding,
+  useAnswered: useDepositsAnswered,
   dropsBlankLines: true,
   needsLine: { field: 'item_id', message: text.itemRequired },
   Header: InvoiceHeader,

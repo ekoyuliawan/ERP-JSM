@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
@@ -184,7 +183,7 @@ const customerRefundForm: DocumentFormDeclaration<
   fetchOptions: customerRefundFormApi.fetchOptions,
   create: customerRefundFormApi.create,
   update: customerRefundFormApi.update,
-  resolver: (currency) => zodResolver(customerRefundSchema(currency)),
+  schema: (currency) => customerRefundSchema(currency),
   defaults: (current, day) =>
     current === undefined ? newCustomerRefundValues(day) : customerRefundValues(current),
   fields: () => customerRefundFields,

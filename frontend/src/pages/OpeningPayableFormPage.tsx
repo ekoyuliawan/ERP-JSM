@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 
 import { RefSelect } from '../components/DocumentFormFields';
@@ -97,7 +96,7 @@ const openingPayableForm: DocumentFormDeclaration<
   fetchOptions: openingPayableFormApi.fetchOptions,
   create: openingPayableFormApi.create,
   update: openingPayableFormApi.update,
-  resolver: (currency) => zodResolver(openingPayableSchema(currency)),
+  schema: (currency) => openingPayableSchema(currency),
   defaults: (document, day) =>
     document === undefined ? newOpeningPayableValues(day) : openingPayableValues(document),
   fields: openingPayableFields,

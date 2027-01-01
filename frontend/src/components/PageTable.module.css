@@ -98,6 +98,12 @@
   color: var(--ant-color-link);
 }
 
+@media print {
+  .keptOnSheet {
+    break-inside: avoid;
+  }
+}
+
 /* A date reads as one word. */
 .whole {
   white-space: nowrap;
