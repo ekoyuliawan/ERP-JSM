@@ -200,7 +200,10 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
     {
       key: 'tax-code',
       title: text.taxCodeLabel,
-      width: 'var(--ant-tax-column-width)',
+      width:
+        TaxMark === undefined
+          ? 'var(--ant-tax-column-width)'
+          : 'var(--ant-marked-tax-column-width)',
       Cell: (props) => {
         const field = (
           <TaxCodeField

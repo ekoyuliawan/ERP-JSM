@@ -72,7 +72,7 @@
      were. */
   .line {
     margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
-    padding-bottom: calc(var(--ant-padding) + 2 * var(--ant-line-width));
+    padding-bottom: calc(var(--ant-padding) + 3 * var(--ant-line-width));
     line-height: var(--ant-head-line-height);
   }
 

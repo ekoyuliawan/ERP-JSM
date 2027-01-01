@@ -234,6 +234,8 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // A Kode Pajak of 11 letters whole, such as PPN12-PPH23, which its first five do not tell apart.
     // Below 1240px the names beside it have no room left to give.
     taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
+    // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
+    markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
     unitColumnWidth: below1366 ? 58 : 64,
   };
 }

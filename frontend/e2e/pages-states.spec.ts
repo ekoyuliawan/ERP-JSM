@@ -153,6 +153,21 @@ test('isian Deskripsi yang terbuka dibingkai satu kali mengelilingi seluruh kota
   const wrong = await frames();
   expect(wrong.cell).toBe('none');
   expect(wrong.outline).toBeGreaterThanOrEqual(2);
+
+  // The frame of a wrong cell whose isian stays in it is red, with the focus and without.
+  const quantity = page.getByRole('textbox', {
+    name: text.inLine(messages.salesInvoices.quantityLabel, 1),
+  });
+  await quantity.fill('abc');
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+  const edge = () =>
+    quantity.evaluate(
+      (input) => getComputedStyle(input.closest('td') ?? input, '::before').borderTopColor,
+    );
+  expect(await edge()).toBe('rgb(179, 38, 30)');
+  await quantity.focus();
+  expect(await edge()).toBe('rgb(179, 38, 30)');
 });
 
 for (const [route, button] of [
@@ -182,6 +197,15 @@ for (const [route, button] of [
         return (next?.getBoundingClientRect().top ?? 0) - said.getBoundingClientRect().bottom;
       }, button);
       expect(gap, `jarak pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
+      // The Termin stays 4px clear of the column names below it too.
+      const under = await page
+        .locator('main thead th')
+        .first()
+        .evaluate((head, title) => {
+          const above = [...document.querySelectorAll('h2')].find((h) => h.textContent === title);
+          return head.getBoundingClientRect().top - (above?.getBoundingClientRect().bottom ?? 0);
+        }, button);
+      expect(under, `jarak bawah pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
       // The column names stand where they stood before the room was made, so as many lines show.
       const names = await page.locator('main thead th').first().boundingBox();
       expect(names?.y, `kepala tabel pada ${String(width)}px`).toBeLessThanOrEqual(196);
@@ -220,6 +244,12 @@ test('pesan tanggal yang tidak terbaca satu baris dan tidak menutup label di baw
     expect(covered.height, `tinggi pada ${String(width)}px`).toBeLessThanOrEqual(20);
     expect(covered.labels, `label pada ${String(width)}px`).toEqual([]);
   }
+  // Away from its field, the list of mistakes still says what is wrong.
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await page.getByRole('button', { name: text.allErrors }).click();
+  await expect(
+    page.getByText(text.errorInHeader(messages.date.unreadableApart)).first(),
+  ).toBeVisible();
 });
 
 // A name of 30 letters, under a code as long as the company's own.
@@ -241,6 +271,13 @@ for (const [route, api, labels] of [
     'cash-transfers',
     [messages.cashTransfers.sourceLabel, messages.cashTransfers.destinationLabel],
   ],
+  [
+    '/sales/customer-payments/new',
+    'customer-payments',
+    [messages.customerPayments.cashAccountLabel],
+  ],
+  ['/purchasing/payments/new', 'vendor-payments', [messages.vendorPayments.cashAccountLabel]],
+  ['/sales/customer-refunds/new', 'customer-refunds', [messages.customerRefunds.cashAccountLabel]],
 ] as const) {
   test(`pilihan Rekening di ${route} memuat nama 30 huruf utuh`, async ({ page }) => {
     await openForm(
@@ -249,6 +286,7 @@ for (const [route, api, labels] of [
         [`/api/v1/${api}/form-options`]: {
           currency: idr,
           customers: [],
+          vendors: [],
           cash_accounts: [longAccountName],
           accounts: [],
           fee_accounts: [],

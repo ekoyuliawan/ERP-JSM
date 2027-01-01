@@ -67,9 +67,10 @@
   z-index: 2;
 }
 
-/* A text being typed in opens past its cell, and carries the frame itself (below). */
-.cell:focus-within:not(:has(textarea:focus))::before,
-.cell:has([aria-invalid='true']):not(:has(textarea:focus))::before {
+/* A text being typed in opens past its cell, and carries the frame itself (below). :where, or
+   this would outweigh the red of a wrong cell. */
+.cell:focus-within:where(:not(:has(textarea:focus)))::before,
+.cell:has([aria-invalid='true']):where(:not(:has(textarea:focus)))::before {
   content: '';
   position: absolute;
   z-index: 2;

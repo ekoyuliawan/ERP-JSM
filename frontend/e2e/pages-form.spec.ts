@@ -2880,6 +2880,48 @@ test.describe('isian baris', () => {
     });
   }
 
+  // The mark of a changed tax stands beside the code, and takes none of its room.
+  test('Kode Pajak 11 huruf utuh di sebelah tanda pajak yang diubah', async ({ page }) => {
+    const { worstBill, options, buyer } = billForms;
+    const coded = <Code extends { code: string }>(code: Code) => ({ ...code, code: 'PPN12-PPH23' });
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await openAt(
+      page,
+      `/purchasing/bills/${worstBill.id}/edit`,
+      page.getByText(messages.documentForm.save, { exact: true }),
+      {
+        '/api/v1/me': buyer,
+        [`/api/v1/ap-bills/${worstBill.id}`]: {
+          ...worstBill,
+          lines: worstBill.lines.map((line) => ({
+            ...line,
+            tax_code: line.tax_code === undefined ? undefined : coded(line.tax_code),
+          })),
+        },
+        '/api/v1/ap-bills/form-options': { ...options, tax_codes: options.tax_codes.map(coded) },
+        '/api/v1/ap-bills/open-deposits': { items: [] },
+      },
+    );
+    const list = page.getByRole('combobox', {
+      name: inLine(messages.apBills.taxCodeLabel, 1),
+      exact: true,
+    });
+    const cell = page.locator('td', { has: list });
+    await expect(
+      cell.getByRole('img', { name: messages.apBills.ppnDiffersOnLine(1) }),
+    ).toBeVisible();
+    const chosen = cell.locator('.ant-select-content', { hasText: 'PPN12-PPH23' });
+
+    for (const width of [1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 650 });
+      await expect
+        .poll(() => chosen.evaluate((each) => each.scrollWidth - each.clientWidth), {
+          message: `lebar ${String(width)}px`,
+        })
+        .toBeLessThanOrEqual(0);
+    }
+  });
+
   // The Deskripsi filled from the Barang/Jasa took what was typed next on its end (#709).
   test('ketikan sesudah memilih Barang/Jasa dengan Enter mengganti Deskripsi otomatis', async ({
     page,
