@@ -7,9 +7,11 @@ export const documentList = {
   allQueue: 'Semua',
   approvalQueue: 'Menunggu persetujuan',
   submittedQueue: 'Menunggu Posting',
-  /** At the foot of those two queues, which adds nothing up (#710). */
+  /** At the foot of those two queues and of the status Diajukan, which add nothing up (#710). */
   waitingApproval: (total: number, noun: string) => `${count(total)} ${noun} menunggu persetujuan`,
   waitingPosting: (total: number, noun: string) => `${count(total)} ${noun} menunggu Posting`,
+  /** The status Diajukan holds those of both queues. */
+  waitingSubmitted: (total: number, noun: string) => `${count(total)} ${noun} Diajukan`,
   missingTaxInvoiceQueue: 'Tanpa Faktur Pajak',
   openQueue: 'Belum lunas',
   overdueQueue: 'Lewat jatuh tempo',
