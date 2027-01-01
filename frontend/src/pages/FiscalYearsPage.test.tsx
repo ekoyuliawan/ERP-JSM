@@ -379,16 +379,12 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(
-      await screen.findByText(
-        text.closePending('Maret 2026', '2 Jurnal Umum dan 1 Faktur Penjualan'),
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Lihat Jurnal Umum Diajukan' })).toHaveAttribute(
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 Jurnal Umum' })).toHaveAttribute(
       'href',
       '/finance/manual-journals?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
-    expect(screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '1 Faktur Penjualan' })).toHaveAttribute(
       'href',
       '/sales/invoices?status=SUBMITTED&invoice_date_from=2026-03-01&invoice_date_to=2026-03-31',
     );
@@ -413,17 +409,10 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(
-      await screen.findByText(
-        text.closePending('Maret 2026', '2 Jurnal Umum dan 1 Faktur Penjualan'),
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Lihat Jurnal Umum Diajukan' }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1 Faktur Penjualan' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '2 Jurnal Umum' })).not.toBeInTheDocument();
+    expect(screen.getByText('2 Jurnal Umum')).toBeInTheDocument();
   });
 
   it('menyebut Saldo Awal Piutang Diajukan yang menahan penutupan dan menautkan daftarnya', async () => {
@@ -441,10 +430,8 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(
-      await screen.findByText(text.closePending('Maret 2026', '1 Saldo Awal Piutang')),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Lihat Saldo Awal Piutang Diajukan' })).toHaveAttribute(
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1 Saldo Awal Piutang' })).toHaveAttribute(
       'href',
       '/sales/opening-receivables?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
@@ -465,10 +452,8 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(
-      await screen.findByText(text.closePending('Maret 2026', '2 Kas Keluar')),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Lihat Kas Keluar Diajukan' })).toHaveAttribute(
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 Kas Keluar' })).toHaveAttribute(
       'href',
       '/cash-bank/disbursements?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
@@ -489,15 +474,9 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(
-      await screen.findByText(text.closePending('Maret 2026', '3 Faktur Penjualan')),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Lihat Jurnal Umum Diajukan' }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '3 Faktur Penjualan' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Jurnal Umum/ })).not.toBeInTheDocument();
   });
 
   it('menampilkan nomor Jurnal Penutup milik tiap Tahun Fiskal', async () => {

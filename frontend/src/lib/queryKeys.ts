@@ -8,6 +8,8 @@ function entityKeys<const Root extends string>(root: Root) {
   return {
     all: [root] as const,
     lists: [root, 'list'] as const,
+    /** The answer the list gave last, whatever was asked of it. */
+    lastList: [root, 'last-list'] as const,
     list: <const Search>(search: Search) => [root, 'list', search] as const,
     detail: (id: string) => [root, 'detail', id] as const,
     /** The Journal Entry Posting a document would write, as of one of its versions. */

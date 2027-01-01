@@ -32,6 +32,8 @@ interface InvoiceWords {
 export function invoiceListOf(
   text: InvoiceWords,
   dateHeading: string,
+  /** What the Pelanggan's column keeps at the least, before another column is left out for it. */
+  nameLeast = 0,
 ): Pick<
   DocumentListDeclaration<SalesInvoiceSummary, SalesInvoiceSearch>,
   'columns' | 'amounts' | 'dateRanges' | 'settles' | 'awaitsTaxInvoice' | 'worklist'
@@ -41,6 +43,7 @@ export function invoiceListOf(
       refColumn('customer', text.customerLabel, ({ customer }) => customer, {
         always: true,
         sortKey: 'customer',
+        least: nameLeast,
       }),
       dateColumn('invoice-date', dateHeading, (invoice) => invoice.invoice_date, {
         yields: 2,

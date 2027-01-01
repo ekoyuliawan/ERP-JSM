@@ -6,6 +6,7 @@ import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColum
 import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 'react';
 
 import { useListThemes, useListWidths } from '../hooks/useContentTheme';
+import { useFirstRowKey } from '../hooks/useFirstRowKey';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useRememberRow, useReturnToRow } from '../hooks/useReturnToRow';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
@@ -220,6 +221,8 @@ export function ListTable<Row extends { id: string }>({
         );
       }),
   );
+
+  useFirstRowKey(workScrollerId, stop !== undefined);
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {

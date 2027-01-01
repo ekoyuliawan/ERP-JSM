@@ -279,3 +279,30 @@ describe('PPN dipungut Pelanggan di Form Uang Muka Pelanggan', () => {
     expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 });
+
+describe('Simpan & ajukan Uang Muka Pelanggan tanpa Keterangan dan Nominal', () => {
+  it('tidak mengirim apa pun, dan menandai keduanya', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/customer-deposits', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(customerDeposit.draft());
+      }),
+    );
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await chooseCustomer(user);
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(field(text.descriptionLabel)).toHaveFocus();
+    });
+    expect(field(text.descriptionLabel)).toHaveAccessibleDescription(text.descriptionRequired);
+    expect(field(text.amountLabel)).toHaveAccessibleDescription(text.amountRequired);
+    expect(screen.getByText(shared.errorCount(2))).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});

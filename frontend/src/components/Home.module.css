@@ -72,19 +72,23 @@
   overflow: hidden;
 }
 
+/* Every balance stands at the foot of its cell, on one line however many lines its name takes
+   (#711); a rule stands between two cells beside or under one another. */
 .lead,
 .holding {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   padding: var(--ant-padding-sm) var(--ant-padding);
+  border-block-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
   border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  margin-block-start: calc(-1 * var(--ant-line-width));
   margin-inline-start: calc(-1 * var(--ant-line-width));
 }
 
 .lead {
   flex: 1.5 1 auto;
-  margin-block: 0;
+  margin-block-end: 0;
   max-width: 100%;
 }
 
@@ -102,6 +106,11 @@
   min-width: min-content;
 }
 
+/* Four cells turn under the total together, rather than the last one alone. */
+.accounts:has(> :nth-child(4)) {
+  flex-basis: calc(4 * var(--ant-account-width));
+}
+
 .figureLabel {
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
@@ -113,6 +122,15 @@
   letter-spacing: var(--ant-letter-spacing-title);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The total's line is as much shorter as its letters reach further down than a balance's, so the
+   two stand on one line. */
+.lead .figure {
+  line-height: calc(
+    var(--ant-font-size-figure-minor) * var(--ant-line-height) +
+      (var(--ant-font-size-figure) - var(--ant-font-size-figure-minor)) / 2
+  );
 }
 
 .holdings a {
@@ -137,8 +155,12 @@
 
 .account {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--ant-margin-xxs);
+  justify-content: flex-end;
+  /* As far under its name as makes a cell as high as the total's, so the names stand on one line
+     too. */
+  gap: calc((var(--ant-font-size-figure) - var(--ant-font-size-figure-minor)) / 2);
   min-width: 0;
 }
 

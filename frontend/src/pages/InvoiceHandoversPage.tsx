@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { useMemo } from 'react';
 import {
   ChoiceFilter,
   type RefFilter,
@@ -18,6 +19,7 @@ import { ListPage } from '../components/ListPage';
 import type { ListRange } from '../components/ListRange';
 import { RowLink } from '../components/ListTable';
 import { RequirePermission } from '../components/RequirePermission';
+import { useCodeRoom } from '../hooks/useCodeRoom';
 import { useMe } from '../hooks/useAuth';
 import { useInvoiceHandoverFilterOptions, useInvoiceHandovers } from '../hooks/useInvoiceHandovers';
 import type { InvoiceHandoverSummary } from '../lib/api/client';
@@ -46,11 +48,12 @@ const detail = ({ id }: { id: string }): Destination => ({
 
 const isCancelled = ({ status }: InvoiceHandoverSummary) => status === 'CANCELLED';
 
-const columns: readonly ListColumn<InvoiceHandoverSummary>[] = [
+const columns = (codeRoom: number): readonly ListColumn<InvoiceHandoverSummary>[] => [
   {
     key: 'number',
     title: text.numberLabel,
     width: 'code',
+    least: codeRoom,
     always: true,
     sortKey: 'code',
     render: ({ id, number }) => (
@@ -70,8 +73,7 @@ const columns: readonly ListColumn<InvoiceHandoverSummary>[] = [
   {
     key: 'status',
     title: text.statusLabel,
-    // "Menunggu diterima" is as long as a Faktur Pajak's number.
-    width: 'taxInvoice',
+    width: 'handoverStatus',
     render: ({ status }) => <InvoiceHandoverStatusLabel status={status} />,
   },
   dateColumn('received-date', text.receivedDateLabel, ({ received_date }) => received_date),
@@ -108,6 +110,8 @@ function InvoiceHandoverList() {
     search.date_to === '' ||
     search.date_from <= search.date_to;
   const query = useInvoiceHandovers(search, valid);
+  const codeRoom = useCodeRoom((query.data?.items ?? []).map(({ number }) => number));
+  const shownColumns = useMemo(() => columns(codeRoom), [codeRoom]);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -182,7 +186,7 @@ function InvoiceHandoverList() {
         can(me.data, 'invoice_handover.create') ? { to: '/sales/invoice-handovers/new' } : undefined
       }
       query={query}
-      columns={columns}
+      columns={shownColumns}
       detail={detail}
       muted={isCancelled}
       queue={{
@@ -194,6 +198,7 @@ function InvoiceHandoverList() {
         onChange: (chosen) => {
           filter({ queue: chosen === handoverQueue ? handoverQueue : '' });
         },
+        failed: query.isError,
       }}
       search={{
         word: search.search,
@@ -214,7 +219,7 @@ function InvoiceHandoverList() {
         },
       }}
       sums={
-        summary === undefined
+        summary === undefined || summary.counted.count === 0
           ? undefined
           : {
               counted: text.counted(summary.counted.count),

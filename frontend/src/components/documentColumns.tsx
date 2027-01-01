@@ -41,7 +41,10 @@ export function columnWidth(
   return Math.max(widths[width], least);
 }
 
-type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields' | 'sortKey' | 'sortsDownFirst'>;
+type ColumnOptions = Pick<
+  ListColumn<never>,
+  'always' | 'least' | 'yields' | 'sortKey' | 'sortsDownFirst'
+>;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
 const nothing = (

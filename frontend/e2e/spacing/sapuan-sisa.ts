@@ -40,11 +40,6 @@ export const sisa: Sisa[] = [
     alasan: 'Bukan cacat (#707): jarak ke kotak tombol hapus, bukan ke gambarnya.',
   })),
   {
-    kind: 'jarak (kolom)',
-    element: 'div.ant-table-content>table: Status | Tanggal terima',
-    alasan: '#711 baris 2: "Menunggu diterima" terpotong di daftar Tanda Terima Faktur.',
-  },
-  {
     kind: 'salah sebelum diisi',
     element: 'Rekening tujuan tidak boleh sama dengan rekening asal',
     alasan:

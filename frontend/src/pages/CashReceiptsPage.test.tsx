@@ -87,7 +87,8 @@ describe('Daftar Kas Masuk', () => {
     const second = within(row('BKM/KAS/2026/12/0001'));
     expect(second.getByText('Kas Kecil')).toBeInTheDocument();
     expect(second.getByRole('cell', { name: '250.000,00' })).toBeInTheDocument();
-    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
+    // Nothing posted in this answer, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
   });
 
   it('menyaring per Rekening Kas/Bank dan menyimpannya di URL', async () => {

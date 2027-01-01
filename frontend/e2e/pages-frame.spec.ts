@@ -34,6 +34,7 @@ import * as ownPages from './fixtures/ownPages.ts';
 import * as printedData from './fixtures/printed.ts';
 import { sheetsOf } from './pdf.ts';
 import * as reportData from './fixtures/reports.ts';
+import { cashAccounts, holding } from './fixtures/responses.ts';
 
 test.describe('halaman login', () => {
   const submit = (page: Page) => page.getByRole('button', { name: messages.auth.submit });
@@ -1475,5 +1476,67 @@ test.describe('setiap halaman', () => {
       .filter((path) => path !== '/print' && path !== '$');
 
     expect([...new Set(visits.map(({ route }) => route))].sort()).toEqual(routes.sort());
+  });
+});
+
+// Beranda's balances and the names of keys, as a judge measured them (#711).
+test.describe('posisi kas dan nama tombol', () => {
+  const cash = cashAccounts([
+    holding('1', 'Bank Operasional', '100000000'),
+    holding('2', 'BANK MANDIRI GIRO PENAMPUNGAN KANTOR PUSAT (1001)', '54443500'),
+    holding('3', 'BANK PERMATA (4002)', '18500000'),
+    holding('4', 'Kas Kecil', '12000000'),
+    holding('5', 'Bank Lama', '3000000'),
+  ]);
+  const openHome = async (page: Page, width: number) => {
+    await page.setViewportSize({ width, height: 650 });
+    await openAt(page, '/', page.getByText(messages.home.otherAccounts(2)), {
+      '/api/v1/cash-accounts': cash,
+    });
+  };
+  /** The top and foot of each account's cell, and the foot of its balance. */
+  const cells = (page: Page) =>
+    page
+      .getByRole('region', { name: messages.home.cash })
+      .getByRole('listitem')
+      .evaluateAll((all) =>
+        all.map((cell) => {
+          const balance = cell.querySelector('a > span:last-child')?.getBoundingClientRect();
+          return { top: cell.getBoundingClientRect().top, balance: balance?.bottom ?? 0 };
+        }),
+      );
+
+  for (const width of [1200, 1280, 1366]) {
+    test(`angka rekening sebaris di bawah nama satu dan dua baris pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openHome(page, width);
+
+      const found = await cells(page);
+      expect(new Set(found.map(({ top }) => top)).size).toBe(1);
+      expect(new Set(found.map(({ balance }) => balance)).size).toBe(1);
+    });
+  }
+
+  test('empat sel rekening turun bersama di 1024px, tanpa satu yang sendirian', async ({
+    page,
+  }) => {
+    await openHome(page, 1024);
+
+    const found = await cells(page);
+    expect(found).toHaveLength(4);
+    expect(new Set(found.map(({ top }) => top)).size).toBe(1);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('nama tombol Ctrl K, /, dan Enter setinggi teks lain', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first());
+
+    const sizes = await page
+      .locator('kbd')
+      .evaluateAll((keys) => keys.map((key) => parseFloat(getComputedStyle(key).fontSize)));
+    expect(sizes.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
   });
 });

@@ -1,13 +1,12 @@
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
-import { Button, theme } from 'antd';
+import { Button } from 'antd';
 import { useId, useMemo } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useBulkSubmit } from '../hooks/useBulkSubmit';
-import { useListCellPadding } from '../hooks/useContentTheme';
 import { useListSelection } from '../hooks/useListSelection';
-import { useTextWidth } from '../hooks/useTextWidth';
+import { useCodeRoom } from '../hooks/useCodeRoom';
 import { useExcelExport } from '../hooks/useReportExports';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
@@ -55,7 +54,7 @@ import {
   isPrintable,
   isPrintedType,
 } from '../lib/sourceDocuments';
-import { listCodeMost, type ListColumnWidth } from '../theme';
+import type { ListColumnWidth } from '../theme';
 import { ChoiceFilter, type RefFilter, RefFilterSelect, refFilterValue } from './ChoiceFilter';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { type ListColumn, overdueColumn } from './documentColumns';
@@ -190,10 +189,14 @@ function listQueueOptions(
   awaitsTaxInvoice: boolean,
   submittedOnly: boolean,
   chosen: string,
+  mayApprove: boolean,
 ): ListQueueOption[] {
   // Counted only for a kind that needs an Approval. A chosen one keeps its tab even so, so that the
-  // list never hides what it is filtered by.
-  const approvable = counts?.awaiting_approval !== undefined || chosen === 'AWAITING_APPROVAL';
+  // list never hides what it is filtered by. Before the first answer, whoever may approve the kind
+  // has the tab already, so no other moves when it arrives (#711).
+  const approvable =
+    chosen === 'AWAITING_APPROVAL' ||
+    (counts === undefined ? mayApprove : counts.awaiting_approval !== undefined);
   return [
     { value: 'all', label: listText.allQueue, count: counts?.all },
     ...(submittedOnly
@@ -238,6 +241,8 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
   overdue: boolean,
   /** Whether a Draf sent back is among the rows, whose status takes more room. */
   sentBack: boolean,
+  /** Whether a Draf saved incomplete is, whose status takes more room still. */
+  incomplete: boolean,
   /** What the longest number on the page needs. */
   codeRoom: number,
 ): readonly ListColumn<Summary>[] {
@@ -262,7 +267,13 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
     {
       key: 'status',
       title: cycle.statusLabel,
-      width: settles ? 'settlement' : sentBack ? 'returnedStatus' : 'status',
+      width: settles
+        ? 'settlement'
+        : incomplete
+          ? 'incompleteStatus'
+          : sentBack
+            ? 'returnedStatus'
+            : 'status',
       render: ({
         status,
         approval_state: approval,
@@ -338,24 +349,21 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   );
   // A search looks over every date, so no range stands in its way.
   const valid = word !== '' || rangesValid(search, list.dateRanges);
-  const query = useDocumentList(document, askedSearch(search), list.fetchList, valid);
+  const { query, lastList } = useDocumentList(document, askedSearch(search), list.fetchList, valid);
+  // While the list loads, its tabs are as this session last saw them; once it fails, no count.
+  const queueCounts = query.isError ? undefined : (query.data ?? lastList)?.summary?.queues;
   // What led here, such as a removed Draf, is said of the list as it was arrived at.
   const { notice, forget } = useArrivalNotice();
   const rows = valid ? (query.data?.items ?? []) : [];
   const sentBack = rows.some(({ returned }) => returned === true);
-  // A number holds its Rekening Kas/Bank's code, which the User writes: the column is as wide as
-  // the longest of them, so none runs into the name beside it.
-  const { token } = theme.useToken();
-  const cellPadding = useListCellPadding();
-  const numberWidth = useTextWidth(
-    rows.map((row) => row.number ?? row.draft_code),
-    `${String(token.fontWeightStrong)} ${String(token.fontSize)}px ${token.fontFamily}`,
+  const incomplete = rows.some(
+    ({ status, provisional, returned }) =>
+      status === 'DRAFT' && provisional === true && returned !== true,
   );
-  const codeRoom =
-    numberWidth === 0 ? 0 : Math.min(listCodeMost, numberWidth + 2 * cellPadding + 2);
+  const codeRoom = useCodeRoom(rows.map((row) => row.number ?? row.draft_code));
   const columns = useMemo(
-    () => listColumns(list, overdue, sentBack, codeRoom),
-    [list, overdue, sentBack, codeRoom],
+    () => listColumns(list, overdue, sentBack, incomplete, codeRoom),
+    [list, overdue, sentBack, incomplete, codeRoom],
   );
   // The choice is of the rows on the page: another page, queue, or filter has none.
   const selection = useListSelection(JSON.stringify(askedSearch(search)), rows);
@@ -615,11 +623,13 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       queue={{
         value: queue,
         options: listQueueOptions(
-          summary?.queues,
+          queueCounts,
           awaitsTaxInvoice,
           worklist.submittedOnly === true,
           queue,
+          can(me.data, documentPermission(document, 'approve')),
         ),
+        failed: query.isError,
         onChange: (chosen) => {
           onSearch(listQueueChange(addressed, chosen));
         },
@@ -641,7 +651,11 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       }}
       sort={sort}
       sums={
-        countOnly !== undefined || worklist.posted === undefined || summary === undefined
+        countOnly !== undefined ||
+        worklist.posted === undefined ||
+        summary === undefined ||
+        // Nothing posted among what is shown: its sums would read as zero (#711).
+        summary.posted.count === 0
           ? undefined
           : {
               counted: worklist.posted(summary.posted.count),

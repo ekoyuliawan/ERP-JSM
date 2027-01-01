@@ -86,7 +86,8 @@ describe('Daftar Nota Kredit', () => {
     expect(
       within(row('NK/2026/03/0001')).getByRole('cell', { name: '1.110.000,50' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
+    // Nothing posted in this answer, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
   });
 
   it('menyaring daftar menurut Pelanggan, status, dan rentang tanggal lewat server', async () => {
@@ -101,7 +102,7 @@ describe('Daftar Nota Kredit', () => {
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/3/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/3/2026');
 
-    await screen.findByText(`${messages.documentList.rowsOf(1, 2)} 2`);
+    await screen.findByText(text.total(2), { selector: 'span' });
     const last = queries.at(-1);
     expect(last?.get('customer_id')).toBe(budi.id);
     expect(last?.get('status')).toBe('POSTED');
