@@ -1021,7 +1021,10 @@ describe('Form Penerimaan Pelanggan', () => {
     await screen.findByRole('button', { name: shared.save });
 
     expect(await screen.findByText(shared.linesNotOpen(2))).toBeInTheDocument();
-    expect(await screen.findAllByText(shared.notOpen)).toHaveLength(2);
+    // Each row settles its warning on a timer of its own (useSettled): the first is not both.
+    await waitFor(() => {
+      expect(screen.getAllByText(shared.notOpen)).toHaveLength(2);
+    });
   });
 
   it('menyebut di bilah bawah Tunai diterima yang kurang dan Kredit dipakai yang melebihi', async () => {
