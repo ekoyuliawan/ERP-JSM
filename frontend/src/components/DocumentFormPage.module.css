@@ -192,6 +192,11 @@
     padding-top: var(--ant-padding-xxs);
   }
 
+  /* As beside a Termin (below): the room above the isian goes under the sentence (HeaderNote). */
+  .head:has(> :global([data-header-note])) {
+    padding-top: 0;
+  }
+
   /* Bantuan names these keys too, and one press opens it. */
   .lineHints {
     display: none;
@@ -217,8 +222,10 @@
   }
 
   /* A banner or a message above the form has no such room of its own. */
-  :global(.ant-alert) ~ .sheet .head[data-aside],
-  .messages:has(:global(.ant-alert)) ~ .sheet .head[data-aside] {
+  :global(.ant-alert) ~ .sheet .head:is([data-aside], :has(> :global([data-header-note]))),
+  .messages:has(:global(.ant-alert))
+    ~ .sheet
+    .head:is([data-aside], :has(> :global([data-header-note]))) {
     padding-top: var(--ant-padding-xxs);
   }
 

@@ -23,6 +23,10 @@ async function openForm(page: Page, { path, instead }: Visit) {
   await open(page, path, instead);
   await refuseSaves(page);
   await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
+  await settled(page);
+}
+
+async function settled(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator(busy)).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
@@ -31,24 +35,122 @@ async function openForm(page: Page, { path, instead }: Visit) {
 const said = (found: readonly Finding[]) =>
   found.map(({ kind, element, gap }) => `${kind} · ${element} · ${String(gap)}px`);
 
-const forms = visits.filter(
-  ({ route }) => route.endsWith('/new') && !/roles|handovers|customers|vendors/.test(route),
-);
-
-for (const visit of forms) {
-  test(`${pageOf(visit)} berjarak cukup sesudah simpan ditolak`, async ({ page }) => {
-    await openForm(page, visit);
-
-    await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
-    await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
-    // A message still coming in is not yet where it stays.
-    await expect(
-      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
-    ).toHaveCount(0);
-
-    expect(said(await page.evaluate(measureRoom))).toEqual([]);
+/**
+ * Each message of a wrong field against the texts over and under it, on its own background or not,
+ * which `measureRoom` takes for covering them: 4px or more, and nearer to its own isian than to
+ * the name of the one under it (#716).
+ */
+const crowdedMessages = (page: Page) =>
+  page.locator('main').evaluate((main) => {
+    const linesOf = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()].filter(({ width, height }) => width > 2 && height > 4);
+    };
+    const texts: { node: Node; words: string; rect: DOMRect; isName: boolean }[] = [];
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.checkVisibility({ visibilityProperty: true }) === true) {
+        for (const rect of linesOf(node)) {
+          const isName = node.parentElement.closest('label') !== null;
+          texts.push({ node, words: (node.textContent ?? '').trim(), rect, isName });
+        }
+      }
+    }
+    return [...main.querySelectorAll('.ant-form-item-explain-error')]
+      .filter((message) => message.closest('td') === null)
+      .flatMap((message) => {
+        const lines = linesOf(message);
+        const top = Math.min(...lines.map((line) => line.top));
+        const bottom = Math.max(...lines.map((line) => line.bottom));
+        const left = Math.min(...lines.map((line) => line.left));
+        const right = Math.max(...lines.map((line) => line.right));
+        const isian = message
+          .closest('.ant-form-item')
+          ?.querySelector('.ant-form-item-control-input')
+          ?.getBoundingClientRect();
+        const own = top - (isian?.bottom ?? top);
+        return texts
+          .filter(
+            ({ node, words, rect }) =>
+              words !== '' &&
+              !message.contains(node) &&
+              Math.min(rect.right, right) - Math.max(rect.left, left) > 2,
+          )
+          .flatMap(({ words, rect, isName }) => {
+            const under = rect.top + rect.bottom > top + bottom;
+            const gap = under ? rect.top - bottom : top - rect.bottom;
+            // The name of the next isian, which the message may not read as part of.
+            return gap < 4 || (under && isName && gap <= own)
+              ? [
+                  `«${message.textContent}» ${under ? 'di atas' : 'di bawah'} «${words.slice(0, 30)}»: ${gap.toFixed(1)}px, ke isiannya ${own.toFixed(1)}px`,
+                ]
+              : [];
+          });
+      });
   });
 
+const isMaster = ({ route }: Visit) => /\/(customers|vendors)\//.test(route);
+
+const forms = visits.filter(
+  ({ route }) => route.endsWith('/new') && !/roles|handovers|customers|vendors\//.test(route),
+);
+
+/** The two master pages, and the one draft whose Keterangan the server still asks for (#716). */
+const alsoRefused = [
+  '/sales/customers/new',
+  '/purchasing/vendors/new',
+  '/purchasing/deposits/$vendorDepositId/edit',
+].map((route) => {
+  const visit = visits.find((each) => each.route === route);
+  if (visit === undefined) {
+    throw new Error(`tidak ada kunjungan ${route}`);
+  }
+  return visit;
+});
+
+/** The usual desktop window, and the short ones of a laptop (#716). */
+const windows = [
+  { ...size, room: true },
+  { width: 1366, height: 650, room: true },
+  { width: 1280, height: 650, room: false },
+  { width: 1440, height: 650, room: false },
+];
+
+for (const visit of [...forms, ...alsoRefused]) {
+  test(`${pageOf(visit)} berjarak cukup sesudah simpan ditolak`, async ({ page }) => {
+    const master = isMaster(visit);
+    const submit = master ? messages.vendors.submit : text.saveAndSubmit;
+    const wrong: string[] = [];
+    await page.addInitScript(installProbe);
+    await answerHealth(page);
+    await open(page, visit.path, visit.instead);
+    await refuseSaves(page);
+    for (const { width, height, room } of windows) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await expect(page.getByRole('button', { name: submit, exact: true })).toBeVisible();
+      await settled(page);
+
+      await page.getByRole('button', { name: submit, exact: true }).click();
+      await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
+      // A message still coming in is not yet where it stays.
+      await expect(
+        page.locator(
+          '[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]',
+        ),
+      ).toHaveCount(0);
+
+      const at = `${String(width)}x${String(height)}`;
+      const found = room ? said(await page.evaluate(measureRoom)) : [];
+      wrong.push(...[...found, ...(await crowdedMessages(page))].map((each) => `${at}: ${each}`));
+    }
+    expect(wrong).toEqual([]);
+  });
+}
+
+for (const visit of forms) {
   test(`isian terlipat di ${pageOf(visit)} terbuka lepas dari tombol dan isian di sebelahnya`, async ({
     page,
   }) => {
@@ -251,6 +353,26 @@ test('pesan tanggal yang tidak terbaca satu baris dan tidak menutup label di baw
     page.getByText(text.errorInHeader(messages.date.unreadableApart)).first(),
   ).toBeVisible();
 });
+
+for (const route of [
+  '/cash-bank/receipts/new',
+  '/cash-bank/disbursements/new',
+  '/purchasing/opening-payables/new',
+]) {
+  test(`pesan di kepala ${route} tidak mengurangi baris yang tampak`, async ({ page }) => {
+    await openForm(page, newForm(route));
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await page.reload();
+    await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
+    await settled(page);
+    const names = page.locator('main thead th').first();
+    const before = (await names.boundingBox())?.y;
+
+    await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
+    await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
+    expect((await names.boundingBox())?.y).toBe(before);
+  });
+}
 
 // A name of 30 letters, under a code as long as the company's own.
 const longAccountName = {

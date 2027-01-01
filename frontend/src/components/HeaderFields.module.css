@@ -135,13 +135,14 @@
    messages, and clear of what follows. */
 .note {
   margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
-  padding-bottom: var(--ant-padding);
+  /* Clear of what follows also where it has stepped down for a message. */
+  padding-bottom: calc(var(--ant-padding) + 3 * var(--ant-line-width));
   color: var(--ant-color-text-secondary);
 }
 
-/* A message takes that room: the sentence steps under it, and nothing else moves. */
+/* A message takes that room: the sentence steps under it, 4px clear, and nothing else moves. */
 .fields:has(:global(.ant-form-item-explain)) ~ .note {
-  transform: translateY(var(--ant-padding-sm));
+  transform: translateY(var(--ant-padding));
 }
 
 /* A second one follows the first as its next line. */
@@ -212,8 +213,16 @@
     margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
   }
 
+  /* Every pixel is a row's: the sentence is as low and as small as a Termin's (PaymentTermPanel),
+     and the 4px the head gives up above the isian (DocumentFormPage) is room under it. */
   .note {
-    padding-bottom: var(--ant-padding-sm);
+    padding-bottom: calc(var(--ant-padding) + var(--ant-padding-xxs));
+    font-size: var(--ant-font-size-sm);
+    line-height: var(--ant-head-line-height);
+  }
+
+  .fields:has(:global(.ant-form-item-explain)) ~ .note {
+    transform: translateY(calc(var(--ant-padding) + var(--ant-line-width)));
   }
 
   /* A message of two lines reaches further under its isian than the shorter room there holds, and
