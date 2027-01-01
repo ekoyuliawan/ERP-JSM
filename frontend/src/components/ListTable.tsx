@@ -20,7 +20,7 @@ import styles from './ListTable.module.css';
 import { CutText } from './CutText';
 import { columnWidth, type ListColumn } from './documentColumns';
 import { OutlineRows } from './LoadOutline';
-import { codeClass, mutedRowClass } from './pageTable';
+import { actionsColumnClass, codeClass, mutedRowClass } from './pageTable';
 
 interface ListTableProps<Row extends { id: string }> {
   /** Named after its list, for screen readers. */
@@ -240,7 +240,10 @@ export function ListTable<Row extends { id: string }>({
         title,
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
-        ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
+        ...(fixed !== undefined && {
+          fixed,
+          className: `${styles.actions ?? ''} ${actionsColumnClass}`,
+        }),
         ...((named ? width !== 'name' : key !== 'status') && {
           width: columnWidth(widths, column),
         }),

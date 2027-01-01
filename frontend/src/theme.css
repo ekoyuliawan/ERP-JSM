@@ -42,6 +42,18 @@ body {
   }
 }
 
+/* A column of buttons has nothing to say on paper, where none can be pressed (#760). AntD's row for
+   measuring has a cell for every column, which would keep the place of the one left out. */
+@media print {
+  .row-actions {
+    display: none !important;
+  }
+
+  table:has(.row-actions) .ant-table-measure-row {
+    display: none;
+  }
+}
+
 /* A page of settings, or of a Role, prints what it holds: nothing on paper can be pressed. */
 @media print {
   main:has([data-no-buttons-on-paper]) :is(button, [data-form-bar]) {

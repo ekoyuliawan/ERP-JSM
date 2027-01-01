@@ -22,7 +22,10 @@ export interface ListColumn<Row> {
   always?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
-  /** Stays at the end of a table wider than its page, as what can be done to a row does. */
+  /**
+   * Stays at the end of a table wider than its page. Only for what can be done to a row: paper
+   * leaves such a column out.
+   */
   fixed?: 'end';
   /** What the server sorts by for this column, in a list it sorts; absent for a column it cannot. */
   sortKey?: string;
