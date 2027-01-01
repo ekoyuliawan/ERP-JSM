@@ -391,15 +391,20 @@ export async function footFaults(page: Page): Promise<StateFinding[]> {
   /** Where the bar, its buttons, and the lane with its isian stand. */
   const foot = () =>
     page.evaluate(() =>
-      ['[data-form-bar]', '[data-form-bar] button', '[data-lane-box]', '[data-lane-box] input'].map(
-        (part) =>
-          [...document.querySelectorAll(part)]
-            .filter((each) => window.faults.shown(each))
-            .map((each) => {
-              const { top, height } = each.getBoundingClientRect();
-              return `${String(Math.round(top))}/${String(Math.round(height))}`;
-            })
-            .join(' '),
+      [
+        '[data-form-bar]',
+        // The buttons that save, not a link to the rest of what is said, which comes and goes.
+        '[data-form-bar] button:not(.ant-btn-link)',
+        '[data-lane-box]',
+        '[data-lane-box] input',
+      ].map((part) =>
+        [...document.querySelectorAll(part)]
+          .filter((each) => window.faults.shown(each))
+          .map((each) => {
+            const { top, height } = each.getBoundingClientRect();
+            return `${String(Math.round(top))}/${String(Math.round(height))}`;
+          })
+          .join(' '),
       ),
     );
   const found: StateFinding[] = [];

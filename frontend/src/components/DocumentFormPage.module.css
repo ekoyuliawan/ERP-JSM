@@ -193,9 +193,13 @@
     display: none;
   }
 
-  /* A notice stands as close under the title as the isian under it do. */
+  /* A notice stands close under the title, and 8px under a banner that stands there. */
   .messages:has(:global(.ant-alert)) {
     padding-top: var(--ant-padding-xxs);
+  }
+
+  :global(.ant-alert) ~ .messages:has(:global(.ant-alert)) {
+    padding-top: var(--ant-padding-xs);
   }
 
   /* The strip is as high as its buttons, which are lower here: its own room goes to the lines, also
