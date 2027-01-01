@@ -49,12 +49,8 @@
   overflow-wrap: normal;
 }
 
-.first,
 .number {
   font-weight: var(--ant-font-weight-strong);
-}
-
-.number {
   white-space: nowrap;
 }
 
@@ -132,7 +128,7 @@
 
 /* A table with few figures has room for the name at every window. */
 .centre.roomy {
-  width: var(--ant-line-name-width);
+  width: calc(var(--ant-line-name-width) + var(--ant-padding-lg));
 }
 
 .more {
