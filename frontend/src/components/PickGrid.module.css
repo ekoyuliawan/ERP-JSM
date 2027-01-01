@@ -133,3 +133,18 @@
 .search.search {
   width: calc(var(--ant-amount-column-width) * 1.5);
 }
+
+/* A list refused for having no row picked marks the first one, as a wrong cell of a grid is. */
+.grid .check:has([aria-invalid='true']) {
+  background: var(--ant-color-error-bg);
+  box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-error);
+}
+
+/* Said to a screen reader; the bar under the rows says it to the eye. */
+.said {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+}

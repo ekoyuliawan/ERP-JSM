@@ -1001,7 +1001,9 @@ describe('Simpan & ajukan Pembayaran Vendor tanpa baris', () => {
     await waitFor(() => {
       expect(first).toHaveFocus();
     });
-    expect(screen.getByText(text.lineRequired)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.lineRequired })).toBeInTheDocument();
+    expect(first).toHaveAttribute('aria-invalid', 'true');
+    expect(first).toHaveAccessibleDescription(text.lineRequired);
     expect(sent).toEqual([]);
 
     // Picked, the row answers the message.

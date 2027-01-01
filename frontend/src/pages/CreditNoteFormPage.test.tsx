@@ -1334,7 +1334,7 @@ describe('Simpan & ajukan Nota Kredit tanpa baris', () => {
     await waitFor(() => {
       expect(box).toHaveFocus();
     });
-    expect(screen.getByText(text.lineRequired)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.lineRequired })).toBeInTheDocument();
     expect(sent).toEqual([]);
 
     // Picked, the row answers the message.
@@ -1342,5 +1342,16 @@ describe('Simpan & ajukan Nota Kredit tanpa baris', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
     });
+  });
+
+  it('tidak meminta centang selagi Faktur Penjualannya belum dipilih', async () => {
+    server.use(signedInAs(admin), serveOptions());
+    const user = await openNew();
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    // The one thing wrong is the invoice.
+    expect(await screen.findByText(shared.errorCount(1))).toBeInTheDocument();
+    expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
   });
 });

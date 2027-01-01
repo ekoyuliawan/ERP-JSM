@@ -28,3 +28,8 @@
 .shortcutsLink {
   padding: 0;
 }
+
+/* The first key starts where the title and the fields do. */
+.hints :global(kbd) {
+  margin-inline-start: 0;
+}

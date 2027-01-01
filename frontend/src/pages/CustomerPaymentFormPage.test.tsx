@@ -2025,7 +2025,7 @@ describe('Simpan & ajukan Penerimaan Pelanggan tanpa baris', () => {
     });
     expect(screen.getByText(shared.errorPosition(1, 2))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: shared.nextError }));
-    expect(screen.getByText(text.lineRequired)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.lineRequired })).toBeInTheDocument();
     expect(first).toHaveFocus();
     expect(sent).toEqual([]);
 

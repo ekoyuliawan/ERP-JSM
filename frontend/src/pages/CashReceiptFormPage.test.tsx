@@ -341,6 +341,8 @@ describe('Simpan & ajukan Kas Masuk tanpa baris', () => {
       expect(account).toHaveFocus();
     });
     expect(account).toHaveAccessibleDescription(text.accountRequired);
+    // The row is back: Urungkan must not add a second one.
+    expect(screen.queryByRole('button', { name: shared.undo })).not.toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 });

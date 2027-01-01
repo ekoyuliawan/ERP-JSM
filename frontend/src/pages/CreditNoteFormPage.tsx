@@ -727,7 +727,7 @@ const creditNoteForm: DocumentFormDeclaration<
   held: (document) => [document.customer],
   focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
   useStanding: useNoteStanding,
-  needsLine: { message: text.lineRequired },
+  needsLine: { message: text.lineRequired, after: 'sales_invoice_id' },
   Header: DocumentHeader,
   framed: {
     pick: { Grid: InvoiceLineGrid, Strip: InvoiceLineStrip, lineName: cancelledName },

@@ -11,7 +11,6 @@ export const apBills = {
   posted: (posted: number) => `${count(posted)} tagihan diposting`,
   create: 'Buat Tagihan Vendor',
   newTitle: 'Tagihan Vendor baru',
-  accountRequired: 'Pilih Akun',
   editTitle: (code: string) => `Ubah Tagihan Vendor ${code}`,
   amountLabel: 'Jumlah',
   saveFailed: 'Tagihan Vendor gagal disimpan. Coba lagi beberapa saat lagi.',

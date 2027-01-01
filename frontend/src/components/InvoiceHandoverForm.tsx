@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, ConfigProvider, Form } from 'antd';
+import { Button, ConfigProvider, Flex, Form } from 'antd';
 import { useContext, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
@@ -220,13 +220,16 @@ export function InvoiceHandoverForm({
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}
+          // While something is wrong that is all there is to say, as on a document's form.
           hints={
-            <>
-              <KeyHints hints={shortcuts.saveHints} />
-              <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
-                {messages.documentForm.shortcutsLink}
-              </Button>
-            </>
+            Object.keys(formState.errors).length > 0 ? null : (
+              <Flex className={styles.hints ?? ''} align="center" gap="small">
+                <KeyHints hints={shortcuts.saveHints} />
+                <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
+                  {messages.documentForm.shortcutsLink}
+                </Button>
+              </Flex>
+            )
           }
           total={
             <span className={styles.total}>

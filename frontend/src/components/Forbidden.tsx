@@ -15,7 +15,7 @@ export function Forbidden() {
   const takeLostFocus = useTakeLostFocus();
   const roles = rolesSummary(useMe().data?.roles ?? []);
   return (
-    <div ref={takeLostFocus} className={styles.page}>
+    <div ref={takeLostFocus} className={styles.page} data-alone>
       <CenteredNotice
         Icon={LockSimpleIcon}
         hint={

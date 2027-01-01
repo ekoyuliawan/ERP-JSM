@@ -1,8 +1,8 @@
-/* Stands in the middle of the page it takes the place of, as a list without rows does. */
+/* Stands in the middle of the page it takes the place of (AppShell gives it the room). */
 .page {
   display: flex;
   flex: 1;
-  min-height: calc(var(--ant-control-height) * 10);
+  flex-direction: column;
 }
 
 /* Two sentences apart, neither ending on a word alone. */

@@ -24,6 +24,7 @@ import {
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { noLineMark, useDropNoLineMark } from '../hooks/useDropNoLineMark';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -52,7 +53,7 @@ import {
 } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
-import { CopyAbove } from '../lib/lineCells';
+import { CopyAbove, Unpicked } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { type HelpEntry, OpenHelpContext } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
@@ -298,9 +299,12 @@ export interface DocumentFormDeclaration<
   /**
    * On a document the server submits only with a line: what Simpan & ajukan asked without one is
    * refused with, before anything is sent. `field` is the first isian a line needs, marked on line
-   * 1, which is put back when every line was removed; none where lines are picked from a list.
+   * 1, which is put back when every line was removed. Lines picked from a list have `after`.
    */
-  needsLine?: { message: string; field?: string };
+  needsLine?:
+    | { message: string; field: string; after?: never }
+    // `after` is the choice that brings the rows: until it is made there is none to ask for.
+    | { message: string; field?: never; after: Path<Values> };
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -503,6 +507,7 @@ function DocumentForm<
     defaultValues: declaration.defaults(current, today(), options),
   });
   useFocusFirstEmpty(form, declaration.focusFirstEmpty);
+  useDropNoLineMark(form, declaration.needsLine?.field);
   // Whether the last save was refused for what is in the form, which the bar then counts.
   const [refused, setRefused] = useState(false);
   // Whether the last save asked to submit, on a form whose lines are picked from a list.
@@ -592,8 +597,14 @@ function DocumentForm<
       : (index: number) => pick.lineName(lineCopy(form.getValues(), 'lines', index));
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
+  const { needsLine } = declaration;
   const unpicked =
-    askedUnpicked && edits.lineIds.length === 0 ? declaration.needsLine?.message : undefined;
+    askedUnpicked &&
+    edits.lineIds.length === 0 &&
+    needsLine?.after !== undefined &&
+    form.getValues(needsLine.after) !== ''
+      ? needsLine.message
+      : undefined;
   const mistakes: FormMistake[] = refused
     ? [
         ...fields.flatMap((name) => {
@@ -638,6 +649,8 @@ function DocumentForm<
       flushSync(() => {
         edits.append(emptyLine(), { shouldFocus: false });
       });
+      // The removed line is not offered back beside the one just put in its place.
+      edits.forget();
     }
     const markNoLine = () => {
       if (needed?.field === undefined) {
@@ -646,7 +659,7 @@ function DocumentForm<
       }
       const name = firstLinePath<Values>(needed.field);
       if (!form.getFieldState(name).invalid) {
-        form.setError(name, { message: needed.message });
+        form.setError(name, { type: noLineMark, message: needed.message });
       }
     };
     // The first isian on screen that is wrong, or else the first row that can be picked.
@@ -969,186 +982,188 @@ function DocumentForm<
       <HeldRefs.Provider value={held}>
         {/* A picked line has nothing to take from the one above it. */}
         <CopyAbove.Provider value={pick === undefined ? edits.copyAbove : copyNothing}>
-          <Form
-            layout="vertical"
-            aria-label={title}
-            noValidate
-            requiredMark={requiredMark}
-            onKeyDownCapture={(event) => {
-              const key = withCommand(event) ? event.key.toLowerCase() : '';
-              if (key === 'd') {
-                // The browser's bookmark; the cell it is pressed in does the copying.
-                event.preventDefault();
-              }
-              if (key === 'z' && edits.isUndoable()) {
-                // Instead of the isian's own undo, which has nothing typed since to take back.
-                event.preventDefault();
-                undoLast(event.currentTarget);
-                return;
-              }
-              beforeIsian(event, () => {
-                appendWhere(event.currentTarget, event.target);
-              });
-            }}
-            onInputCapture={(event) => {
-              // A checkbox picks its row, which Ctrl Z takes back: nothing is typed in it.
-              const { target } = event;
-              if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') {
-                edits.noteTyping();
-              }
-            }}
-            onKeyDown={(event) => {
-              const { currentTarget: formElement, target } = event;
-              afterIsian(event, () => {
-                appendWhere(formElement, target);
-              });
-            }}
-            // What takes the focus is brought out from under the column names and the bar, which a
-            // browser does not do for what already lies inside the window.
-            rootClassName={styles.sheet ?? ''}
-            onFocus={(event) => {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            }}
-          >
-            {/* Always here, so a window made shorter does not draw the isian anew. */}
-            <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
-              <div className={styles.head} data-aside={Aside === undefined ? undefined : true}>
-                <Header {...parts} />
-                {Aside !== undefined && <Aside {...parts} />}
-              </div>
-            </ConfigProvider>
-            <div className={framed.lane ? styles.area : styles.through}>
-              <div
-                ref={work}
-                id={workScrollerId}
-                className={styles.work}
-                data-lane={framed.lane ? true : undefined}
-              >
-                {pick !== undefined && <pick.Grid {...pickParts} />}
-                {gridColumns !== undefined && (
-                  <LineGrid
-                    columns={gridColumns}
-                    shared={parts}
-                    ids={edits.lineIds}
-                    onRemove={removeLine}
-                    actions={lineActions}
-                    onEmptied={focusAddButton}
-                    Note={Note}
-                    lane={framed.lane === true}
-                    more={moreGrid}
-                    ownEnd={gridGoesOn}
-                  />
-                )}
-                {Section !== undefined && (
-                  <div className={styles.under} data-section>
-                    <Section
-                      {...parts}
-                      isOpen={isSectionOpen}
-                      onOpen={() => {
-                        setSectionOpen(true);
-                      }}
+          <Unpicked value={refused ? unpicked : undefined}>
+            <Form
+              layout="vertical"
+              aria-label={title}
+              noValidate
+              requiredMark={requiredMark}
+              onKeyDownCapture={(event) => {
+                const key = withCommand(event) ? event.key.toLowerCase() : '';
+                if (key === 'd') {
+                  // The browser's bookmark; the cell it is pressed in does the copying.
+                  event.preventDefault();
+                }
+                if (key === 'z' && edits.isUndoable()) {
+                  // Instead of the isian's own undo, which has nothing typed since to take back.
+                  event.preventDefault();
+                  undoLast(event.currentTarget);
+                  return;
+                }
+                beforeIsian(event, () => {
+                  appendWhere(event.currentTarget, event.target);
+                });
+              }}
+              onInputCapture={(event) => {
+                // A checkbox picks its row, which Ctrl Z takes back: nothing is typed in it.
+                const { target } = event;
+                if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') {
+                  edits.noteTyping();
+                }
+              }}
+              onKeyDown={(event) => {
+                const { currentTarget: formElement, target } = event;
+                afterIsian(event, () => {
+                  appendWhere(formElement, target);
+                });
+              }}
+              // What takes the focus is brought out from under the column names and the bar, which a
+              // browser does not do for what already lies inside the window.
+              rootClassName={styles.sheet ?? ''}
+              onFocus={(event) => {
+                event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }}
+            >
+              {/* Always here, so a window made shorter does not draw the isian anew. */}
+              <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
+                <div className={styles.head} data-aside={Aside === undefined ? undefined : true}>
+                  <Header {...parts} />
+                  {Aside !== undefined && <Aside {...parts} />}
+                </div>
+              </ConfigProvider>
+              <div className={framed.lane ? styles.area : styles.through}>
+                <div
+                  ref={work}
+                  id={workScrollerId}
+                  className={styles.work}
+                  data-lane={framed.lane ? true : undefined}
+                >
+                  {pick !== undefined && <pick.Grid {...pickParts} />}
+                  {gridColumns !== undefined && (
+                    <LineGrid
+                      columns={gridColumns}
+                      shared={parts}
+                      ids={edits.lineIds}
+                      onRemove={removeLine}
+                      actions={lineActions}
+                      onEmptied={focusAddButton}
+                      Note={Note}
+                      lane={framed.lane === true}
+                      more={moreGrid}
+                      ownEnd={gridGoesOn}
                     />
-                  </div>
-                )}
-                {Totals !== undefined && (
-                  <div className={styles.under}>
-                    <Totals {...parts} />
-                  </div>
-                )}
-              </div>
-              {/* What the lane says of a line is drawn over this, its height held by it. */}
-              {framed.lane === true && <div className={styles.lanePlace} aria-hidden />}
-            </div>
-            {(hasGrid || isWrong) && (
-              <div className={styles.strip}>
-                {pick !== undefined && (
-                  <>
-                    <pick.Strip {...pickParts} />
-                    {editStatus(false)}
-                  </>
-                )}
-                {gridColumns !== undefined && (
-                  <>
-                    <Button
-                      ref={addButton}
-                      type="link"
-                      icon={<PlusIcon aria-hidden />}
-                      onClick={inForm(appendLine)}
-                    >
-                      {text.addLine}
-                    </Button>
-                    {more !== undefined && (
-                      <Button
-                        ref={addMoreButton}
-                        type="link"
-                        icon={<PlusIcon aria-hidden />}
-                        onClick={inForm(appendMore)}
-                      >
-                        {more.addLabel}
-                      </Button>
-                    )}
-                    {SectionToggle !== undefined && (
-                      <SectionToggle
+                  )}
+                  {Section !== undefined && (
+                    <div className={styles.under} data-section>
+                      <Section
                         {...parts}
                         isOpen={isSectionOpen}
-                        onToggle={() => {
-                          setSectionOpen((open) => !open);
+                        onOpen={() => {
+                          setSectionOpen(true);
                         }}
                       />
-                    )}
-                    <Typography.Text type="secondary">
-                      {text.lineCount(edits.lineIds.length)}
-                    </Typography.Text>
-                    {editStatus(false)}
-                    {more !== undefined && editStatus(true)}
-                  </>
-                )}
-                {!isWrong && (
-                  <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
-                    {text.shortcutsLink}
-                  </Button>
-                )}
-                <div className={styles.stripEnd}>
-                  {isWrong ? (
-                    <ErrorSteps
-                      // Each refused save starts at the first again, where the focus goes.
-                      key={form.formState.submitCount}
-                      mistakes={mistakes}
-                      onGo={goToMistake}
-                    />
-                  ) : (
-                    <div className={styles.lineHints}>
-                      <KeyHints hints={shortcuts.lineHints} />
+                    </div>
+                  )}
+                  {Totals !== undefined && (
+                    <div className={styles.under}>
+                      <Totals {...parts} />
                     </div>
                   )}
                 </div>
+                {/* What the lane says of a line is drawn over this, its height held by it. */}
+                {framed.lane === true && <div className={styles.lanePlace} aria-hidden />}
               </div>
-            )}
-            <DocumentBar
-              declaration={declaration}
-              parts={parts}
-              errorCount={mistakes.length}
-              submitCount={form.formState.submitCount}
-              isValid={form.formState.isValid}
-              lacksLines={hasGrid && edits.lineIds.length === 0}
-              canSubmit={canSubmit}
-              refusedDraft={
-                submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
-              }
-              savedNote={
-                savedAt === undefined || form.formState.isDirty
-                  ? undefined
-                  : text.draftSaved(savedAt)
-              }
-              untouchedSinceReturn={
-                !form.formState.isDirty &&
-                saved?.trail.returned_at !== undefined &&
-                saved.trail.updated_at === saved.trail.returned_at
-              }
-              hints={<KeyHints hints={shortcuts.saveHints} />}
-              actions={actions}
-            />
-          </Form>
+              {(hasGrid || isWrong) && (
+                <div className={styles.strip}>
+                  {pick !== undefined && (
+                    <>
+                      <pick.Strip {...pickParts} />
+                      {editStatus(false)}
+                    </>
+                  )}
+                  {gridColumns !== undefined && (
+                    <>
+                      <Button
+                        ref={addButton}
+                        type="link"
+                        icon={<PlusIcon aria-hidden />}
+                        onClick={inForm(appendLine)}
+                      >
+                        {text.addLine}
+                      </Button>
+                      {more !== undefined && (
+                        <Button
+                          ref={addMoreButton}
+                          type="link"
+                          icon={<PlusIcon aria-hidden />}
+                          onClick={inForm(appendMore)}
+                        >
+                          {more.addLabel}
+                        </Button>
+                      )}
+                      {SectionToggle !== undefined && (
+                        <SectionToggle
+                          {...parts}
+                          isOpen={isSectionOpen}
+                          onToggle={() => {
+                            setSectionOpen((open) => !open);
+                          }}
+                        />
+                      )}
+                      <Typography.Text type="secondary">
+                        {text.lineCount(edits.lineIds.length)}
+                      </Typography.Text>
+                      {editStatus(false)}
+                      {more !== undefined && editStatus(true)}
+                    </>
+                  )}
+                  {!isWrong && (
+                    <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
+                      {text.shortcutsLink}
+                    </Button>
+                  )}
+                  <div className={styles.stripEnd}>
+                    {isWrong ? (
+                      <ErrorSteps
+                        // Each refused save starts at the first again, where the focus goes.
+                        key={form.formState.submitCount}
+                        mistakes={mistakes}
+                        onGo={goToMistake}
+                      />
+                    ) : (
+                      <div className={styles.lineHints}>
+                        <KeyHints hints={shortcuts.lineHints} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              <DocumentBar
+                declaration={declaration}
+                parts={parts}
+                errorCount={mistakes.length}
+                submitCount={form.formState.submitCount}
+                isValid={form.formState.isValid}
+                lacksLines={hasGrid && edits.lineIds.length === 0}
+                canSubmit={canSubmit}
+                refusedDraft={
+                  submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
+                }
+                savedNote={
+                  savedAt === undefined || form.formState.isDirty
+                    ? undefined
+                    : text.draftSaved(savedAt)
+                }
+                untouchedSinceReturn={
+                  !form.formState.isDirty &&
+                  saved?.trail.returned_at !== undefined &&
+                  saved.trail.updated_at === saved.trail.returned_at
+                }
+                hints={<KeyHints hints={shortcuts.saveHints} />}
+                actions={actions}
+              />
+            </Form>
+          </Unpicked>
         </CopyAbove.Provider>
       </HeldRefs.Provider>
     </Page>
