@@ -2,3 +2,14 @@
 .long {
   font-size: var(--ant-font-size-sm);
 }
+
+/* Holds a document's number apart from the words of a User, without a box of its own. */
+.number {
+  display: contents;
+}
+
+@media print {
+  .number > span {
+    white-space: nowrap;
+  }
+}

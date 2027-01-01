@@ -1655,3 +1655,28 @@ test('nomor dokumen dan kode Draf tercetak satu baris dari daftar', async ({ pag
     expect(paper).toContain(number);
   }
 });
+
+// The number of another document in a column of its own is as whole as the row's own (#712).
+test('nomor faktur di daftar Nota Kredit tercetak satu baris', async ({ page }) => {
+  const number = 'INV/MANDIRIGIRO1/2027/01/0010';
+  const long = { ...customer, name: 'PT Contoh Jaringan Mandiri Sejahtera Abadi Nusantara' };
+  await openAt(page, '/sales/credit-notes', page.getByRole('row').nth(1), {
+    '/api/v1/credit-notes': summed([
+      {
+        id: '0190f1d2-0000-7000-8000-000000f10001',
+        number: 'NK/2027/01/0001',
+        status: 'POSTED',
+        customer: long,
+        document_date: '2027-01-01',
+        sales_invoice: { id: '0190f1d2-0000-7000-8000-000000f10002', number },
+        currency: idr,
+        total: '9999999999999.99',
+      },
+    ]),
+  });
+
+  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
+  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin }))).join('\n');
+
+  expect(paper).toContain(number);
+});

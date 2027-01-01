@@ -33,6 +33,8 @@ export interface AgingLine {
 
 /** A row that ends a party's, which paper does not part from the one above. */
 const closingClass = styles.closing ?? '';
+/** The row that names a party, which paper keeps with its first line. */
+const headingClass = styles.heading ?? '';
 
 /** What one Pelanggan or Vendor is owed or owes. */
 export interface AgingParty {
@@ -127,7 +129,7 @@ function columns(
           case 'party':
             return (
               <ReportName whole={row.label}>
-                <strong>{row.label}</strong>
+                <strong className={headingClass}>{row.label}</strong>
               </ReportName>
             );
           case 'line': {

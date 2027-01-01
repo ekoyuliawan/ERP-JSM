@@ -1241,6 +1241,12 @@ test.describe('isi kertas Rekonsiliasi Bank dan Umur Piutang', () => {
           .map((code) => `lembar ${String(index + 1)}: PLG-${code}`),
       );
       expect(parted).toEqual([]);
+      // Nor is a Pelanggan's name left at a sheet's foot, its rows on the next.
+      const orphaned = sheets.flatMap((sheet, index) => {
+        const last = [...sheet.matchAll(/PLG-(\d+) —|FP-(\d+)-|Total PLG-(\d+)/g)].at(-1);
+        return last?.[1] === undefined ? [] : [`lembar ${String(index + 1)}: PLG-${last[1]}`];
+      });
+      expect(orphaned).toEqual([]);
     });
   }
 });
