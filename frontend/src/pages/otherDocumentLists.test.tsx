@@ -220,9 +220,11 @@ describe('Kaki antrean yang menunggu', () => {
     '/cash-bank/receipts': 'kas masuk',
     '/cash-bank/transfers': 'transfer',
   };
-  const queues = [
-    ['AWAITING_APPROVAL', 'menunggu persetujuan'],
-    ['SUBMITTED', 'menunggu Posting'],
+  // The status Diajukan, chosen in Saring, holds both queues and is none of them.
+  const addresses = [
+    ['queue=AWAITING_APPROVAL', 'menunggu persetujuan'],
+    ['queue=SUBMITTED', 'menunggu Posting'],
+    ['status=SUBMITTED', messages.documentStatus.SUBMITTED],
   ] as const;
 
   it.each(Object.values(sourceDocuments))(
@@ -245,8 +247,8 @@ describe('Kaki antrean yang menunggu', () => {
           }),
         ),
       );
-      for (const [queue, waiting] of queues) {
-        const { unmount } = renderApp(`${routes.list.to}?queue=${queue}`);
+      for (const [address, waiting] of addresses) {
+        const { unmount } = renderApp(`${routes.list.to}?${address}`);
         const counted = `4 ${String(nouns[routes.list.to])} ${waiting}`;
 
         const said = await screen.findByText(counted, { selector: 'span' });
