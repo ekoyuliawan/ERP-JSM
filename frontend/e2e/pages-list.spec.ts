@@ -1536,6 +1536,8 @@ test.describe('daftar dengan nama tiga sampai lima kata', () => {
   }
 
   for (const [path, api] of [
+    // Uang Muka has the same columns as Faktur Penjualan, under a longer date heading.
+    ['/sales/deposits', '/api/v1/customer-deposits'],
     ['/sales/invoices', '/api/v1/sales-invoices'],
     ['/purchasing/bills', '/api/v1/ap-bills'],
     ['/sales/customer-payments', '/api/v1/customer-payments'],

@@ -552,6 +552,12 @@ export const besideList = shape.railWidth + 17;
  */
 export const listCodeMost = 320;
 
+/**
+ * What a party's name of 25 letters takes in a list, with its cell's room: a column that gives way
+ * does so before such a name is cut (#711).
+ */
+export const listNameLeast = 192;
+
 /** The bar of a list, whose controls are lower than a form's. */
 export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };
 
