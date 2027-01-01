@@ -2,7 +2,7 @@
 // The detail of a Source Document.
 // What these checks are for, and what answers them: browser.ts.
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import {
@@ -16,19 +16,39 @@ import {
   wcag,
   worstOf,
 } from './browser.ts';
+import { sheetsOf } from './pdf.ts';
 import {
   type Schemas,
+  account,
   huge,
   journalPreview,
+  line,
   me,
   posted,
   submitted,
   unbroken,
   user,
 } from './fixtures.ts';
-import { note, others, waiting } from './fixtures/documents.ts';
+import {
+  apBill,
+  cashLines,
+  disbursement,
+  journal,
+  longAccount,
+  note,
+  others,
+  payment,
+  waiting,
+} from './fixtures/documents.ts';
 import { long, threeLines, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
 import { visits } from './visits.ts';
+
+/** The names and texts of the fixtures longer than a row holds. */
+const longInARow = [
+  longAccount.name,
+  cashLines[0]?.description ?? '',
+  ...journal.lines.flatMap(({ account, memo }) => [account?.name ?? '', memo ?? '']),
+].filter((words) => words.length > 35);
 
 // The detail of a Source Document: its head, its sheet, and the column beside it.
 // Faktur Penjualan is the first document drawn this way.
@@ -617,24 +637,6 @@ test.describe('detail dokumen', () => {
     expect(hidden).toBeLessThanOrEqual(1);
   });
 
-  test('baris tanpa keterangan lain setinggi paling banyak 66px pada 1366 x 650', async ({
-    page,
-  }) => {
-    const bare: Schemas['SalesInvoice'] = {
-      ...thirteenDigits,
-      lines: thirteenDigits.lines.map((each) => ({ ...each, revenue_account: undefined })),
-    };
-    await openAsGiven(page, bare);
-    await expect(page.getByRole('cell', { name: /^OPS-JKT\s*Operasional Jakarta$/ })).toBeVisible();
-
-    const row = await lines(page)
-      .last()
-      .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name: '1', exact: true }) })
-      .boundingBox();
-    expect(row?.height).toBeLessThanOrEqual(66);
-  });
-
   test('nama pajak baris dibaca lewat papan ketik, dan tertulis di kertas', async ({ page }) => {
     await openInvoice(page, posted, 1366);
     const taxName = posted.lines[0]?.tax_code?.name ?? '';
@@ -643,7 +645,10 @@ test.describe('detail dokumen', () => {
     });
     await code.focus();
 
-    await expect(page.getByRole('tooltip')).toHaveText(taxName);
+    // With the DPP it was worked out on, which the row leaves out (#774).
+    await expect(page.getByRole('tooltip')).toHaveText(
+      `${taxName}${messages.salesInvoices.dppLabel} 11.000.000,00`,
+    );
 
     // An A4 sheet less 10 mm margins, narrower than any screen.
     await page.setViewportSize({ width: 718, height: 1123 });
@@ -683,7 +688,7 @@ test.describe('detail dokumen', () => {
   }
 
   // A row shows its cut texts to the keyboard, but not beside a stop with words of its own.
-  test('Kode Pajak yang difokus hanya membuka nama pajaknya', async ({ page }) => {
+  test('Kode Pajak yang difokus hanya membuka nama pajak dan DPP-nya', async ({ page }) => {
     await openAsGiven(page, thirteenDigits);
     const { code = '', name = '' } = posted.lines[0]?.tax_code ?? {};
 
@@ -692,7 +697,10 @@ test.describe('detail dokumen', () => {
     // Longer than the keyboard must rest on a row before the row's cut texts are shown.
     await page.waitForTimeout(500);
 
-    await expect(page.getByRole('tooltip')).toHaveText([name]);
+    // Neither the name of the line's item nor its Akun.
+    await expect(page.getByRole('tooltip')).toHaveText([
+      `${name}${messages.salesInvoices.dppLabel} 9.999.999.999.999,00`,
+    ]);
   });
 
   // Cut after the code, the name said nothing but the code and an ellipsis on every line.
@@ -944,6 +952,16 @@ test.describe('detail dokumen lain', () => {
     await openAt(page, path, title(page));
   };
 
+  /**
+   * The texts cut short that should not be. A Pusat Biaya beside few figures keeps one line (#636),
+   * and so does a name or a Deskripsi of more than 35 letters on a line (#774): each is whole on
+   * hover and focus.
+   */
+  const cutInError = async (page: Page) =>
+    (await clippedText(page)).filter(
+      (text) => !text.startsWith('OPS-JKT — ') && !longInARow.some((long) => text.endsWith(long)),
+    );
+
   for (const { path, print } of others) {
     const kind = path.split('/')[2] ?? path;
     for (const width of widths) {
@@ -970,10 +988,7 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        // Beside few figures a Pusat Biaya keeps one line, and is read whole on hover and focus (#636).
-        expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
-          [],
-        );
+        expect(await cutInError(page)).toEqual([]);
         // A title wider than its column runs under the next one.
         const cut = await page
           .locator('th')
@@ -1006,10 +1021,7 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        // Beside few figures a Pusat Biaya keeps one line, and is read whole on hover and focus (#636).
-        expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
-          [],
-        );
+        expect(await cutInError(page)).toEqual([]);
       });
     }
   }
@@ -1120,4 +1132,274 @@ test.describe('alasan dikembalikan', () => {
       await onScreen(dialog.getByRole('button', { name: cycle.returnToDraft }));
     });
   }
+});
+
+// #774: a row of a detail page is two rows of text at most, so a document is matched against its
+// paper without scrolling after every line. Names are as long as the company's own, 35 letters.
+test.describe('baris detail paling banyak dua baris teks', () => {
+  const name = 'Jasa Petugas Keamanan Gedung Kantor';
+  const other = 'Pengamanan gudang Cakung, April 2027';
+  const twelve = Array.from({ length: 12 }, (_, index) => index + 1);
+  /** Odd lines say their name again as Deskripsi; even ones something else. */
+  const said = (line_no: number) => (line_no % 2 === 1 ? name : other);
+  const centre = {
+    id: '0190f1d2-0000-7000-8000-00000000c009',
+    code: 'OPS-JKT',
+    name: 'Operasional Jakarta',
+  };
+  const taxCode = {
+    id: '0190f1d2-0000-7000-8000-0000000d0099',
+    code: 'PPN12-PPH23',
+    name: 'PPN 12% dan PPh 23 Jasa',
+    is_active: true,
+  };
+  const akun = { code: '4101', name: 'Pendapatan Jasa Pengamanan Terpadu' };
+  const invoice: Schemas['SalesInvoice'] = {
+    ...posted,
+    lines: twelve.map((line_no) => ({
+      ...line,
+      line_no,
+      item: { ...line.item, code: 'JSA-PAM-02', name },
+      description: said(line_no),
+      quantity: '11',
+      unit: 'Orang/Bulan',
+      tax_code: taxCode,
+      revenue_account: account(akun.code, akun.name),
+      cost_center: centre,
+    })),
+  };
+  const bill: Schemas['APBill'] = {
+    ...apBill,
+    lines: apBill.lines.flatMap((each) =>
+      twelve.map((line_no) => ({
+        ...each,
+        line_no,
+        account: account(akun.code, akun.name),
+        description: said(line_no),
+        quantity: '11',
+        tax_code: taxCode,
+        cost_center: centre,
+      })),
+    ),
+  };
+  const receipt: Schemas['CustomerPayment'] = {
+    ...payment,
+    allocations: payment.allocations.slice(0, 1).flatMap((each) =>
+      twelve.map((line_no) => ({
+        ...each,
+        line_no,
+        invoice: { ...each.invoice, number: `INV/2027/01/${String(line_no).padStart(4, '0')}` },
+      })),
+    ),
+  };
+  const spent: Schemas['CashDisbursement'] = {
+    ...disbursement,
+    lines: disbursement.lines.slice(0, 1).flatMap((each) =>
+      twelve.map((line_no) => ({
+        ...each,
+        line_no,
+        account: account(akun.code, akun.name),
+        description: said(line_no),
+      })),
+    ),
+  };
+  const faktur = {
+    label: 'Faktur Penjualan',
+    at: `/sales/invoices/${invoice.id}`,
+    api: 'sales-invoices',
+    body: invoice,
+  };
+  const tagihan = {
+    label: 'Tagihan Vendor',
+    at: `/purchasing/bills/${bill.id}`,
+    api: 'ap-bills',
+    body: bill,
+  };
+  const details = [
+    faktur,
+    tagihan,
+    {
+      label: 'Penerimaan Pelanggan',
+      at: `/sales/customer-payments/${receipt.id}`,
+      api: 'customer-payments',
+      body: receipt,
+    },
+    {
+      label: 'Kas Keluar',
+      at: `/cash-bank/disbursements/${spent.id}`,
+      api: 'cash-disbursements',
+      body: spent,
+    },
+  ];
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const opened = async (
+    page: Page,
+    { at, api, body }: (typeof details)[number],
+    size = { width: 1366, height: 650 },
+  ) => {
+    await page.setViewportSize(size);
+    await openAt(page, at, title(page), { [`/api/v1/${api}/${body.id}`]: body });
+    await expect(sheet(page).locator('tbody > tr[data-row-key]').first()).toBeVisible();
+  };
+  const sheet = (page: Page) => page.locator('[data-sheet-lines]').first();
+  const boxes = (rows: Locator) =>
+    rows.evaluateAll((all) =>
+      all
+        .filter((row) => row.getClientRects().length > 0)
+        .map((row) => row.getBoundingClientRect())
+        .map(({ height, bottom }) => ({ height, bottom })),
+    );
+
+  for (const detail of details) {
+    for (const size of [
+      { width: 1366, height: 650 },
+      { width: 1280, height: 600 },
+      { width: 1200, height: 800 },
+    ]) {
+      test(`${detail.label}: tiap baris paling banyak 52px pada ${String(size.width)} x ${String(size.height)}`, async ({
+        page,
+      }) => {
+        await opened(page, detail, size);
+
+        const rows = await boxes(sheet(page).locator('tbody > tr[data-row-key]'));
+
+        expect(rows).toHaveLength(12);
+        expect(Math.max(...rows.map(({ height }) => height))).toBeLessThanOrEqual(52);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        // Every column stands on the sheet.
+        expect(
+          await sheet(page)
+            .getByRole('table')
+            .last()
+            .evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)),
+        ).toBeLessThanOrEqual(1);
+      });
+    }
+
+    test(`${detail.label}: sedikitnya 8 baris terlihat pada 1366 x 650`, async ({ page }) => {
+      await opened(page, detail);
+
+      const rows = await boxes(sheet(page).locator('tbody > tr[data-row-key]'));
+
+      expect(rows.filter(({ bottom }) => bottom <= 650).length).toBeGreaterThanOrEqual(8);
+    });
+  }
+
+  test('Deskripsi yang sama dengan nama tidak ditulis dua kali, dan Akun tetap bisa dibaca', async ({
+    page,
+  }) => {
+    await opened(page, faktur);
+    const rows = sheet(page).locator('tbody > tr[data-row-key]');
+    const account = `${messages.salesInvoices.revenueAccountLabel}: 4101 — ${akun.name}`;
+
+    // Line 1: the Akun stands in the second row, in place of the Deskripsi. Without its label, so
+    // the Akun itself is read in a narrow column.
+    await expect(rows.nth(0).getByText(`4101 — ${akun.name}`, { exact: true })).toBeInViewport();
+    await expect(rows.nth(0).getByText(name, { exact: true })).not.toBeInViewport({ ratio: 0.5 });
+    // Line 2: the Deskripsi stands there, and the Akun comes with the name.
+    await expect(rows.nth(1).getByText(other, { exact: true })).toBeInViewport();
+    await rows.nth(1).getByText(`JSA-PAM-02 — ${name}`, { exact: true }).hover();
+    await expect(page.getByRole('tooltip')).toContainText(account);
+    // By keyboard too.
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    await rows.nth(1).locator('[tabindex="0"]').first().focus();
+    await expect(page.getByRole('tooltip')).toContainText(account);
+  });
+
+  // Counting the words on paper passes a name stacked a word a line, or a column covered.
+  for (const detail of [faktur, tagihan]) {
+    test(`${detail.label}: di kertas semua kolom muat, dan nama tidak menjadi tumpukan kata`, async ({
+      page,
+    }) => {
+      await opened(page, detail);
+      // An A4 sheet less 10 mm margins, narrower than any screen.
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      await page.setViewportSize({ width: 718, height: 1123 });
+      await page.emulateMedia({ media: 'print' });
+
+      expect(
+        await sheet(page)
+          .getByRole('table')
+          .last()
+          .evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)),
+      ).toBeLessThanOrEqual(0);
+      const named = await sheet(page).locator('thead th').nth(1).boundingBox();
+      expect(named?.width ?? 0).toBeGreaterThanOrEqual(140);
+      const rows = await boxes(sheet(page).locator('tbody > tr[data-row-key]'));
+      expect(Math.max(...rows.map(({ height }) => height))).toBeLessThanOrEqual(160);
+    });
+  }
+
+  for (const detail of [faktur, tagihan]) {
+    test(`${detail.label}: kertas memuat Deskripsi, Akun, DPP, dan PPN tiap baris`, async ({
+      page,
+    }) => {
+      await opened(page, detail);
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4' }))).join('\n');
+      const words = paper.replaceAll(/\s+/g, '');
+      const times = (what: string) => words.split(what.replaceAll(/\s+/g, '')).length - 1;
+
+      // Six lines of the twelve say something else than their name.
+      expect(times(other)).toBe(6);
+      // The Akun of every line, and on a Faktur its Deskripsi that repeats the name too.
+      expect(times(akun.name)).toBeGreaterThanOrEqual(12);
+      expect(times(name)).toBeGreaterThanOrEqual(detail === faktur ? 18 : 6);
+      expect(
+        times(messages.salesInvoices.dppLabel + '11.000.000') +
+          times(messages.apBills.dppLabel + '9.166.667'),
+      ).toBeGreaterThanOrEqual(12);
+      expect(
+        times(messages.salesInvoices.ppnLabel + '1.320.000') +
+          times(messages.apBills.ppnLabel + '1.100.000'),
+      ).toBeGreaterThanOrEqual(12);
+    });
+  }
+
+  test('Entri Jurnal: satu baris tiap Akun, dan "Tampilkan semua" sejajar kolom pertama', async ({
+    page,
+  }) => {
+    const entry = posted.trail.journal_entry;
+    if (entry === undefined) {
+      return;
+    }
+    const long: Schemas['SalesInvoice'] = {
+      ...invoice,
+      lines: [
+        ...invoice.lines,
+        ...invoice.lines.map((each) => ({ ...each, line_no: each.line_no + 12 })),
+      ],
+      trail: {
+        ...posted.trail,
+        journal_entry: {
+          ...entry,
+          lines: entry.lines.map((each) => ({
+            ...each,
+            account: account(akun.code, akun.name),
+            cost_center: centre,
+            memo: 'Pengamanan gudang Cakung dan kantor pusat, April 2027',
+          })),
+        },
+      },
+    };
+    await opened(page, { ...faktur, body: long });
+    const journal = page.getByRole('region', {
+      name: messages.sourceDocument('').journalEntryTitle,
+    });
+
+    const rows = await boxes(journal.locator('tbody > tr[data-row-key]'));
+    expect(Math.max(...rows.map(({ height }) => height))).toBeLessThanOrEqual(38);
+
+    /** Where the words of `of` begin, whatever room its box keeps before them. */
+    const wordsAt = (of: Locator) =>
+      of.evaluate((element) => {
+        const words = document.createRange();
+        words.selectNodeContents(element);
+        return words.getBoundingClientRect().x;
+      });
+    const more = sheet(page).getByText(messages.documentForm.showAllLines(24), { exact: true });
+    const first = sheet(page).locator('thead th').first();
+    expect(await wordsAt(more)).toBe(await wordsAt(first));
+  });
 });

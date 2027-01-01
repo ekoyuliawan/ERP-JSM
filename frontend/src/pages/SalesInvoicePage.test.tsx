@@ -193,13 +193,17 @@ describe('Detail Faktur Penjualan', () => {
     expect(service.getByText('PPN 12%')).toBeInTheDocument();
     expect(service.getByText(amountText('229.168,96'))).toBeInTheDocument();
     expect(service.getByText(amountText('27.500,28'))).toBeInTheDocument();
-    expect(service.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
+    expect(
+      service.getByText(`${text.revenueAccountLabel}: 4101 — Pendapatan Jasa`),
+    ).toBeInTheDocument();
     expect(service.getByText('BPO')).toBeInTheDocument();
     expect(service.getByText('Business Process')).toBeInTheDocument();
     const shipping = within(lineRow('Biaya kirim'));
     expect(shipping.getByText(text.noTax)).toBeInTheDocument();
     expect(shipping.getByText(amountText('33.333,335'))).toBeInTheDocument();
-    expect(shipping.getByText('4102 — Pendapatan Lain')).toBeInTheDocument();
+    expect(
+      shipping.getByText(`${text.revenueAccountLabel}: 4102 — Pendapatan Lain`),
+    ).toBeInTheDocument();
 
     expect(screen.getByLabelText(text.subtotalLabel)).toHaveTextContent('350.002,51');
     expect(screen.getByLabelText(text.totalDppLabel)).toHaveTextContent('229.168,96');

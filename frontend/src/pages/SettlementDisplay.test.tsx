@@ -300,7 +300,7 @@ describe('Pelunasan Saldo Awal Piutang', () => {
   };
 
   const row = (invoiceNumber: string) =>
-    within(screen.getByText(invoiceNumber, { selector: 'strong' }).closest('tr') ?? document.body);
+    within(screen.getByText(invoiceNumber, { selector: 'td span' }).closest('tr') ?? document.body);
 
   const receipts = () =>
     within(screen.getByRole('region', { name: messages.customerPayments.title }));
