@@ -178,7 +178,8 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
             // Text, not an element: AntD reads the chosen one out, and would read its id instead.
             // Its tooltip then says the whole option, which the narrow isian may cut.
             labelRender: ({ value }) =>
-              (offered.find((ref) => ref.id === value) ?? held.get(String(value)))?.[shownAs] ?? '',
+              (offered.find((ref) => ref.id === value) ?? held.get(String(value)))?.[shownAs] ??
+              messages.unknownChoice,
           })}
           allowClear={clearable}
           showSearch={{ optionFilterProp: 'label' }}

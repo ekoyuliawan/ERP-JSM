@@ -3047,4 +3047,19 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
       await expect.poll(() => cut(chosen), { message: `lebar ${String(width)}px` }).toEqual([]);
     }
   });
+
+  // The wider basis of that Akun was its height once the pair stands in a column (#720).
+  test('di ponsel Nominal biaya menyusul tepat di bawah Akun biaya', async ({ page }) => {
+    const visit = visits.find((each) => each.route === '/cash-bank/transfers/$cashTransferId/edit');
+    if (visit === undefined) {
+      throw new Error('tidak ada kunjungan Transfer Kas/Bank');
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openAt(page, visit.path, page.locator('form').first(), visit.instead);
+    const account = page.locator('[data-holds="account"]', {
+      has: page.getByRole('combobox', { name: messages.cashTransfers.feeAccountLabel }),
+    });
+    await expect(account).toBeVisible();
+    expect((await account.boundingBox())?.height).toBeLessThan(100);
+  });
 });
