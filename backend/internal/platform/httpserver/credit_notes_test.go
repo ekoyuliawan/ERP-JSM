@@ -208,12 +208,19 @@ func TestACreditNoteMayNotCancelMoreOfALineThanOtherPostedCreditNotesLeft(t *tes
 	if problem.code != "CREDIT_NOTE_LINE_EXCEEDED" || !slices.Equal(problem.fields, []string{"lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}) {
 		t.Errorf("post refusal = %s %v, want CREDIT_NOTE_LINE_EXCEEDED on lines.0.amount alone", problem.code, problem.fields)
 	}
+	refused := creditNotes.transition(t, w.srv.URL, w.admin, "post", second.ID, secondSubmitted.Version)
+	if message := refused.postingMessage(t, "lines.0.amount"); !strings.Contains(message, "Nilai dibatalkan 6.000.000,00 ") || !strings.HasSuffix(message, "yaitu 4.000.000,00") {
+		t.Errorf("message = %q, want 6.000.000,00 against the 4.000.000,00 left", message)
+	}
 	if after := decodeInto[creditNote](t, creditNotes.mustGet(t, w.srv.URL, w.admin, second.ID)); after.Status != "SUBMITTED" || after.Number != nil {
 		t.Errorf("after the refused post: %s %v, want it SUBMITTED without a number", after.Status, after.Number)
 	}
 
 	// What is left of the line is what a new draft may cancel: 4000000.
 	over := creditNotes.create(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-22", "Lagi", cancelLine(1, "4000001")))
+	if message := over.fieldMessage(t, "lines.0.amount"); !strings.HasSuffix(message, ",00") {
+		t.Errorf("message = %q, want the value left written as money", message)
+	}
 	if got := over.invalidFields(t); !slices.Equal(got, []string{"lines.0.amount"}) {
 		t.Errorf("draft over what is left = %v, want lines.0.amount", got)
 	}

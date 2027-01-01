@@ -148,7 +148,7 @@ func drawCredit(sources []CreditSource, amount decimal.Decimal) []creditDraw {
 // insufficientCreditViolation is why the Kredit dipakai of the allocations is more than the Customer has
 // available on the receipt's date, naming the first allocation the credit runs out on, or false when
 // it suffices.
-func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal, date time.Time) (finance.PostingViolation, bool) {
+func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal, date time.Time, currency finance.Currency) (finance.PostingViolation, bool) {
 	used := decimal.Zero
 	for i, a := range allocations {
 		used = used.Add(a.CreditUsed)
@@ -157,7 +157,7 @@ func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocati
 				Code:  finance.PostingCustomerCreditInsufficient,
 				Field: fmt.Sprintf("allocations.%d.credit_used", i),
 				Message: fmt.Sprintf("Kredit dipakai sampai faktur %s berjumlah %s, melebihi Kredit Pelanggan tersedia %s pada tanggal penerimaan %s",
-					a.InvoiceNumber, used, available, core.FormatDate(date)),
+					a.InvoiceNumber, currency.Format(used), currency.Format(available), core.FormatDate(date)),
 			}, true
 		}
 	}

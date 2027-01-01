@@ -172,7 +172,7 @@ func TestCreditUsedBeyondWhatIsAvailableIsRefusedAtSubmitAndAtPostingNamingTheAl
 	if want := []string{"allocations.1.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(problem.fields, want) {
 		t.Errorf("fields = %v, want %v: 400000 is available and the second allocation takes it to 600000", problem.fields, want)
 	}
-	if message := res.postingMessage(t, "allocations.1.credit_used"); !strings.Contains(message, "400000") {
+	if message := res.postingMessage(t, "allocations.1.credit_used"); !strings.Contains(message, "400.000,00") {
 		t.Errorf("message = %q, want it to name the 400000 available", message)
 	}
 }

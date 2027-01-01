@@ -100,14 +100,14 @@ type refundChecker struct {
 
 // insufficientRefundViolation is why a refund of amount is more than the Customer has available on the
 // refund's date, or false when it suffices.
-func insufficientRefundViolation(amount, available decimal.Decimal, date time.Time) (finance.PostingViolation, bool) {
+func insufficientRefundViolation(amount, available decimal.Decimal, date time.Time, currency finance.Currency) (finance.PostingViolation, bool) {
 	if !amount.GreaterThan(available) {
 		return finance.PostingViolation{}, false
 	}
 	return finance.PostingViolation{
 		Code:    finance.PostingCustomerCreditInsufficient,
 		Field:   "amount",
-		Message: fmt.Sprintf("Pengembalian %s melebihi Kredit Pelanggan tersedia %s pada tanggal %s", amount, available, core.FormatDate(date)),
+		Message: fmt.Sprintf("Pengembalian %s melebihi Kredit Pelanggan tersedia %s pada tanggal %s", currency.Format(amount), currency.Format(available), core.FormatDate(date)),
 	}, true
 }
 
@@ -121,6 +121,10 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 	header, err := q.GetCustomerRefund(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read customer refund: %w", err)
+	}
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return finance.DocumentCheck{}, err
 	}
 	// The credit sources are locked before the Cash Account: a Void takes the source's row first and
 	// the Cash Account after it, so waiting for the account first could wait on a Void that waits on it.
@@ -152,7 +156,7 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
-	if violation, found := insufficientRefundViolation(header.Amount, totalAvailable(sources), header.DocumentDate); found {
+	if violation, found := insufficientRefundViolation(header.Amount, totalAvailable(sources), header.DocumentDate, currency); found {
 		violations = append(violations, violation)
 	} else {
 		take, err := creditTake(ctx, q, header.CustomerID, header.CustomerCode, header.Amount)

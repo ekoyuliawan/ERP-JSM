@@ -101,6 +101,10 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read credit note: %w", err)
 	}
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
 	lines, err := q.ListCreditNoteLines(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read credit note lines: %w", err)
@@ -147,7 +151,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		owed := decimal.Max(invoices[0].NetTotal.Sub(finance.PostedTotal(taken)), decimal.Zero)
 		reduction = decimal.Min(net, owed)
 		if net.IsNegative() && amountsFilled(lines) {
-			violations = append(violations, correctionOverCreditNote(header.PpnCollectedByCustomer, correction, net.Add(correction)))
+			violations = append(violations, correctionOverCreditNote(header.PpnCollectedByCustomer, correction, net.Add(correction), currency))
 		}
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + core.FormatDate(invoices[0].InvoiceDate)})
@@ -174,7 +178,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		if l.Amount.Decimal.GreaterThan(left[l.SalesInvoiceLineID]) {
 			violations = append(violations, finance.PostingViolation{
 				Code: finance.PostingCreditNoteLineExceeded, Field: finance.LineField(i, "amount"),
-				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", l.Amount.Decimal, l.InvoiceLineNo, left[l.SalesInvoiceLineID]),
+				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", currency.Format(l.Amount.Decimal), l.InvoiceLineNo, currency.Format(left[l.SalesInvoiceLineID])),
 			})
 		}
 	}
@@ -219,14 +223,14 @@ func amountsFilled(lines []store.ListCreditNoteLinesRow) bool {
 // correctionOverCreditNote refuses a Nota Kredit of which less reaches the receivable than the PPh 23 it corrects:
 // the split of its value could not be stored. Only PPh 23 withheld above the estimate gets this far, so the User is
 // sent to the receipt that recorded it.
-func correctionOverCreditNote(collected bool, correction, reaching decimal.Decimal) finance.PostingViolation {
+func correctionOverCreditNote(collected bool, correction, reaching decimal.Decimal, currency finance.Currency) finance.PostingViolation {
 	name := "Total"
 	if collected {
 		name = "nilai ke piutang"
 	}
 	return finance.PostingViolation{Field: "lines", Message: fmt.Sprintf(
 		"Koreksi PPh 23 %s lebih besar dari %s %s. PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu",
-		correction, name, reaching)}
+		currency.Format(correction), name, currency.Format(reaching))}
 }
 
 // retax works out again the DPP Nilai Lain and PPN of lines, and the totals in header, from what is left of the
