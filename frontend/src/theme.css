@@ -79,4 +79,11 @@ body {
     transition-duration: 0s !important;
     transition-delay: 0s !important;
   }
+  /* However short, an opening animation is drawn first as it starts: a dialog at a fifth of its
+     size, whose buttons then jump away from the pointer between press and release (#723). */
+  [class*='ant-zoom-'],
+  [class*='ant-slide-'],
+  [class*='ant-move-'] {
+    transform: none !important;
+  }
 }
