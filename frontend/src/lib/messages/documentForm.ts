@@ -73,6 +73,8 @@ export const documentForm = {
   nextError: 'Kesalahan berikutnya',
   allErrors: 'Lihat semua',
   errorInHeader: (message: string) => `Kepala form: ${message}`,
+  // A message of the head that does not name its field, such as the server's "wajib diisi".
+  errorInField: (label: string, message: string) => `${label}: ${message}`,
   errorInAllLines: (message: string) => `Semua baris: ${message}`,
   errorOnLine: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
   errorOnNamedLine: (name: string, message: string) => `${name}: ${message}`,

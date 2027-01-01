@@ -92,6 +92,7 @@ export function SelectField<
         const help = fieldState.error?.message;
         return (
           <Form.Item
+            data-field={name}
             label={label}
             htmlFor={id}
             required={required}

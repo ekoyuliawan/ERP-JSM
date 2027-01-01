@@ -14,14 +14,16 @@ interface RangeBoxProps {
   messages: readonly (string | undefined)[];
   /** The id of the message, which a wrong input is described by. */
   helpId: string;
+  /** The names of the form's fields the ends are, where they are a form's (DocumentFormPage). */
+  fields?: readonly string[];
 }
 
 /** The two ends of a range as one isian, under one label. */
-export function RangeBox({ label, htmlFor, ends, messages, helpId }: RangeBoxProps) {
+export function RangeBox({ label, htmlFor, ends, messages, helpId, fields }: RangeBoxProps) {
   const shown = [...new Set(messages.flatMap((message) => message ?? []))];
   const invalid = shown.length > 0;
   return (
-    <Form.Item label={label} htmlFor={htmlFor}>
+    <Form.Item label={label} htmlFor={htmlFor} data-field={fields?.join(' ')}>
       <Flex
         align="center"
         gap="small"
@@ -42,7 +44,13 @@ export function RangeBox({ label, htmlFor, ends, messages, helpId }: RangeBoxPro
         ))}
       </Flex>
       {invalid && (
-        <Typography.Text id={helpId} type="danger" className={styles.message ?? ''}>
+        <Typography.Text
+          id={helpId}
+          type="danger"
+          className={styles.message ?? ''}
+          // A message of what is wrong, as AntD's own (FoldedFields).
+          data-field-error
+        >
           {shown.join(' ')}
         </Typography.Text>
       )}

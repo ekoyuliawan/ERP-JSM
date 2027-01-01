@@ -63,6 +63,7 @@ export function CheckboxField<
         ].filter((id) => id !== undefined);
         return (
           <Form.Item
+            data-field={name}
             {...(beside === true ? { className: styles.beside } : {})}
             label={heading}
             validateStatus={help === undefined ? '' : 'error'}
