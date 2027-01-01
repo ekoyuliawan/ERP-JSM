@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { useCallback, useMemo, useState } from 'react';
@@ -645,6 +644,11 @@ function DocumentTotal({ form, currency }: PartProps) {
   );
 }
 
+/** The rows of a Draf and its figures are read against the bills open on its date. */
+function useOpenBillsAnswered(draft: VendorPayment | undefined) {
+  return !useOpenBills(draft?.vendor.id ?? '', draft?.document_date ?? '').isLoading;
+}
+
 const vendorPaymentForm: DocumentFormDeclaration<
   VendorPayment,
   VendorPaymentFormOptions,
@@ -657,7 +661,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
   fetchOptions: vendorPaymentFormApi.fetchOptions,
   create: vendorPaymentFormApi.create,
   update: vendorPaymentFormApi.update,
-  resolver: (currency) => zodResolver(vendorPaymentSchema(currency)),
+  schema: (currency) => vendorPaymentSchema(currency),
   defaults: (document, day) =>
     document === undefined ? newVendorPaymentValues(day) : vendorPaymentValues(document),
   fields: vendorPaymentFields,
@@ -671,6 +675,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
   useStanding: usePaymentStanding,
+  useAnswered: useOpenBillsAnswered,
   needsLine: { message: text.lineRequired, after: 'vendor_id' },
   Header: DocumentHeader,
   framed: {

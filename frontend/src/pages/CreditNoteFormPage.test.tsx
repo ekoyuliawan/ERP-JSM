@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -1176,16 +1176,26 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
   /** The Draf cancels 5.000.000 of a service whose invoice had 240.000 of PPh 23 withheld. */
   const withheldService = { items: [serviceWithPph23], pph23WithheldLeft: '240000' };
 
-  it('hanya menampilkan Sisa faktur di ringkasan selama baris faktur masih dimuat', async () => {
+  // A saved Draf waits for its lines before it opens (#749): only a form already open, whose
+  // invoice is chosen in it, shows what stands meanwhile.
+  it('hanya menampilkan Sisa faktur di ringkasan selama baris faktur yang baru dipilih masih dimuat', async () => {
     const held = deferred();
-    await openDraft({ failing: false, held: held.promise, ...withheldService });
+    server.use(
+      signedInAs(admin),
+      serveOptions('13000000', recorded, withheldService.pph23WithheldLeft),
+      http.get('/api/v1/credit-notes/invoice-lines', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: withheldService.items });
+      }),
+    );
+    const user = await openNew();
+    await startNote(user);
 
     expect(summary()).toEqual(onlyOutstanding);
 
     held.resolve();
-    await waitFor(() => {
-      expect(summary()).toEqual(wholeSummary);
-    });
+    await checkAll(user);
+    expect(summary()).toHaveProperty([text.totalLabel]);
   });
 
   it('hanya menampilkan Sisa faktur bila baris faktur dijawab 500, dan seluruh ringkasan sesudah Coba lagi', async () => {
@@ -1397,5 +1407,41 @@ describe('Simpan & ajukan Nota Kredit tanpa baris', () => {
     // The one thing wrong is the invoice.
     expect(await screen.findByText(shared.errorCount(1))).toBeInTheDocument();
     expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
+  });
+});
+
+// Drawn before it is answered, what is worked out from it would move the buttons (#749).
+describe('Draf Nota Kredit yang menunggu baris faktur', () => {
+  it('tidak menggambar form sebelum baris fakturnya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/invoice-lines', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const { queryClient } = renderApp(`/sales/credit-notes/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    // Every other answer is in: only the held one is still awaited.
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(queryClient.isFetching()).toBe(1);
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
   });
 });

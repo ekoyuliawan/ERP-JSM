@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -1021,7 +1021,10 @@ describe('Form Penerimaan Pelanggan', () => {
     await screen.findByRole('button', { name: shared.save });
 
     expect(await screen.findByText(shared.linesNotOpen(2))).toBeInTheDocument();
-    expect(await screen.findAllByText(shared.notOpen)).toHaveLength(2);
+    // Each row says its own a second later, on a timer of its own.
+    await waitFor(() => {
+      expect(screen.getAllByText(shared.notOpen)).toHaveLength(2);
+    });
   });
 
   it('menyebut di bilah bawah Tunai diterima yang kurang dan Kredit dipakai yang melebihi', async () => {
@@ -2034,5 +2037,88 @@ describe('Simpan & ajukan Penerimaan Pelanggan tanpa baris', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
     });
+  });
+});
+
+// Drawn before it is answered, what is worked out from it would move the buttons (#749).
+describe('Draf Penerimaan Pelanggan yang menunggu faktur terbuka', () => {
+  it('tidak menggambar form sebelum faktur terbuka Pelanggannya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    // Every other answer is in: only the held one is still awaited.
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(queryClient.isFetching()).toBe(1);
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('tidak menggambar form sebelum Kredit Pelanggannya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customers/{customerId}/credit', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json(sinarCredit);
+      }),
+      serveOptions,
+      serveOpenInvoices(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('tetap membuka form bila faktur terbukanya gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+
+    expect(
+      await screen.findByText(messages.customerPayments.openInvoicesFailed),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -455,7 +455,9 @@ describe('Form Pembayaran Vendor', () => {
     );
     renderApp(`/purchasing/payments/${documentId}/edit`);
 
-    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    // The title shows while the open bills load; the form is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
+    expect(screen.getByRole('heading', { name: text.editTitle('DRAFT-0001') })).toBeInTheDocument();
     expect(billOf(1)).toHaveTextContent('TV/2026/03/0001');
     expect(cashOf(1)).toHaveValue('10.900.000,00');
     expect(total()).toContain('10.900.000,00');
@@ -1011,5 +1013,54 @@ describe('Simpan & ajukan Pembayaran Vendor tanpa baris', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
     });
+  });
+});
+
+// Drawn before it is answered, what is worked out from it would move the buttons (#749).
+describe('Draf Pembayaran Vendor yang menunggu tagihan terbuka', () => {
+  it('tidak menggambar form sebelum tagihan terbuka Vendornya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendor-payments/open-bills', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveDocument(vendorPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/purchasing/payments/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    // Every other answer is in: only the held one is still awaited.
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(queryClient.isFetching()).toBe(1);
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('tetap membuka form bila tagihan terbukanya gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendor-payments/open-bills', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+      serveOptions,
+      serveDocument(vendorPayment.draft()),
+    );
+    renderApp(`/purchasing/payments/${documentId}/edit`);
+
+    expect(await screen.findByText(messages.vendorPayments.openBillsFailed)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
   });
 });
