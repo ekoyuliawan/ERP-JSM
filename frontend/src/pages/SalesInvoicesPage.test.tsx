@@ -242,8 +242,9 @@ describe('Daftar Faktur Penjualan', () => {
       expect(region).toBeEmptyDOMElement();
     });
     held.resolve();
+    // The count of Draf is said with its status, as the foot says it.
     await waitFor(() => {
-      expect(region).toHaveTextContent(text.total(2));
+      expect(region).toHaveTextContent('2 faktur Draf');
     });
 
     await choose(messages.documentStatus.POSTED);

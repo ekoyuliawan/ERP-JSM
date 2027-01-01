@@ -287,6 +287,30 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
 
 const isVoided = ({ status }: DocumentSummary) => status === 'VOIDED';
 
+/**
+ * How the foot counts a list that holds nothing posted, whose sums of the posted ones would read as
+ * zero: a queue of Diajukan ones, a status other than Diposting, or the Draf sent back. Undefined
+ * for any other list, which adds up what is posted.
+ */
+function unpostedCount(
+  queue: string,
+  { status, returned }: DocumentSearch,
+): ((total: number, noun: string) => string) | undefined {
+  if (queue === 'AWAITING_APPROVAL') {
+    return listText.waitingApproval;
+  }
+  if (queue === 'SUBMITTED') {
+    return listText.waitingPosting;
+  }
+  if (returned === true) {
+    return listText.returnedCount;
+  }
+  if (status === 'all' || status === 'POSTED') {
+    return undefined;
+  }
+  return (total, noun) => listText.ofStatus(total, noun, messages.documentStatus[status]);
+}
+
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
   search: addressed,
@@ -419,16 +443,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const chosenInFilter = chosenStatus(addressed);
   const queue = search.queue === '' ? 'all' : (search.queue ?? 'all');
   const summary = query.data?.summary;
-  // What waits is not posted yet, so the sums of the posted ones would read as zero under it:
-  // these two queues, and the status Diajukan, say how many wait instead.
-  const waiting =
-    queue === 'AWAITING_APPROVAL'
-      ? listText.waitingApproval
-      : queue === 'SUBMITTED'
-        ? listText.waitingPosting
-        : search.status === 'SUBMITTED'
-          ? listText.waitingSubmitted
-          : undefined;
+  const countOnly = unpostedCount(queue, search);
   // Only a list with rows has a foot, whose currency the sums are in.
   const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
   const activeFilters: ActiveFilter[] = [
@@ -503,9 +518,9 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     <ListPage<Summary>
       list={idPrefix}
       text={
-        waiting === undefined
+        countOnly === undefined
           ? list.text
-          : { ...list.text, total: (total: number) => waiting(total, noun) }
+          : { ...list.text, total: (total: number) => countOnly(total, noun) }
       }
       loadFailed={cycle.loadFailed}
       create={
@@ -626,7 +641,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       }}
       sort={sort}
       sums={
-        waiting !== undefined || worklist.posted === undefined || summary === undefined
+        countOnly !== undefined || worklist.posted === undefined || summary === undefined
           ? undefined
           : {
               counted: worklist.posted(summary.posted.count),
