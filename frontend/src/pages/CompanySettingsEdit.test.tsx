@@ -344,7 +344,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
       status: 422,
       code: 'VALIDATION_FAILED',
       errors: [{ field: 'version', message: 'wajib diisi dengan version yang sedang diubah' }],
-      message: 'wajib diisi dengan version yang sedang diubah',
+      message: 'Wajib diisi dengan version yang sedang diubah',
     },
     {
       name: 'data yang sudah diubah orang lain',

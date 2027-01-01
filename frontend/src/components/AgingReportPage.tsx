@@ -4,6 +4,7 @@ import type { ReportFile } from '../lib/api/reportFile';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { asSentence } from '../lib/serverErrors';
 import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
 import { Forbidden } from './Forbidden';
@@ -44,10 +45,11 @@ export function AgingReportPage({
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  const asOfError =
+  const refusedAsOf =
     report.error instanceof ServerValidationError
       ? report.error.fields.find((f) => f.field === 'as_of')?.message
       : undefined;
+  const asOfError = refusedAsOf === undefined ? undefined : asSentence(refusedAsOf);
   const period = messages.reports.printAsOf(formatDate(asOf));
   return (
     <ReportPage

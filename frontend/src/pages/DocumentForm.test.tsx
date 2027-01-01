@@ -596,7 +596,7 @@ describe.each(cases)(
       await user.click(screen.getByRole('button', { name: text.removeLine(count) }));
 
       // With its line gone the error has no input left, so it shows above the form.
-      const shown = await screen.findByText('nominal ditolak', { selector: '.ant-alert *' });
+      const shown = await screen.findByText('Nominal ditolak', { selector: '.ant-alert *' });
       expect(shown.closest('[tabindex="-1"]')).not.toHaveFocus();
     });
 
@@ -616,7 +616,7 @@ describe.each(cases)(
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
-      await expectFocusedMessage('baris tidak bisa disimpan');
+      await expectFocusedMessage('Baris tidak bisa disimpan');
     });
 
     it('menampilkan dan memfokuskan batas jumlah baris saat disimpan', async () => {
@@ -708,7 +708,7 @@ describe.each(cases)(
       expect(costCenter).toHaveAccessibleDescription(
         'BPO — Business Process Pusat Biaya BPO sudah nonaktif',
       );
-      expect(screen.getByText('paling banyak 500 baris')).toBeInTheDocument();
+      expect(screen.getByText('Paling banyak 500 baris')).toBeInTheDocument();
     });
 
     it('tetap menampilkan referensi nonaktif yang dipakai Draf tanpa menawarkannya ke baris lain', async () => {
@@ -884,7 +884,7 @@ describe.each(cases)(
       const { user, reference } = await openChanged();
 
       await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
-      expect(await screen.findByText('ditolak saat diajukan')).toBeInTheDocument();
+      expect(await screen.findByText('Ditolak saat diajukan')).toBeInTheDocument();
       expect(unloadPrevented()).toBe(false);
       // What is typed after that save is not saved yet.
       await user.type(reference, '8');
@@ -892,7 +892,7 @@ describe.each(cases)(
         expect(unloadPrevented()).toBe(true);
       });
       await user.type(reference, '{Backspace}');
-      expect(screen.getByText('ditolak saat diajukan')).toBeInTheDocument();
+      expect(screen.getByText('Ditolak saat diajukan')).toBeInTheDocument();
 
       await user.click(cancel());
 

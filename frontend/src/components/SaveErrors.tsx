@@ -2,6 +2,7 @@ import { Alert, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { ServerValidationError } from '../lib/api/errors';
+import { asSentence } from '../lib/serverErrors';
 import { BankReconciliationLink } from './BankReconciliationLink';
 import { FailureMessage } from './FailureMessage';
 import { RefusalFixes } from './RefusalFixes';
@@ -52,7 +53,7 @@ export function SaveErrors({
           type="error"
           showIcon
           style={style}
-          title={refused.message}
+          title={asSentence(refused.message)}
           description={
             refused.reconciliation_id === undefined ? (
               <RefusalFixes fields={[refused]} />

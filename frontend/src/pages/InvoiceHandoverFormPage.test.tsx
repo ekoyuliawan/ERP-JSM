@@ -186,7 +186,7 @@ describe('Form Tanda Terima Faktur', () => {
 
     await save(user);
 
-    expect(await within(form).findByText(/sudah ada di Tanda Terima lain/)).toBeInTheDocument();
+    expect(await within(form).findByText(/Sudah ada di Tanda Terima lain/)).toBeInTheDocument();
   });
 
   it('dibuka seperti form dokumen lain: fokus di Pelanggan, dengan petunjuk dan pintasannya', async () => {

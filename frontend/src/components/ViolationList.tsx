@@ -1,9 +1,7 @@
 import { theme } from 'antd';
 
 import type { FieldError } from '../lib/api/client';
-import { lineOfField } from '../lib/serverErrors';
-
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+import { asSentence, lineOfField } from '../lib/serverErrors';
 
 /** Every rule a document breaks, each with the line it is on. */
 export function ViolationList({
@@ -21,8 +19,7 @@ export function ViolationList({
         // One field may break more than one rule.
         return (
           <li key={`${String(index)}-${field}`}>
-            {/* The server writes its reasons to stand after a field's name. */}
-            {line === undefined ? capitalized(message) : lineError(line, message)}
+            {line === undefined ? asSentence(message) : lineError(line, message)}
           </li>
         );
       })}

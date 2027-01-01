@@ -308,7 +308,7 @@ describe('Neraca', () => {
     );
     renderApp('/finance/balance-sheet?as_of=2024-12-31');
 
-    expect(await screen.findByText('tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
+    expect(await screen.findByText('Tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
     expect(screen.getByLabelText(text.asOfLabel)).toHaveAttribute('aria-invalid', 'true');
   });
 

@@ -295,7 +295,7 @@ describe('Form Saldo Awal Piutang', () => {
     await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(/harus memuat paling sedikit satu baris/)).toBeInTheDocument();
+    expect(await screen.findByText(/Harus memuat paling sedikit satu baris/)).toBeInTheDocument();
   });
 
   it('menampilkan galat server pada baris yang disebutnya', async () => {
@@ -326,9 +326,9 @@ describe('Form Saldo Awal Piutang', () => {
     await type(user, text.outstandingLabel, 1, '1000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const numberError = await screen.findByText('sudah dipakai di baris 2 dokumen ini');
+    const numberError = await screen.findByText('Sudah dipakai di baris 2 dokumen ini');
     expect(field(text.invoiceNumberLabel, 1)).toHaveAttribute('aria-describedby', numberError.id);
-    expect(screen.getByText('harus berada di Periode Fiskal yang terbuka')).toBeInTheDocument();
+    expect(screen.getByText('Harus berada di Periode Fiskal yang terbuka')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 

@@ -278,7 +278,7 @@ describe('Pusat Biaya', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
-        'sudah dipakai Pusat Biaya lain',
+        'Sudah dipakai Pusat Biaya lain',
       );
     });
   });

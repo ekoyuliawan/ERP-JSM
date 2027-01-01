@@ -67,6 +67,8 @@ export const sourceDocument = (label: string) => ({
   edit: 'Ubah',
   delete: 'Hapus',
   cancel: 'Batal',
+  /** Of a dialog that only explains, where nothing was begun that could be cancelled. */
+  close: 'Tutup',
   deleteConfirm: (code: string) => `Hapus ${label} ${code}?`,
   deleteHelp: 'Draf dan seluruh barisnya dihapus permanen.',
   confirmDelete: 'Hapus Draf',

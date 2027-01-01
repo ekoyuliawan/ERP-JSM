@@ -221,7 +221,7 @@ describe('Kode Pajak', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
-        'sudah dipakai Kode Pajak lain',
+        'Sudah dipakai Kode Pajak lain',
       );
     });
   });
