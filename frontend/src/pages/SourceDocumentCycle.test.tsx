@@ -300,11 +300,11 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     renderApp(`${page}/${id}`);
 
     await user.click(await screen.findByRole('button', { name: text.submit }));
-    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(text.conflictReloaded)).toBeInTheDocument();
 
     await confirmPosting(user);
     expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
-    expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.conflictReloaded)).not.toBeInTheDocument();
 
     await confirmReturn(user);
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
@@ -380,9 +380,10 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     );
     const user = userEvent.setup();
     const names = () =>
-      within(screen.getByRole('tooltip'))
+      within(screen.getByRole('dialog'))
         .getAllByRole('button')
-        .map((button) => button.textContent);
+        // The close button of the dialog has an icon and no text.
+        .flatMap((button) => (button.textContent === '' ? [] : [button.textContent]));
     const { unmount } = renderApp(`${page}/${id}`);
 
     await user.click(await screen.findByRole('button', { name: text.delete }));
@@ -406,7 +407,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     renderApp(`${page}/${id}`);
 
     await user.click(await screen.findByRole('button', { name: text.post }));
-    const question = await screen.findByRole('tooltip');
+    const question = await screen.findByRole('dialog');
     expect(within(question).queryAllByRole('img')).toEqual([]);
     await user.click(within(question).getByRole('button', { name: text.confirmPost }));
 
@@ -722,7 +723,9 @@ describe('Siklus Source Document', () => {
     {
       way: 'klik di luar',
       cancel: async (user: UserEvent) => {
-        await user.click(screen.getByRole('heading', { name: text.detailTitle(draft_code) }));
+        // The mask of the dialog, which covers all that is outside it.
+        const mask = screen.getByRole('dialog').closest('.ant-modal-wrap');
+        await user.click(mask ?? window.document.body);
       },
     },
   ])('tidak mengirim apa pun bila konfirmasi Posting ditutup dengan $way', async ({ cancel }) => {
@@ -740,7 +743,7 @@ describe('Siklus Source Document', () => {
     await cancel(user);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: text.post })).not.toHaveClass('ant-popover-open');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(requests).toEqual([]);
     // Only a Diajukan document offers Posting.
@@ -1001,7 +1004,7 @@ describe('Siklus Source Document', () => {
     await approveByKeyboard(user);
 
     expect(await screen.findByRole('button', { name: text.post })).toBeInTheDocument();
-    await expectFocusedMessage(text.conflict);
+    await expectFocusedMessage(text.conflictReloaded);
   });
 
   it('memposting hanya dengan papan ketik', async () => {

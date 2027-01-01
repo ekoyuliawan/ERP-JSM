@@ -91,6 +91,8 @@ export const sourceDocument = (label: string) => ({
   reversalPreviewTitle: 'Jurnal Pembalik',
   deleteFailed: `${label} gagal dihapus. Coba lagi beberapa saat lagi.`,
   conflict: `${label} ini sudah diubah orang lain. Buka ulang untuk melihat versi terbarunya.`,
+  /** The same, once the page shows what the other one saved. */
+  conflictReloaded: `${label} ini baru saja diubah orang lain. Yang tampil sudah versi terbarunya.`,
   notFound: documentNotFound(label),
   loadFailed: `${label} gagal dimuat. Coba lagi beberapa saat lagi.`,
   lineError: (line: number, message: string) => `Baris ${String(line)}: ${message}`,

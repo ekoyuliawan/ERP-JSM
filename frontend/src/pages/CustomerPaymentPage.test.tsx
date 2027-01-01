@@ -159,7 +159,7 @@ describe('Detail Penerimaan Pelanggan', () => {
       server.use(signedInAs(admin), serve(customerPayment.submitted({ overpayment })));
       const { unmount } = renderApp(`/sales/customer-payments/${documentId}`);
       await userEvent.click(await screen.findByRole('button', { name: cycle.post }));
-      const said = (await screen.findByRole('tooltip')).textContent;
+      const said = (await screen.findByRole('dialog')).textContent;
       unmount();
       return said;
     };

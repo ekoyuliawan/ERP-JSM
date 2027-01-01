@@ -200,3 +200,63 @@ describe('Antrean Menunggu persetujuan di alamat daftar', () => {
     },
   );
 });
+
+// The sums at the foot are of what is posted, which neither queue holds: under documents with a
+// value they read as nothing (#710).
+describe('Kaki antrean yang menunggu', () => {
+  const nouns: Record<string, string> = {
+    '/finance/manual-journals': 'jurnal',
+    '/sales/invoices': 'faktur',
+    '/sales/deposits': 'uang muka',
+    '/sales/customer-payments': 'penerimaan',
+    '/sales/credit-notes': 'nota kredit',
+    '/sales/customer-refunds': 'pengembalian',
+    '/sales/opening-receivables': 'saldo awal',
+    '/purchasing/bills': 'tagihan',
+    '/purchasing/deposits': 'uang muka',
+    '/purchasing/payments': 'pembayaran',
+    '/purchasing/opening-payables': 'saldo awal',
+    '/cash-bank/disbursements': 'kas keluar',
+    '/cash-bank/receipts': 'kas masuk',
+    '/cash-bank/transfers': 'transfer',
+  };
+  const queues = [
+    ['AWAITING_APPROVAL', 'menunggu persetujuan'],
+    ['SUBMITTED', 'menunggu Posting'],
+  ] as const;
+
+  it.each(Object.values(sourceDocuments))(
+    'menyebut jumlah yang menunggu tanpa Total dan Sisa di daftar $label',
+    async ({ routes }) => {
+      server.use(
+        signedInAs(admin),
+        anyHttp.get('*/api/v1/:list/filter-options', () =>
+          HttpResponse.json({ customers: [], cash_accounts: [] }),
+        ),
+        anyHttp.get('*/api/v1/:list', () =>
+          HttpResponse.json({
+            items: [row],
+            total: 4,
+            summary: {
+              ...summary,
+              queues: { ...summary.queues, awaiting_approval: 4 },
+              posted: { count: 0, total: '0', outstanding: '0' },
+            },
+          }),
+        ),
+      );
+      for (const [queue, waiting] of queues) {
+        const { unmount } = renderApp(`${routes.list.to}?queue=${queue}`);
+        const counted = `4 ${String(nouns[routes.list.to])} ${waiting}`;
+
+        const said = await screen.findByText(counted, { selector: 'span' });
+
+        const foot = said.parentElement?.parentElement;
+        expect(foot).toHaveTextContent(`1–4 dari ${counted}`);
+        expect(foot).not.toHaveTextContent('diposting');
+        expect(foot).not.toHaveTextContent(list.totals);
+        unmount();
+      }
+    },
+  );
+});

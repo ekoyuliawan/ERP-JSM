@@ -29,7 +29,7 @@ const noOutputElement = {
 };
 
 const useConfirmButton =
-  'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
+  'Konfirmasi lewat ConfirmButton (src/components), dialog bernama yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
 const useFormController =
   'Controller dan useController diambil dari src/lib/formController, yang tidak menandai isian kosong sebelum form disimpan (coding-standards.md §3).';
 const useSelectInput =
@@ -186,11 +186,6 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': ['error', productionImports],
     },
-  },
-  // The one module that asks with a Popconfirm.
-  {
-    files: ['**/src/components/ConfirmButton.tsx'],
-    rules: { 'no-restricted-imports': ['error', productionImportsBut(useConfirmButton)] },
   },
   // The one module that wraps react-hook-form's controller.
   {

@@ -419,6 +419,14 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const chosenInFilter = chosenStatus(addressed);
   const queue = search.queue === '' ? 'all' : (search.queue ?? 'all');
   const summary = query.data?.summary;
+  // What waits is not posted yet, so the sums of the posted ones would read as zero under it:
+  // these two queues say how many wait instead.
+  const waiting =
+    queue === 'AWAITING_APPROVAL'
+      ? listText.waitingApproval
+      : queue === 'SUBMITTED'
+        ? listText.waitingPosting
+        : undefined;
   // Only a list with rows has a foot, whose currency the sums are in.
   const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
   const activeFilters: ActiveFilter[] = [
@@ -492,7 +500,11 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   return (
     <ListPage<Summary>
       list={idPrefix}
-      text={list.text}
+      text={
+        waiting === undefined
+          ? list.text
+          : { ...list.text, total: (total: number) => waiting(total, noun) }
+      }
       loadFailed={cycle.loadFailed}
       create={
         can(me.data, documentPermission(document, 'create')) ? document.routes.create : undefined
@@ -612,7 +624,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       }}
       sort={sort}
       sums={
-        worklist.posted === undefined || summary === undefined
+        waiting !== undefined || worklist.posted === undefined || summary === undefined
           ? undefined
           : {
               counted: worklist.posted(summary.posted.count),

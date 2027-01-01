@@ -85,10 +85,12 @@ async function previewAnswer(
 export function useJournalPreview(
   document: SourceDocumentAdapter<unknown>,
   { id, version }: DocumentVersion,
+  { enabled = true } = {},
 ) {
   return useQuery({
     queryKey: queryKeys[document.entity].preview(id, version),
     queryFn: () => previewAnswer(document, id),
+    enabled,
     staleTime: 0,
     retry: false,
   });

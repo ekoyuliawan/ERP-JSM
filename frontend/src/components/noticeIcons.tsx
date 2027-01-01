@@ -26,9 +26,6 @@ export const alertIcons = {
   errorIcon: decorative(XCircleIcon),
 };
 
-/** The icon beside the question a ConfirmButton asks. */
-export const questionIcon = decorative(WarningCircleIcon);
-
 /**
  * The spinner of a busy button, set once for the whole application. Unlike the icons above it
  * speaks: its name joins the button's, so "memproses Posting" says the button is busy, where

@@ -533,7 +533,7 @@ const save = (dialog: HTMLElement) => within(dialog).getByRole('button', { name:
 
 /** The open question of a confirmation. */
 async function question(title: string) {
-  const found = (await screen.findByText(title)).closest<HTMLElement>('[role="tooltip"]');
+  const found = (await screen.findByText(title)).closest<HTMLElement>('[role="dialog"]');
   if (found === null) {
     throw new Error(`no question ${title}`);
   }

@@ -257,7 +257,7 @@ describe('Daftar "Perlu diperiksa"', () => {
 
     await user.click(screen.getByRole('button', { name: cycle.post }));
 
-    const question = within(await screen.findByRole('tooltip'));
+    const question = within(await screen.findByRole('dialog'));
     expect(
       question.queryAllByText(/catatan di Perlu diperiksa/).map((each) => each.textContent),
     ).toEqual(count === 0 ? [] : [text.stillToCheck(count)]);
@@ -711,7 +711,7 @@ describe('Konfirmasi Posting membacakan isinya', () => {
     const user = await open(shown);
 
     await user.click(screen.getByRole('button', { name: cycle.post }));
-    const question = within(await screen.findByRole('tooltip'));
+    const question = within(await screen.findByRole('dialog'));
 
     const terms = question.getAllByRole('term').map((term) => term.textContent);
     const values = question.getAllByRole('definition').map((value) => value.textContent);
