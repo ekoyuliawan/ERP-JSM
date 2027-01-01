@@ -352,8 +352,6 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         state: {
           queueNotice: { message: step.opening(number, next.draft_code), fromId: current.id },
         },
-        // The reason of a return is sent, though its dialog still holds it.
-        ignoreBlocker: true,
       });
     } finally {
       setMovingFrom(undefined);

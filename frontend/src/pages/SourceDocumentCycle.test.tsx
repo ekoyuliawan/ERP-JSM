@@ -382,8 +382,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     const names = () =>
       within(screen.getByRole('dialog'))
         .getAllByRole('button')
-        // The close button of the dialog has an icon and no text.
-        .flatMap((button) => (button.textContent === '' ? [] : [button.textContent]));
+        .map((button) => button.textContent);
     const { unmount } = renderApp(`${page}/${id}`);
 
     await user.click(await screen.findByRole('button', { name: text.delete }));

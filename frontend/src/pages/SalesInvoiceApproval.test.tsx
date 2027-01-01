@@ -8,6 +8,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { salesInvoice } from '../test/documents';
 import { budi, idr, noListSummary } from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
@@ -372,6 +373,35 @@ describe('Antrean menunggu persetujuan', () => {
     expect(await screen.findByText(queue.returnedDone(third.draft_code))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: queue.toList })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // The reason is sent by then: asking to throw it away would say nothing was returned.
+  it('tidak bertanya membuang alasan yang sedang dikirim', async () => {
+    serveQueues(head, [first, second]);
+    const held = deferred();
+    server.use(
+      anyRequest.post('*/api/v1/sales-invoices/:id/return-to-draft', async () => {
+        await held.promise;
+        return HttpResponse.json(salesInvoice.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    await open(first);
+
+    await returnWithReason(user);
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.getByRole('dialog', { name: cycle.returnTitle(first.draft_code) }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(messages.unsavedChanges.discardTitle(cycle.returnTitle(first.draft_code))),
+    ).not.toBeInTheDocument();
+    held.resolve();
+    // Seen through to the next one, which would otherwise be opened under the test after this.
+    expect(
+      await screen.findByText(queue.returnedOpening(first.draft_code, second.draft_code)),
+    ).toBeInTheDocument();
   });
 
   it('tetap di fakturnya bila yang mengembalikan tidak boleh menyetujuinya', async () => {

@@ -56,7 +56,9 @@ export function ReturnDialog({
     mode: 'onTouched',
     defaultValues: { reason: '' },
   });
-  const unsaved = useUnsavedChanges(formState.isDirty);
+  // A reason being sent is not asked about: that would say nothing is returned yet. Nor does it
+  // hold the move to the next document waiting.
+  const unsaved = useUnsavedChanges(formState.isDirty && !pending);
   const { sentFrom, mayFocus } = useActionFocus();
 
   const onSubmit = handleSubmit(async (values) => {
@@ -70,7 +72,7 @@ export function ReturnDialog({
   });
 
   return (
-    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+    <FormDialog title={title} unsaved={unsaved} busy={pending} onClose={onClose}>
       {(close) => (
         <>
           <p style={{ color: token.colorTextSecondary }}>{help}</p>

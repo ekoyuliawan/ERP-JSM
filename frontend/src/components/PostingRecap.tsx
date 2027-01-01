@@ -18,7 +18,7 @@ interface PostingRecapProps {
 /** What a question about Posting reads back of the document, then what saying yes does. */
 export function PostingRecap({ rows, warning, help }: PostingRecapProps) {
   return (
-    <div className={styles.recap}>
+    <div>
       <dl className={styles.facts}>
         {rows.map(({ label, value }) => (
           <Fragment key={label}>

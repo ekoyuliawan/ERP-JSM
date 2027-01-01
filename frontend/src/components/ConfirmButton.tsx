@@ -107,8 +107,6 @@ export function ConfirmButton({
           // Not `confirmLoading`, which would also hold the question open while it is sent.
           okButtonProps={{ danger: danger === true, loading: sending }}
           cancelButtonProps={cancelProps}
-          // While sending, the page's message of how it went takes the focus from under it.
-          focusable={{ trap: !sending }}
         >
           {description}
         </Dialog>

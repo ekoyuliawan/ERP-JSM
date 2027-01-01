@@ -137,12 +137,15 @@ export function useDocumentChange<Document extends { id: string }, Variables>(
         }
       }
     },
-    onError: () => {
-      void invalidateEntity(queryClient, document.entity);
+    onError: (error) => {
+      const reloaded = invalidateEntity(queryClient, document.entity);
       // A refused Posting can mean that what this User may post has changed since /me was read.
       if (movesLedger) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.me.all });
       }
+      // Of a conflict the failure waits for the reload, so that it is said once, of what is then
+      // on screen.
+      return error instanceof VersionConflictError ? reloaded : undefined;
     },
   });
 }

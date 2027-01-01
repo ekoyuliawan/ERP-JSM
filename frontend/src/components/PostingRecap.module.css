@@ -1,8 +1,3 @@
-/* A question stays narrow enough to be read as one, however long the names it repeats. */
-.recap {
-  max-width: var(--ant-recap-width);
-}
-
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
