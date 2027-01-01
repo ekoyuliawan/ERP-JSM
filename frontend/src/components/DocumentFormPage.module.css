@@ -193,20 +193,19 @@
     display: none;
   }
 
-  /* The 8px over the first isian (.head) come out of the room under the last row of them, where no
-     message writes (#773). */
-  .head {
-    margin-bottom: calc(-1 * var(--ant-margin-xxs));
-  }
-
   /* A notice stands as close under the title as the isian under it do. */
   .messages:has(:global(.ant-alert)) {
     padding-top: var(--ant-padding-xxs);
   }
 
-  /* The strip is as high as its buttons: its own room goes to the lines. */
+  /* The strip is as high as its buttons, which are lower here: its own room goes to the lines, also
+     the 8px the head takes over its first isian (#773). */
   .strip {
     padding-block: 0;
+  }
+
+  .strip :global(.ant-btn) {
+    height: var(--ant-strip-height);
   }
 
   /* A box of its own, so the line it would stand on adds no room under it. */

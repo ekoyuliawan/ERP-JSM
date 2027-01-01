@@ -116,8 +116,7 @@ export function FormBar({
   const besideCount =
     counted === null || standing?.besideCount === undefined ? undefined : [standing.besideCount];
   // The line under it is cut to the room there is, so it does not count.
-  const isBrief =
-    standing !== undefined && standing.said.every((part) => part.length <= briefLength);
+  const isBrief = standing?.said.every((part) => part.length <= briefLength) === true;
   const notes = counted === null ? standing?.notes : besideCount;
   return (
     <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>

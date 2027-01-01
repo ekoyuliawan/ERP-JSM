@@ -167,12 +167,11 @@ export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
 
 /**
  * The isian above a form's lines in such a window: lower, and with the room of one line of a
- * message under them, so more lines show (#569): 22px, which keeps a message 4px off the name
- * under it (#716, #773).
+ * message under them, so more lines show (#569).
  */
 export const shortHeadTheme: ThemeConfig = {
   token: { controlHeight: 32 },
-  components: { Form: { itemMarginBottom: 22 } },
+  components: { Form: { itemMarginBottom: 24 } },
 };
 
 const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
@@ -213,7 +212,7 @@ function sized({ short, below1240, below1366, below1440, below1536, from1680 }: 
     fieldReadWidth: below1366 ? 88 : 104,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
-    stripHeight: short ? 36 : 44,
+    stripHeight: short ? 28 : 44,
     gridRowHeight: gridRowHeight(short),
     footHeight: short ? 52 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,

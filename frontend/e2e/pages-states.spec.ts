@@ -274,10 +274,12 @@ test('isian Deskripsi yang terbuka dibingkai satu kali mengelilingi seluruh kota
   expect(await edge()).toBe('rgb(179, 38, 30)');
 });
 
+// Where the column names stand at most: 8px lower than the fields alone need, for the room over
+// their first names, which the strip gives back to the lines (#773).
 for (const [route, button, lowest] of [
-  ['/purchasing/bills/new', messages.apBills.termTitle, 196],
+  ['/purchasing/bills/new', messages.apBills.termTitle, 204],
   // The Hal of a Faktur is a row of its own above the column names (#748).
-  ['/sales/invoices/new', messages.salesInvoices.termTitle, 260],
+  ['/sales/invoices/new', messages.salesInvoices.termTitle, 265],
 ] as const) {
   test(`pesan di kepala ${route} berjarak 4px dari Termin, dan barisnya tidak berkurang`, async ({
     page,
@@ -374,8 +376,9 @@ for (const route of [
     await settled(page);
     const names = page.locator('main thead th').first();
     const before = (await names.boundingBox())?.y;
-    // Where the column names stood before the head made its room, so as many lines show.
-    expect(before).toBeLessThanOrEqual(197);
+    // Where the column names stood before the head made its room, and 8px for the room over its
+    // first names, which the strip gives back to the lines (#773).
+    expect(before).toBeLessThanOrEqual(205);
 
     await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
     await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
