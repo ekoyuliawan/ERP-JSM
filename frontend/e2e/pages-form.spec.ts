@@ -2836,3 +2836,77 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
     });
   }
 });
+
+test.describe('isian baris', () => {
+  const openNew = async (page: Page, route: string, instead: Record<string, unknown>) => {
+    const visit = visits.find((each) => each.route === route);
+    if (visit === undefined) {
+      throw new Error(`tidak ada kunjungan ${route}`);
+    }
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, visit.path, page.getByText(messages.documentForm.save, { exact: true }), {
+      ...visit.instead,
+      ...instead,
+    });
+  };
+  const inLine = messages.documentForm.inLine;
+
+  // "PPN12-P..." did not tell PPN12 from PPN12-PPH23 (#709).
+  const withholding = { ...formOptions.tax_codes[0], code: 'PPN12-PPH23' };
+  for (const [route, api, options, label] of [
+    ['/sales/invoices/new', 'sales-invoices', formOptions, messages.salesInvoices.taxCodeLabel],
+    ['/purchasing/bills/new', 'ap-bills', billForms.options, messages.apBills.taxCodeLabel],
+  ] as const) {
+    test(`Kode Pajak 11 huruf utuh di baris ${route}`, async ({ page }) => {
+      await openNew(page, route, {
+        [`/api/v1/${api}/form-options`]: { ...options, tax_codes: [withholding] },
+      });
+      const list = page.getByRole('combobox', { name: inLine(label, 1) });
+      await list.click();
+      await page.locator('.ant-select-item-option', { hasText: withholding.code }).click();
+      const chosen = page
+        .locator('td', { has: list })
+        .locator('.ant-select-content', { hasText: withholding.code });
+      await expect(chosen).toBeVisible();
+
+      for (const width of [1280, 1366, 1440]) {
+        await page.setViewportSize({ width, height: 650 });
+        await expect
+          .poll(() => chosen.evaluate((each) => each.scrollWidth - each.clientWidth), {
+            message: `lebar ${String(width)}px`,
+          })
+          .toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  // The Deskripsi filled from the Barang/Jasa took what was typed next on its end (#709).
+  test('ketikan sesudah memilih Barang/Jasa dengan Enter mengganti Deskripsi otomatis', async ({
+    page,
+  }) => {
+    await openNew(page, '/sales/invoices/new', {
+      '/api/v1/sales-invoices/form-options': formOptions,
+    });
+    const description = page.getByRole('textbox', {
+      name: inLine(messages.salesInvoices.descriptionLabel, 1),
+    });
+    await page.getByRole('combobox', { name: inLine(messages.salesInvoices.itemLabel, 1) }).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(description).toBeFocused();
+    await expect(description).toHaveValue(/./);
+
+    await page.keyboard.type('Pengemudi direksi');
+
+    await expect(description).toHaveValue('Pengemudi direksi');
+
+    // A click puts the caret where it lands, and takes nothing.
+    await page.keyboard.press('Tab');
+    await description.click();
+    expect(
+      await description.evaluate(
+        (each: HTMLTextAreaElement) => each.selectionEnd - each.selectionStart,
+      ),
+    ).toBe(0);
+  });
+});

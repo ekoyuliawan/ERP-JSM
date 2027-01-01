@@ -66,6 +66,14 @@ export function CommandSearch({ open, modules, me, onClose, onClosed }: Props) {
   );
 }
 
+/** The words of `option` that its row cuts short, whole. */
+function cutWords(option: HTMLElement): string {
+  return [...option.querySelectorAll<HTMLElement>('[data-words]')]
+    .filter((words) => words.scrollWidth > words.clientWidth)
+    .map((words) => words.textContent)
+    .join(' · ');
+}
+
 /** `value` with the word searched marked in it. */
 function Marked({ value, word }: { value: string; word: string }) {
   const at = word === '' ? -1 : value.toLowerCase().indexOf(word.toLowerCase());
@@ -116,8 +124,17 @@ function Finder({
   );
   const optionId = (index: number) => `${id}-option-${String(index)}`;
 
+  // What the chosen entry's row cuts short, said whole at the foot.
+  const [whole, setWhole] = useState('');
   const reveal = useCallback((element: HTMLElement | null) => {
-    element?.scrollIntoView({ block: 'nearest' });
+    if (element === null) {
+      return;
+    }
+    element.scrollIntoView({ block: 'nearest' });
+    setWhole(cutWords(element));
+    return () => {
+      setWhole('');
+    };
   }, []);
 
   const choose = (entry: Entry) => {
@@ -233,13 +250,13 @@ function Finder({
                   >
                     <entry.icon aria-hidden className={styles.icon} />
                     <span className={styles.words}>
-                      <span className={styles.label}>
+                      <span className={styles.label} data-words>
                         <Marked value={entry.label} word={word} />
                       </span>
                       {entry.detail !== undefined && (
                         <>
                           {/* Without it the name read out runs the two words together. */}{' '}
-                          <span className={styles.detail}>
+                          <span className={styles.detail} data-words>
                             <Marked value={entry.detail} word={word} />
                           </span>
                         </>
@@ -276,6 +293,10 @@ function Finder({
             { keys: 'Enter', does: text.open },
           ]}
         />
+        {/* For the eye: the option itself is read out whole. Its room is kept while it is empty. */}
+        <div aria-hidden className={styles.whole} data-whole-words>
+          {whole}
+        </div>
       </div>
     </>
   );

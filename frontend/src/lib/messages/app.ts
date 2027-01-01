@@ -26,7 +26,7 @@ export const unsavedChanges = {
 } as const;
 
 export const date = {
-  unreadable: 'Bukan tanggal. Ketik hari, bulan, tahun, misalnya 1/12/2026.',
+  unreadable: 'Contoh: 1/12/2026',
 } as const;
 
 /** Written for a chosen value that is not among its field's options, never the raw id. */

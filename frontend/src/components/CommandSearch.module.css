@@ -92,17 +92,6 @@
   font-size: var(--ant-font-size-sm);
 }
 
-/* The entry chosen, by the arrows or the pointer, shows its words whole. */
-.option[aria-selected='true'] .words {
-  flex-wrap: wrap;
-}
-
-.option[aria-selected='true'] .label,
-.option[aria-selected='true'] .detail {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
 /* On a phone there is no room beside the number: what it is goes under it. */
 @media (max-width: 575px) {
   .words {
@@ -150,7 +139,21 @@
   white-space: nowrap;
 }
 
+/* Of one height whatever it holds, so nothing moves as the arrows pass over long and short names. */
+.whole {
+  flex: 1;
+  min-width: 0;
+  height: calc(2 * var(--ant-font-size-sm) * var(--ant-line-height-sm));
+  overflow: hidden;
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
+  overflow-wrap: anywhere;
+}
+
 .foot {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin);
   padding: var(--ant-padding-xs) var(--ant-padding);
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
   background: var(--ant-color-fill-quaternary);
