@@ -26,7 +26,10 @@ export const unsavedChanges = {
 } as const;
 
 export const date = {
-  unreadable: 'Bukan tanggal. Ketik hari, bulan, tahun, misalnya 1/12/2026.',
+  unreadable: 'Contoh: 1/12/2026',
+  // Said away from its isian, as in the list of a form's mistakes, where an example alone says
+  // nothing of what is wrong.
+  unreadableApart: 'Tanggal tidak terbaca, contoh 1/12/2026',
 } as const;
 
 /** Written for a chosen value that is not among its field's options, never the raw id. */

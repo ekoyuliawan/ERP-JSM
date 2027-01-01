@@ -72,6 +72,7 @@ export function CashMovementHeader<Values extends CashMovementFormValues>({
             required
             width="100%"
             offered={options.cash_accounts}
+            cashAccountChoices
           />
         </HeaderField>
         <MoneyHeaderFields

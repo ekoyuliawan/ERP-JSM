@@ -231,6 +231,11 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     dateColumnWidth: below1240 ? 132 : 160,
     quantityColumnWidth: below1366 ? 80 : 88,
     codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,
+    // A Kode Pajak of 11 letters whole, such as PPN12-PPH23, which its first five do not tell apart.
+    // Below 1240px the names beside it have no room left to give.
+    taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
+    // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
+    markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
     unitColumnWidth: below1366 ? 58 : 64,
   };
 }
@@ -282,6 +287,9 @@ export const creditDialogWidth = 1240;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
+
+/** For the choices of a Rekening Kas/Bank: its code of 12 letters before a name of 30. */
+export const accountPopupWidth = 400;
 
 /** Icons are Phosphor's, a little larger than the text beside them. */
 export const iconDefaults = { size: 17, weight: 'regular' } as const;

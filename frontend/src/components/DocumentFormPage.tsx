@@ -1190,16 +1190,17 @@ function whereWrong(
 ) {
   const [, rows, at] = /^(\w+)\.(\d+)\./.exec(name) ?? [];
   const row = Number(at) + 1;
+  const said = message === messages.date.unreadable ? messages.date.unreadableApart : message;
   if (rows === 'lines') {
     return lineName === undefined
-      ? text.errorOnLine(row, message)
-      : text.errorOnNamedLine(lineName(row - 1), message);
+      ? text.errorOnLine(row, said)
+      : text.errorOnNamedLine(lineName(row - 1), said);
   }
   if (rows === undefined) {
-    return text.errorInHeader(message);
+    return text.errorInHeader(said);
   }
   // The rows of a `Section`, which have no number, say it all in their message.
-  return rows === more?.name ? text.errorInRow(more.title, row, message) : message;
+  return rows === more?.name ? text.errorInRow(more.title, row, said) : said;
 }
 
 /** What is said of the last thing done to the rows, by the numbers they have on the screen. */

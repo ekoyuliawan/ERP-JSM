@@ -17,9 +17,9 @@
   overflow-wrap: anywhere;
 }
 
-/* A message takes that room: the line steps under it, and nothing else moves. */
+/* A message takes that room: the line steps under it, 4px clear, and nothing else moves. */
 :global([data-header-fields]):has(:global(.ant-form-item-explain)) ~ .panel > .line {
-  transform: translateY(var(--ant-padding-sm));
+  transform: translateY(calc(var(--ant-padding-sm) + 2 * var(--ant-line-width)));
 }
 
 .title {
@@ -67,14 +67,17 @@
   }
 
   /* There the room under an isian is 24px (shortHeadTheme), and every pixel is a row's: the line
-     steps down no further than it stays off what follows. */
+     is as low as its words, and the 4px the head gives up above the isian (DocumentFormPage) is
+     room under it, so it steps clear of a message and the lines of the document stay where they
+     were. */
   .line {
     margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
-    padding-bottom: var(--ant-padding-sm);
+    padding-bottom: calc(var(--ant-padding) + 3 * var(--ant-line-width));
+    line-height: var(--ant-head-line-height);
   }
 
   :global([data-header-fields]):has(:global(.ant-form-item-explain)) ~ .panel > .line {
-    transform: translateY(calc(var(--ant-padding-xs) + 2 * var(--ant-line-width)));
+    transform: translateY(var(--ant-padding));
   }
 
   /* On a row of its own it stands close under the fields, as in a tall window. Beside them it is

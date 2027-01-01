@@ -61,6 +61,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
+            cashAccountChoices
           />
         </HeaderField>
         <HeaderField holds="account">
@@ -73,6 +74,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
+            cashAccountChoices
           />
         </HeaderField>
         <MoneyHeaderFields

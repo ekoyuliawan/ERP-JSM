@@ -206,12 +206,20 @@
     display: inline-flex;
   }
 
-  /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). */
+  /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). The
+     title's row keeps room of its own under it, so the head's goes under the Termin. */
   .head[data-aside] {
+    padding-top: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     column-gap: var(--ant-margin-sm);
+  }
+
+  /* A banner or a message above the form has no such room of its own. */
+  :global(.ant-alert) ~ .sheet .head[data-aside],
+  .messages:has(:global(.ant-alert)) ~ .sheet .head[data-aside] {
+    padding-top: var(--ant-padding-xxs);
   }
 
   /* What else stands there, such as the taxes of a Uang Muka or a choice about the PPN, keeps a

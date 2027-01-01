@@ -8,7 +8,7 @@ import { type Ref, refChoices } from '../lib/documentForm';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
-import { filterPopupWidth } from '../theme';
+import { accountPopupWidth, filterPopupWidth } from '../theme';
 import { DateInput } from './DateInput';
 import styles from './DocumentFormFields.module.css';
 import { FoldedTextArea } from './FoldedTextArea';
@@ -115,6 +115,8 @@ interface RefSelectProps<
   keepsChosen?: boolean;
   /** Draws the choices as a table. */
   table?: ChoiceTable;
+  /** For a Rekening Kas/Bank: opens its choices wider than the isian, which cuts them short. */
+  cashAccountChoices?: boolean;
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
@@ -138,6 +140,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   shows,
   keepsChosen = false,
   table,
+  cashAccountChoices = false,
   onChosen,
 }: RefSelectProps<Values, Name>) {
   const saved = useContext(HeldRefs);
@@ -162,6 +165,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           placeholder={placeholder ?? label}
           isWrong={isLeftWrong}
           style={{ width }}
+          {...(cashAccountChoices && { popupMatchSelectWidth: accountPopupWidth })}
           {...(inGrid && gridList)}
           {...(table !== undefined && tableProps(table))}
           {...(inGrid &&

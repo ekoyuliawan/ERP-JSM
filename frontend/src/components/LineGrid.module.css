@@ -67,8 +67,10 @@
   z-index: 2;
 }
 
-.cell:focus-within::before,
-.cell:has([aria-invalid='true'])::before {
+/* A text being typed in opens past its cell, and carries the frame itself (below). :where, or
+   this would outweigh the red of a wrong cell. */
+.cell:focus-within:where(:not(:has(textarea:focus)))::before,
+.cell:has([aria-invalid='true']):where(:not(:has(textarea:focus)))::before {
   content: '';
   position: absolute;
   z-index: 2;
@@ -119,6 +121,13 @@
   background: var(--ant-color-bg-container);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  /* Out as far as the frame of a cell, over the rules around it. */
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: calc(var(--ant-line-width) - var(--ant-line-width-focus));
+}
+
+.grid .cell textarea[aria-invalid='true']:focus {
+  outline-color: var(--ant-color-error);
 }
 
 .cell[data-muted] output {
