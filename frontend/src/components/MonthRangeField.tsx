@@ -54,6 +54,7 @@ export function MonthRangeField<
       label={label}
       htmlFor={start.id}
       helpId={helpId}
+      fields={[from.name, to.name]}
       messages={ends.map(({ error }) => error)}
       ends={ends.map(({ id, field, end: { label: name, placeholder }, error }, index) => ({
         id,

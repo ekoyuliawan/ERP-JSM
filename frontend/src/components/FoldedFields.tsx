@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 
 import { messages } from '../lib/messages';
 import styles from './FoldedFields.module.css';
@@ -54,8 +54,9 @@ function clearOf(panel: HTMLElement): number | undefined {
     return undefined;
   }
   const { top, bottom } = place.getBoundingClientRect();
-  const ends = [...head.querySelectorAll('.ant-form-item-explain-error')]
-    .filter((message) => !panel.contains(message))
+  const ends = [...head.querySelectorAll('.ant-form-item-explain-error, [data-field-error]')]
+    // Not one on its way out, which is still there while it shrinks.
+    .filter((message) => !panel.contains(message) && message.closest('[class*="-leave"]') === null)
     .map((message) => message.getBoundingClientRect())
     // Those that start under an isian of that row, not of a row further down.
     .filter((box) => box.top >= top && box.top <= bottom + box.height)
@@ -72,6 +73,22 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
   // Which way it opens, so that it stays inside the window.
   const [opens, setOpens] = useState<Side | null>(null);
   const [below, setBelow] = useState<number>();
+  // A message may come or go while the panel is open, as the one of the isian just left does.
+  const follow = useCallback((panel: HTMLDivElement) => {
+    const head = panel.closest('[data-header-fields]');
+    const observer = new MutationObserver(() => {
+      if (panel.hasAttribute('data-opens')) {
+        setBelow(clearOf(panel));
+      }
+    });
+    if (head !== null) {
+      // A class changes as the motion of a message ends.
+      observer.observe(head, { subtree: true, childList: true, attributeFilter: ['class'] });
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   const place = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -105,10 +122,15 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
         )}
       </Button>
       <div
+        ref={follow}
         className={styles.panel}
         data-opens={opens}
         // Beside its button it is over no message of the row.
-        style={opens === null || opens === 'beside' ? undefined : { top: below }}
+        style={
+          opens === null || opens === 'beside' || below === undefined
+            ? undefined
+            : { top: `calc(${String(below)}px + var(--ant-margin-xxs))` }
+        }
         // A click on a name or on the room between two isian would take the focus out, and fold
         // them away under the pointer.
         onMouseDown={(event) => {

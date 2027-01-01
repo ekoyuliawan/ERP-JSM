@@ -1189,9 +1189,13 @@ const wholeLines = 'lines';
 function labelsOf(names: readonly string[]): ReadonlyMap<string, string> {
   const labels = new Map<string, string>();
   for (const name of names) {
-    const label = document.querySelector(`[data-field="${name}"] label`);
-    if (label !== null) {
-      labels.set(name, label.textContent);
+    const field = document.querySelector(`[data-field~="${name}"]`);
+    // An isian named by no label on the page, such as a tax of a Uang Muka, names itself.
+    const label =
+      field?.querySelector('label')?.textContent ??
+      field?.querySelector('[aria-label]')?.getAttribute('aria-label');
+    if (label !== null && label !== undefined) {
+      labels.set(name, label);
     }
   }
   return labels;

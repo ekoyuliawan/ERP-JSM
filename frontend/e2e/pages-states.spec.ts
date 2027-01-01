@@ -655,19 +655,36 @@ test.describe('alat keadaan', () => {
 const headFields = [
   'amount',
   'bill_date',
+  'buyer_note_date',
+  'buyer_note_number',
   'cash_account_id',
+  'cash_received',
   'customer_id',
+  'customer_reference',
   'date',
+  'description',
   'destination_cash_account_id',
   'document_date',
   'due_date',
+  'fee_account_id',
+  'fee_amount',
   'fee_bearer',
+  'fee_cost_center_id',
   'invoice_date',
   'journal_date',
+  'payee',
+  'payer',
   'posting_date',
+  'ppn_amount',
+  'pph23_amount',
+  'reference',
   'sales_invoice_id',
+  'service_period_from',
+  'service_period_to',
+  'source_cash_account_id',
   'vendor_bill_number',
   'vendor_id',
+  'withholds_pph23',
 ];
 
 // Not the transfer, whose draft of the fixtures the form itself refuses, so no save reaches a server.
@@ -678,16 +695,25 @@ const drafts = visits.filter(
 for (const visit of drafts) {
   test(`daftar salah di ${pageOf(visit)} menyebut isian yang ditolak server`, async ({ page }) => {
     await openForm(page, visit);
+    // The box stands only where a Pelanggan collects the PPN, and the taxes of a Uang Muka Vendor
+    // only once it is filled in: the server refuses neither where there is none.
+    const shown = headFields.filter(
+      (field) => !pageOf(visit).includes('Belum lengkap') || !/^(ppn|pph23)_amount$/.test(field),
+    );
+    if (pageOf(visit).includes('PPN dipungut')) {
+      shown.push('ppn_collected_by_customer');
+    }
     await refuseSaves(
       page,
-      headFields.map((field) => ({ field, message: 'wajib diisi' })),
+      shown.map((field) => ({ field, message: 'wajib diisi' })),
     );
     await page.getByRole('button', { name: text.save, exact: true }).click();
-    await expect(page.getByText(/wajib diisi$/).first()).toBeVisible();
-    const all = page.getByRole('button', { name: text.allErrors });
-    if (await all.isVisible()) {
-      await all.click();
-      await expect(page.getByRole('menuitem').first()).toBeVisible();
+    // One of the head said after its name.
+    await expect(page.getByText(/^[^:]+: wajib diisi$/).first()).toBeVisible();
+    // A Saldo Awal has one isian in its head; every other form has a list of them to open.
+    if (!visit.route.includes('opening')) {
+      await page.getByRole('button', { name: text.allErrors }).click();
+      await expect(page.getByRole('menuitem').nth(1)).toBeVisible();
     }
     await expect(page.getByText(text.errorInHeader('wajib diisi'), { exact: true })).toHaveCount(0);
   });

@@ -95,7 +95,7 @@ const across = async (page: Page) => (await places(page)).map((place) => place.s
 const underPanel = (page: Page) =>
   page.locator('[data-opens]').evaluate((panel) => {
     const over = panel.getBoundingClientRect();
-    return [...document.querySelectorAll('main .ant-form-item-explain-error')]
+    return [...document.querySelectorAll('main .ant-form-item-explain-error, [data-field-error]')]
       .filter((message) => {
         if (panel.contains(message) || message.closest('td') !== null) {
           return false;
@@ -171,7 +171,7 @@ const covered = (page: Page) =>
         targets.push({ of: control, name: label, rect: control.getBoundingClientRect() });
       }
     }
-    return [...main.querySelectorAll('.ant-form-item-explain-error')]
+    return [...main.querySelectorAll('.ant-form-item-explain-error, [data-field-error]')]
       .filter((message) => message.closest('td') === null && seen(message))
       .flatMap((message) => {
         const lines = rectsOf(message);
@@ -305,6 +305,42 @@ for (const size of windows) {
     expect(await outOfPanel(page)).toEqual([]);
   });
 }
+
+// The Periode jasa writes what is wrong in its own element, under the button of the Catatan.
+for (const size of windows) {
+  test(`panel Catatan tidak menutupi salah Periode jasa pada ${String(size.width)}x${String(size.height)}`, async ({
+    page,
+  }) => {
+    const visit = visitOf('/sales/invoices/$salesInvoiceId/edit');
+    await page.setViewportSize(size);
+    await openForm(page, visit);
+    await reload(page, visit);
+    const { servicePeriodFromLabel, servicePeriodToLabel, servicePeriodOrder } =
+      messages.salesInvoices;
+    await page.getByLabel(servicePeriodFromLabel).fill('3/2026');
+    await page.getByLabel(servicePeriodFromLabel).press('Tab');
+    await page.getByLabel(servicePeriodToLabel).fill('1/2026');
+    await page.getByLabel(servicePeriodToLabel).press('Tab');
+    await page.getByRole('button', { name: text.save, exact: true }).click();
+    await expect(page.locator('[data-field-error]')).toHaveText(servicePeriodOrder);
+    await inPlace(page);
+    expect(await covered(page)).toEqual([]);
+    expect(await coveredByPanels(page)).toEqual([]);
+  });
+}
+
+// The click that opens the panel is the one that leaves the isian, whose message comes then.
+test('pesan yang muncul saat panel Lainnya dibuka tidak tertutup', async ({ page }) => {
+  const visit = visitOf('/purchasing/bills/$apBillId/edit');
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await openForm(page, visit);
+  await reload(page, visit);
+  await page.getByLabel(messages.apBills.dueDateLabel).fill('abc');
+  await page.getByRole('button', { name: text.moreFields }).click();
+  await expect(page.getByText(messages.date.unreadable, { exact: true })).toBeVisible();
+  await inPlace(page);
+  await expect.poll(() => underPanel(page)).toEqual([]);
+});
 
 // The mistake as a User makes it: a Jatuh tempo before the day of the Tagihan.
 test('pesan urutan tanggal di Tagihan Vendor tidak menutupi apa pun', async ({ page }) => {
