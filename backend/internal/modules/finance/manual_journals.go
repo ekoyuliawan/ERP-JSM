@@ -205,9 +205,12 @@ func mayBeReversed(ctx context.Context, q *store.Queries, original store.FinManu
 }
 
 func manualJournalLink(r store.ListAccrualReversalsRow) ManualJournalLink {
-	return ManualJournalLink{
-		ID: r.ID, DraftCode: r.DraftCode, Number: r.Number, JournalDate: r.JournalDate, Status: DocumentStatus(r.Status),
-	}
+	return journalLink(r.ID, r.DraftCode, r.Number, r.JournalDate, r.Status)
+}
+
+// journalLink names a stored journal.
+func journalLink(id uuid.UUID, draftCode string, number *string, date time.Time, status string) ManualJournalLink {
+	return ManualJournalLink{ID: id, DraftCode: draftCode, Number: number, JournalDate: date, Status: DocumentStatus(status)}
 }
 
 // reversalDescription names the journal reversed, cut at the longest Deskripsi a journal holds.
@@ -731,10 +734,8 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		if err != nil {
 			return ManualJournal{}, fmt.Errorf("read the journal manual journal %s reverses: %w", row.ID, err)
 		}
-		journal.Reverses = &ManualJournalLink{
-			ID: original.ID, DraftCode: original.DraftCode, Number: original.Number,
-			JournalDate: original.JournalDate, Status: DocumentStatus(original.Status),
-		}
+		link := journalLink(original.ID, original.DraftCode, original.Number, original.JournalDate, original.Status)
+		journal.Reverses = &link
 	}
 	reversals, err := q.ListAccrualReversals(ctx, row.ID)
 	if err != nil {

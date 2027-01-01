@@ -417,6 +417,9 @@ export const journalReversal: Schemas['ManualJournal'] = {
   external_reference: undefined,
   trail: {
     ...journal.trail,
+    // Made after its journal was posted.
+    created_at: '2026-03-13T02:00:00Z',
+    updated_at: '2026-03-13T02:00:00Z',
     submitted_at: undefined,
     submitted_by: undefined,
     posted_at: undefined,

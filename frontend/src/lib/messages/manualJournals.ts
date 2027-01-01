@@ -22,8 +22,8 @@ export const manualJournals = {
   /** Pembalikan bulan berikutnya (GLOSSARY: Accrual Reversal). */
   reverse: 'Buat pembalikan',
   reverseTitle: (number: string) => `Buat pembalikan ${number}`,
-  reverseHelp: (number: string) =>
-    `Draf baru berisi semua baris Jurnal Umum ${number} dengan sisi ditukar. Jurnal asalnya tidak berubah.`,
+  reverseHelp: (number: string, date: string) =>
+    `Pembalikan bulan berikutnya: Draf baru berisi semua baris Jurnal Umum ${number} tanggal ${date} dengan sisi ditukar. Jurnal asalnya tidak berubah.`,
   reverseDateLabel: 'Tanggal pembalikan',
   reverseDateRequired: 'Tanggal pembalikan wajib diisi',
   reverseDateNotAfter: (date: string) => `Tanggal harus sesudah ${date}`,
@@ -36,6 +36,10 @@ export const manualJournals = {
   reverseFailed: 'Pembalikan gagal dibuat. Coba lagi beberapa saat lagi.',
   reversedByTitle: 'Dibalik oleh',
   reversesTitle: 'Pembalikan dari',
+  /** Under the link of a reversal that is still a Draf, which may be edited. */
+  reversalKeepsLines: 'Akun, Pusat Biaya, sisi, dan nominalnya harus tetap kebalikan jurnal asal.',
+  /** Under the reversals when every one of them was voided. */
+  reversalsVoided: 'Pembalikannya dibatalkan, jadi jurnal ini belum dibalik.',
   voidReversedTitle: 'Jurnal ini belum bisa dibatalkan',
   voidReversedHelp: {
     DRAFT: 'Jurnal ini punya pembalikan yang masih Draf. Hapus Draf itu lebih dulu.',

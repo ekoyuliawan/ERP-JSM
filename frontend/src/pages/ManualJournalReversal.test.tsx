@@ -78,7 +78,9 @@ describe('Buat pembalikan', () => {
     await waitFor(() => {
       expect(field).toHaveFocus();
     });
-    expect(within(dialog).getByText(text.reverseHelp('JV/2026/12/0001'))).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(text.reverseHelp('JV/2026/12/0001', formatDate(date))),
+    ).toBeInTheDocument();
   });
 
   it('membuat Draf dengan tanggal yang diisi lalu membukanya', async () => {
@@ -150,6 +152,9 @@ describe('Buat pembalikan', () => {
     await user.click(within(dialog).getByRole('button', { name: text.reverseConfirm }));
 
     expect(await within(dialog).findByText(text.reverseExists)).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: text.reverseConfirm }),
+    ).not.toBeInTheDocument();
     await user.click(
       within(dialog).getByRole('link', { name: text.reverseOpenExisting('DRAFT-0008') }),
     );
@@ -198,6 +203,14 @@ describe('Tautan pembalikan', () => {
     const reverses = within(aside().getByRole('region', { name: text.reversesTitle }));
     expect(reverses.getByRole('link', { name: 'JV/2026/12/0001' })).toBeInTheDocument();
     expect(reverses.getByText(messages.documentStatus.POSTED)).toBeInTheDocument();
+    expect(reverses.getByText(text.reversalKeepsLines)).toBeInTheDocument();
+  });
+
+  it('menyebut jurnal asal belum dibalik bila semua pembalikannya dibatalkan', async () => {
+    serveJournals(() => [posted({ reversals: [{ ...linkOf(reversal()), status: 'VOIDED' }] })]);
+    await openDetail('JV/2026/12/0001');
+
+    expect(aside().getByText(text.reversalsVoided)).toBeInTheDocument();
   });
 
   it('tidak menampilkan Dokumen terkait pada jurnal tanpa pembalikan', async () => {

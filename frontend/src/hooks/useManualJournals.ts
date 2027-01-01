@@ -34,10 +34,7 @@ export function useCreateAccrualReversal(id: string) {
         'pembalikan Jurnal Umum',
       ),
     // The journal reversed now names the Draf, and a refusal says its page is out of date.
-    onSuccess: () => {
-      void invalidateEntity(queryClient, 'manualJournals');
-    },
-    onError: () => {
+    onSettled: () => {
       void invalidateEntity(queryClient, 'manualJournals');
     },
   });

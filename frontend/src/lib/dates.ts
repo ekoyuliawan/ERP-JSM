@@ -16,13 +16,13 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** How many days `to` is after `from`, negative when before, counted on the calendar. */
 /** The first day of the month after `date`, e.g. 2027-01-01 after 2026-12-31. */
 export function firstOfNextMonth(date: string): string {
   const { year, month } = dateParts(date);
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
+/** How many days `to` is after `from`, negative when before, counted on the calendar. */
 export function daysBetween(from: string, to: string): number {
   const at = (date: string) => {
     const { year, month, day } = dateParts(date);

@@ -135,10 +135,20 @@ function ReversalLinks({ journal }: { journal: ManualJournal }) {
   return (
     <>
       {journal.reverses !== undefined && (
-        <RelatedDocuments title={text.reversesTitle} entries={[entry(journal.reverses)]} />
+        <RelatedDocuments
+          title={text.reversesTitle}
+          {...(journal.status === 'DRAFT' && { help: text.reversalKeepsLines })}
+          entries={[entry(journal.reverses)]}
+        />
       )}
       {journal.reversals !== undefined && (
-        <RelatedDocuments title={text.reversedByTitle} entries={journal.reversals.map(entry)} />
+        <RelatedDocuments
+          title={text.reversedByTitle}
+          {...(journal.reversals.every(({ status }) => status === 'VOIDED') && {
+            help: text.reversalsVoided,
+          })}
+          entries={journal.reversals.map(entry)}
+        />
       )}
     </>
   );

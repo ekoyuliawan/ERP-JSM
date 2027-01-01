@@ -465,10 +465,7 @@ type ManualJournalLink struct {
 
 // Code is its official number, or its temporary code until it is posted.
 func (l ManualJournalLink) Code() string {
-	if l.Number != nil {
-		return *l.Number
-	}
-	return l.DraftCode
+	return NumberOr(l.Number, l.DraftCode)
 }
 
 // AccrualReversalExistsError refuses a second accrual reversal of a journal, naming the one that

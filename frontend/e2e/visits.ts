@@ -1182,7 +1182,8 @@ function reversalVisits(): Visit[] {
     route: '/finance/manual-journals/$manualJournalId',
     path: `/finance/manual-journals/${journal.id}`,
     state,
-    instead: { [`/api/v1/manual-journals/${journal.id}`]: journal },
+    // With the actions of who makes and submits journals.
+    instead: { '/api/v1/me': everything, [`/api/v1/manual-journals/${journal.id}`]: journal },
   });
   return [visit(reversedJournal, 'dibalik'), visit(journalReversal, 'pembalikan')];
 }

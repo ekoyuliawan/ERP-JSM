@@ -13,7 +13,7 @@ import {
 } from '../lib/accrualReversalForm';
 import type { ManualJournal } from '../lib/api/client';
 import { AccrualReversalExistsError } from '../lib/api/errors';
-import { firstOfNextMonth } from '../lib/dates';
+import { firstOfNextMonth, formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { documentPage, manualJournals } from '../lib/sourceDocuments';
@@ -75,7 +75,9 @@ export function AccrualReversalDialog({
     <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
       {(close) => (
         <>
-          <p style={{ color: token.colorTextSecondary }}>{text.reverseHelp(number)}</p>
+          <p style={{ color: token.colorTextSecondary }}>
+            {text.reverseHelp(number, formatDate(journal.journal_date))}
+          </p>
           {existing === undefined ? (
             <SaveErrors
               error={create.error}
@@ -116,9 +118,12 @@ export function AccrualReversalDialog({
             />
             <DialogButtons>
               <Button onClick={close}>{text.reverseCancel}</Button>
-              <Button type="primary" htmlType="submit" loading={create.isPending}>
-                {text.reverseConfirm}
-              </Button>
+              {/* Asking again could only be refused again. */}
+              {existing === undefined && (
+                <Button type="primary" htmlType="submit" loading={create.isPending}>
+                  {text.reverseConfirm}
+                </Button>
+              )}
             </DialogButtons>
           </Form>
         </>
