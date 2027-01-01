@@ -54,6 +54,10 @@
   width: var(--ant-field-date-width);
 }
 
+.pair > .field[data-holds='range'] {
+  width: auto;
+}
+
 .pair > .field[data-holds='account'] {
   flex-basis: var(--ant-field-paired-account-width);
   width: var(--ant-field-paired-account-width);
@@ -92,28 +96,15 @@
   flex-basis: var(--ant-field-code-width);
 }
 
-.field:is([data-holds='party'], [data-holds='subject']) {
+.field[data-holds='party'] {
   flex: 1 1 var(--ant-field-party-width);
   max-width: var(--ant-field-name-max-width);
 }
 
+/* A sentence of some 50 letters, whole before it is typed in: where the line has no room for it,
+   it starts the next one (#748). */
 .field[data-holds='subject'] {
-  flex-basis: var(--ant-field-subject-width);
-}
-
-/* Narrow among many fields, it is as wide as a name while typed in, over what follows it, so what
-   is typed can be read back (#667). */
-@media screen and (min-width: 1024px) {
-  .field[data-holds='subject'] input:focus {
-    position: relative;
-    z-index: 4;
-    width: max(100%, var(--ant-field-party-width), 2 * var(--ant-field-date-width));
-    /* Towards the start: its end stays, so nothing runs past the window. */
-    margin-inline-start: min(
-      0px,
-      100% - max(var(--ant-field-party-width), 2 * var(--ant-field-date-width))
-    );
-  }
+  flex: 0 1 var(--ant-field-subject-width);
 }
 
 /* As wide as its box of two inputs. */
@@ -132,6 +123,8 @@
   /* Clear of what follows also where it has stepped down for a message. */
   padding-bottom: calc(var(--ant-padding) + 3 * var(--ant-line-width));
   color: var(--ant-color-text-secondary);
+  /* A name in it may have no space to break at. */
+  overflow-wrap: anywhere;
 }
 
 /* A message takes that room: the sentence steps under it, 4px clear. For one of one line nothing

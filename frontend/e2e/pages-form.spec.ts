@@ -270,18 +270,90 @@ test.describe('form dokumen', () => {
     expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
   });
 
-  // Hal is narrow among the fields: typed in, it is wide enough to be read back (#667).
-  for (const width of [1366, 1280, 1200]) {
-    test(`Hal yang sedang diketik terbaca utuh tanpa menggeser halaman pada ${String(width)}px`, async ({
+  // Hal is a sentence of its own: whole before it is typed in, and the same box while it is (#748).
+  for (const width of [1366, 1280, 1200, 1024]) {
+    test(`Hal 50 huruf utuh tanpa difokus, dan kotaknya tetap saat difokus, pada ${String(width)}px`, async ({
       page,
     }) => {
       await openForm(page, width, undefined, 700);
       const subject = page.getByRole('textbox', { name: text.subjectLabel });
-
-      await subject.fill('Jasa pengamanan gedung April 2026');
+      await subject.fill('Jasa pengamanan dan kebersihan gedung April 2026 A');
+      await subject.blur();
 
       expect(await subject.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+      const box = await subject.boundingBox();
+
+      await subject.focus();
+
+      expect(await subject.boundingBox()).toEqual(box);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const width of [1440, 1366, 1280, 1200, 1024]) {
+    test(`kepala Faktur paling banyak dua baris isian dan tidak ada kolom yang hilang pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, undefined, 650);
+
+      const rowsOfHead = await page.locator('[data-header-fields] > *').evaluateAll((all) =>
+        all
+          .map((each) => each.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top)
+          // A row begins where something starts under all that came before it.
+          .reduce<{ count: number; foot: number }>(
+            (so, box) => ({
+              count: so.count + (box.top >= so.foot - 1 ? 1 : 0),
+              foot: Math.max(so.foot, box.bottom),
+            }),
+            { count: 0, foot: 0 },
+          ),
+      );
+      expect(rowsOfHead.count).toBe(width > 1600 ? 1 : 2);
+      const narrowest = await lines(page)
+        .locator('thead th')
+        .evaluateAll((all) => Math.min(...all.map((each) => each.getBoundingClientRect().width)));
+      expect(narrowest).toBeGreaterThanOrEqual(36);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // From 1240px the column of Barang/Jasa takes a share of the table, enough for 25 letters.
+  for (const [width, height] of [
+    [1366, 650],
+    [1280, 600],
+  ] as const) {
+    test(`nama Barang/Jasa 25 huruf utuh di barisnya pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      const name = 'Seragam Lapangan Lengkapi';
+      const [first, ...others] = draft.lines;
+      await page.setViewportSize({ width, height });
+      await openAt(
+        page,
+        `/sales/invoices/${draft.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...asWriter,
+          // Named alike among the choices and on the line saved.
+          '/api/v1/sales-invoices/form-options': {
+            ...formOptions,
+            items: formOptions.items.map((each) =>
+              each.id === first.item?.id ? { ...each, name } : each,
+            ),
+          },
+          [`/api/v1/sales-invoices/${draft.id}`]: {
+            ...draft,
+            lines: [{ ...first, item: { ...first.item, name } }, ...others],
+          },
+        },
+      );
+
+      const chosen = rows(page).first().locator('.ant-select-content', { hasText: name });
+      await expect(chosen).toBeVisible();
+      await expect
+        .poll(() => chosen.evaluate((each) => each.scrollWidth - each.clientWidth))
+        .toBeLessThanOrEqual(0);
     });
   }
 
@@ -307,9 +379,9 @@ test.describe('form dokumen', () => {
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
-    [1440, 900, longDraft.id, 14],
-    [1366, 650, longDraft.id, 10],
-    [1280, 600, worstDraft.id, 7],
+    [1440, 900, longDraft.id, 12],
+    [1366, 650, longDraft.id, 9],
+    [1280, 600, worstDraft.id, 6],
   ] as const) {
     test(`paling sedikit ${String(least)} baris terlihat pada ${String(width)} × ${String(height)}`, async ({
       page,
@@ -1162,10 +1234,10 @@ test.describe('form dokumen', () => {
     for (const label of [
       text.invoiceDateLabel,
       text.customerReferenceLabel,
-      text.subjectLabel,
       text.servicePeriodFromLabel,
       text.servicePeriodToLabel,
       text.notesLabel,
+      text.subjectLabel,
     ]) {
       await focused(label);
       await press('Enter');
@@ -1435,6 +1507,33 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
           .filter((each) => !each.getAttribute('title')?.includes('Sinarjaya'))
           .map((each) => each.getAttribute('title') ?? each.textContent),
       );
+
+  // The sentence under the head names the Pelanggan of the invoice chosen: 100 of the widest
+  // letters and no space, the longest the server keeps (#748).
+  test('kalimat Pelanggan di bawah kepala Nota Kredit tidak melewati halaman pada 1024px', async ({
+    page,
+  }) => {
+    const name = 'W'.repeat(100);
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openAt(
+      page,
+      `/sales/credit-notes/${worstNote.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...instead,
+        [`/api/v1/credit-notes/${worstNote.id}`]: {
+          ...worstNote,
+          customer: { ...worstNote.customer, name },
+        },
+        '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
+      },
+    );
+
+    const note = page.locator('[data-header-note]');
+    await expect(note).toContainText(name);
+    expect(await note.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
 
   for (const [name, path] of forms) {
     test(`${name}: angka di kolom terakhir berhenti di tepi isi halaman, tidak di tepi jendela`, async ({
@@ -2628,7 +2727,7 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
           if (group.closest('button[aria-expanded] + div') !== null) {
             return [];
           }
-          const lines: { bottom: number; labels: string[]; count: number }[] = [];
+          const lines: { bottom: number; labels: string[]; count: number; hal: boolean }[] = [];
           for (const part of group.children) {
             const { top, bottom, height } = part.getBoundingClientRect();
             if (height === 0) {
@@ -2638,16 +2737,21 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
             const count = folded ? Number(buttons) : part.querySelectorAll('.ant-form-item').length;
             let line = lines.at(-1);
             if (line === undefined || top >= line.bottom) {
-              line = { bottom, labels: [], count: 0 };
+              line = { bottom, labels: [], count: 0, hal: false };
               lines.push(line);
             }
             line.bottom = Math.max(line.bottom, bottom);
             line.count += count;
+            line.hal ||= part.matches('[data-holds="subject"]');
             line.labels.push(part.textContent);
           }
-          return lines
-            .slice(1)
-            .flatMap((line) => (line.count < 2 ? [line.labels.join(' | ')] : []));
+          return (
+            lines
+              .slice(1)
+              // The Hal of a Faktur is a sentence of its own on the second row, with the Termin
+              // beside it in a short window (#748).
+              .flatMap((line) => (line.count < 2 && !line.hal ? [line.labels.join(' | ')] : []))
+          );
         }),
       buttons,
     );
@@ -2801,8 +2905,10 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
     expect((table?.y ?? 0) - (hint.y + hint.height)).toBeGreaterThanOrEqual(12);
   });
 
+  // The Termin goes with the Hal, the last row of isian of a Faktur (#748): beside it in a short
+  // window, and close under it in a taller one.
   for (const height of [650, 800]) {
-    test(`Termin pembayaran di bawah isiannya, dan turun untuk pesan salah, pada tinggi ${String(height)}`, async ({
+    test(`Termin pembayaran bersama Hal, dan pesan salah tidak menggeser kisi, pada tinggi ${String(height)}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1366, height });
@@ -2810,31 +2916,42 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
       const save = page.getByRole('button', { name: shared.saveAndSubmit });
       await openAt(page, invoice?.path ?? '', save, invoice?.instead);
       const customer = page.getByRole('combobox', { name: messages.salesInvoices.customerLabel });
-      const field = page.locator('[data-header-fields] .ant-select').first();
+      const field = page.getByRole('textbox', { name: messages.salesInvoices.subjectLabel });
       const term = page.getByRole('heading', { name: messages.salesInvoices.termTitle });
       const lines = page.getByRole('table', { name: shared.linesTitle });
       const edges = async () => {
         const [above, title, below] = await Promise.all(
           [field, term, lines].map((part) => part.boundingBox()),
         );
+        const foot = (above?.y ?? 0) + (above?.height ?? 0);
         return {
-          under: (title?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0)),
+          beside:
+            (title?.x ?? 0) > (above?.x ?? 0) + (above?.width ?? 0) &&
+            (title?.y ?? 0) >= (above?.y ?? 0) &&
+            (title?.y ?? 0) + (title?.height ?? 0) <= foot,
+          under: (title?.y ?? 0) - foot,
           over: (below?.y ?? 0) - ((title?.y ?? 0) + (title?.height ?? 0)),
           table: below?.y,
         };
       };
+      const isShort = height === 650;
       const calm = await edges();
-      expect(calm.under).toBeGreaterThanOrEqual(7);
-      expect(calm.under).toBeLessThanOrEqual(10);
-      expect(calm.over).toBeGreaterThanOrEqual(calm.under);
+      expect(calm.beside).toBe(isShort);
+      if (!isShort) {
+        expect(calm.under).toBeGreaterThanOrEqual(7);
+        expect(calm.under).toBeLessThanOrEqual(10);
+        expect(calm.over).toBeGreaterThanOrEqual(calm.under);
+      }
 
       await save.click();
       await expect(customer).toHaveAttribute('aria-invalid', 'true');
       const message = page.getByText(messages.salesInvoices.customerRequired, { exact: true });
       await expect(message.first()).toBeVisible();
-      await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
+      if (!isShort) {
+        await expect.poll(async () => (await edges()).under).toBeGreaterThanOrEqual(17);
+      }
       // Nothing else moves.
-      expect((await edges()).table).toBe(calm.table);
+      await expect.poll(async () => (await edges()).table).toBe(calm.table);
     });
   }
 });

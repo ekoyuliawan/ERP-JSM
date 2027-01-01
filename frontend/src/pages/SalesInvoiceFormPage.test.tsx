@@ -688,6 +688,10 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
         within(row).getByRole('textbox', { name: shared.inLine(label, 1) }),
       ).toBeInTheDocument();
     }
+    // The column of a quantity is too narrow for its name as the isian's own hint.
+    expect(
+      within(row).getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) }),
+    ).toHaveAttribute('placeholder', '0');
   });
 
   it('tidak membacakan id mentah sesudah memilih Kode Pajak di baris', async () => {
@@ -1044,10 +1048,10 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     for (const next of [
       screen.getByLabelText(text.invoiceDateLabel),
       screen.getByLabelText(text.customerReferenceLabel),
-      screen.getByLabelText(text.subjectLabel),
       screen.getByRole('textbox', { name: text.servicePeriodFromLabel }),
       screen.getByRole('textbox', { name: text.servicePeriodToLabel }),
       screen.getByLabelText(text.notesLabel),
+      screen.getByLabelText(text.subjectLabel),
       list(text.itemLabel, 1),
       field(text.descriptionLabel, 1),
     ]) {
@@ -2161,6 +2165,35 @@ describe('Hal dan Periode jasa', () => {
 
     await waitFor(() => {
       expect(hal()).toHaveAccessibleDescription('terlalu panjang');
+    });
+  });
+});
+
+describe('Fokus sesudah simpan ditolak', () => {
+  // Hal stands after Periode jasa on screen, so the focus goes to the earlier of the two (#748).
+  it('pergi ke Periode jasa lebih dulu, baru Hal', async () => {
+    const draft = salesInvoice.draft({ service_period_from: '2026-02-01' });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(draft),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(422).json(
+          rejected([
+            { field: 'subject', code: 'VALIDATION_FAILED', message: 'terlalu panjang' },
+            { field: 'service_period_from', code: 'VALIDATION_FAILED', message: 'di luar periode' },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveFocus();
     });
   });
 });

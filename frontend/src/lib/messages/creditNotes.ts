@@ -17,6 +17,10 @@ export const creditNotes = {
   invoiceOption: (number: string, customer: string, outstanding: string) =>
     `${number} — ${customer}, sisa ${outstanding}`,
   customerLabel: 'Pelanggan',
+  invoiceUnchosen: 'Pelanggan dan sisa faktur tampil sesudah Faktur Penjualan dipilih.',
+  invoiceOwes: (customer: string, outstanding: string) =>
+    `Pelanggan ${customer}, sisa faktur ${outstanding}.`,
+  invoiceSettled: (customer: string) => `Pelanggan ${customer}.`,
   allCustomers: 'Semua',
   dateLabel: 'Tanggal Nota Kredit',
   dateFromLabel: 'Tanggal Nota Kredit dari',

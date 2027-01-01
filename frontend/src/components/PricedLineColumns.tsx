@@ -8,6 +8,7 @@ import {
   pricedLinesControl,
   type Ref,
 } from '../lib/documentForm';
+import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
 import { LineText, NumberInput, RefSelect } from './DocumentFormFields';
 import type { LineColumn } from './LineGrid';
@@ -64,6 +65,8 @@ function QuantityField({ index, text, ...field }: PricedFieldProps) {
       required
       width="100%"
       format={formatQuantity}
+      // The column is too narrow for its name, which the head says.
+      placeholder={messages.documentForm.quantityPlaceholder}
     />
   );
 }

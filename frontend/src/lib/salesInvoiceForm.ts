@@ -129,10 +129,10 @@ const headerFields = [
   'customer_id',
   'invoice_date',
   'customer_reference',
-  'subject',
   'service_period_from',
   'service_period_to',
   'notes',
+  'subject',
   'ppn_collected_by_customer',
 ] as const;
 const lineFields = [

@@ -263,6 +263,8 @@ const deductionColumns: readonly LineColumn<LineCellProps>[] = [
         idPrefix={idPrefix}
         name={deductionPath(index, 'cost_center_id')}
         label={text.deductionCostCenterLabel}
+        // The column says the rest, and is too narrow for the whole name.
+        placeholder={text.costCenterLabel}
         line={index + 1}
         width="100%"
         shows="code"

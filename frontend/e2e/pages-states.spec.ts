@@ -274,9 +274,10 @@ test('isian Deskripsi yang terbuka dibingkai satu kali mengelilingi seluruh kota
   expect(await edge()).toBe('rgb(179, 38, 30)');
 });
 
-for (const [route, button] of [
-  ['/purchasing/bills/new', messages.apBills.termTitle],
-  ['/sales/invoices/new', messages.salesInvoices.termTitle],
+for (const [route, button, lowest] of [
+  ['/purchasing/bills/new', messages.apBills.termTitle, 196],
+  // The Hal of a Faktur is a row of its own above the column names (#748).
+  ['/sales/invoices/new', messages.salesInvoices.termTitle, 260],
 ] as const) {
   test(`pesan di kepala ${route} berjarak 4px dari Termin, dan barisnya tidak berkurang`, async ({
     page,
@@ -312,7 +313,7 @@ for (const [route, button] of [
       expect(under, `jarak bawah pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
       // The column names stand where they stood before the room was made, so as many lines show.
       const names = await page.locator('main thead th').first().boundingBox();
-      expect(names?.y, `kepala tabel pada ${String(width)}px`).toBeLessThanOrEqual(196);
+      expect(names?.y, `kepala tabel pada ${String(width)}px`).toBeLessThanOrEqual(lowest);
     }
   });
 }
@@ -776,6 +777,34 @@ test.describe('alat keadaan', () => {
     expect(await page.evaluate(() => window.faults.crowded())).toEqual([]);
     await draw(page, wrongField(-2, true));
     expect(await page.evaluate(() => window.faults.crowded())).toEqual([]);
+  });
+
+  const overlapping = async (page: Page, body: string) => {
+    await draw(page, body);
+    const found = await page.evaluate(measureRoom);
+    return found.filter(({ kind }) => kind === 'timpa').map(({ element }) => element);
+  };
+
+  test('dua tulisan yang bertumpuk di bawah lipatan gulir tetap dilaporkan', async ({ page }) => {
+    const found = await overlapping(
+      page,
+      `<main style="height: 100px; overflow: auto"><div style="height: 300px"></div>
+         <div style="position: relative"><span class="a">Satu dua tiga</span
+         ><span class="b" style="position: absolute; left: 0; top: 4px">Empat lima</span></div></main>`,
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  test('baris yang tergulir di balik tombol di bawah kisinya tidak dilaporkan', async ({
+    page,
+  }) => {
+    const found = await overlapping(
+      page,
+      `<div style="height: 30px; overflow: auto"><div>Baris pertama</div><div>Baris kedua</div></div>
+       <div style="margin-top: -6px"><button style="border: 0; padding: 0; background: none"
+       >Tambah baris</button></div>`,
+    );
+    expect(found).toEqual([]);
   });
 
   const onPaper = async (page: Page, body: string) => {

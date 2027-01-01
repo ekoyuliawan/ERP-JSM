@@ -207,6 +207,16 @@ export function measureRoom(): Finding[] {
       fragment.right > box.right + tolerance
     );
   };
+  // A row scrolled past the edge of its grid is not drawn where the buttons under the grid are:
+  // one box or text holds it for later, and the other is not in that scroll box.
+  const heldAway = (fragment: Fragment, other: Element) => {
+    for (let at: Element | null = fragment.holder; at !== null; at = at.parentElement) {
+      if (at !== document.body && !at.contains(other) && scrolledOut(fragment, at)) {
+        return true;
+      }
+    }
+    return false;
+  };
   // A count in its pill is drawn tight on purpose. From a thousand up it is written with dots.
   const countPill = (box: Element) =>
     /^\d+(\.\d{3})*\+?$/.test(box.textContent.trim()) &&
@@ -512,6 +522,7 @@ export function measureRoom(): Finding[] {
         if (
           box.contains(holder) ||
           frameOf(box) !== frameOf(holder) ||
+          heldAway(fragment, box) ||
           Math.min(right, at.right) - Math.max(left, at.left) <= 8
         ) {
           continue;
@@ -568,7 +579,13 @@ export function measureRoom(): Finding[] {
         }
         const across = Math.min(upper.right, lower.right) - Math.max(upper.left, lower.left);
         const down = Math.min(upper.bottom, lower.bottom) - lower.top;
-        if (upper.node === lower.node || across <= 2 || down < 1.5) {
+        if (
+          upper.node === lower.node ||
+          across <= 2 ||
+          down < 1.5 ||
+          heldAway(upper, lower.holder) ||
+          heldAway(lower, upper.holder)
+        ) {
           continue;
         }
         const between = document.createRange();
