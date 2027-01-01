@@ -9,6 +9,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, openingPayables } from '../lib/sourceDocuments';
+import { asSentence } from '../lib/serverErrors';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { openingPayable } from '../test/documents';
@@ -199,7 +200,7 @@ describe('Form Saldo Awal Utang', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const error = await screen.findByText(message);
+    const error = await screen.findByText(asSentence(message));
     expect(field(text.billNumberLabel, 1)).toHaveAttribute('aria-describedby', error.id);
   });
 

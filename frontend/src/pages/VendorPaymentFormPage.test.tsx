@@ -11,6 +11,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, vendorPayments } from '../lib/sourceDocuments';
+import { asSentence } from '../lib/serverErrors';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
@@ -302,8 +303,8 @@ describe('Form Pembayaran Vendor', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(billOf(1)).toHaveAccessibleDescription(new RegExp(message));
+    expect(await screen.findByText(asSentence(message))).toBeInTheDocument();
+    expect(billOf(1)).toHaveAccessibleDescription(new RegExp(asSentence(message)));
   });
 
   it('mengisi Potongan dari diskon termin, mengurangkannya dari Tunai, dan merangkumnya', async () => {

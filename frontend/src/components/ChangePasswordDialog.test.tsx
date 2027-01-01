@@ -117,7 +117,7 @@ describe('dialog ganti password', () => {
     await fill('salah-semua-ini', 'kalimat baru yang panjang', 'kalimat baru yang panjang');
 
     await waitFor(() => {
-      expect(field(text.current)).toHaveAccessibleDescription('password lama salah');
+      expect(field(text.current)).toHaveAccessibleDescription('Password lama salah');
     });
     expect(field(text.current)).toBeInvalid();
     expect(field(text.current)).toHaveFocus();
@@ -133,7 +133,7 @@ describe('dialog ganti password', () => {
 
     await waitFor(() => {
       expect(field(text.new)).toHaveAccessibleDescription(
-        `${text.requirements} terlalu umum dipakai`,
+        `${text.requirements} Terlalu umum dipakai`,
       );
     });
     expect(field(text.new)).toHaveFocus();

@@ -459,7 +459,7 @@ describe('Bukti Potong', () => {
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(
-      await within(dialog).findByText('semua Bukti Potong harus dipotong oleh satu Pelanggan'),
+      await within(dialog).findByText('Semua Bukti Potong harus dipotong oleh satu Pelanggan'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.receiveTitle })).toBeInTheDocument();
   });
@@ -681,7 +681,7 @@ describe('Bukti Potong', () => {
     elsewhere.focus();
     answered.resolve();
 
-    expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
+    expect(await screen.findByText('Semua Bukti Potong harus Diterima')).toBeInTheDocument();
     expect(elsewhere).toHaveFocus();
   });
 
@@ -695,9 +695,9 @@ describe('Bukti Potong', () => {
     const confirm = await screen.findByRole('dialog');
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
 
-    expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
+    expect(await screen.findByText('Semua Bukti Potong harus Diterima')).toBeInTheDocument();
     // The reason holds the focus, though the confirmation first gave it back to its button.
-    await expectFocusedMessage('semua Bukti Potong harus Diterima');
+    await expectFocusedMessage('Semua Bukti Potong harus Diterima');
   });
 
   it('hanya membatalkan penerimaan bila semua yang dicentang Diterima', async () => {

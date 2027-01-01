@@ -218,17 +218,10 @@ test.describe('detail dokumen', () => {
 
     const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
     await expect(reason).toBeInViewport({ ratio: 1 });
-    // It takes the focus, and shows it as everything else does, not by the browser's black line.
+    // It takes the focus, without a ring that would show the message as an isian chosen (#777).
     await expect(page.locator(':focus').filter({ hasText: 'Periode Fiskal' })).toHaveCSS(
-      'outline-color',
-      await page.evaluate(() => {
-        const sample = document.body.appendChild(document.createElement('i'));
-        sample.className = document.querySelector('.app-theme')?.className ?? '';
-        sample.style.color = 'var(--ant-color-primary)';
-        const { color } = getComputedStyle(sample);
-        sample.remove();
-        return color;
-      }),
+      'outline-style',
+      'none',
     );
     // Under the head, not behind it.
     const head = await title(page).locator('xpath=ancestor::header').boundingBox();
