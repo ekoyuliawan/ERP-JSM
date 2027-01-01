@@ -350,7 +350,11 @@ test('pesan tanggal yang tidak terbaca satu baris dan tidak menutup label di baw
   await page.getByRole('button', { name: text.save, exact: true }).click();
   await page.getByRole('button', { name: text.allErrors }).click();
   await expect(
-    page.getByText(text.errorInHeader(messages.date.unreadableApart)).first(),
+    page
+      .getByText(
+        text.errorInField(messages.vendorPayments.dateLabel, messages.date.unreadableApart),
+      )
+      .first(),
   ).toBeVisible();
 });
 
@@ -646,3 +650,45 @@ test.describe('alat keadaan', () => {
     expect(await page.evaluate(measureRoom)).toEqual([]);
   });
 });
+
+// The server's words for a field name none: "wajib diisi". The list of mistakes says which (#729).
+const headFields = [
+  'amount',
+  'bill_date',
+  'cash_account_id',
+  'customer_id',
+  'date',
+  'destination_cash_account_id',
+  'document_date',
+  'due_date',
+  'fee_bearer',
+  'invoice_date',
+  'journal_date',
+  'posting_date',
+  'sales_invoice_id',
+  'vendor_bill_number',
+  'vendor_id',
+];
+
+// Not the transfer, whose draft of the fixtures the form itself refuses, so no save reaches a server.
+const drafts = visits.filter(
+  ({ route }) => route.endsWith('/edit') && !/customers|vendors\/|roles|transfers/.test(route),
+);
+
+for (const visit of drafts) {
+  test(`daftar salah di ${pageOf(visit)} menyebut isian yang ditolak server`, async ({ page }) => {
+    await openForm(page, visit);
+    await refuseSaves(
+      page,
+      headFields.map((field) => ({ field, message: 'wajib diisi' })),
+    );
+    await page.getByRole('button', { name: text.save, exact: true }).click();
+    await expect(page.getByText(/wajib diisi$/).first()).toBeVisible();
+    const all = page.getByRole('button', { name: text.allErrors });
+    if (await all.isVisible()) {
+      await all.click();
+      await expect(page.getByRole('menuitem').first()).toBeVisible();
+    }
+    await expect(page.getByText(text.errorInHeader('wajib diisi'), { exact: true })).toHaveCount(0);
+  });
+}

@@ -44,6 +44,26 @@ function sideOf(panel: HTMLElement): Side {
 }
 
 /**
+ * How far below the top of its button `panel` has to open to clear what is wrong on the row of that
+ * button, which it would otherwise lie over; undefined where nothing is.
+ */
+function clearOf(panel: HTMLElement): number | undefined {
+  const place = panel.parentElement;
+  const head = place?.closest('[data-header-fields]');
+  if (place === null || head === null || head === undefined) {
+    return undefined;
+  }
+  const { top, bottom } = place.getBoundingClientRect();
+  const ends = [...head.querySelectorAll('.ant-form-item-explain-error')]
+    .filter((message) => !panel.contains(message))
+    .map((message) => message.getBoundingClientRect())
+    // Those that start under an isian of that row, not of a row further down.
+    .filter((box) => box.top >= top && box.top <= bottom + box.height)
+    .map((box) => box.bottom);
+  return ends.length === 0 ? undefined : Math.max(...ends) - top;
+}
+
+/**
  * Fields of a form folded behind a button. They stay on the page while folded, and open by the
  * button once one has the focus: Enter and Tab reach them as any other, so does a refused save, and
  * nothing on the form moves.
@@ -51,6 +71,7 @@ function sideOf(panel: HTMLElement): Side {
 export function FoldedFields({ label, icon, isFilled, isInvalid, children }: FoldedFieldsProps) {
   // Which way it opens, so that it stays inside the window.
   const [opens, setOpens] = useState<Side | null>(null);
+  const [below, setBelow] = useState<number>();
   const place = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -86,6 +107,8 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
       <div
         className={styles.panel}
         data-opens={opens}
+        // Beside its button it is over no message of the row.
+        style={opens === null || opens === 'beside' ? undefined : { top: below }}
         // A click on a name or on the room between two isian would take the focus out, and fold
         // them away under the pointer.
         onMouseDown={(event) => {
@@ -96,6 +119,7 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
         }}
         onFocus={(event) => {
           setOpens(sideOf(event.currentTarget));
+          setBelow(clearOf(event.currentTarget));
         }}
         onBlur={(event) => {
           // From one of its isian to the next it stays open.

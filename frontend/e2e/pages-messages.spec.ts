@@ -91,6 +91,41 @@ const places = (page: Page) =>
 /** Across the page: a message, however long its words, makes no isian wider. */
 const across = async (page: Page) => (await places(page)).map((place) => place.split(',')[0]);
 
+/** The messages that the open panel of folded fields lies over. */
+const underPanel = (page: Page) =>
+  page.locator('[data-opens]').evaluate((panel) => {
+    const over = panel.getBoundingClientRect();
+    return [...document.querySelectorAll('main .ant-form-item-explain-error')]
+      .filter((message) => {
+        if (panel.contains(message) || message.closest('td') !== null) {
+          return false;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(message);
+        return [...range.getClientRects()].some(
+          (line) =>
+            Math.min(line.right, over.right) - Math.max(line.left, over.left) > 2 &&
+            Math.min(line.bottom, over.bottom) - Math.max(line.top, over.top) > 1,
+        );
+      })
+      .map((message) => message.textContent.slice(0, 30));
+  });
+
+/** Opens each panel of folded fields of the head in turn, as a press of its button does. */
+async function coveredByPanels(page: Page) {
+  const found: string[] = [];
+  for (const button of await page
+    .locator('main [data-header-fields] button[aria-expanded]')
+    .all()) {
+    await button.click();
+    await expect(page.locator('[data-opens]')).toHaveCount(1);
+    found.push(...(await underPanel(page)).map((each) => `panel menutupi «${each}»`));
+    await button.click();
+    await expect(page.locator('[data-opens]')).toHaveCount(0);
+  }
+  return found;
+}
+
 /** What a message lies over, or stands hard on, of what is not its own isian. */
 const covered = (page: Page) =>
   page.locator('main').evaluate((main, bar) => {
@@ -181,6 +216,7 @@ for (const visit of forms) {
       await expect(said.first()).toBeVisible();
       await inPlace(page);
       found.push(...(await covered(page)).map((each) => `${at}: ${each}`));
+      found.push(...(await coveredByPanels(page)).map((each) => `${at}: ${each}`));
 
       const oneLine = await said.evaluateAll((all) =>
         all.every((message) => {
@@ -203,6 +239,7 @@ for (const visit of forms) {
         }
       }, long);
       found.push(...(await covered(page)).map((each) => `${at}, pesan panjang: ${each}`));
+      found.push(...(await coveredByPanels(page)).map((each) => `${at}, pesan panjang: ${each}`));
       expect(await across(page), `tidak ada isian yang melebar pada ${at}`).toEqual(columns);
     }
     expect(found).toEqual([]);
