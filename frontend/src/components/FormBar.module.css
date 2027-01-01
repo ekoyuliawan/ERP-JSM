@@ -191,8 +191,9 @@
     display: none;
   }
 
+  /* A line of the bar's text stays 4px off its edges, its figures set closer (DocumentTotals). */
   .bar {
-    padding-block: calc(var(--ant-padding-xxs) / 2);
+    padding-block: var(--ant-padding-xxs);
   }
 
   /* No key stands here, so its two lines are as near as lines of text, and as high as their words. */
