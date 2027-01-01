@@ -91,6 +91,31 @@ describe('Laporan Rekonsiliasi Bank', () => {
     );
   });
 
+  it('tidak mengulang nomor dokumen di Keterangan, yang punya kolomnya sendiri', async () => {
+    const number = 'BKK/KAS/2026/03/0001';
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({
+          ...reconciliation,
+          lines: reconciliation.lines.map((line) => ({
+            ...line,
+            source_number: number,
+            description: `Kas Keluar ${number} kepada PT PLN`,
+            memo: 'Cek 0042',
+            is_ticked: false,
+          })),
+        }),
+      ),
+    );
+    renderApp(`/print/cash-bank/reconciliations/${reconciliation.id}`);
+    await screen.findByRole('button', { name: messages.reports.print });
+
+    const inTransit = screen.getByRole('table', { name: text.inTransitTitle });
+    expect(within(inTransit).getAllByText('Kas Keluar kepada PT PLN — Cek 0042')).toHaveLength(2);
+    expect(within(inTransit).getAllByText(number)).toHaveLength(2);
+  });
+
   it('tidak mencetak angka lama saat muat ulangnya gagal', async () => {
     server.use(
       signedInAs(admin),

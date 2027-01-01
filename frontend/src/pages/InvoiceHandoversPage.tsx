@@ -57,7 +57,7 @@ const columns = (codeRoom: number): readonly ListColumn<InvoiceHandoverSummary>[
     always: true,
     sortKey: 'code',
     render: ({ id, number }) => (
-      <RowLink id={id} to={detail({ id })}>
+      <RowLink id={id} to={detail({ id })} isNumber>
         {number}
       </RowLink>
     ),

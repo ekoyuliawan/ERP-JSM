@@ -18,7 +18,17 @@ import {
   widths,
   worstOf,
 } from './browser.ts';
-import { customer, draft, huge, longName, me, posted, summaries, unbroken } from './fixtures.ts';
+import {
+  customer,
+  draft,
+  huge,
+  idr,
+  longName,
+  me,
+  posted,
+  summaries,
+  unbroken,
+} from './fixtures.ts';
 import { handovers as handoverFixtures } from './fixtures/handovers.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
@@ -27,6 +37,7 @@ import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { accounts } from './fixtures/masters.ts';
 import { list as userList } from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
+import { sheetsOf } from './pdf.ts';
 import { visits } from './visits.ts';
 
 /** The status `name` in `place`: an icon and its name. */
@@ -1612,4 +1623,35 @@ test.describe('daftar dengan nama tiga sampai lima kata', () => {
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('tbody tr[data-row-key] a').first()).toBeFocused();
   });
+});
+
+// A number broken over two lines on paper is read as two of them (#712).
+test('nomor dokumen dan kode Draf tercetak satu baris dari daftar', async ({ page }) => {
+  const long = { ...customer, name: 'PT Contoh Jaringan Mandiri Sejahtera Abadi Nusantara' };
+  const numbers = ['INV/2027/01/0018', 'DRAFT-0031', 'INV/MANDIRIGIRO1/2027/01/0019'];
+  const items = numbers.map((number, index) => ({
+    id: `0190f1d2-0000-7000-8000-000000f0000${String(index)}`,
+    ...(number.startsWith('DRAFT') ? { draft_code: number } : { number }),
+    status: number.startsWith('DRAFT') ? 'DRAFT' : 'POSTED',
+    customer: long,
+    billed_customer: long,
+    invoice_date: '2027-01-01',
+    due_date: '2027-01-31',
+    currency: idr,
+    total: '9999999999999.99',
+    outstanding: '9999999999999.99',
+    settlement_status: number.startsWith('DRAFT') ? undefined : 'UNPAID',
+    awaiting_tax_invoice: false,
+  }));
+  await openAt(page, '/sales/invoices', page.getByRole('row').nth(1), {
+    '/api/v1/sales-invoices': summed(items),
+  });
+
+  // Between the margins of an A4 sheet, as Ctrl P sets them.
+  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
+  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin }))).join('\n');
+
+  for (const number of numbers) {
+    expect(paper).toContain(number);
+  }
 });

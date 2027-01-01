@@ -8,11 +8,20 @@ import { growClass } from './ReportSheet';
 
 const text = messages.bankReconciliations;
 
+/** `words` without the word `number`. */
+const without = (words: string, number: string | undefined) =>
+  words
+    .split(' ')
+    .filter((word) => word !== number)
+    .join(' ');
+
 /** The columns of a reconciliation's lines that every view of them shows. */
 export function reconciliationLineColumns(
   format: (amount: string) => string,
   /** For the column of dates, e.g. to keep each date whole. */
   dateClassName = '',
+  /** On paper a number stays whole, and the words beside it do not say it again (#712). */
+  printed = false,
 ): TableColumnsType<BankReconciliationLine> {
   return [
     {
@@ -21,14 +30,22 @@ export function reconciliationLineColumns(
       className: dateClassName,
       render: (_, { entry_date }) => formatDate(entry_date),
     },
-    { title: text.numberColumn, dataIndex: 'source_number', key: 'number' },
+    {
+      title: text.numberColumn,
+      dataIndex: 'source_number',
+      key: 'number',
+      ...(printed && { className: dateClassName }),
+    },
     {
       title: text.descriptionColumn,
       key: 'description',
       className: growClass,
-      render: (_, { description, memo }) => (
-        <ReportName>{memo === undefined ? description : `${description} — ${memo}`}</ReportName>
-      ),
+      // On paper the words take what the other columns leave; a report's sheet says so by class.
+      ...(printed && { width: '100%' }),
+      render: (_, { description, memo, source_number }) => {
+        const said = printed ? without(description, source_number) : description;
+        return <ReportName>{memo === undefined ? said : `${said} — ${memo}`}</ReportName>;
+      },
     },
     {
       title: text.receiptColumn,

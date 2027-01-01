@@ -107,6 +107,7 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
 
   return (
     <>
+      <span data-no-buttons-on-paper hidden />
       <UnsavedChangesDialog
         changes={unsaved}
         title={messages.unsavedChanges.discardTitle(

@@ -52,6 +52,7 @@ export function SettingsPage<Settings>({
 
   return (
     <Page title={title} paper={false}>
+      <span data-no-buttons-on-paper hidden />
       {update.isSuccess && <SuccessMessage message={text.saved} />}
       {update.error instanceof VersionConflictError ? (
         <ReloadableConflict

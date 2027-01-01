@@ -10,6 +10,7 @@ import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
 import { longFiguresPaperTheme, windowQueries } from '../theme';
 import { CutText } from './CutText';
 import { DocumentNumber } from './DocumentNumber';
+import styles from './AgingTable.module.css';
 import { wholeClass } from './pageTable';
 import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
@@ -29,6 +30,9 @@ export interface AgingLine {
   bucket: AgingInvoice['bucket'];
   outstanding: string;
 }
+
+/** A row that ends a party's, which paper does not part from the one above. */
+const closingClass = styles.closing ?? '';
 
 /** What one Pelanggan or Vendor is owed or owes. */
 export interface AgingParty {
@@ -150,9 +154,9 @@ function columns(
             );
           }
           case 'credit':
-            return text.creditLabel;
+            return <span className={closingClass}>{text.creditLabel}</span>;
           case 'total':
-            return <strong>{row.label}</strong>;
+            return <strong className={closingClass}>{row.label}</strong>;
         }
       },
     },

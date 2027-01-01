@@ -1,0 +1,8 @@
+/* A party's total, and the credit taken off before it, go to the next sheet with the rows they sum:
+   alone there they would not say whose they are (#712). The last one stays with the Total of all. */
+@media print {
+  tr:has(+ tr .closing),
+  tr:last-child:has(.closing) {
+    break-after: avoid;
+  }
+}

@@ -20,6 +20,7 @@ import {
   scrolledDown,
   still,
 } from './browser.ts';
+import { sheetsOf } from './pdf.ts';
 import { visits } from './visits.ts';
 import { huge, me, unbroken } from './fixtures.ts';
 import { cashAccounts, holding } from './fixtures/responses.ts';
@@ -760,6 +761,45 @@ test.describe('kepala kolom Aksi', () => {
         return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('th') === cell;
       });
       expect(over).toBe(true);
+    });
+  }
+});
+
+// Paper printed as a browser is first set up, without background graphics: a ticked box that is all
+// ground is an empty one there, and a button cannot be pressed (#712).
+test.describe('cetak Ctrl P halaman pengaturan dan Role', () => {
+  const pages = [
+    ['Persetujuan Dokumen', '/settings/approvals', messages.approvalSettings.submit],
+    ['Pengaturan Perusahaan', '/settings/company', messages.companySettings.submit],
+    ['Role', `/settings/roles/${roleData.sales.id}`, messages.roles.save],
+  ] as const;
+
+  for (const [name, path, save] of pages) {
+    test(`${name} mencetak centangnya terbaca dan tanpa tombol`, async ({ page }) => {
+      const visit = visits.find((each) =>
+        name === 'Role' ? each.route === '/settings/roles/$roleId' : each.route === path,
+      );
+      await openAt(page, path, page.getByRole('button', { name: save }), {
+        ...visit?.instead,
+        ...(name === 'Role' && {
+          '/api/v1/me': roleData.manager,
+          [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+        }),
+      });
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }))).join(
+        '\n',
+      );
+
+      expect(paper).not.toContain(save);
+      await page.emulateMedia({ media: 'print' });
+      await expect(
+        page.getByRole('main').getByRole('button').filter({ visible: true }),
+      ).toHaveCount(0);
+      const boxes = await page
+        .locator('main .ant-checkbox')
+        .evaluateAll((all) => all.map((box) => getComputedStyle(box).printColorAdjust));
+      expect(boxes.filter((adjust) => adjust !== 'exact')).toEqual([]);
     });
   }
 });
