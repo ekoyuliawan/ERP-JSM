@@ -14,6 +14,12 @@ export const comparedClass = styles.compared ?? '';
 /** A column of a Buku Besar, whose three columns of amounts need the room a narrow window has. */
 export const ledgerClass = styles.ledger ?? '';
 
+/** An amount column with no figure to size it, which keeps the room of an ordinary one. */
+export const unfilledClass = styles.unfilled ?? '';
+
+/** A column head as wide as `data-held`, a value its column may hold but does not show now. */
+export const heldClass = styles.held ?? '';
+
 /** Words that are cut only where they are longer than a name in a list. */
 export const boundedClass = styles.bounded ?? '';
 

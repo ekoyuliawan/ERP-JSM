@@ -82,6 +82,10 @@ func TestACustomerRefundPaysBackCreditOldestSourceFirstJournalsArTradeAgainstThe
 	if posted.Status != "POSTED" || valueOf(posted.Number) != "PDP/BCA/2026/04/0001" {
 		t.Errorf("posted = %s %q, want POSTED PDP/BCA/2026/04/0001", posted.Status, valueOf(posted.Number))
 	}
+	// By name, as the bank statement says it (#775).
+	if got, want := posted.Trail.JournalEntry.Description, "Pengembalian Dana Pelanggan PDP/BCA/2026/04/0001 kepada PT Sinar Jaya"; got != want {
+		t.Errorf("description = %q, want %q", got, want)
+	}
 	if got, want := entryLineSummary(posted.Trail.JournalEntry.Lines),
 		"1201 DEBIT IDR@1 500000=500000 - -; 1101 CREDIT IDR@1 500000=500000 - -; "; got != want {
 		t.Errorf("entry lines =\n%s\nwant\n%s", got, want)

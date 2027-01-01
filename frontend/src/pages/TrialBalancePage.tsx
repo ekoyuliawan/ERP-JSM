@@ -71,7 +71,8 @@ function TrialBalanceContent() {
       {rangeValid ? (
         <LoadedContent fill message={text.loadFailed} query={report}>
           {(loading) => (
-            <ReportSheet label={text.trialBalanceTitle}>
+            // With no rows, their Total still stands at the end of the window.
+            <ReportSheet label={text.trialBalanceTitle} footAtEnd={data?.rows.length === 0}>
               <TrialBalanceTable data={data} loading={loading} ledger={range} />
             </ReportSheet>
           )}

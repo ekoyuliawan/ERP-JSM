@@ -8,7 +8,7 @@ import { documentPage, sourceDocuments } from '../lib/sourceDocuments';
 import { DocumentNumber } from './DocumentNumber';
 import { FigureList } from './FigureList';
 import { wholeClass } from './pageTable';
-import { growClass, resultClass, resultStrongClass } from './ReportSheet';
+import { growClass, resultClass, resultStrongClass, unfilledClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 import { RowsTitle } from './RowsTitle';
 import { refLabel } from '../lib/messages/shared';
@@ -207,6 +207,7 @@ interface VATTableProps {
 
 function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: VATTableProps) {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
+  const unfilled = rows?.length === 0 && { className: unfilledClass };
   const columns: TableColumnsType<VATRow> = [
     {
       title: text.taxInvoiceColumn,
@@ -267,12 +268,14 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
       title: text.dppColumn,
       key: 'dpp',
       align: 'right',
+      ...unfilled,
       render: (_, row) => money(row.dpp),
     },
     {
       title: text.ppnColumn,
       key: 'ppn',
       align: 'right',
+      ...unfilled,
       render: (_, row) => money(row.ppn),
     },
   ];

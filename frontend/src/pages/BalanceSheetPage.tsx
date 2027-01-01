@@ -17,6 +17,7 @@ import { useAccountLines } from '../hooks/useAccountLines';
 import { useMe } from '../hooks/useAuth';
 import { exportBalanceSheet } from '../hooks/useReportExports';
 import { useBalanceSheet } from '../hooks/useReports';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import {
   AccountMappingMissingError,
   PermissionDeniedError,
@@ -47,6 +48,7 @@ function BalanceSheetContent() {
   const query = balanceSheetQuery(search, new Date());
   const report = useBalanceSheet(query);
   const [accountsShown, showAccounts] = useAccountLines('balance-sheet');
+  usePageHelp(messages.help.balanceSheet);
 
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
