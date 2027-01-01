@@ -115,25 +115,6 @@ export const sisa: Sisa[] = [
     alasan: '#711 baris 1: tab dan angka daftar datang belakangan.',
   },
   {
-    kind: 'terpotong',
-    element: 'div.ant-form-item-control-input-content>div.field>div.ant-select-content',
-    saat: 'PPN12-PPH23',
-    alasan: '#720: isian kepala form memotong Kode Pajak atau nama rekening.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'div.ant-form-item-control-input-content>div.field>div.ant-select-content',
-    saat: 'MANDIRIGIRO1',
-    alasan: '#720: isian kepala form memotong Kode Pajak atau nama rekening.',
-  },
-  {
-    kind: 'terpotong',
-    element:
-      'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
-    saat: 'PPN12-PPH23',
-    alasan: '#720: isian kepala form memotong Kode Pajak atau nama rekening.',
-  },
-  {
     kind: 'kertas',
     element: 'nomor a.code>span.cut>bdi',
     alasan: '#712 baris 3: nomor dokumen patah.',
@@ -193,13 +174,6 @@ export const sisa: Sisa[] = [
     element:
       'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
     saat: 'SINAR — ',
-    alasan: '#730: pilihan di form terpotong.',
-  },
-  {
-    kind: 'terpotong',
-    element:
-      'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
-    saat: 'OPS-JKT',
     alasan: '#730: pilihan di form terpotong.',
   },
   {
