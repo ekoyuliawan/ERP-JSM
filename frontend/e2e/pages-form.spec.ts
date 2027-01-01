@@ -28,9 +28,11 @@ import {
   submitted,
   unbroken,
 } from './fixtures.ts';
-import { customerDeposit, journal } from './fixtures/documents.ts';
+import { customerDeposit, journal, longAccount } from './fixtures/documents.ts';
 import { longDraft, worstDraft } from './fixtures/invoices.ts';
 import { bankAccount } from './fixtures/records.ts';
+import { responses } from './fixtures/responses.ts';
+import { asUsed } from './fixtures/asUsed.ts';
 import * as billForms from './fixtures/billForms.ts';
 import * as cashForms from './fixtures/cashForms.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
@@ -2950,5 +2952,114 @@ test.describe('isian baris', () => {
         (each: HTMLTextAreaElement) => each.selectionEnd - each.selectionStart,
       ),
     ).toBe(0);
+  });
+});
+
+test.describe('isian kepala dengan data sepanjang data JSM', () => {
+  // A Rekening Kas/Bank of 12 letters, PPN12-PPH23 and a Pusat Biaya of 19 letters (#720). Once
+  // chosen, a Rekening and a Pusat Biaya show their name, and their list the code before it.
+  const chosenText = /^(BCA Operasional|Operasional Jakarta|PPN12-PPH23 — PPN 12%)$/;
+  const optionText = /MANDIRIGIRO1|PPN12-PPH23|OPS-JKT/;
+  const cut = (parts: Locator) =>
+    parts.evaluateAll((all) =>
+      all
+        .filter((each) => each.scrollWidth > each.clientWidth)
+        .map((each) => each.textContent.trim()),
+    );
+
+  for (const [route, choices] of [
+    ['/cash-bank/transfers/$cashTransferId/edit', 3],
+    ['/cash-bank/receipts/$cashReceiptId/edit', 1],
+    ['/cash-bank/disbursements/$cashDisbursementId/edit', 1],
+    ['/sales/customer-payments/$customerPaymentId/edit', 1],
+    ['/sales/customer-refunds/$customerRefundId/edit', 1],
+    ['/purchasing/payments/$vendorPaymentId/edit', 1],
+    ['/sales/deposits/$customerDepositId/edit', 1],
+    ['/purchasing/deposits/$vendorDepositId/edit', 1],
+  ] as const) {
+    test(`pilihan terbaca utuh di ${route}`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit === undefined) {
+        throw new Error(`tidak ada kunjungan ${route}`);
+      }
+      const answers = Object.fromEntries(
+        Object.entries({ ...responses, ...visit.instead }).map(([path, body]) => [
+          path,
+          asUsed(path, body),
+        ]),
+      );
+      await page.setViewportSize({ width: 1280, height: 650 });
+      await openAt(
+        page,
+        visit.path,
+        page.getByText(messages.documentForm.save, { exact: true }),
+        answers,
+      );
+      const head = page.locator('[data-header-fields]');
+      const shown = page.locator('.ant-select-content', { hasText: chosenText });
+      const chosen = head.locator(shown);
+      await expect(chosen).toHaveCount(choices);
+
+      for (const width of [1280, 1366, 1440]) {
+        await page.setViewportSize({ width, height: 650 });
+        await expect.poll(() => cut(chosen), { message: `lebar ${String(width)}px` }).toEqual([]);
+
+        const lists = head.locator('.ant-select', { has: shown });
+        for (let at = 0; at < choices; at += 1) {
+          await lists.nth(at).click();
+          const options = page
+            .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
+            .filter({ hasText: optionText });
+          await expect(options.first()).toBeVisible();
+          expect(await cut(options), `pilihan di lebar ${String(width)}px`).toEqual([]);
+          await page.keyboard.press('Escape');
+          await expect(options.first()).toBeHidden();
+        }
+      }
+    });
+  }
+
+  test('nama akun biaya bank sepanjang milik JSM utuh di sebelah Nominalnya', async ({ page }) => {
+    const visit = visits.find((each) => each.route === '/cash-bank/transfers/$cashTransferId/edit');
+    if (visit === undefined) {
+      throw new Error('tidak ada kunjungan Transfer Kas/Bank');
+    }
+    // The same Akun on the record and among the choices, under a name as long as the company's.
+    const name = 'BIAYA ADM. BANK PERMATA';
+    const named = Object.fromEntries(
+      Object.entries({ ...responses, ...visit.instead }).map(([path, body]) => [
+        path,
+        JSON.parse(JSON.stringify(body).replaceAll(longAccount.name, name)) as unknown,
+      ]),
+    );
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await openAt(
+      page,
+      visit.path,
+      page.getByText(messages.documentForm.save, { exact: true }),
+      named,
+    );
+    const chosen = page.locator('.ant-select-content', { hasText: name });
+    await expect(chosen).toBeVisible();
+
+    for (const width of [1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 650 });
+      await expect.poll(() => cut(chosen), { message: `lebar ${String(width)}px` }).toEqual([]);
+    }
+  });
+
+  // The wider basis of that Akun was its height once the pair stands in a column (#720).
+  test('di ponsel Nominal biaya menyusul tepat di bawah Akun biaya', async ({ page }) => {
+    const visit = visits.find((each) => each.route === '/cash-bank/transfers/$cashTransferId/edit');
+    if (visit === undefined) {
+      throw new Error('tidak ada kunjungan Transfer Kas/Bank');
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openAt(page, visit.path, page.locator('form').first(), visit.instead);
+    const account = page.locator('[data-holds="account"]', {
+      has: page.getByRole('combobox', { name: messages.cashTransfers.feeAccountLabel }),
+    });
+    await expect(account).toBeVisible();
+    expect((await account.boundingBox())?.height).toBeLessThan(100);
   });
 });
