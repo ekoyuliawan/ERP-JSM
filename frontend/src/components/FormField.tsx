@@ -27,6 +27,8 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   required?: boolean;
   /** What is said under the input beside its error. */
   extra?: ReactNode;
+  /** What the error reads as under the input, where the whole of it does not fit. */
+  says?: ((message: string) => string) | undefined;
   /** In a line grid: called once the field took what the cell above holds. */
   onCopied?: ((value: string) => void) | undefined;
   /**
@@ -59,6 +61,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   id,
   required = false,
   extra,
+  says,
   onCopied,
   ownOnly = false,
   children,
@@ -72,7 +75,8 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
       name={name}
       control={control}
       render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
+        const wrong = fieldState.error?.message;
+        const help = wrong === undefined || says === undefined ? wrong : says(wrong);
         const value = typeof field.value === 'string' ? field.value : '';
         const drawn = children(
           { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
