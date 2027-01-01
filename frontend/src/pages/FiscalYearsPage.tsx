@@ -330,6 +330,8 @@ interface FiscalYearSectionProps {
   ) => Promise<void>;
 }
 
+const oneLine = () => ({ style: { whiteSpace: 'nowrap' as const } });
+
 function FiscalYearSection({
   year,
   canUpdate,
@@ -339,15 +341,13 @@ function FiscalYearSection({
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
   const columns: TableColumnsType<FiscalPeriod> = [
-    {
-      title: text.periodLabel,
-      key: 'period',
-      render: (_, period) => <span className={wholeClass}>{periodName(period)}</span>,
-    },
+    // A name and a date range read in pieces where Riwayat takes the room, on paper above all.
+    { title: text.periodLabel, key: 'period', onCell: oneLine, render: (_, p) => periodName(p) },
     {
       title: text.datesLabel,
       key: 'dates',
-      render: (_, period) => <span className={wholeClass}>{formatDateRange(period)}</span>,
+      onCell: oneLine,
+      render: (_, period) => formatDateRange(period),
     },
     {
       title: text.statusLabel,

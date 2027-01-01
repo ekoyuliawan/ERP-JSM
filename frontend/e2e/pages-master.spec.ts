@@ -870,10 +870,12 @@ test('Tahun Fiskal mencetak tiap rentang tanggal satu baris', async ({ page }) =
   await page.setViewportSize({ width: 718, height: 1000 });
   await page.emulateMedia({ media: 'print' });
 
-  const dates = page.getByRole('main').locator('tbody tr[data-row-key] > td:nth-child(2) > span');
+  const dates = page.getByRole('main').locator('tbody tr[data-row-key] > td:nth-child(-n + 2)');
   const heights = await dates.evaluateAll((cells) =>
     cells.map((cell) => {
-      return cell.getClientRects().length;
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
     }),
   );
   expect(heights.filter((lines) => lines !== 1)).toEqual([]);
