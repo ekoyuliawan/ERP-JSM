@@ -114,6 +114,30 @@ describe('Isi dokumen Diajukan saat dimuat', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  it('menahan isi sampai Perlu diperiksa dijawab, sekalipun pratinjau jurnal sudah masuk', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    const answer = deferred();
+    serveQueue([invoice]);
+    server.use(
+      http.get(`${api}/:id/review`, async () => {
+        await answer.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    open(invoice);
+
+    const lines = await lineHead();
+    const journalDate = await screen.findByText(preview.dated('10 Mar 2026', 'Mar 2026'));
+    expect(journalDate).not.toBeVisible();
+    expect(lines).not.toBeVisible();
+
+    answer.resolve();
+
+    await waitFor(() => {
+      expect(lines).toBeVisible();
+    });
+  });
+
   it('tetap menampilkan isi bila pratinjau jurnal gagal dimuat', async () => {
     const invoice = waiting(12, '2026-03-10');
     serveQueue([invoice], () => new HttpResponse(null, { status: 500 }));
