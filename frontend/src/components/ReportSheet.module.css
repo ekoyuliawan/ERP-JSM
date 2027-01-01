@@ -424,3 +424,12 @@
     box-shadow: inset 0 var(--ant-line-width) var(--ant-color-border-secondary);
   }
 }
+
+/* A report of several tables keeps their titles in sight while they load: five rows each. */
+.box section [aria-busy='true'] > div:nth-child(n + 6) {
+  display: none;
+}
+
+.box section [aria-busy='true'] > div:nth-child(5) {
+  border-bottom: 0;
+}

@@ -95,6 +95,8 @@ export const documentForm = {
   invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
   clearFilters: 'Hapus semua filter',
   rangeFrom: 'dari',
+  /** In the empty isian of a Kuantitas, whose column is too narrow for its name. */
+  quantityPlaceholder: '0',
   rangeTo: 'sampai',
   thisMonth: 'Bulan ini',
   lastMonth: 'Bulan lalu',

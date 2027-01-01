@@ -161,29 +161,6 @@
   padding: 0;
 }
 
-.outline {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  align-items: center;
-  gap: var(--ant-margin-xl);
-  height: calc(var(--ant-control-height) - var(--ant-line-width));
-  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
-}
-
-/* As thin as a line of text, and no two rows alike, which is how names look. */
-.outline :global(.ant-skeleton .ant-skeleton-input) {
-  min-width: 0;
-  height: var(--ant-margin-xs);
-}
-
-.outline:nth-child(3n + 2) > :nth-child(2) {
-  width: 70%;
-}
-
-.outline:nth-child(3n) > :nth-child(2) {
-  width: 85%;
-}
-
 @media screen {
   /* What says which row it is stays beside the columns scrolled to. */
   .scroller .table tr > *:first-child {

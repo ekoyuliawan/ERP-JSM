@@ -17,7 +17,7 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LoadFailed } from '../components/LoadFailed';
@@ -71,6 +71,7 @@ import {
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import { creditNotes, documentPermission } from '../lib/sourceDocuments';
 import { SelectInput } from '../components/SelectInput';
+import { invoicePopupWidth } from '../theme';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -95,17 +96,54 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
     : [...offered, { value: held.id, label: `${held.number} — ${saved?.customer.name ?? ''}` }];
 }
 
+/**
+ * What is known of an invoice: as the form offers it, and as the Draf holds it. One with nothing
+ * left to cancel is no longer offered to the Draf that follows it.
+ */
+function invoiceOf({ options, saved }: PartProps, id: string) {
+  return {
+    offered: options.invoices.find((invoice) => invoice.id === id),
+    held: saved?.sales_invoice.id === id ? saved : undefined,
+  };
+}
+
+/** The number of the invoice chosen, all that its isian has room to show of its choice. */
+function invoiceNumber(props: PartProps, id: string): string {
+  const { offered, held } = invoiceOf(props, id);
+  return offered?.number ?? held?.sales_invoice.number ?? messages.unknownChoice;
+}
+
+/** Under the fields, what the isian of the chosen invoice leaves out: its Pelanggan and sisa. */
+function ChosenInvoice(props: PartProps) {
+  const { form, currency } = props;
+  const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
+  if (invoiceId === '') {
+    return <HeaderNote>{text.invoiceUnchosen}</HeaderNote>;
+  }
+  const { offered, held } = invoiceOf(props, invoiceId);
+  const customer = offered?.customer.name ?? held?.customer.name;
+  if (customer === undefined) {
+    return null;
+  }
+  return (
+    <HeaderNote>
+      {offered !== undefined && isPositive(offered.outstanding)
+        ? text.invoiceOwes(customer, formatAmount(offered.outstanding, currency.minor_unit))
+        : text.invoiceSettled(customer)}
+    </HeaderNote>
+  );
+}
+
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
-function BuyerNoteGaps({ form, options, saved }: PartProps) {
-  const { control } = form;
+function BuyerNoteGaps(props: PartProps) {
+  const { control } = props.form;
   const [invoiceId, document_date, buyer_note_number, buyer_note_date] = useWatch({
     control,
     name: ['sales_invoice_id', 'document_date', 'buyer_note_number', 'buyer_note_date'],
   });
-  // A Draf whose invoice no longer owes anything still names it: its tax comes with the Draf.
-  const tax =
-    options.invoices.find((invoice) => invoice.id === invoiceId)?.tax ??
-    (saved?.sales_invoice.id === invoiceId ? saved.invoice_tax : undefined);
+  // A Draf whose invoice has nothing left to cancel still names it: its tax comes with the Draf.
+  const { offered, held } = invoiceOf(props, invoiceId);
+  const tax = offered?.tax ?? held?.invoice_tax;
   return (
     <BuyerNoteWarning
       gaps={buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date })}
@@ -136,6 +174,8 @@ function DocumentHeader(props: PartProps) {
                 placeholder={text.chooseInvoice}
                 style={{ width: '100%' }}
                 showSearch={{ optionFilterProp: 'label' }}
+                popupMatchSelectWidth={invoicePopupWidth}
+                labelRender={({ value }) => invoiceNumber(props, String(value))}
                 options={options}
                 value={field.value === '' ? null : field.value}
                 onChange={(id: string) => {
@@ -189,6 +229,7 @@ function DocumentHeader(props: PartProps) {
         </HeaderField>
         <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
       </HeaderFields>
+      <ChosenInvoice {...props} />
       <BuyerNoteGaps {...props} />
     </>
   );

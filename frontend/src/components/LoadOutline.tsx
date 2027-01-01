@@ -1,7 +1,6 @@
-import { Flex, Skeleton, theme } from 'antd';
+import { Skeleton } from 'antd';
 
-/** How many rows stand for a table's before they arrive. */
-const outlineRows = 5;
+import styles from './LoadOutline.module.css';
 
 /** What stands for a page's content, other than a table, while it first loads. */
 export function ContentOutline() {
@@ -12,15 +11,21 @@ export function ContentOutline() {
   );
 }
 
-/** Bars where a table's rows are about to be, so the page holds still when they arrive. */
-function OutlineRows() {
-  const { token } = theme.useToken();
+/** How many rows stand for a table's before they arrive. */
+const outlineRows = 12;
+
+/** Bars where a table's rows are about to be, as far apart as they are. */
+export function OutlineRows() {
   return (
-    <Flex vertical gap={token.marginMD} aria-busy="true">
+    <div aria-busy="true">
       {Array.from({ length: outlineRows }, (_, row) => (
-        <Skeleton.Input key={row} active block size="small" />
+        <div key={row} className={styles.outline}>
+          <Skeleton.Input active block size="small" />
+          <Skeleton.Input active block size="small" />
+          <Skeleton.Input active block size="small" />
+        </div>
       ))}
-    </Flex>
+    </div>
   );
 }
 

@@ -192,12 +192,12 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
-    // A Pelanggan beside many fields; from 1280px its name of 25 letters is whole (#735). Below 1240px
-    // the fields take two lines whatever it has, so it is wide enough that the second is not Catatan
-    // alone. Below 1366px it takes what Jatuh tempo and Hal give up, and no more: the line of a
-    // Faktur breaks at the same width as before them.
+    // A Pelanggan beside many fields; from 1280px its name of 25 letters is whole (#735). Its least,
+    // from which it grows into what the line has left: from 1240 to 1365px it is small enough that
+    // the line of a Faktur still holds Catatan.
     fieldPartyWidth: below1240 ? 340 : below1366 ? 212 : 280,
-    fieldSubjectWidth: below1366 ? 88 : 104,
+    // The Hal of a Faktur, a sentence of 30 to 60 letters (#748).
+    fieldSubjectWidth: 480,
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
     fieldAmountWidth: 184,
@@ -219,6 +219,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     listTextWidth: below1240 ? 240 : 320,
     filterRefWidth: below1240 ? 172 : 184,
     lineNameWidth: below1240 ? 160 : 200,
+    // Barang/Jasa of a Faktur, a name of 25 letters whole. Below 1240px a share of the table would
+    // leave the Deskripsi none.
+    itemColumnWidth: below1240 ? 'auto' : '18%',
     // Not an AntD token: the room of a second, shorter name in the same row, as a Pusat Biaya.
     shortNameWidth: below1240 ? 104 : 120,
     gridFontSize: below1366 ? '13px' : '14px',
@@ -296,6 +299,9 @@ export const filterPopupWidth = 320;
  * of an Akun or a Pusat Biaya above the lines.
  */
 export const accountPopupWidth = 400;
+
+/** For the choices of a Faktur Penjualan: its number, its Pelanggan and what it still owes. */
+export const invoicePopupWidth = 480;
 
 /** Icons are Phosphor's, a little larger than the text beside them. */
 export const iconDefaults = { size: 17, weight: 'regular' } as const;
