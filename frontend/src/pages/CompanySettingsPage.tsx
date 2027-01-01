@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { type Control } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
+import { PaperValue } from '../components/PaperValue';
 import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
 import { requiredMark } from '../components/RequiredMark';
 import { TextField } from '../components/TextField';
@@ -230,6 +231,7 @@ function CompanySettingsForm({
                 readOnly
                 disabled
               />
+              <PaperValue value={settings.base_currency_code} />
             </Form.Item>
             <FiscalYearStartMonthField
               control={control}

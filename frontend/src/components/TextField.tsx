@@ -9,6 +9,7 @@ import {
 
 import { Controller } from '../lib/formController';
 import { FoldedTextArea } from './FoldedTextArea';
+import { PaperValue } from './PaperValue';
 
 interface TextFieldProps<
   Values extends FieldValues,
@@ -93,6 +94,7 @@ export function TextField<
             ) : (
               <Input {...inputProps} />
             )}
+            <PaperValue value={field.value} />
           </Form.Item>
         );
       }}
