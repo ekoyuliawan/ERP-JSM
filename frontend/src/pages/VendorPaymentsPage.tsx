@@ -43,6 +43,7 @@ const vendorPaymentList: DocumentListDeclaration<VendorPaymentSummary, VendorPay
     refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, {
       always: true,
       sortKey: 'vendor',
+      keepsName: true,
     }),
     dateColumn('date', text.dateLabel, (payment) => payment.document_date, {
       sortKey: 'date',

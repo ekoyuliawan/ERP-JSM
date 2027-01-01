@@ -1782,6 +1782,31 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     }
   }
 
+  // Scrolled to its last columns, a line's warning is still under the document it warns of (#765).
+  // The two payment forms, whose worst rows have something to warn of as they open.
+  for (const [name, path] of [forms[0], forms[2]]) {
+    test(`${name}: catatan di bawah baris tetap di tempat saat kisi digulir ke samping`, async ({
+      page,
+    }) => {
+      await openForm(page, 1024, path);
+      const note = lines(page).locator('tbody tr[data-note] [role="status"]:not(:empty)').first();
+      await note.scrollIntoViewIfNeeded();
+      const before = (await note.boundingBox())?.x;
+
+      const scrolled = await lines(page).evaluate((table) => {
+        let box = table.parentElement;
+        while (box !== null && getComputedStyle(box).overflowX === 'visible') {
+          box = box.parentElement;
+        }
+        box?.scrollTo({ left: box.scrollWidth });
+        return box?.scrollLeft ?? 0;
+      });
+
+      expect(scrolled).toBeGreaterThan(0);
+      expect((await note.boundingBox())?.x).toBe(before);
+    });
+  }
+
   test('penerimaan untuk 4 faktur diisi dan disimpan hanya dengan papan ketik', async ({
     page,
   }) => {

@@ -43,6 +43,7 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
     refColumn('customer', text.customerLabel, ({ customer }) => customer, {
       always: true,
       sortKey: 'customer',
+      keepsName: true,
     }),
     dateColumn('date', text.dateColumnLabel, (refund) => refund.document_date, {
       sortKey: 'date',
