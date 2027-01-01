@@ -92,9 +92,9 @@ jobs:
       - run: scripts/verify.sh frontend-tests ${{ matrix.shard }}
         working-directory: .
 
-  # `backend`, `frontend` and `e2e` are the names branch protection requires, for the jobs above. `always()`,
-  # because a required check that is skipped counts as passed: without it a failed part would let
-  # the PR merge.
+  # `backend`, `frontend` and `e2e` are the names branch protection requires, for the jobs above and
+  # the page jobs below. `always()`, because a required check that is skipped counts as passed:
+  # without it a failed part would let the PR merge.
   backend:
     needs: [backend-static, backend-tests]
     if: always()
@@ -116,13 +116,14 @@ jobs:
           TESTS: ${{ needs.frontend-tests.result }}
 
   e2e:
-    needs: e2e-tests
+    needs: [e2e-tests, sweep]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "$TESTS" = "success"
+      - run: test "$TESTS $SWEEP" = "success success"
         env:
           TESTS: ${{ needs.e2e-tests.result }}
+          SWEEP: ${{ needs.sweep.result }}
 
   generated:
     runs-on: ubuntu-latest
@@ -206,3 +207,40 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+
+  # The page checks see a page at rest. `npm run sweep` uses every page, with data as long as the
+  # company's own, and fails on a finding that e2e/spacing/sapuan-sisa.ts does not list (#714).
+  # It needs no backend: the fixtures answer the API.
+  sweep:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      E2E_BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --only-shell chromium
+      - run: npx vite build
+      - run: |
+          npx vite preview --port 8080 --strictPort &
+          timeout 30 sh -c 'until curl -sf -o /dev/null "$E2E_BASE_URL"; do sleep 1; done'
+          npm run sweep -- --periksa --bagian ${{ matrix.part }}/4
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sweep-${{ matrix.part }}
+          path: .scratch/sweep/
+          # The folder's name begins with a dot, which the action leaves out unless told.
+          include-hidden-files: true
