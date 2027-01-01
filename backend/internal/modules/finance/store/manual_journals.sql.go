@@ -98,6 +98,20 @@ func (q *Queries) ChangeManualJournalStatus(ctx context.Context, arg ChangeManua
 	return result.RowsAffected(), nil
 }
 
+const countUnreversedManualJournals = `-- name: CountUnreversedManualJournals :one
+SELECT count(*)
+FROM fin_manual_journal_list
+WHERE unreversed AND journal_date < $1::date
+`
+
+// Those Belum dibalik dated before a day, as the queue of the list counts them.
+func (q *Queries) CountUnreversedManualJournals(ctx context.Context, before time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnreversedManualJournals, before)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteManualJournal = `-- name: DeleteManualJournal :execrows
 DELETE FROM fin_manual_journals
 WHERE id = $1 AND version = $2 AND status = 'DRAFT'
@@ -136,7 +150,7 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id, reverses_manual_journal_id
+       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -175,6 +189,7 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 		&i.ApprovedAt,
 		&i.ApprovedByUserID,
 		&i.ReversesManualJournalID,
+		&i.ReverseNextMonth,
 	)
 	return i, err
 }
@@ -182,10 +197,12 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 const insertManualJournal = `-- name: InsertManualJournal :one
 INSERT INTO fin_manual_journals (
     draft_code, journal_date, description, external_reference, currency_code, exchange_rate,
-    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id
+    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id,
+    reverse_next_month
 ) VALUES (
     $1, $2, $3, $4, $5,
-    $6::numeric, $7, $8, $7, $8, $9
+    $6::numeric, $7, $8, $7, $8, $9,
+    $10
 )
 RETURNING id
 `
@@ -200,6 +217,7 @@ type InsertManualJournalParams struct {
 	Now                     time.Time
 	By                      uuid.UUID
 	ReversesManualJournalID *uuid.UUID
+	ReverseNextMonth        bool
 }
 
 func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJournalParams) (uuid.UUID, error) {
@@ -213,6 +231,7 @@ func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJourn
 		arg.Now,
 		arg.By,
 		arg.ReversesManualJournalID,
+		arg.ReverseNextMonth,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -411,6 +430,7 @@ WHERE ($3::text IS NULL OR j.status = $3::text)
           WHEN 'SUBMITTED' THEN j.status = 'SUBMITTED' AND NOT approval.waits
               AND NOT (approval.own AND $11::boolean)
           WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
+          WHEN 'UNREVERSED' THEN j.unreversed
           ELSE true
       END
 ORDER BY
@@ -543,18 +563,19 @@ func (q *Queries) ListPostableAccountRefs(ctx context.Context) ([]ListPostableAc
 }
 
 const lockManualJournal = `-- name: LockManualJournal :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at, reverses_manual_journal_id
 FROM fin_manual_journals
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockManualJournalRow struct {
-	Status            string
-	Version           int32
-	JournalEntryID    *uuid.UUID
-	SubmittedByUserID *uuid.UUID
-	ApprovedAt        *time.Time
+	Status                  string
+	Version                 int32
+	JournalEntryID          *uuid.UUID
+	SubmittedByUserID       *uuid.UUID
+	ApprovedAt              *time.Time
+	ReversesManualJournalID *uuid.UUID
 }
 
 func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManualJournalRow, error) {
@@ -566,6 +587,7 @@ func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManu
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
 		&i.ApprovedAt,
+		&i.ReversesManualJournalID,
 	)
 	return i, err
 }
@@ -628,6 +650,7 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE j.status = 'SUBMITTED' AND NOT approval.waits
            AND NOT (approval.own AND $1::boolean)) AS submitted_count,
        count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE j.unreversed) AS unreversed_count,
        count(*) FILTER (WHERE j.status = 'POSTED' AND $2::text = '') AS posted_count,
        COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND $2::text = ''), 0)::numeric
            AS posted_total
@@ -670,6 +693,7 @@ type SummarizeManualJournalsRow struct {
 	AllCount              int64
 	SubmittedCount        int64
 	AwaitingApprovalCount int64
+	UnreversedCount       int64
 	PostedCount           int64
 	PostedTotal           decimal.Decimal
 }
@@ -697,6 +721,7 @@ func (q *Queries) SummarizeManualJournals(ctx context.Context, arg SummarizeManu
 		&i.AllCount,
 		&i.SubmittedCount,
 		&i.AwaitingApprovalCount,
+		&i.UnreversedCount,
 		&i.PostedCount,
 		&i.PostedTotal,
 	)
@@ -708,16 +733,18 @@ UPDATE fin_manual_journals SET
     journal_date       = $1,
     description        = $2,
     external_reference = $3,
-    updated_at         = $4,
-    updated_by_user_id = $5,
+    reverse_next_month = $4,
+    updated_at         = $5,
+    updated_by_user_id = $6,
     version            = version + 1
-WHERE id = $6 AND version = $7 AND status = 'DRAFT'
+WHERE id = $7 AND version = $8 AND status = 'DRAFT'
 `
 
 type UpdateManualJournalParams struct {
 	JournalDate       time.Time
 	Description       string
 	ExternalReference *string
+	ReverseNextMonth  bool
 	Now               time.Time
 	By                uuid.UUID
 	ID                uuid.UUID
@@ -729,6 +756,7 @@ func (q *Queries) UpdateManualJournal(ctx context.Context, arg UpdateManualJourn
 		arg.JournalDate,
 		arg.Description,
 		arg.ExternalReference,
+		arg.ReverseNextMonth,
 		arg.Now,
 		arg.By,
 		arg.ID,

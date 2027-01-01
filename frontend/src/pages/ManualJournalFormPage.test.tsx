@@ -1041,3 +1041,63 @@ describe('Simpan & ajukan Jurnal Umum yang baris keduanya sudah dicabut', () => 
     });
   });
 });
+
+describe('Tanda Perlu dibalik bulan berikutnya', () => {
+  const box = () => screen.getByRole('checkbox', { name: text.reverseNextMonthLabel });
+
+  it('mati di jurnal baru, dan tersimpan bersama jurnalnya', async () => {
+    const bodies: ManualJournalInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/manual-journals', async ({ request, response }) => {
+        bodies.push(await request.json());
+        server.use(serveJournal(journal({ reverse_next_month: true })));
+        return response(201).json(journal({ reverse_next_month: true }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+    expect(box()).not.toBeChecked();
+
+    await user.click(box());
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.reverse_next_month).toBe(true);
+  });
+
+  it('terbuka lagi tercentang saat Draf diubah', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveJournal(journal({ reverse_next_month: true })),
+    );
+    renderApp(`/finance/manual-journals/${journalId}/edit`);
+
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(box()).toBeChecked();
+  });
+
+  it('tidak tampil di Draf pembalikan', async () => {
+    const reverses = {
+      id: '0190f1d2-0000-7000-8000-00000000a009',
+      draft_code: 'DRAFT-0001',
+      number: 'JV/2026/11/0001',
+      journal_date: '2026-11-30',
+      status: 'POSTED' as const,
+    };
+    server.use(signedInAs(admin), serveOptions, serveJournal(journal({ reverses })));
+    renderApp(`/finance/manual-journals/${journalId}/edit`);
+
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(
+      screen.queryByRole('checkbox', { name: text.reverseNextMonthLabel }),
+    ).not.toBeInTheDocument();
+  });
+});

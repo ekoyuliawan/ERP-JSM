@@ -177,9 +177,24 @@ function journalFacts(journal: ManualJournal): DocumentFacts {
     journal.external_reference === undefined
       ? undefined
       : { label: text.referenceLabel, value: journal.external_reference },
+    reversalFact(journal),
     { ...amountFigure(labels.debit, journal.total_debit, journal), lead: true },
     amountFigure(labels.credit, journal.total_credit, journal),
   ];
+}
+
+/** Of a marked journal: that it is to be reversed, and once posted whether it has been. */
+function reversalFact({ reverse_next_month, reversals, status }: ManualJournal) {
+  if (!reverse_next_month || status === 'VOIDED') {
+    return undefined;
+  }
+  const posted = reversals?.some((reversal) => reversal.status === 'POSTED') === true;
+  // Posted without a posted reversal is Belum dibalik, as the queue and Beranda count it.
+  const standing = status === 'POSTED' ? text.reverseNextMonthWaiting : text.reverseNextMonthLabel;
+  return {
+    label: text.reverseNextMonthHeading,
+    value: posted ? text.reverseNextMonthDone : standing,
+  };
 }
 
 /** A line with its 1-based place in the journal, which is also its row key. */

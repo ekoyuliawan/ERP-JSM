@@ -1033,3 +1033,48 @@ describe('Beranda setelah Posting dan Void', () => {
     await shows('1.000.000,00', false);
   });
 });
+
+describe('Beranda: Jurnal Umum belum dibalik', () => {
+  const lastMonthEnd = () => addDays(`${today().slice(0, 7)}-01`, -1);
+  const serveUnreversed = (asked: URLSearchParams[]) =>
+    serveCounts((path, query) => {
+      if (query.get('queue') !== 'UNREVERSED') {
+        return 0;
+      }
+      expect(path).toBe('/api/v1/manual-journals');
+      asked.push(query);
+      return 2;
+    });
+
+  it('menghitung yang bertanggal sebelum bulan ini dan membuka antreannya', async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      signedInAs(holding('manual_journal.read', 'manual_journal.create')),
+      serveUnreversed(asked),
+    );
+
+    renderApp('/');
+
+    const mine = await within(await section(text.todo)).findByRole('list', { name: text.working });
+    expect(
+      await within(mine).findByRole('link', {
+        name: new RegExp(`${text.unreversedJournals}.*2`),
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/finance/manual-journals?queue=UNREVERSED&date_to=${lastMonthEnd()}`,
+    );
+    expect(asked[0]?.get('date_to')).toBe(lastMonthEnd());
+  });
+
+  it('tidak dihitung bagi yang hanya boleh membaca', async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(signedInAs(holding('manual_journal.read')), serveUnreversed(asked));
+
+    renderApp('/');
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(text.unreversedJournals)).not.toBeInTheDocument();
+    expect(asked).toHaveLength(0);
+  });
+});

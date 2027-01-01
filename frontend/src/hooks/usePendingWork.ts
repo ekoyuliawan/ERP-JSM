@@ -1,5 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
+import { ArrowsCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsCounterClockwise';
 import { CertificateIcon } from '@phosphor-icons/react/dist/csr/Certificate';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { PercentIcon } from '@phosphor-icons/react/dist/csr/Percent';
@@ -7,6 +8,7 @@ import { useQueries } from '@tanstack/react-query';
 
 import type { Me } from '../lib/api/client';
 import { today } from '../lib/dates';
+import { unreversedBefore } from '../lib/manualJournalSearch';
 import { messages } from '../lib/messages';
 import { modulesFor } from '../lib/navigation';
 import { can } from '../lib/permissions';
@@ -15,6 +17,7 @@ import {
   type Destination,
   customerDeposits,
   documentPermission,
+  manualJournals,
   salesInvoices,
   sourceDocuments,
   type SourceDocumentAdapter,
@@ -22,6 +25,7 @@ import {
 } from '../lib/sourceDocuments';
 import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
 import { countCustomerDepositsWithoutTaxInvoice } from './useCustomerDeposits';
+import { countUnreversedJournals } from './useManualJournals';
 import { countSalesInvoicesWithoutTaxInvoice } from './useSalesInvoices';
 import { countUnreceivedWithholdingCertificates } from './useWithholdingCertificates';
 
@@ -128,6 +132,21 @@ function workFor(me: Me): Work[] {
       queryFn: () => document.api.countOwn(returned),
     })),
   );
+  // Those of this month are not late yet.
+  if (may(manualJournals, 'read') && may(manualJournals, 'create')) {
+    const month = `${today().slice(0, 7)}-01`;
+    work.push({
+      group: 'mine',
+      row: text.unreversedJournals,
+      title: text.unreversedJournals,
+      Icon: ArrowsCounterClockwiseIcon,
+      label: manualJournals.label,
+      name: text.unreversedJournals,
+      to: listOf(manualJournals, unreversedBefore(month)),
+      queryKey: queryKeys.manualJournals.list(`unreversed-${month}`),
+      queryFn: () => countUnreversedJournals(month),
+    });
+  }
   // The two queues a Diajukan document waits in, each for whoever takes its step.
   for (const { group, action, queue, name } of waitingSteps) {
     for (const document of documentsInMenuOrder) {

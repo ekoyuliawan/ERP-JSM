@@ -61,6 +61,16 @@ func (s *Server) CloseFiscalPeriod(ctx context.Context, request gen.CloseFiscalP
 	return gen.CloseFiscalPeriod200JSONResponse(toFiscalPeriod(closed)), nil
 }
 
+func (s *Server) GetFiscalPeriodCloseWarnings(ctx context.Context, request gen.GetFiscalPeriodCloseWarningsRequestObject) (gen.GetFiscalPeriodCloseWarningsResponseObject, error) {
+	warnings, err := s.finance.FiscalPeriodCloseWarnings(ctx, request.FiscalPeriodId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetFiscalPeriodCloseWarnings200JSONResponse{Warnings: mapSlice(warnings, func(w finance.CloseWarning) gen.FiscalPeriodCloseWarning {
+		return gen.FiscalPeriodCloseWarning{Kind: gen.FiscalPeriodCloseWarningKind(w.Kind), Count: int(w.Count)}
+	})}, nil
+}
+
 func (s *Server) ReopenFiscalPeriod(ctx context.Context, request gen.ReopenFiscalPeriodRequestObject) (gen.ReopenFiscalPeriodResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {

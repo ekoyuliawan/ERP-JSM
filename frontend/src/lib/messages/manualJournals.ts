@@ -34,6 +34,11 @@ export const manualJournals = {
   reverseConflict:
     'Jurnal ini sudah diubah oleh orang lain. Tutup jendela ini dan periksa jurnalnya lagi.',
   reverseFailed: 'Pembalikan gagal dibuat. Coba lagi beberapa saat lagi.',
+  /** The mark of a journal that is to be reversed, which only reminds. */
+  reverseNextMonthHeading: 'Pembalikan',
+  reverseNextMonthLabel: 'Perlu dibalik bulan berikutnya',
+  reverseNextMonthWaiting: 'Belum dibalik',
+  reverseNextMonthDone: 'Sudah dibalik',
   reversedByTitle: 'Dibalik oleh',
   reversesTitle: 'Pembalikan dari',
   /** Under the link of a reversal that is still a Draf, which may be edited. */

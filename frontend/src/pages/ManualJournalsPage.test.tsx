@@ -192,3 +192,32 @@ describe('Daftar Jurnal Umum', () => {
     expect(queries).toHaveLength(0);
   });
 });
+
+describe('Antrean Belum dibalik', () => {
+  it('menghitungnya di tab, dan meminta antrean itu dengan batas tanggalnya', async () => {
+    const queries: URLSearchParams[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/manual-journals', ({ request, response }) => {
+        queries.push(new URL(request.url).searchParams);
+        return response(200).json({
+          items: [salaries],
+          total: 1,
+          summary: { ...noListSummary, queues: { ...noListSummary.queues, unreversed: 3 } },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals?date_to=2026-11-30');
+
+    const tab = await screen.findByRole('radio', {
+      name: new RegExp(`${messages.documentList.unreversedQueue}.*3`),
+    });
+    await user.click(tab.closest('label') ?? tab);
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('queue')).toBe('UNREVERSED');
+    });
+    expect(queries.at(-1)?.get('date_to')).toBe('2026-11-30');
+  });
+});

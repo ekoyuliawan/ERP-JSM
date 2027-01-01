@@ -98,6 +98,7 @@ export type CreateCashAccountRequest = components['schemas']['CreateCashAccountR
 export type UpdateCashAccountRequest = components['schemas']['UpdateCashAccountRequest'];
 export type FiscalYear = components['schemas']['FiscalYear'];
 export type FiscalPeriod = components['schemas']['FiscalPeriod'];
+export type FiscalPeriodCloseWarning = components['schemas']['FiscalPeriodCloseWarning'];
 export type FiscalYearPage = components['schemas']['FiscalYearPage'];
 export type CreateFiscalYearRequest = components['schemas']['CreateFiscalYearRequest'];
 export type ErrorCode = components['schemas']['ErrorCode'];

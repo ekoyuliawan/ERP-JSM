@@ -34,6 +34,7 @@ export interface ManualJournalValues {
   journal_date: string;
   description: string;
   external_reference: string;
+  reverse_next_month: boolean;
   lines: ManualJournalLineValues[];
 }
 
@@ -48,6 +49,7 @@ export function manualJournalSchema(currency: Currency) {
     journal_date: requiredDate(text.dateRequired),
     description: documentText('long'),
     external_reference: documentText('short'),
+    reverse_next_month: z.boolean(),
     lines: documentLines(
       z.object({
         account_id: z.string(),
@@ -60,7 +62,12 @@ export function manualJournalSchema(currency: Currency) {
   }) satisfies z.ZodType<ManualJournalValues>;
 }
 
-const headerFields = ['journal_date', 'description', 'external_reference'] as const;
+const headerFields = [
+  'journal_date',
+  'description',
+  'external_reference',
+  'reverse_next_month',
+] as const;
 const lineFields = ['account_id', 'side', 'amount', 'cost_center_id', 'memo'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
@@ -77,6 +84,7 @@ export function newManualJournalValues(today: string): ManualJournalValues {
     journal_date: today,
     description: '',
     external_reference: '',
+    reverse_next_month: false,
     lines: [emptyLine('DEBIT'), emptyLine('CREDIT')],
   };
 }
@@ -86,6 +94,7 @@ export function manualJournalValues(journal: ManualJournal): ManualJournalValues
     journal_date: journal.journal_date,
     description: journal.description,
     external_reference: journal.external_reference ?? '',
+    reverse_next_month: journal.reverse_next_month,
     lines: journal.lines.map((line) => ({
       account_id: line.account?.id ?? '',
       side: line.side,
@@ -139,6 +148,7 @@ export function manualJournalCopy(
       journal_date: day,
       description: description.text,
       external_reference: '',
+      reverse_next_month: source.reverse_next_month,
       lines,
     },
     changes: [
@@ -159,6 +169,8 @@ export function manualJournalInput(values: ManualJournalValues): ManualJournalIn
     journal_date: values.journal_date,
     description: values.description,
     ...(values.external_reference === '' ? {} : { external_reference: values.external_reference }),
+    // Left out, the server reads it as not marked.
+    ...(values.reverse_next_month ? { reverse_next_month: true } : {}),
     lines: amountLineInputs(values.lines, ({ memo }) => (memo === '' ? {} : { memo })),
   };
 }

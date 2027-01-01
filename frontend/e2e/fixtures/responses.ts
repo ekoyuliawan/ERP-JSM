@@ -65,6 +65,11 @@ export const summed = (items: unknown[]) => ({
     posted: { count: 59, total: '6993943500', outstanding: '4193901500' },
   },
 });
+/** With the queue Belum dibalik, which only Jurnal Umum counts. */
+const withUnreversed = (page: ReturnType<typeof summed>, unreversed: number) => ({
+  ...page,
+  summary: { ...page.summary, queues: { ...page.summary.queues, unreversed } },
+});
 export const noFilters = { customers: [], cash_accounts: [] };
 
 // Beranda: what the company holds, what it is owed by age, and a Penerimaan that waits.
@@ -234,7 +239,7 @@ export const responses: Record<string, unknown> = {
   '/api/v1/vendor-withholding-certificates': vendorWithholdings,
   '/api/v1/vendor-payments': summed(vendorPayments),
   '/api/v1/vendor-payments/filter-options': { vendors: [], cash_accounts: [] },
-  '/api/v1/manual-journals': summed(manualJournals),
+  '/api/v1/manual-journals': withUnreversed(summed(manualJournals), 3),
   '/api/v1/invoice-handovers': handovers,
   '/api/v1/invoice-handovers/filter-options': { customers: [customer] },
   '/api/v1/invoice-handovers/form-options': handoverFormOptions,

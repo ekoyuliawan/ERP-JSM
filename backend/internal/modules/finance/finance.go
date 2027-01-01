@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 	"time"
 
@@ -223,6 +224,9 @@ type Service interface {
 	// CloseFiscalPeriod closes the earliest OPEN Fiscal Period, provided version is still
 	// its current version.
 	CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
+	// FiscalPeriodCloseWarnings is what is worth knowing before closing the Fiscal Period id; none of
+	// it holds the close back. ErrFiscalPeriodNotFound if none.
+	FiscalPeriodCloseWarnings(ctx context.Context, id uuid.UUID) ([]CloseWarning, error)
 	// ReopenFiscalPeriod reopens the latest CLOSED Fiscal Period, provided version is still
 	// its current version.
 	ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
@@ -342,6 +346,18 @@ type FiscalYear struct {
 	ClosingEntryNumbers []string
 }
 
+// CloseWarningKind is what a warning of closing a Fiscal Period is about.
+type CloseWarningKind string
+
+// CloseWarningUnreversedJournals counts the Manual Journals Belum dibalik dated before the period.
+const CloseWarningUnreversedJournals CloseWarningKind = "UNREVERSED_JOURNALS"
+
+// CloseWarning is one kind of warning and how many it is about, never 0.
+type CloseWarning struct {
+	Kind  CloseWarningKind
+	Count int64
+}
+
 type FiscalPeriod struct {
 	ID        uuid.UUID
 	StartDate time.Time
@@ -420,7 +436,9 @@ type ManualJournalDraft struct {
 	JournalDate       time.Time
 	Description       string
 	ExternalReference string
-	Lines             []ManualJournalDraftLine
+	// ReverseNextMonth marks it Perlu dibalik bulan berikutnya, which only reminds.
+	ReverseNextMonth bool
+	Lines            []ManualJournalDraftLine
 }
 
 type ManualJournalDraftLine struct {
@@ -440,6 +458,7 @@ type ManualJournal struct {
 	JournalDate       time.Time
 	Description       string
 	ExternalReference string
+	ReverseNextMonth  bool
 	Status            DocumentStatus
 	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
 	ApprovalState ApprovalState
@@ -564,6 +583,9 @@ type ManualJournalSummary struct {
 }
 
 var manualJournalSortKeys = []string{"code", "date", "total"}
+
+// manualJournalQueues are those of a Diajukan journal, and Belum dibalik.
+var manualJournalQueues = append(slices.Clone(UnowedQueues), QueueUnreversed)
 
 // ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
 // inclusive; a nil field does not filter.

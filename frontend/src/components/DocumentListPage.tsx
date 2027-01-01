@@ -139,6 +139,8 @@ export interface DocumentListDeclaration<
     posted?: (count: number) => string;
     /** Its documents are not owed, so its only queue is Menunggu Posting. */
     submittedOnly?: true;
+    /** It also has the queue Belum dibalik (Jurnal Umum). */
+    unreversed?: true;
     /** The column the Total stands under; `total` when not said. */
     totalKey?: string;
   };
@@ -187,7 +189,10 @@ const settlingStatusOptions = statusOptions.flatMap((option) =>
 function listQueueOptions(
   counts: DocumentListSummary['queues'] | undefined,
   awaitsTaxInvoice: boolean,
-  submittedOnly: boolean,
+  {
+    submittedOnly = false,
+    unreversed = false,
+  }: { submittedOnly?: boolean | undefined; unreversed?: boolean | undefined },
   chosen: string,
   mayApprove: boolean,
 ): ListQueueOption[] {
@@ -215,6 +220,9 @@ function listQueueOptions(
         ]
       : []),
     { value: 'SUBMITTED', label: listText.submittedQueue, count: counts?.submitted },
+    ...(unreversed
+      ? [{ value: 'UNREVERSED', label: listText.unreversedQueue, count: counts?.unreversed }]
+      : []),
     ...(awaitsTaxInvoice
       ? [
           {
@@ -453,7 +461,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const queueOptions = listQueueOptions(
     queueCounts,
     awaitsTaxInvoice,
-    worklist.submittedOnly === true,
+    worklist,
     queue,
     can(me.data, documentPermission(document, 'approve')),
   );

@@ -8,10 +8,12 @@ SELECT nextval('fin_manual_journal_draft_seq')::bigint;
 -- name: InsertManualJournal :one
 INSERT INTO fin_manual_journals (
     draft_code, journal_date, description, external_reference, currency_code, exchange_rate,
-    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id
+    created_at, created_by_user_id, updated_at, updated_by_user_id, reverses_manual_journal_id,
+    reverse_next_month
 ) VALUES (
     @draft_code, @journal_date, @description, sqlc.narg(external_reference), @currency_code,
-    sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by, sqlc.narg(reverses_manual_journal_id)
+    sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by, sqlc.narg(reverses_manual_journal_id),
+    @reverse_next_month
 )
 RETURNING id;
 
@@ -30,7 +32,7 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id, reverses_manual_journal_id
+       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -51,7 +53,7 @@ WHERE l.manual_journal_id = @manual_journal_id
 ORDER BY l.line_no;
 
 -- name: LockManualJournal :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at
+SELECT status, version, journal_entry_id, submitted_by_user_id, approved_at, reverses_manual_journal_id
 FROM fin_manual_journals
 WHERE id = @id
 FOR UPDATE;
@@ -117,6 +119,7 @@ UPDATE fin_manual_journals SET
     journal_date       = @journal_date,
     description        = @description,
     external_reference = sqlc.narg(external_reference),
+    reverse_next_month = @reverse_next_month,
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
@@ -167,6 +170,7 @@ WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
           WHEN 'SUBMITTED' THEN j.status = 'SUBMITTED' AND NOT approval.waits
               AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)
           WHEN 'AWAITING_APPROVAL' THEN approval.waits AND NOT approval.own
+          WHEN 'UNREVERSED' THEN j.unreversed
           ELSE true
       END
 ORDER BY
@@ -185,6 +189,7 @@ SELECT count(*) AS all_count,
        count(*) FILTER (WHERE j.status = 'SUBMITTED' AND NOT approval.waits
            AND NOT (approval.own AND sqlc.arg(forbid_own_posting)::boolean)) AS submitted_count,
        count(*) FILTER (WHERE approval.waits AND NOT approval.own) AS awaiting_approval_count,
+       count(*) FILTER (WHERE j.unreversed) AS unreversed_count,
        count(*) FILTER (WHERE j.status = 'POSTED' AND sqlc.arg(queue)::text = '') AS posted_count,
        COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND sqlc.arg(queue)::text = ''), 0)::numeric
            AS posted_total
@@ -209,6 +214,12 @@ WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
                   AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
+
+-- name: CountUnreversedManualJournals :one
+-- Those Belum dibalik dated before a day, as the queue of the list counts them.
+SELECT count(*)
+FROM fin_manual_journal_list
+WHERE unreversed AND journal_date < @before::date;
 
 -- name: ListAccountRefs :many
 SELECT id, code, name

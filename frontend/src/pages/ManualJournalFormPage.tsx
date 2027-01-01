@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
 import { type AmountCellProps, amountLineColumns } from '../components/AmountLineColumns';
+import { CheckboxField } from '../components/CheckboxField';
 import { CopyNotice } from '../components/CopyNotice';
 import { DateField, LineText } from '../components/DocumentFormFields';
 import {
@@ -46,7 +47,7 @@ const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/e
 
 type PartProps = DocumentPartProps<ManualJournal, ManualJournalFormOptions, ManualJournalValues>;
 
-function JournalHeader({ form, idPrefix }: PartProps) {
+function JournalHeader({ form, idPrefix, saved }: PartProps) {
   return (
     <HeaderFields>
       <HeaderField>
@@ -77,6 +78,18 @@ function JournalHeader({ form, idPrefix }: PartProps) {
           label={text.referenceLabel}
         />
       </HeaderField>
+      {/* A pembalikan is not itself reversed. */}
+      {saved?.reverses === undefined && (
+        <HeaderField holds="tick">
+          <CheckboxField
+            control={form.control}
+            idPrefix={idPrefix}
+            name="reverse_next_month"
+            heading={text.reverseNextMonthHeading}
+            label={text.reverseNextMonthLabel}
+          />
+        </HeaderField>
+      )}
     </HeaderFields>
   );
 }

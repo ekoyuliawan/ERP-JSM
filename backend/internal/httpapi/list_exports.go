@@ -307,7 +307,7 @@ var settlementLabels = map[finance.SettlementStatus]string{
 var queueLabels = map[finance.DocumentQueue]string{
 	finance.QueueOpen: "Belum lunas", finance.QueueOverdue: "Lewat jatuh tempo",
 	finance.QueueSubmitted: "Menunggu Posting", finance.QueueNoTaxInvoice: "Tanpa Faktur Pajak",
-	finance.QueueAwaitingApproval: "Menunggu persetujuan",
+	finance.QueueAwaitingApproval: "Menunggu persetujuan", finance.QueueUnreversed: "Belum dibalik",
 }
 
 // lines is the kop's period line and the lines of the other filters.

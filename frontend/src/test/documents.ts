@@ -264,6 +264,7 @@ export function approvedBy<D extends { trail: DocumentTrail }>(document: D, name
 export const manualJournal = documentFixtures<ManualJournal>({
   draft: {
     provisional: false,
+    reverse_next_month: false,
     id: '0190f1d2-0000-7000-8000-00000000a001',
     draft_code: 'DRAFT-0007',
     journal_date: '2026-12-10',

@@ -52,19 +52,25 @@ import { useMe } from '../hooks/useAuth';
 import {
   type FiscalPeriodChange,
   type FiscalPeriodTransition,
+  useCloseWarnings,
   useCreateFiscalYear,
   useFiscalYears,
   useTransitionFiscalPeriod,
 } from '../hooks/useFiscalYears';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { FiscalPeriod, FiscalYear, PendingDocument } from '../lib/api/client';
+import type {
+  FiscalPeriod,
+  FiscalPeriodCloseWarning,
+  FiscalYear,
+  PendingDocument,
+} from '../lib/api/client';
 import {
   AccountMappingMissingError,
   FiscalPeriodHasPendingDocumentsError,
   FiscalPeriodOutOfOrderError,
   PermissionDeniedError,
 } from '../lib/api/errors';
-import { formatDateTime } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import {
   type NewFiscalYearValues,
   formatDateRange,
@@ -74,8 +80,9 @@ import {
 } from '../lib/fiscalPeriods';
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
 import { Controller } from '../lib/formController';
+import { unreversedBefore } from '../lib/manualJournalSearch';
 import { messages } from '../lib/messages';
-import { documentPermission, sourceDocuments } from '../lib/sourceDocuments';
+import { documentPermission, manualJournals, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
@@ -318,6 +325,75 @@ function PendingDocumentLinks({
   );
 }
 
+/** What each kind of warning says, and the list that holds what it counts. */
+function warningText(period: FiscalPeriod) {
+  return {
+    UNREVERSED_JOURNALS: {
+      said: (total: number) => text.unreversed(total, formatDate(period.start_date)),
+      readBy: documentPermission(manualJournals, 'read'),
+      list: (
+        <Link
+          to="/finance/manual-journals"
+          search={{ page: 1, status: 'all', ...unreversedBefore(period.start_date) }}
+        >
+          {text.seeUnreversed}
+        </Link>
+      ),
+    },
+  } satisfies Record<FiscalPeriodCloseWarning['kind'], unknown>;
+}
+
+/**
+ * What is worth knowing before closing period. It holds nothing back: the answer can be given while
+ * it loads, and when it cannot be read.
+ */
+function CloseWarnings({ period }: { period: FiscalPeriod }) {
+  const { token } = theme.useToken();
+  const me = useMe();
+  const query = useCloseWarnings(period.id);
+  const said = warningText(period);
+  // Each answer stands as high as a warning of two lines, so the buttons do not move under the
+  // pointer when it arrives.
+  const room = { minHeight: token.controlHeight * 2 };
+  return (
+    <div role="status" style={{ marginTop: token.marginSM }}>
+      {query.isError ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={room}
+          title={text.unreversedFailed}
+          action={
+            <Button size="small" loading={query.isFetching} onClick={() => void query.refetch()}>
+              {text.retry}
+            </Button>
+          }
+        />
+      ) : query.data === undefined ? (
+        <Alert type="info" showIcon style={room} title={text.checkingUnreversed} />
+      ) : query.data.warnings.length === 0 ? (
+        <Alert type="info" showIcon style={room} title={text.noUnreversed} />
+      ) : (
+        query.data.warnings.map(({ kind, count }) => (
+          <Alert
+            key={kind}
+            type="warning"
+            showIcon
+            style={room}
+            // The link goes with the sentence: the box stays as low as the room kept for it.
+            title={
+              <>
+                {said[kind].said(count)}{' '}
+                {me.data !== undefined && can(me.data, said[kind].readBy) && said[kind].list}
+              </>
+            }
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
 interface FiscalYearSectionProps {
   year: FiscalYear;
   canUpdate: boolean;
@@ -389,7 +465,16 @@ function FiscalYearSection({
           <div style={room}>
             <ConfirmButton
               title={copy.confirm(periodName(period))}
-              description={copy.confirmHelp}
+              description={
+                kind === 'close' ? (
+                  <>
+                    {copy.confirmHelp}
+                    <CloseWarnings period={period} />
+                  </>
+                ) : (
+                  copy.confirmHelp
+                )
+              }
               confirmLabel={copy.confirmOk}
               cancelLabel={text.cancel}
               onConfirm={(button) => onChange(kind, period, button)}

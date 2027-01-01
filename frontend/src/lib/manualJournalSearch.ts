@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { addDays } from './dates';
 import {
   type DateRange,
   dateBound,
@@ -11,7 +12,7 @@ import {
 export const manualJournalSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
-  ...listOrderFilters(['code', 'date', 'total'], submittedQueues),
+  ...listOrderFilters(['code', 'date', 'total'], [...submittedQueues, 'UNREVERSED']),
 });
 
 export type ManualJournalSearch = z.infer<typeof manualJournalSearchSchema>;
@@ -39,3 +40,11 @@ export const manualJournalDateRange: DateRange<ManualJournalSearch> = {
 export const newManualJournalSearchSchema = z.object({
   copy_of: z.uuid().optional().catch(undefined),
 });
+
+/**
+ * The queue Belum dibalik of the journals dated before `day`. Beranda and the Tutup dialog count it
+ * and open it, so what is counted is what is listed.
+ */
+export function unreversedBefore(day: string) {
+  return { queue: 'UNREVERSED', date_to: addDays(day, -1) } as const;
+}
