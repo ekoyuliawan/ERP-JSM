@@ -376,10 +376,12 @@ function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
       <LineText text={name} also={other && account !== undefined ? [account] : undefined} />
       {/* Paper has the Deskripsi of every line. */}
       {repeats && <PaperOnly>{description}</PaperOnly>}
-      {other ? (
-        <LineText second text={description} />
-      ) : (
-        account !== undefined && <LineText second text={account} />
+      {other && <LineText row="second" text={description} />}
+      {/* Without its label, so the Akun itself is read in a narrow column. */}
+      {!other && account !== undefined && revenue !== undefined && (
+        <LineText row="second" text={account} more>
+          {shared.refLabel(revenue.code, revenue.name)}
+        </LineText>
       )}
       {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
     </LineName>

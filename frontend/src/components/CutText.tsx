@@ -20,6 +20,8 @@ interface CutTextProps {
    * printed. With `focusable`, the text is then a Tab stop also while nothing is cut.
    */
   also?: readonly string[] | undefined;
+  /** Where the whole opens: over a row's first text, so it does not cover the second's. */
+  placement?: 'topLeft' | 'bottomLeft' | undefined;
 }
 
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
@@ -30,6 +32,7 @@ export function CutText({
   more,
   keepsEnd = false,
   also,
+  placement = 'bottomLeft',
 }: CutTextProps) {
   const rest = also ?? [];
   const beside = rest.length > 0;
@@ -40,7 +43,7 @@ export function CutText({
   const shown = (
     <Tooltip
       title={beside ? [whole, ...rest].map((each, index) => <div key={index}>{each}</div>) : whole}
-      placement="bottomLeft"
+      placement={placement}
       arrow={false}
       open={open}
       onOpenChange={onOpenChange}

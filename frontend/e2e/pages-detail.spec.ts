@@ -1292,8 +1292,9 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     const rows = sheet(page).locator('tbody > tr[data-row-key]');
     const account = `${messages.salesInvoices.revenueAccountLabel}: 4101 — ${akun.name}`;
 
-    // Line 1: the Akun stands in the second row, in place of the Deskripsi.
-    await expect(rows.nth(0).getByText(account, { exact: true })).toBeInViewport();
+    // Line 1: the Akun stands in the second row, in place of the Deskripsi. Without its label, so
+    // the Akun itself is read in a narrow column.
+    await expect(rows.nth(0).getByText(`4101 — ${akun.name}`, { exact: true })).toBeInViewport();
     await expect(rows.nth(0).getByText(name, { exact: true })).not.toBeInViewport({ ratio: 0.5 });
     // Line 2: the Deskripsi stands there, and the Akun comes with the name.
     await expect(rows.nth(1).getByText(other, { exact: true })).toBeInViewport();
@@ -1305,6 +1306,30 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     await rows.nth(1).locator('[tabindex="0"]').first().focus();
     await expect(page.getByRole('tooltip')).toContainText(account);
   });
+
+  // Counting the words on paper passes a name stacked a word a line, or a column covered.
+  for (const detail of [faktur, tagihan]) {
+    test(`${detail.label}: di kertas semua kolom muat, dan nama tidak menjadi tumpukan kata`, async ({
+      page,
+    }) => {
+      await opened(page, detail);
+      // An A4 sheet less 10 mm margins, narrower than any screen.
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      await page.setViewportSize({ width: 718, height: 1123 });
+      await page.emulateMedia({ media: 'print' });
+
+      expect(
+        await sheet(page)
+          .getByRole('table')
+          .last()
+          .evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)),
+      ).toBeLessThanOrEqual(0);
+      const named = await sheet(page).locator('thead th').nth(1).boundingBox();
+      expect(named?.width ?? 0).toBeGreaterThanOrEqual(140);
+      const rows = await boxes(sheet(page).locator('tbody > tr[data-row-key]'));
+      expect(Math.max(...rows.map(({ height }) => height))).toBeLessThanOrEqual(160);
+    });
+  }
 
   for (const detail of [faktur, tagihan]) {
     test(`${detail.label}: kertas memuat Deskripsi, Akun, DPP, dan PPN tiap baris`, async ({

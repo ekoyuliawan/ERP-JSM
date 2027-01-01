@@ -25,19 +25,29 @@ export function LineName({ children }: { children: React.ReactNode }) {
 export function LineText({
   text,
   also,
-  second = false,
+  row = 'first',
+  more,
   children = text,
 }: {
   text: string;
   /** What comes with it when shown whole, and on paper, but has no room in the row. */
   also?: readonly string[] | undefined;
-  second?: boolean;
-  /** What stands in the row, when it is more than the text. */
+  /** `number`: an old document's, which keeps its own width instead of taking a name's. */
+  row?: 'first' | 'second' | 'number';
+  /** `text` says more than the row does, such as the label of an Akun. */
+  more?: boolean;
+  /** What stands in the row, when it is more than the text or shorter. */
   children?: React.ReactNode;
 }) {
   return (
-    <div className={second ? styles.second : styles.first}>
-      <CutText whole={text} also={also} focusable>
+    <div className={{ first: styles.first, second: styles.second, number: styles.kept }[row]}>
+      <CutText
+        whole={text}
+        also={also}
+        placement={row === 'second' ? 'bottomLeft' : 'topLeft'}
+        {...(more !== undefined && { more })}
+        focusable
+      >
         {children}
       </CutText>
     </div>
@@ -65,7 +75,7 @@ export function LineAccount({
           account === undefined ? '–' : messages.documentForm.refLabel(account.code, account.name)
         }
       />
-      {note !== undefined && <LineText second text={note} />}
+      {note !== undefined && <LineText row="second" text={note} />}
     </LineName>
   );
 }
@@ -125,7 +135,12 @@ export function LineTax({
         />
       )}
       {figures.map(({ label, amount, shown }) => (
-        <div key={label} className={shown ? styles.figureNote : styles.paperOnly}>
+        <div
+          key={label}
+          className={
+            shown ? styles.figureNote : `${styles.paperOnly ?? ''} ${styles.paperFigure ?? ''}`
+          }
+        >
           <span>{label}</span>{' '}
           <span>
             <Amount shown={formatAmount(amount, minorUnit)} />

@@ -172,6 +172,7 @@ function openingColumns<Line extends OpeningLine>({
         <>
           {/* The day of the old document comes with its number on hover, on focus, and on paper. */}
           <LineText
+            row="number"
             text={old.number(line)}
             also={[`${old.dateTitle}: ${formatDate(old.date(line))}`]}
           />

@@ -151,7 +151,7 @@ function SettledBill({ bill }: { bill: VendorPaymentAllocation['bill'] }) {
       </LineNumber>
       {/* The due date first: a long number of the Vendor's is what is cut. */}
       <LineText
-        second
+        row="second"
         text={`${text.dueDateLabel} ${formatDate(bill.due_date)} · ${text.billNumberLabel} ${bill.vendor_bill_number}`}
       >
         <span>{text.dueDateLabel}</span> <span>{formatDate(bill.due_date)}</span>

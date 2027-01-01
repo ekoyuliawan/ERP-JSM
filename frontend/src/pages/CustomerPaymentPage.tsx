@@ -162,7 +162,7 @@ function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoi
       </LineNumber>
       {/* The day the invoice is of comes with the rest on hover, on focus, and on paper. */}
       <LineText
-        second
+        row="second"
         text={`${text.dueDateLabel} ${formatDate(invoice.due_date)} · ${text.invoiceKind[invoice.kind]}`}
         also={[`${text.invoiceDateLabel}: ${formatDate(invoice.invoice_date)}`]}
       >

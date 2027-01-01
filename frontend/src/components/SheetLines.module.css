@@ -49,9 +49,16 @@
   overflow-wrap: normal;
 }
 
-.number {
+.number,
+.kept {
   font-weight: var(--ant-font-weight-strong);
   white-space: nowrap;
+}
+
+/* As wide as it is, up to what a text of a list takes. */
+.kept {
+  width: max-content;
+  max-width: var(--ant-list-text-width);
 }
 
 .second {
@@ -60,9 +67,12 @@
   color: var(--ant-color-text-secondary);
 }
 
-/* A row with a name gives it all the room the other columns do not need. */
-.lines tr:has(.name) > .cell:not(:has(.name)) {
-  width: var(--ant-line-width) !important;
+/* A row with a name gives it all the room the other columns do not need. Not on paper, whose
+   columns would each be left a few letters wide. */
+@media screen {
+  .lines tr:has(.name) > .cell:not(:has(.name)) {
+    width: var(--ant-line-width) !important;
+  }
 }
 
 /* Two rows of text make a line of 50px, as on the 4B board. */
@@ -185,6 +195,10 @@
   .centre,
   .centre.roomy {
     width: auto;
+    min-width: var(--ant-line-note-width);
+  }
+
+  .centre .note {
     min-width: 0;
   }
 
@@ -198,8 +212,10 @@
   }
 
   .first,
-  .second {
+  .second,
+  .kept {
     width: auto;
+    max-width: none;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -219,5 +235,25 @@
     clip-path: none;
     opacity: 1;
     white-space: normal;
+  }
+
+  /* Seven columns and more on a sheet of paper: drawn smaller, and with less room at their sides,
+     the names keep words whole. */
+  .lines {
+    zoom: 0.85;
+  }
+
+  .lines .headCell,
+  .lines .cell {
+    padding-inline: var(--ant-padding-xxs) !important;
+  }
+
+  .lines .cell {
+    font-size: var(--ant-font-size-sm);
+  }
+
+  /* A figure stays beside its label. */
+  .paperFigure {
+    white-space: nowrap !important;
   }
 }
