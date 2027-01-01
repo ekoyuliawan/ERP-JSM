@@ -11,7 +11,7 @@ import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { figure, head } from '../test/sheet';
+import { figure, head, sheetArrived } from '../test/sheet';
 
 // The arrangement of a detail page (#272): its head, figures, sheet, and the column beside it.
 
@@ -59,6 +59,7 @@ async function openDetail(invoice: SalesInvoice, me: Me = admin) {
   await screen.findByRole('heading', {
     name: cycle.detailTitle(invoice.number ?? invoice.draft_code),
   });
+  await sheetArrived();
   return user;
 }
 
