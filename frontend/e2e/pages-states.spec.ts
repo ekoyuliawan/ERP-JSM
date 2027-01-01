@@ -801,7 +801,8 @@ test.describe('alat keadaan', () => {
     const found = await overlapping(
       page,
       `<div style="height: 30px; overflow: auto"><div>Baris pertama</div><div>Baris kedua</div></div>
-       <div style="margin-top: -6px"><button style="border: 0; padding: 0">Tambah baris</button></div>`,
+       <div style="margin-top: -6px"><button style="border: 0; padding: 0; background: none"
+       >Tambah baris</button></div>`,
     );
     expect(found).toEqual([]);
   });
