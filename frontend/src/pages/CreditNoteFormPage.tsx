@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { useCallback, useMemo } from 'react';
@@ -28,6 +27,7 @@ import { PickSearch } from '../components/PickSearch';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePickRows } from '../hooks/usePickRows';
@@ -747,6 +747,11 @@ function NoteTotal(props: PartProps) {
   );
 }
 
+/** Every figure of a Draf is worked from its invoice's lines. */
+function useInvoiceLinesAnswered(draft: CreditNote | undefined) {
+  return answeredSinceOpened(useInvoiceLines(draft?.sales_invoice.id ?? ''));
+}
+
 const creditNoteForm: DocumentFormDeclaration<
   CreditNote,
   CreditNoteFormOptions,
@@ -759,7 +764,7 @@ const creditNoteForm: DocumentFormDeclaration<
   fetchOptions: creditNoteFormApi.fetchOptions,
   create: creditNoteFormApi.create,
   update: creditNoteFormApi.update,
-  resolver: (currency) => zodResolver(creditNoteSchema(currency)),
+  schema: (currency) => creditNoteSchema(currency),
   defaults: (document, day) =>
     document === undefined ? newCreditNoteValues(day) : creditNoteValues(document),
   fields: creditNoteFields,
@@ -768,6 +773,7 @@ const creditNoteForm: DocumentFormDeclaration<
   held: (document) => [document.customer],
   focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
   useStanding: useNoteStanding,
+  useAnswered: useInvoiceLinesAnswered,
   needsLine: { message: text.lineRequired, after: 'sales_invoice_id' },
   Header: DocumentHeader,
   framed: {

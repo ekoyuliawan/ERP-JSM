@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
@@ -475,7 +474,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
   fetchOptions: apBillFormApi.fetchOptions,
   create: apBillFormApi.create,
   update: apBillFormApi.update,
-  resolver: (currency, options) => zodResolver(apBillSchema(options, currency)),
+  schema: (currency, options) => apBillSchema(options, currency),
   defaults: (bill, day) => (bill === undefined ? newAPBillValues(day) : apBillValues(bill)),
   fields: (lines, deductions, values) => apBillFields(lines, deductions, values.deposits.length),
   toInput: apBillInput,

@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, ConfigProvider, Flex, Form, Typography, theme } from 'antd';
@@ -17,14 +18,16 @@ import {
   type DefaultValues,
   type FieldValues,
   type Path,
-  type Resolver,
   type UseFormReturn,
   get,
   useForm,
 } from 'react-hook-form';
+import type { z } from 'zod';
 
+import { AskedAhead } from '../hooks/useAskedAhead';
 import { useMe } from '../hooks/useAuth';
 import { noLineMark, useDropNoLineMark } from '../hooks/useDropNoLineMark';
+import { FirstDrawing, useFirstDrawing } from '../hooks/useFirstDrawing';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -251,8 +254,8 @@ export interface DocumentFormDeclaration<
   fetchOptions: () => Promise<Options>;
   create: (body: Input) => Promise<Document>;
   update: (change: DocumentUpdate<Input>) => Promise<Document>;
-  /** `options` for a rule that reads what the form offers, such as which Vendor is PKP. */
-  resolver: (currency: Currency, options: Options) => Resolver<Values>;
+  /** What a Draf is checked by; `options` for a rule that reads them, such as which Vendor is PKP. */
+  schema: (currency: Currency, options: Options) => z.ZodType<Values, Values>;
   /** The values a new document starts from on `day` (with `options`, for one opened from another document), or a Draf's own. */
   defaults: (current: Document | undefined, day: string, options: Options) => DefaultValues<Values>;
   /**
@@ -262,6 +265,13 @@ export interface DocumentFormDeclaration<
   fields: (lineCount: number, moreCount: number, values: Values) => readonly Path<Values>[];
   /** `known` is what the parts of the form are drawn from, for a value worked out rather than typed. */
   toInput: (values: Values, known: { options: Options; saved: Document | undefined }) => Input;
+  /**
+   * A hook: whether what a saved Draf's figures are read against has been answered, such as the
+   * invoices a payment settles. Until then the form is not drawn, as it would move once that came
+   * (#749). A load that failed is answered too: the form says so itself. `draft` is none while it
+   * is still being read.
+   */
+  useAnswered?: (draft: Document | undefined) => boolean;
   /** A line as the Tambah baris button adds it. */
   emptyLine?: () => object;
   /** The master records a Draf refers to, which its form shows even once deactivated. */
@@ -387,6 +397,8 @@ function NewDocument<
   return <Loading title={form.text.newTitle} framed />;
 }
 
+const useNothingToAnswer = () => true;
+
 function EditDocument<
   Document extends CycleDocument,
   Options extends { currency: Currency },
@@ -398,6 +410,8 @@ function EditDocument<
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const currentError = useLoadFailure(current);
   const optionsError = useLoadFailure(options);
+  const { useAnswered = useNothingToAnswer } = form;
+  const answered = useAnswered(current.data);
   const back = { to: form.document.routes.list.to };
   // Whether the form has been on screen. From then on a status change leaves it there, with what
   // was typed into it; a document that is no Draf when the form would open gets none.
@@ -427,7 +441,13 @@ function EditDocument<
       />
     );
   }
-  if (current.data === undefined || options.data === undefined || checking) {
+  if (
+    current.data === undefined ||
+    options.data === undefined ||
+    checking ||
+    // Only before it opens: a Pelanggan chosen in the open form holds nothing back.
+    (!opened && !answered)
+  ) {
     const lostDocument =
       current.data === undefined && currentError !== null
         ? documentFailure(currentError, current, cycle)
@@ -459,7 +479,11 @@ function EditDocument<
   if (!opened) {
     setOpened(true);
   }
-  return <DocumentForm form={form} options={options.data} current={current.data} />;
+  return (
+    <AskedAhead value>
+      <DocumentForm form={form} options={options.data} current={current.data} />
+    </AskedAhead>
+  );
 }
 
 /** Where a save leads: the Draf's page, the same once submitted, or nowhere. */
@@ -484,6 +508,7 @@ function DocumentForm<
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
   const isShort = useMediaQuery(shortFormQuery);
+  const isFirstDrawing = useFirstDrawing();
   const { document, idPrefix, Header, framed, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
@@ -506,8 +531,9 @@ function DocumentForm<
     current !== undefined && current.status !== 'DRAFT' && !ownSubmit ? current : undefined;
   const canSubmit = me.data !== undefined && can(me.data, documentPermission(document, 'submit'));
   const currency = current?.currency ?? options.currency;
+  const schema = declaration.schema(currency, options);
   const form = useForm<Values>({
-    resolver: declaration.resolver(currency, options),
+    resolver: zodResolver(schema),
     mode: 'onTouched',
     shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),
@@ -1004,6 +1030,11 @@ function DocumentForm<
     }
   };
   const isWrong = mistakes.length > 0;
+  // react-hook-form works `isValid` out only after the first drawing, so until something is
+  // changed the schema is asked at once: the bar would first say "Belum lengkap" (#749). Read all
+  // the same, which is what has react-hook-form work it out.
+  const { isDirty, isValid: checkedValid } = form.formState;
+  const isValid = isDirty ? checkedValid : schema.safeParse(form.getValues()).success;
   return (
     <Page title={title} fill>
       {saved?.status === 'DRAFT' && changedDocument === undefined && (
@@ -1013,193 +1044,201 @@ function DocumentForm<
       {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
           submit button and no onFinish, which a browser still reaches by Enter in a form with a
           single text input. */}
-      <HeldRefs.Provider value={held}>
-        {/* A picked line has nothing to take from the one above it. */}
-        <CopyAbove.Provider value={pick === undefined ? edits.copyAbove : copyNothing}>
-          <Unpicked value={refused ? unpicked : undefined}>
-            <Form
-              layout="vertical"
-              aria-label={title}
-              noValidate
-              requiredMark={requiredMark}
-              onKeyDownCapture={(event) => {
-                const key = withCommand(event) ? event.key.toLowerCase() : '';
-                if (key === 'd') {
-                  // The browser's bookmark; the cell it is pressed in does the copying.
-                  event.preventDefault();
-                }
-                if (key === 'z' && edits.isUndoable()) {
-                  // Instead of the isian's own undo, which has nothing typed since to take back.
-                  event.preventDefault();
-                  undoLast(event.currentTarget);
-                  return;
-                }
-                beforeIsian(event, () => {
-                  appendWhere(event.currentTarget, event.target);
-                });
-              }}
-              onInputCapture={(event) => {
-                // A checkbox picks its row, which Ctrl Z takes back: nothing is typed in it.
-                const { target } = event;
-                if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') {
-                  edits.noteTyping();
-                }
-              }}
-              onKeyDown={(event) => {
-                const { currentTarget: formElement, target } = event;
-                afterIsian(event, () => {
-                  appendWhere(formElement, target);
-                });
-              }}
-              // What takes the focus is brought out from under the column names and the bar, which a
-              // browser does not do for what already lies inside the window.
-              rootClassName={styles.sheet ?? ''}
-              onFocus={(event) => {
-                event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-              }}
-            >
-              {/* Always here, so a window made shorter does not draw the isian anew. */}
-              <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
-                <div className={styles.head} data-aside={Aside === undefined ? undefined : true}>
-                  <Header {...parts} />
-                  {Aside !== undefined && <Aside {...parts} />}
-                </div>
-              </ConfigProvider>
-              <div className={framed.lane ? styles.area : styles.through}>
-                <div
-                  ref={work}
-                  id={workScrollerId}
-                  className={styles.work}
-                  data-lane={framed.lane ? true : undefined}
-                >
-                  {pick !== undefined && <pick.Grid {...pickParts} />}
-                  {gridColumns !== undefined && (
-                    <LineGrid
-                      columns={gridColumns}
-                      shared={parts}
-                      ids={edits.lineIds}
-                      onRemove={removeLine}
-                      actions={lineActions}
-                      onEmptied={focusAddButton}
-                      Note={Note}
-                      lane={framed.lane === true}
-                      more={moreGrid}
-                      ownEnd={gridGoesOn}
-                    />
-                  )}
-                  {Section !== undefined && (
-                    <div className={styles.under} data-section>
-                      <Section
-                        {...parts}
-                        isOpen={isSectionOpen}
-                        onOpen={() => {
-                          setSectionOpen(true);
-                        }}
+      <FirstDrawing value={isFirstDrawing}>
+        <HeldRefs.Provider value={held}>
+          {/* A picked line has nothing to take from the one above it. */}
+          <CopyAbove.Provider value={pick === undefined ? edits.copyAbove : copyNothing}>
+            <Unpicked value={refused ? unpicked : undefined}>
+              <Form
+                layout="vertical"
+                aria-label={title}
+                noValidate
+                requiredMark={requiredMark}
+                onKeyDownCapture={(event) => {
+                  const key = withCommand(event) ? event.key.toLowerCase() : '';
+                  if (key === 'd') {
+                    // The browser's bookmark; the cell it is pressed in does the copying.
+                    event.preventDefault();
+                  }
+                  if (key === 'z' && edits.isUndoable()) {
+                    // Instead of the isian's own undo, which has nothing typed since to take back.
+                    event.preventDefault();
+                    undoLast(event.currentTarget);
+                    return;
+                  }
+                  beforeIsian(event, () => {
+                    appendWhere(event.currentTarget, event.target);
+                  });
+                }}
+                onInputCapture={(event) => {
+                  // A checkbox picks its row, which Ctrl Z takes back: nothing is typed in it.
+                  const { target } = event;
+                  if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') {
+                    edits.noteTyping();
+                  }
+                }}
+                onKeyDown={(event) => {
+                  const { currentTarget: formElement, target } = event;
+                  afterIsian(event, () => {
+                    appendWhere(formElement, target);
+                  });
+                }}
+                // What takes the focus is brought out from under the column names and the bar, which a
+                // browser does not do for what already lies inside the window.
+                rootClassName={styles.sheet ?? ''}
+                onFocus={(event) => {
+                  event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
+              >
+                {/* Always here, so a window made shorter does not draw the isian anew. */}
+                <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
+                  <div className={styles.head} data-aside={Aside === undefined ? undefined : true}>
+                    <Header {...parts} />
+                    {Aside !== undefined && <Aside {...parts} />}
+                  </div>
+                </ConfigProvider>
+                <div className={framed.lane ? styles.area : styles.through}>
+                  <div
+                    ref={work}
+                    id={workScrollerId}
+                    className={styles.work}
+                    data-lane={framed.lane ? true : undefined}
+                  >
+                    {pick !== undefined && <pick.Grid {...pickParts} />}
+                    {gridColumns !== undefined && (
+                      <LineGrid
+                        columns={gridColumns}
+                        shared={parts}
+                        ids={edits.lineIds}
+                        onRemove={removeLine}
+                        actions={lineActions}
+                        onEmptied={focusAddButton}
+                        Note={Note}
+                        lane={framed.lane === true}
+                        more={moreGrid}
+                        ownEnd={gridGoesOn}
                       />
-                    </div>
-                  )}
-                  {Totals !== undefined && (
-                    <div className={styles.under}>
-                      <Totals {...parts} />
-                    </div>
-                  )}
-                </div>
-                {/* What the lane says of a line is drawn over this, its height held by it. */}
-                {framed.lane === true && <div className={styles.lanePlace} aria-hidden />}
-              </div>
-              {(hasGrid || isWrong) && (
-                <div className={styles.strip}>
-                  {pick !== undefined && (
-                    <>
-                      <pick.Strip {...pickParts} />
-                      {editStatus(false)}
-                    </>
-                  )}
-                  {gridColumns !== undefined && (
-                    <>
-                      <Button
-                        ref={addButton}
-                        type="link"
-                        icon={<PlusIcon aria-hidden />}
-                        onClick={inForm(appendLine)}
-                      >
-                        {text.addLine}
-                      </Button>
-                      {more !== undefined && (
-                        <Button
-                          ref={addMoreButton}
-                          type="link"
-                          icon={<PlusIcon aria-hidden />}
-                          onClick={inForm(appendMore)}
-                        >
-                          {more.addLabel}
-                        </Button>
-                      )}
-                      {SectionToggle !== undefined && (
-                        <SectionToggle
+                    )}
+                    {Section !== undefined && (
+                      <div className={styles.under} data-section>
+                        <Section
                           {...parts}
                           isOpen={isSectionOpen}
-                          onToggle={() => {
-                            setSectionOpen((open) => !open);
+                          onOpen={() => {
+                            setSectionOpen(true);
                           }}
                         />
-                      )}
-                      <Typography.Text type="secondary">
-                        {text.lineCount(edits.lineIds.length)}
-                      </Typography.Text>
-                      {editStatus(false)}
-                      {more !== undefined && editStatus(true)}
-                    </>
-                  )}
-                  {!isWrong && (
-                    <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
-                      {text.shortcutsLink}
-                    </Button>
-                  )}
-                  <div className={styles.stripEnd}>
-                    {isWrong ? (
-                      <ErrorSteps
-                        // Each refused save starts at the first again, where the focus goes.
-                        key={form.formState.submitCount}
-                        mistakes={mistakes}
-                        onGo={goToMistake}
-                      />
-                    ) : (
-                      <div className={styles.lineHints}>
-                        <KeyHints hints={shortcuts.lineHints} />
+                      </div>
+                    )}
+                    {Totals !== undefined && (
+                      <div className={styles.under}>
+                        <Totals {...parts} />
                       </div>
                     )}
                   </div>
+                  {/* What the lane says of a line is drawn over this, its height held by it. */}
+                  {framed.lane === true && <div className={styles.lanePlace} aria-hidden />}
                 </div>
-              )}
-              <DocumentBar
-                declaration={declaration}
-                parts={parts}
-                errorCount={mistakes.length}
-                submitCount={form.formState.submitCount}
-                isValid={form.formState.isValid}
-                lacksLines={hasGrid && edits.lineIds.length === 0}
-                canSubmit={canSubmit}
-                refusedDraft={
-                  submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
-                }
-                savedNote={
-                  savedAt === undefined || form.formState.isDirty
-                    ? undefined
-                    : text.draftSaved(savedAt)
-                }
-                untouchedSinceReturn={
-                  !form.formState.isDirty &&
-                  saved?.trail.returned_at !== undefined &&
-                  saved.trail.updated_at === saved.trail.returned_at
-                }
-                hints={<KeyHints hints={shortcuts.saveHints} />}
-                actions={actions}
-              />
-            </Form>
-          </Unpicked>
-        </CopyAbove.Provider>
-      </HeldRefs.Provider>
+                {(hasGrid || isWrong) && (
+                  <div className={styles.strip}>
+                    {pick !== undefined && (
+                      <>
+                        <pick.Strip {...pickParts} />
+                        {editStatus(false)}
+                      </>
+                    )}
+                    {gridColumns !== undefined && (
+                      <>
+                        <Button
+                          ref={addButton}
+                          type="link"
+                          icon={<PlusIcon aria-hidden />}
+                          onClick={inForm(appendLine)}
+                        >
+                          {text.addLine}
+                        </Button>
+                        {more !== undefined && (
+                          <Button
+                            ref={addMoreButton}
+                            type="link"
+                            icon={<PlusIcon aria-hidden />}
+                            onClick={inForm(appendMore)}
+                          >
+                            {more.addLabel}
+                          </Button>
+                        )}
+                        {SectionToggle !== undefined && (
+                          <SectionToggle
+                            {...parts}
+                            isOpen={isSectionOpen}
+                            onToggle={() => {
+                              setSectionOpen((open) => !open);
+                            }}
+                          />
+                        )}
+                        <Typography.Text type="secondary">
+                          {text.lineCount(edits.lineIds.length)}
+                        </Typography.Text>
+                        {editStatus(false)}
+                        {more !== undefined && editStatus(true)}
+                      </>
+                    )}
+                    <div className={styles.stripEnd}>
+                      {isWrong ? (
+                        <ErrorSteps
+                          // Each refused save starts at the first again, where the focus goes.
+                          key={form.formState.submitCount}
+                          mistakes={mistakes}
+                          onGo={goToMistake}
+                        />
+                      ) : (
+                        <>
+                          <div className={styles.lineHints}>
+                            <KeyHints hints={shortcuts.lineHints} />
+                          </div>
+                          {/* Here, and not after what is said at the start, which grows and would
+                            push it along. */}
+                          <Button
+                            type="link"
+                            className={styles.shortcutsLink ?? ''}
+                            onClick={openHelp}
+                          >
+                            {text.shortcutsLink}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <DocumentBar
+                  declaration={declaration}
+                  parts={parts}
+                  errorCount={mistakes.length}
+                  submitCount={form.formState.submitCount}
+                  isValid={isValid}
+                  lacksLines={hasGrid && edits.lineIds.length === 0}
+                  canSubmit={canSubmit}
+                  refusedDraft={
+                    submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
+                  }
+                  savedNote={
+                    savedAt === undefined || form.formState.isDirty
+                      ? undefined
+                      : text.draftSaved(savedAt)
+                  }
+                  untouchedSinceReturn={
+                    !form.formState.isDirty &&
+                    saved?.trail.returned_at !== undefined &&
+                    saved.trail.updated_at === saved.trail.returned_at
+                  }
+                  hints={<KeyHints hints={shortcuts.saveHints} />}
+                  actions={actions}
+                />
+              </Form>
+            </Unpicked>
+          </CopyAbove.Provider>
+        </HeldRefs.Provider>
+      </FirstDrawing>
     </Page>
   );
 }

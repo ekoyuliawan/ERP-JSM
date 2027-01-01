@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +20,7 @@ import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
+import { queryKeys } from '../lib/queryKeys';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
@@ -1021,7 +1022,10 @@ describe('Form Penerimaan Pelanggan', () => {
     await screen.findByRole('button', { name: shared.save });
 
     expect(await screen.findByText(shared.linesNotOpen(2))).toBeInTheDocument();
-    expect(await screen.findAllByText(shared.notOpen)).toHaveLength(2);
+    // Each row says its own a second later, on a timer of its own.
+    await waitFor(() => {
+      expect(screen.getAllByText(shared.notOpen)).toHaveLength(2);
+    });
   });
 
   it('menyebut di bilah bawah Tunai diterima yang kurang dan Kredit dipakai yang melebihi', async () => {
@@ -2034,5 +2038,141 @@ describe('Simpan & ajukan Penerimaan Pelanggan tanpa baris', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
     });
+  });
+});
+
+// Drawn before it is answered, what is worked out from it would move the buttons (#749).
+describe('Draf Penerimaan Pelanggan yang menunggu faktur terbuka', () => {
+  it('tidak menggambar form sebelum faktur terbuka Pelanggannya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    // Every other answer is in: only the held one is still awaited.
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(queryClient.isFetching()).toBe(1);
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('tidak menggambar form sebelum Kredit Pelanggannya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customers/{customerId}/credit', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json(sinarCredit);
+      }),
+      serveOptions,
+      serveOpenInvoices(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('menunggu jawaban baru, bukan memakai faktur terbuka dari kunjungan sebelumnya', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const draft = customerPayment.draft();
+    queryClient.setQueryData(
+      queryKeys.customerPayments.openInvoicesOf(draft.customer.id, draft.document_date),
+      [],
+    );
+    queryClient.setQueryData(
+      queryKeys.customers.creditOf(draft.customer.id, draft.document_date),
+      sinarCredit,
+    );
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  // Said a second after the form opens, as one brought about by typing is, it would move it.
+  it('menampilkan peringatan yang sudah berlaku sejak form dibuka', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOpenInvoices([], []),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: messages.documentForm.save });
+
+    expect(screen.getAllByText(messages.documentForm.notOpen)).toHaveLength(2);
+  });
+
+  it('tetap membuka form bila faktur terbukanya gagal dimuat', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.customerPayments.openInvoicesFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

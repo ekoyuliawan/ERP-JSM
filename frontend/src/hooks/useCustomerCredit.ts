@@ -4,6 +4,7 @@ import { api, type CustomerCredit } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import { isDate } from '../lib/dates';
 import { queryKeys } from '../lib/queryKeys';
+import { useAskedAhead } from './useAskedAhead';
 
 async function fetchCustomerCredit(customerId: string, date: string): Promise<CustomerCredit> {
   return unwrap(
@@ -22,7 +23,9 @@ async function fetchCustomerCredit(customerId: string, date: string): Promise<Cu
  * it.
  */
 export function useCustomerCredit(customerId: string, date?: string) {
+  const askedAhead = useAskedAhead();
   return useQuery({
+    ...askedAhead,
     queryKey: queryKeys.customers.creditOf(customerId, date ?? ''),
     queryFn: () => fetchCustomerCredit(customerId, date ?? ''),
     enabled: customerId !== '' && (date === undefined || isDate(date)),

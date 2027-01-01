@@ -38,6 +38,7 @@ import {
 } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { reconnect } from '../test/reconnect';
+import { recordDrawn } from '../test/recordDrawn';
 import { findMainMenu, openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -2045,5 +2046,69 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     ).toBeInTheDocument();
     observer.disconnect();
     expect(warned).toBe(false);
+  });
+});
+
+// The bar's state is worked out before the form is first drawn (#749): react-hook-form's own
+// comes a drawing later, which would move the buttons.
+describe('Keadaan form di bilah saat dibuka', () => {
+  const draft = cashDisbursement.draft();
+  const api = `${window.location.origin}/api/v1/cash-disbursements`;
+  /** A Penerima longer than the server takes, which the schema holds against the Draf. */
+  const tooLong = { ...draft, payee: 'x'.repeat(101) };
+
+  function open(current = draft) {
+    server.use(
+      signedInAs(admin),
+      http.get(`${api}/form-options`, () => HttpResponse.json(disbursementOptions)),
+      http.get(`${api}/:id`, () => HttpResponse.json(current)),
+      http.put(`${api}/:id`, () =>
+        HttpResponse.json(cashDisbursement.draft({ version: 4, payee: 'PT Graha Sewa' })),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/disbursements/${draft.id}/edit`);
+    return user;
+  }
+
+  const bar = () => screen.findByRole('group', { name: text.barLabel });
+  const opened = () => screen.findByRole('button', { name: text.save });
+
+  it('menulis "Siap diajukan" sejak gambar pertama untuk Draf yang lengkap', async () => {
+    const drawn = recordDrawn();
+    open();
+    await opened();
+
+    expect(await bar()).toHaveTextContent(text.readyToSubmit);
+    expect(drawn()).not.toContain(text.incomplete);
+  });
+
+  it('tidak menulis keadaan lain lebih dulu untuk Draf yang belum lengkap', async () => {
+    const drawn = recordDrawn();
+    open(tooLong);
+    await opened();
+
+    expect(await bar()).toHaveTextContent(text.incomplete);
+    const all = drawn();
+    expect(all).not.toContain(text.readyToSubmit);
+    expect(all).not.toContain(text.notSubmittable);
+  });
+
+  it('tetap benar sesudah isian dibetulkan lalu disimpan', async () => {
+    const user = open(tooLong);
+    await opened();
+    const payee = screen.getByLabelText(messages.cashDisbursements.payeeLabel);
+    expect(await bar()).toHaveTextContent(text.incomplete);
+
+    await user.clear(payee);
+    await user.type(payee, 'PT Graha Sewa');
+    await waitFor(async () => {
+      expect(await bar()).toHaveTextContent(text.readyToSubmit);
+    });
+    await user.keyboard('{Control>}s{/Control}');
+
+    expect(await screen.findByText(/Draf tersimpan/)).toBeInTheDocument();
+    expect(await bar()).toHaveTextContent(text.readyToSubmit);
+    expect(await bar()).not.toHaveTextContent(text.incomplete);
   });
 });

@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 
 import {
@@ -77,7 +76,7 @@ const cashDisbursementForm: DocumentFormDeclaration<
   fetchOptions: cashDisbursementFormApi.fetchOptions,
   create: cashDisbursementFormApi.create,
   update: cashDisbursementFormApi.update,
-  resolver: (currency) => zodResolver(cashDisbursementSchema(currency)),
+  schema: (currency) => cashDisbursementSchema(currency),
   defaults: (current, day) =>
     current === undefined ? newCashDisbursementValues(day) : cashDisbursementValues(current),
   fields: cashDisbursementFields,

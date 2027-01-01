@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -18,6 +19,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
 import { reconnectAndSettle } from '../test/reconnect';
+import { deferred } from '../test/deferred';
 import { reloadApp, renderApp } from '../test/renderApp';
 import { expectOneLineCell } from '../test/lineText';
 import { chooseOption } from '../test/select';
@@ -2223,5 +2225,58 @@ describe('Simpan & ajukan Faktur Penjualan tanpa baris', () => {
     expect(item).toHaveAccessibleDescription(text.itemRequired);
     expect(screen.getByText(shared.errorOnLine(1, text.itemRequired))).toBeInTheDocument();
     expect(sent).toEqual([]);
+  });
+});
+
+// Drawn before it is answered, what is worked out from it would move the buttons (#749).
+describe('Draf Faktur Penjualan yang menunggu Uang Muka Pelanggan', () => {
+  it('tidak menggambar form sebelum Uang Muka Pelanggannya dijawab', async () => {
+    const held = deferred();
+    let asked = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/open-deposits', async ({ response }) => {
+        asked = true;
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveInvoice(salesInvoice.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/invoices/${invoiceId}/edit`);
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    // Every other answer is in: only the held one is still awaited.
+    await waitFor(() => {
+      expect(asked).toBe(true);
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(queryClient.isFetching()).toBe(1);
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  it('tetap membuka form bila Uang Muka Pelanggannya gagal dimuat', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/open-deposits', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+      serveOptions,
+      serveInvoice(salesInvoice.draft()),
+    );
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.salesInvoices.depositsFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

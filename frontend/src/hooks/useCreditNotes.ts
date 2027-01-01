@@ -14,6 +14,7 @@ import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { CreditNoteSearch } from '../lib/creditNoteSearch';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
+import { useAskedAhead } from './useAskedAhead';
 
 /** One page of the list, for the document list module. */
 export async function fetchCreditNotes(search: CreditNoteSearch): Promise<CreditNotePage> {
@@ -67,7 +68,9 @@ async function fetchInvoiceLines(salesInvoiceId: string): Promise<CancellableLin
 
 /** The lines of a Faktur Penjualan a Nota Kredit may cancel; nothing is asked before it is chosen. */
 export function useInvoiceLines(salesInvoiceId: string) {
+  const askedAhead = useAskedAhead();
   return useQuery({
+    ...askedAhead,
     queryKey: queryKeys.creditNotes.invoiceLinesOf(salesInvoiceId),
     queryFn: () => fetchInvoiceLines(salesInvoiceId),
     enabled: salesInvoiceId !== '',
