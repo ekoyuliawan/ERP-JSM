@@ -64,6 +64,9 @@
 
 /* How many wait in a queue. */
 .count {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
   margin-inline-start: var(--ant-margin-xxs);
   padding-inline: var(--ant-padding-xs);
   border-radius: var(--ant-border-radius-lg);
@@ -72,6 +75,14 @@
   font-size: var(--ant-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: var(--ant-line-height-sm);
+}
+
+/* Room for two digits in the count's own font, whatever it says, or does not say yet. */
+.count::after {
+  content: '00';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .alert {
@@ -94,11 +105,11 @@
   }
 
   .bar:has(.dates) {
-    column-gap: var(--ant-margin-sm);
+    column-gap: var(--ant-margin-xs);
   }
 
   .bar:has(.dates) .queues {
-    column-gap: var(--ant-margin-sm);
+    column-gap: var(--ant-margin-xs);
   }
 
   /* Its own buttons, not those of a panel open beside one. */
@@ -117,7 +128,7 @@
 @media screen and (max-width: 1439.98px) {
   .bar:has(.queues > :nth-child(6)),
   .bar .queues:has(> :nth-child(6)) {
-    column-gap: var(--ant-margin-sm);
+    column-gap: var(--ant-margin-xs);
   }
 
   .bar:has(.queues > :nth-child(6)) .controls > span > :global(.ant-btn) {

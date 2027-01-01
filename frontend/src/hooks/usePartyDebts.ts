@@ -49,3 +49,25 @@ export function usePartyDebt(party: 'customer' | 'vendor', id: string, queue: De
     retry: false,
   });
 }
+
+/**
+ * The decimals of the Currency for a Vendor none of whose queues has a row to say them: of any
+ * Tagihan, since the browser does not work them out itself (ADR 0009). Undefined while it loads
+ * and where there is no Tagihan at all.
+ */
+export function useBillMinorUnit(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.apBills.list('minor-unit'),
+    queryFn: async () => {
+      const page = unwrap(
+        await api.GET('/api/v1/ap-bills', { params: { query: { page_size: 1 } } }),
+        'daftar Tagihan Vendor',
+      );
+      // Null, as a query may not answer undefined.
+      return page.items[0]?.currency.minor_unit ?? null;
+    },
+    enabled,
+    retry: false,
+    select: (unit) => unit ?? undefined,
+  });
+}

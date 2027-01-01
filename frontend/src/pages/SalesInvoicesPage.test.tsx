@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -127,7 +127,8 @@ describe('Daftar Faktur Penjualan', () => {
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(draft.getByRole('cell', { name: '13.320.000,00' })).toBeInTheDocument();
     expect(within(row('DRAFT-0001')).getByRole('cell', { name: '100.000,50' })).toBeInTheDocument();
-    expect(screen.getByText(messages.documentList.rowsOf(1, 2) + ' 2')).toBeInTheDocument();
+    // Nothing is posted among them, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
   });
 
@@ -277,6 +278,25 @@ describe('Daftar Faktur Penjualan', () => {
     expect(resultAnnouncement()).toBeEmptyDOMElement();
   });
 
+  // An empty place for a count would say it is still on its way (#711).
+  it('tidak memberi tempat angka pada tab bila daftar gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    renderApp('/sales/invoices');
+
+    await screen.findByText(cycle.loadFailed);
+    const tab = screen
+      .getByRole('radio', { name: messages.documentList.allQueue })
+      .closest('label');
+    expect(tab).toHaveTextContent(messages.documentList.allQueue);
+    expect(tab?.querySelector('[aria-hidden]')).toBeNull();
+  });
+
   it('membuka filter yang tersimpan di URL dan mengabaikan nilai yang tidak sah', async () => {
     const { queries } = await openListAs(
       admin,
@@ -421,6 +441,63 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
     expect(foot).toHaveTextContent(
       `${list.totals} ${messages.settlement.outstandingColumn} 4.193.901.500,00`,
     );
+  });
+
+  // A sum of nothing posted reads as zero, which the list never owes (#711).
+  it('hanya menghitung dokumen, tanpa Total, bila yang dicari belum ada yang diposting', async () => {
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', ({ response }) =>
+        response(200).json({
+          items: [march],
+          total: 1,
+          summary: { ...counted, posted: { count: 0, total: '0', outstanding: '0' } },
+        }),
+      ),
+    );
+    renderApp('/sales/invoices?search=DRAFT');
+
+    const said = await screen.findByText(text.total(1), { selector: 'span' });
+
+    expect(said.parentElement?.parentElement).not.toHaveTextContent(list.totals);
+  });
+
+  it('menulis tab seperti terakhir dilihat selagi daftarnya dimuat lagi', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', async ({ request, response }) => {
+        if (new URL(request.url).searchParams.get('queue') === 'SUBMITTED') {
+          await held.promise;
+        }
+        return response(200).json({
+          items: [march],
+          total: 1,
+          summary: { ...counted, queues: { ...counted.queues, awaiting_approval: 11 } },
+        });
+      }),
+    );
+    const leave = (path: string) => {
+      act(() => {
+        window.history.pushState({}, '', path);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    };
+    const waiting = { name: `${list.approvalQueue} 11` };
+    renderApp('/sales/invoices');
+    await screen.findByRole('radio', waiting);
+    leave('/');
+    await waitFor(() => {
+      expect(screen.queryByRole('radio', waiting)).not.toBeInTheDocument();
+    });
+
+    // Another queue, which nothing is cached for.
+    leave('/sales/invoices?queue=SUBMITTED');
+
+    expect(await screen.findByRole('radio', waiting)).toBeInTheDocument();
+    held.resolve();
   });
 
   // What Beranda's "Draf saya" and "Dikembalikan ke Draf" open (#538).

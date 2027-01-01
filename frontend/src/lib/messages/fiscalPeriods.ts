@@ -36,8 +36,9 @@ export const fiscalPeriods = {
     'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
   reopenOutOfOrder:
     'Hanya Periode Fiskal yang terakhir ditutup yang dapat dibuka kembali. Daftar sudah dimuat ulang.',
-  closePending: (period: string, pending: string) =>
-    `Periode Fiskal ${period} belum dapat ditutup: masih ada ${pending} berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
+  closePending: (period: string) =>
+    `Periode Fiskal ${period} belum dapat ditutup. Posting atau kembalikan ke Draf dulu:`,
+  pendingCount: (count: number, label: string) => `${String(count)} ${label}`,
   closeRetainedEarningsUnmapped:
     'Periode terakhir Tahun Fiskal belum dapat ditutup karena Akun Laba Ditahan belum dipetakan: Jurnal Penutup memindahkan laba tahun ini ke Akun itu.',
   closingEntries: (numbers: string[]) => `Jurnal Penutup: ${numbers.join(', ')}`,

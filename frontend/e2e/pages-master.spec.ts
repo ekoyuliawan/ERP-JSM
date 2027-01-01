@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
+import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 import {
   answer,
   answerHealth,
@@ -735,4 +736,30 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     await expect(page.getByRole('main').locator('.ant-tag')).toHaveCount(0);
     await expect(page.getByRole('main').locator('.ant-card')).toHaveCount(1);
   });
+});
+
+// The head of the column that stays at the end did not stay with the other heads: the rows scrolled
+// over it (#711).
+test.describe('kepala kolom Aksi', () => {
+  for (const [path, shown, answers] of [
+    ['/finance/fiscal-years', 'JP/2026/01', {}],
+    ['/finance/accounts', '1101', { '/api/v1/accounts': ownPages.largeChart }],
+  ] as const) {
+    test(`tetap utuh saat ${path} digulir`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 400 });
+      await openAt(page, path, page.getByText(shown).first(), { ...ownPages.instead, ...answers });
+      const head = page.getByRole('columnheader', { name: messages.fiscalPeriods.actionsLabel });
+      await page.mouse.move(700, 250);
+      await page.mouse.wheel(0, 300);
+      await expect
+        .poll(() => page.locator(workScrollerSelector).evaluate((box) => box.scrollTop))
+        .toBeGreaterThan(0);
+
+      const over = await head.first().evaluate((cell) => {
+        const { x, y, width, height } = cell.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('th') === cell;
+      });
+      expect(over).toBe(true);
+    });
+  }
 });

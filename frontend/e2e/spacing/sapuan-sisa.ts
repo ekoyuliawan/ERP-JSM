@@ -47,11 +47,6 @@ export const sisa: Sisa[] = [
     alasan: '#720: isian di kepala form memotong Kode Pajak atau Pusat Biaya.',
   })),
   {
-    kind: 'jarak (kolom)',
-    element: 'div.ant-table-content>table: Status | Tanggal terima',
-    alasan: '#711 baris 2: "Menunggu diterima" terpotong di daftar Tanda Terima Faktur.',
-  },
-  {
     kind: 'salah sebelum diisi',
     element: 'Rekening tujuan tidak boleh sama dengan rekening asal',
     alasan:

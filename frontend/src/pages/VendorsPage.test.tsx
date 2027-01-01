@@ -443,6 +443,28 @@ describe('Halaman Vendor: Utang', () => {
     expect(within(region).getAllByRole('link')).toHaveLength(1);
   });
 
+  it('menulis 0,00, bukan 0, bagi Vendor yang belum punya Tagihan', async () => {
+    const { user } = await openVendorsAs();
+    // Nothing of this Vendor says the Currency, so any Tagihan does.
+    server.use(
+      anyRequest.get('*/api/v1/ap-bills', ({ request }) => {
+        const own = new URL(request.url).searchParams.has('vendor_id');
+        return HttpResponse.json({
+          items: own ? [] : [{ currency: idr }],
+          total: own ? 0 : 1,
+          summary: { ...noListSummary, posted: { count: 0, total: '0', outstanding: '0' } },
+        });
+      }),
+    );
+    await openEdit(user, mitra);
+
+    const region = await card();
+    await waitFor(() => {
+      expect(figure(region, debts.unpaid)).toHaveTextContent('0,00');
+    });
+    expect(figure(region, debts.overdue)).toHaveTextContent('0,00');
+  });
+
   it('tidak ada bagi User yang tidak boleh membaca Tagihan Vendor', async () => {
     const editor: Me = { ...vendorReader, permissions: ['vendor.read', 'vendor.update'] };
     const { user } = await openVendorsAs(editor);

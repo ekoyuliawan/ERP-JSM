@@ -134,7 +134,8 @@ function columns(
                 <LineLink line={row.line}>{row.line.label}</LineLink>
               );
             }
-            // A number typed by hand can be as long as a name: on screen it is cut at a bound.
+            // A number typed by hand can be as long as a name: on screen it is cut where there is
+            // no more room for it.
             return printed ? (
               // As wide as a number of the company's own, which is never broken in two.
               <div style={{ minWidth: '16ch' }}>
