@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { ConfigProvider, Table, type TableColumnsType, theme } from 'antd';
+import { Table, type TableColumnsType, theme } from 'antd';
 
 import { PrintedBill } from '../components/PrintedBill';
 import { wholeClass } from '../components/pageTable';
@@ -31,9 +31,7 @@ export function SalesInvoicePrint({ id }: { id: string }) {
   );
 }
 
-/** `apart` stands between two amounts, which would otherwise read as one. */
-function lineColumns(minorUnit: number, apart: number): TableColumnsType<SalesInvoiceLine> {
-  const roomy = () => ({ style: { paddingInline: apart } });
+function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   return [
     { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -70,16 +68,13 @@ function lineColumns(minorUnit: number, apart: number): TableColumnsType<SalesIn
       key: 'unit-price',
       align: 'right',
       // On one line, as every other column's name: a wrapped one makes the whole row two lines high.
-      onHeaderCell: () => ({ style: { whiteSpace: 'nowrap', paddingInline: apart } }),
-      onCell: roomy,
+      onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (_, { unit_price }) => shownAmount(unit_price, minorUnit),
     },
     {
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
-      onHeaderCell: roomy,
-      onCell: roomy,
       render: (_, { amount }) => shownAmount(amount, minorUnit),
     },
   ];
@@ -137,16 +132,13 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       totals={totals}
       amountDue={invoice.net_total}
     >
-      {/* Six columns on paper held upright: less beside the narrow ones leaves the name its line. */}
-      <ConfigProvider theme={{ components: { Table: { cellPaddingInlineSM: token.paddingXXS } } }}>
-        <Table<SalesInvoiceLine>
-          rowKey="line_no"
-          columns={lineColumns(minorUnit, token.paddingXS)}
-          dataSource={invoice.lines}
-          pagination={false}
-          style={{ marginTop: token.margin }}
-        />
-      </ConfigProvider>
+      <Table<SalesInvoiceLine>
+        rowKey="line_no"
+        columns={lineColumns(minorUnit)}
+        dataSource={invoice.lines}
+        pagination={false}
+        style={{ marginTop: token.margin }}
+      />
     </PrintedBill>
   );
 }

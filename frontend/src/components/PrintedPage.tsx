@@ -83,8 +83,11 @@ export function PrintedPage({
   // of one document.
   const batch = useContext(PrintBatchContext);
   const sheet = `${orientation}Sheet${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`;
-  // The sheet keeps its own side padding on paper, and what the margin says lines up with it.
-  const inset = `${String(token.paddingLG + bodyMargin)}px`;
+  // The page's margin is most of what paper needs at its sides: the sheet adds less of its own
+  // there than on screen, so that a table has the room for its words. What the margin says lines
+  // up with it.
+  const paperSide = token.paddingXS;
+  const inset = `${String(paperSide + bodyMargin)}px`;
   const numbered = `@bottom-right {
         content: ${text.printPageNumber};
         padding-inline-end: ${inset};
@@ -116,7 +119,7 @@ export function PrintedPage({
       .printed-report tr:has(> td[colspan]:first-child) { break-after: avoid; }
       .printed-report tfoot { display: table-row-group; }
       /* The paper has its own margin: padding under the last line would take one more sheet. */
-      .printed-report { padding-block: 0 !important; }
+      .printed-report { padding: 0 ${String(paperSide)}px !important; }
       /* A heading, with the note or warning under it, is never left alone at the foot of a page.
          Ant Design puts an empty box above a table, where a browser would still break. */
       .printed-report h2,
