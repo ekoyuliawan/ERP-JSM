@@ -42,7 +42,7 @@ describe('Detail Saldo Awal Piutang', () => {
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     const first = within(lineRow('INV-2025/0412'));
     expect(first.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
-    expect(first.getByText('20 Nov 2025')).toBeInTheDocument();
+    expect(first.getByText(`${text.invoiceDateLabel}: 20 Nov 2025`)).toBeInTheDocument();
     expect(first.getByText('20 Des 2025')).toBeInTheDocument();
     expect(first.getByText(amountText('13.320.000,00'))).toBeInTheDocument();
     expect(first.getByText(amountText('240.000,00'))).toBeInTheDocument();

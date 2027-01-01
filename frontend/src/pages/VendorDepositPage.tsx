@@ -15,7 +15,7 @@ import {
 import { DocumentTotals } from '../components/DocumentTotals';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { SettlementStanding } from '../components/Settlement';
-import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineName, LineNote, LineText, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { useRecordVendorDepositTaxInvoice } from '../hooks/useVendorDeposits';
@@ -210,7 +210,9 @@ function valueColumns(minorUnit: number): TableColumnsType<VendorDeposit> {
       key: 'description',
       render: (_, deposit) => (
         <>
-          <LineName>{deposit.description === '' ? '–' : deposit.description}</LineName>
+          <LineName>
+            <LineText text={deposit.description === '' ? '–' : deposit.description} />
+          </LineName>
           {totalsProvisional(deposit) && <LineNote>{shared.incompleteLabel}</LineNote>}
         </>
       ),

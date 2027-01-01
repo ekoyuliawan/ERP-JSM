@@ -11,7 +11,8 @@
   text-align: left;
 }
 
-.cut:focus-visible {
+.cut:focus-visible,
+.more:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
   outline-offset: var(--ant-line-width);
 }
@@ -33,6 +34,10 @@
   white-space: nowrap;
 }
 
+.saidLine {
+  display: block;
+}
+
 /* A name with no space turns to the next line instead of leaving its box. */
 .whole {
   overflow-wrap: anywhere;
@@ -40,7 +45,7 @@
 
 @media print {
   .whole,
-  .more > .cut {
+  .more > .cut[aria-hidden] {
     display: none;
   }
 

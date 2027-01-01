@@ -12,7 +12,7 @@ import type {
 import { messages } from '../lib/messages';
 import { formatPercentOf, formatStatementAmount, isPositive, subtractAmounts } from '../lib/money';
 import { CutText } from './CutText';
-import { sectionClass, totalRowClass, wholeClass } from './pageTable';
+import { groupHeadClass, sectionClass, totalRowClass, wholeClass } from './pageTable';
 import { bandRowClass, comparedClass, growClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
@@ -287,7 +287,10 @@ export function StatementTable({
   // On paper only an Akun is indented, under the Report Line it belongs to.
   const printedName = (row: TableRow) =>
     row.account === undefined ? (
-      <ReportName>{strong(row, row.label)}</ReportName>
+      // A heading, and a line whose Akun follow it, head the rows under them.
+      <div className={row.kind === 'HEADING' || row.openable ? groupHeadClass : undefined}>
+        <ReportName>{strong(row, row.label)}</ReportName>
+      </div>
     ) : (
       indented(token.marginLG, <ReportName>{ledgerLink(row.account, row.label)}</ReportName>)
     );

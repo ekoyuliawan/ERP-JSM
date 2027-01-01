@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
@@ -7,7 +7,7 @@ import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { ReceiptRow } from '../components/ReceiptRow';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineName, LineNumber, LineText, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerPayment, CustomerPaymentAllocation } from '../lib/api/client';
@@ -150,7 +150,8 @@ const billDocuments = { SALES_INVOICE: salesInvoices, CUSTOMER_DEPOSIT: customer
 function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoice'] }) {
   return (
     <LineName>
-      <Typography.Text strong>
+      {/* The number is never cut. */}
+      <LineNumber>
         {invoice.kind === 'OPENING_RECEIVABLE' ? (
           invoice.number
         ) : (
@@ -158,14 +159,17 @@ function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoi
             {invoice.number}
           </DocumentNumber>
         )}
-      </Typography.Text>
-      <div>{text.invoiceKind[invoice.kind]}</div>
-      <LineNote figure>
-        <span>{text.invoiceDateLabel}:</span> <span>{formatDate(invoice.invoice_date)}</span>
-      </LineNote>
-      <LineNote figure>
-        <span>{text.dueDateLabel}:</span> <span>{formatDate(invoice.due_date)}</span>
-      </LineNote>
+      </LineNumber>
+      {/* The day the invoice is of comes with the rest on hover, on focus, and on paper. */}
+      <LineText
+        row="second"
+        text={`${text.dueDateLabel} ${formatDate(invoice.due_date)} · ${text.invoiceKind[invoice.kind]}`}
+        also={[`${text.invoiceDateLabel}: ${formatDate(invoice.invoice_date)}`]}
+      >
+        <span>{text.dueDateLabel}</span> <span>{formatDate(invoice.due_date)}</span>
+        {' · '}
+        <span>{text.invoiceKind[invoice.kind]}</span>
+      </LineText>
     </LineName>
   );
 }

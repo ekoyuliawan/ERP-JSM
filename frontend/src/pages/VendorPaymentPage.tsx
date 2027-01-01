@@ -1,12 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { type DocumentTotal, DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineName, LineNumber, LineText, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { VendorPayment, VendorPaymentAllocation } from '../lib/api/client';
@@ -143,17 +143,21 @@ function totalRows(payment: VendorPayment): DocumentTotal[] {
 function SettledBill({ bill }: { bill: VendorPaymentAllocation['bill'] }) {
   return (
     <LineName>
-      <Typography.Text strong>
+      {/* The number is never cut. */}
+      <LineNumber>
         <DocumentNumber page={documentPage(sourceDocuments[bill.kind], bill.document_id)}>
           {bill.number}
         </DocumentNumber>
-      </Typography.Text>
-      <LineNote>
-        <span>{text.billNumberLabel}:</span> <span>{bill.vendor_bill_number}</span>
-      </LineNote>
-      <LineNote figure>
-        <span>{text.dueDateLabel}:</span> <span>{formatDate(bill.due_date)}</span>
-      </LineNote>
+      </LineNumber>
+      {/* The due date first: a long number of the Vendor's is what is cut. */}
+      <LineText
+        row="second"
+        text={`${text.dueDateLabel} ${formatDate(bill.due_date)} · ${text.billNumberLabel} ${bill.vendor_bill_number}`}
+      >
+        <span>{text.dueDateLabel}</span> <span>{formatDate(bill.due_date)}</span>
+        {' · '}
+        <span>{text.billNumberLabel}</span> <span>{bill.vendor_bill_number}</span>
+      </LineText>
     </LineName>
   );
 }

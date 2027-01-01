@@ -15,6 +15,13 @@ interface CutTextProps {
   more?: boolean;
   /** Cut at the start: of a document's number, the end is what tells it from the next. */
   keepsEnd?: boolean;
+  /**
+   * What comes with it but has no place in the row: shown under the whole, read out after it, and
+   * printed. With `focusable`, the text is then a Tab stop also while nothing is cut.
+   */
+  also?: readonly string[] | undefined;
+  /** Where the whole opens: over a row's first text, so it does not cover the second's. */
+  placement?: 'topLeft' | 'bottomLeft' | undefined;
 }
 
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
@@ -24,12 +31,24 @@ export function CutText({
   focusable = false,
   more,
   keepsEnd = false,
+  also,
+  placement = 'bottomLeft',
 }: CutTextProps) {
-  const { ref, cut, open, onOpenChange } = useCutText(focusable ? whole : undefined, more);
+  const rest = also ?? [];
+  const beside = rest.length > 0;
+  const { ref, cut, open, onOpenChange } = useCutText(
+    focusable ? whole : undefined,
+    more === true || beside,
+  );
+  // Readers are given the `.said` text instead of the row's. What is hidden from them cannot hold the
+  // focus, so the stop then stands around both.
+  const hidden = more === true && !beside;
+  const stop =
+    cut || (focusable && beside) ? { tabIndex: 0, 'data-own-words': true as const } : undefined;
   const shown = (
     <Tooltip
-      title={whole}
-      placement="bottomLeft"
+      title={beside ? [whole, ...rest].map((each, index) => <div key={index}>{each}</div>) : whole}
+      placement={placement}
       arrow={false}
       open={open}
       onOpenChange={onOpenChange}
@@ -39,19 +58,33 @@ export function CutText({
         ref={ref}
         className={styles.cut}
         {...(keepsEnd && { 'data-keeps-end': true })}
-        {...(cut && { tabIndex: 0, 'data-own-words': true })}
-        {...(more && { 'aria-hidden': true })}
+        {...(!hidden && stop)}
+        {...(hidden && { 'aria-hidden': true })}
       >
         {keepsEnd ? <bdi dir="ltr">{children}</bdi> : children}
       </span>
     </Tooltip>
   );
+  if (beside) {
+    return (
+      <span className={styles.more}>
+        {shown}
+        <span className={styles.said}>
+          {rest.map((each, index) => (
+            <span key={index} className={styles.saidLine}>
+              {each}
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
   if (!more) {
     return shown;
   }
   // What the row leaves out is still read out, and printed.
   return (
-    <span className={styles.more}>
+    <span className={styles.more} {...stop}>
       {shown}
       <span className={styles.said}>{whole}</span>
     </span>
