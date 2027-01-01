@@ -34,5 +34,8 @@ export const totalRowClass = styles.total ?? '';
 /** A button in a row, which keeps the row as high as its line of text. */
 export const rowActionClass = styles.action ?? '';
 
+/** The column of a row's buttons and links, head and cells, which paper leaves out. */
+export const actionsColumnClass = styles.rowActions ?? '';
+
 /** A row that no longer counts for new work: a Dibatalkan document, a Nonaktif record. */
 export const mutedRowClass = styles.muted ?? '';

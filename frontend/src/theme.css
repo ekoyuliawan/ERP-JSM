@@ -42,6 +42,14 @@ body {
   }
 }
 
+/* AntD's row for measuring has a cell for every column, which on paper would keep the place of a
+   column left out, such as a row's buttons (#760). */
+@media print {
+  .ant-table-measure-row {
+    display: none;
+  }
+}
+
 /* A page of settings, or of a Role, prints what it holds: nothing on paper can be pressed. */
 @media print {
   main:has([data-no-buttons-on-paper]) :is(button, [data-form-bar]) {

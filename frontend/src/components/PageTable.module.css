@@ -98,6 +98,13 @@
   color: var(--ant-color-link);
 }
 
+/* A column of buttons has nothing to say on paper, where none can be pressed (#760). */
+@media print {
+  .rowActions {
+    display: none !important;
+  }
+}
+
 /* A date reads as one word. */
 .whole {
   white-space: nowrap;

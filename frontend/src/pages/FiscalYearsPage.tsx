@@ -33,7 +33,12 @@ import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { PartHead } from '../components/PartHead';
 import { PastEndNotice } from '../components/PastEndNotice';
-import { pageTableLook, rowActionClass, wholeClass } from '../components/pageTable';
+import {
+  actionsColumnClass,
+  pageTableLook,
+  rowActionClass,
+  wholeClass,
+} from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
@@ -365,6 +370,7 @@ function FiscalYearSection({
       title: text.actionsLabel,
       key: 'actions',
       fixed: 'end',
+      className: actionsColumnClass,
       render: (_, period) => {
         // As wide in every year, whatever its buttons say, so they stand in one column.
         const room = { width: token.controlHeight * 3 };

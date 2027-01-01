@@ -858,6 +858,27 @@ test('Role mencetak semua modul, bukan hanya yang sedang dibuka', async ({ page 
   await expect(open).toHaveAttribute('aria-selected', 'true');
 });
 
+// The sheets after the first have lost the title, so each says which Role it is of (#760).
+test('Role mengulang nama Role di lembar kedua dan seterusnya', async ({ page }) => {
+  await openAt(
+    page,
+    `/settings/roles/${roleData.sales.id}`,
+    page.getByRole('button', { name: messages.roles.save }),
+    {
+      '/api/v1/me': roleData.manager,
+      [`/api/v1/roles/${roleData.sales.id}`]: roleData.sales,
+    },
+  );
+
+  const sheets = await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }));
+
+  const title = messages.roles.editTitle(roleData.sales.name);
+  expect(sheets.length).toBeGreaterThan(1);
+  for (const sheet of sheets) {
+    expect(sheet.split(title).length - 1).toBe(1);
+  }
+});
+
 // On paper a button cannot be pressed (#751).
 test.describe('cetak Ctrl P halaman master', () => {
   const pages = [
@@ -885,6 +906,43 @@ test.describe('cetak Ctrl P halaman master', () => {
       await expect(
         page.getByRole('main').getByRole('button').filter({ visible: true }),
       ).toHaveCount(0);
+    });
+  }
+
+  // The head of a column whose buttons are gone names an empty column (#760).
+  const actionLists = [
+    '/finance/accounts',
+    '/finance/fiscal-years',
+    '/cash-bank/accounts',
+    '/sales/customers',
+    '/settings/users',
+  ];
+  for (const route of actionLists) {
+    test(`${route} mencetak tanpa kolom Aksi`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit === undefined) {
+        throw new Error(route);
+      }
+      const head = page.getByRole('columnheader', { name: messages.accounts.actionsLabel });
+      await openAt(page, visit.path, head.first(), visit.instead);
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }))).join(
+        '\n',
+      );
+
+      // Not lower case: Transaksi is a word of these pages.
+      expect(paper).not.toContain(messages.accounts.actionsLabel);
+      // Nor does the column keep its place: the rows end where the table does.
+      await page.emulateMedia({ media: 'print' });
+      const short = await page
+        .getByRole('main')
+        .locator('tbody tr[data-row-key]')
+        .first()
+        .evaluate((row) => {
+          const ends = [...row.children].map((cell) => cell.getBoundingClientRect().right);
+          return row.getBoundingClientRect().right - Math.max(...ends);
+        });
+      expect(short).toBeLessThan(1);
     });
   }
 

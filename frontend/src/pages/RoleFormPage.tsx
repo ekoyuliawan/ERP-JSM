@@ -8,6 +8,7 @@ import { DeleteRoleDialog } from '../components/DeleteRoleDialog';
 import { Forbidden } from '../components/Forbidden';
 import { MoreActions } from '../components/MoreActions';
 import { Page } from '../components/Page';
+import { RunningHead } from '../components/PrintedPage';
 import { RequirePermission } from '../components/RequirePermission';
 import { RoleForm } from '../components/RoleForm';
 import { Loading, Unavailable } from '../components/Unavailable';
@@ -199,6 +200,7 @@ function RoleEditor({ role, editable, copyable, reloading, refetch }: RoleEditor
         </>
       }
     >
+      <RunningHead words={title} />
       <RoleForm key={reloads} role={role} reloading={reloading} onReload={() => void reload()}>
         {(shown) =>
           deleting && (
