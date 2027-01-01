@@ -1498,6 +1498,33 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
           .map((each) => each.getAttribute('title') ?? each.textContent),
       );
 
+  // The sentence under the head names the Pelanggan of the invoice chosen: 100 of the widest
+  // letters and no space, the longest the server keeps (#748).
+  test('kalimat Pelanggan di bawah kepala Nota Kredit tidak melewati halaman pada 1024px', async ({
+    page,
+  }) => {
+    const name = 'W'.repeat(100);
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openAt(
+      page,
+      `/sales/credit-notes/${worstNote.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...instead,
+        [`/api/v1/credit-notes/${worstNote.id}`]: {
+          ...worstNote,
+          customer: { ...worstNote.customer, name },
+        },
+        '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
+      },
+    );
+
+    const note = page.locator('[data-header-note]');
+    await expect(note).toContainText(name);
+    expect(await note.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
   for (const [name, path] of forms) {
     test(`${name}: angka di kolom terakhir berhenti di tepi isi halaman, tidak di tepi jendela`, async ({
       page,

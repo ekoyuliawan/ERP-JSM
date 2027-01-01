@@ -119,6 +119,8 @@
   /* Clear of what follows also where it has stepped down for a message. */
   padding-bottom: calc(var(--ant-padding) + 3 * var(--ant-line-width));
   color: var(--ant-color-text-secondary);
+  /* A name in it may have no space to break at. */
+  overflow-wrap: anywhere;
 }
 
 /* A message takes that room: the sentence steps under it, 4px clear. For one of one line nothing
