@@ -192,10 +192,12 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
-    // A Pelanggan beside many fields; from 1366px its name of 24 letters is whole. Below 1240px the
-    // fields take two lines whatever it has, so it is wide enough that the second is not Catatan alone.
-    fieldPartyWidth: below1240 ? 340 : below1366 ? 214 : 280,
-    fieldSubjectWidth: below1366 ? 96 : 104,
+    // A Pelanggan beside many fields; from 1280px its name of 25 letters is whole (#735). Below 1240px
+    // the fields take two lines whatever it has, so it is wide enough that the second is not Catatan
+    // alone. Below 1366px it takes what Jatuh tempo and Hal give up, and no more: the line of a
+    // Faktur breaks at the same width as before them.
+    fieldPartyWidth: below1240 ? 340 : below1366 ? 212 : 280,
+    fieldSubjectWidth: below1366 ? 88 : 104,
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
     fieldAmountWidth: 184,
