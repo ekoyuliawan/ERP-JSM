@@ -16,3 +16,16 @@
   position: relative;
   inset-block-start: calc(-1 * var(--ant-line-width));
 }
+
+/* A button cannot be pressed on paper. It keeps its room, so the levels stay indented. Only it is
+   hidden: the name of an Account may be a button too. */
+@media print {
+  /* A column squeezed by the names wraps the Kode under its indent, which flattens the levels. */
+  .tree :global(.ant-table-cell-with-append) {
+    white-space: nowrap;
+  }
+
+  .tree :global(button.ant-table-row-expand-icon) {
+    visibility: hidden;
+  }
+}

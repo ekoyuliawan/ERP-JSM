@@ -258,6 +258,8 @@ describe('Bukti Potong', () => {
     ).toBeInTheDocument();
     await screen.findByText(text.total(4));
     const pending = within(row('INV/2026/03/0002'));
+    // By its name in the row, as in the lists of documents; the code is read out with it (#751).
+    expect(pending.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(pending.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
     expect(pending.getByText('PP/BCA/2026/03/0001')).toBeInTheDocument();
     expect(pending.getByText('35.000,50')).toBeInTheDocument();

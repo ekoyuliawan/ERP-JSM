@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { CancelOutcome } from '../components/CancelOutcome';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { CutText } from '../components/CutText';
 import { DateRangeFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
@@ -60,7 +61,7 @@ import {
   withholdingCertificateStatusFilters,
 } from '../lib/withholdingCertificateSearch';
 import { SelectInput } from '../components/SelectInput';
-import { listBarTheme } from '../theme';
+import { filterPopupWidth, listBarTheme } from '../theme';
 import { FocusableText } from '../components/FocusableText';
 
 const text = messages.withholdingCertificates;
@@ -96,8 +97,14 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
       title: text.customerLabel,
       key: 'customer',
       className: growClass,
+      // By its name, as in the lists of documents; the code is in the whole, which is also what is
+      // read out and printed.
       render: (_, { customer }) => (
-        <ReportName>{refLabel(customer.code, customer.name)}</ReportName>
+        <ReportName>
+          <CutText whole={refLabel(customer.code, customer.name)} more>
+            {customer.name}
+          </CutText>
+        </ReportName>
       ),
     },
     {
@@ -324,6 +331,7 @@ function WithholdingCertificates() {
                   <SelectInput
                     id={`${idPrefix}-customer-filter`}
                     aria-label={text.customerLabel}
+                    popupMatchSelectWidth={filterPopupWidth}
                     style={{ minWidth: 240 }}
                     showSearch={{ optionFilterProp: 'label' }}
                     value={search.customer_id}
@@ -343,6 +351,7 @@ function WithholdingCertificates() {
                   <SelectInput
                     id={`${idPrefix}-status-filter`}
                     aria-label={text.statusLabel}
+                    popupMatchSelectWidth={filterPopupWidth}
                     style={{ minWidth: 200 }}
                     value={search.status}
                     options={statusOptions}

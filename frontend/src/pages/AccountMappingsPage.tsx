@@ -106,6 +106,7 @@ function AccountMappingsContent() {
 
   return (
     <Page fill title={text.title}>
+      <span data-no-buttons-on-paper hidden />
       <UnsavedChangesDialog
         changes={unsaved}
         title={messages.unsavedChanges.discardTitle(text.title)}
