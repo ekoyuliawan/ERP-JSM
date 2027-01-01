@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { ConfigProvider, Table, theme } from 'antd';
+import { Table, theme } from 'antd';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
@@ -92,20 +92,15 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
         <h2 id="in-transit-title" style={{ fontSize: token.fontSize, margin: 0 }}>
           {text.inTransitTitle}
         </h2>
-        {/* Held close, so the words keep the room beside the numbers and the figures. */}
-        <ConfigProvider
-          theme={{ components: { Table: { cellPaddingInlineSM: token.paddingXXS } } }}
-        >
-          <Table<BankReconciliationLine>
-            aria-label={text.inTransitTitle}
-            rowKey="id"
-            size="small"
-            columns={reconciliationLineColumns(format, wholeClass, true)}
-            dataSource={inTransit}
-            pagination={false}
-            locale={{ emptyText: text.noInTransit }}
-          />
-        </ConfigProvider>
+        <Table<BankReconciliationLine>
+          aria-label={text.inTransitTitle}
+          rowKey="id"
+          size="small"
+          columns={reconciliationLineColumns(format, wholeClass, true)}
+          dataSource={inTransit}
+          pagination={false}
+          locale={{ emptyText: text.noInTransit }}
+        />
       </section>
     </PrintedPage>
   );

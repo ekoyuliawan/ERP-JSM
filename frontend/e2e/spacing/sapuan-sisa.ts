@@ -48,29 +48,9 @@ export const sisa: Sisa[] = [
   // What #715 began to measure.
   {
     kind: 'kertas',
-    element: 'nomor a.code>span.cut>bdi',
-    alasan: '#712 baris 3: nomor dokumen patah.',
-  },
-  {
-    kind: 'kertas',
-    element: 'nomor td.ant-table-cell>a.code>span.cut',
-    alasan: '#712 baris 3: nomor dokumen patah.',
-  },
-  {
-    kind: 'kertas',
-    element: 'centang',
-    alasan: '#712 baris 1 (Role, pengaturan); #730 (Pelanggan, Vendor).',
-  },
-  {
-    kind: 'kertas',
     element: 'tombol div.end>div.actions>button.button',
     saat: '«Simpan»',
-    alasan: '#712 baris 1 (Pengaturan Perusahaan); #730 (Pelanggan, Vendor).',
-  },
-  {
-    kind: 'kertas',
-    element: 'tombol div.ant-upload>span.ant-upload>button.button',
-    alasan: '#712 baris 1: tombol halaman pengaturan.',
+    alasan: '#730: "Simpan" di form Pelanggan dan Vendor tercetak.',
   },
   {
     kind: 'kertas',
