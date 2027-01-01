@@ -128,7 +128,7 @@
 @media screen and (max-width: 1439.98px) {
   .bar:has(.queues > :nth-child(6)),
   .bar .queues:has(> :nth-child(6)) {
-    column-gap: var(--ant-margin-xs);
+    column-gap: var(--ant-margin-sm);
   }
 
   .bar:has(.queues > :nth-child(6)) .controls > span > :global(.ant-btn) {
@@ -137,6 +137,15 @@
 
   .bar:has(.queues > :nth-child(6)) .controls .dates > :global(.ant-btn-icon) {
     display: none;
+  }
+}
+
+/* With room in each for a count of two digits, they are closer still where that keeps the one
+   line; below 1240px the filters take a second line anyway. */
+@media screen and (min-width: 1240px) and (max-width: 1439.98px) {
+  .bar:has(.queues > :nth-child(6)),
+  .bar .queues:has(> :nth-child(6)) {
+    column-gap: var(--ant-margin-xs);
   }
 }
 
