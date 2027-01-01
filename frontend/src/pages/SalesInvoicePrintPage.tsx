@@ -62,9 +62,7 @@ function lineColumns(minorUnit: number, apart: number): TableColumnsType<SalesIn
       key: 'unit',
       // An ordinary one, such as Orang per bulan, keeps to its line; a very long one turns.
       render: (_, { unit }) => (
-        <span className={unit !== undefined && unit.length <= 16 ? wholeClass : undefined}>
-          {unit}
-        </span>
+        <span className={unit.length <= 16 ? wholeClass : undefined}>{unit}</span>
       ),
     },
     {
