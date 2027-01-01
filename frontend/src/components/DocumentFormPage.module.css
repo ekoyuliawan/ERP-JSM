@@ -216,9 +216,9 @@
     column-gap: var(--ant-margin-sm);
   }
 
-  /* A banner above the form has no such room of its own. */
+  /* A banner or a message above the form has no such room of its own. */
   :global(.ant-alert) ~ .sheet .head[data-aside],
-  .messages:not(:empty) ~ .sheet .head[data-aside] {
+  .messages:has(:global(.ant-alert)) ~ .sheet .head[data-aside] {
     padding-top: var(--ant-padding-xxs);
   }
 

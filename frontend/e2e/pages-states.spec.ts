@@ -182,6 +182,9 @@ for (const [route, button] of [
         return (next?.getBoundingClientRect().top ?? 0) - said.getBoundingClientRect().bottom;
       }, button);
       expect(gap, `jarak pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
+      // The column names stand where they stood before the room was made, so as many lines show.
+      const names = await page.locator('main thead th').first().boundingBox();
+      expect(names?.y, `kepala tabel pada ${String(width)}px`).toBeLessThanOrEqual(196);
     }
   });
 }

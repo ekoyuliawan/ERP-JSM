@@ -139,20 +139,28 @@
   white-space: nowrap;
 }
 
-/* Of one height whatever it holds, so nothing moves as the arrows pass over long and short names. */
+/* Two lines are kept for it, so nothing moves as the arrows pass over long and short names. Only
+   words longer than any name should be take a third, which the dialog grows by at its end: nothing
+   stands under the foot. */
 .whole {
   flex: 1;
   min-width: 0;
-  height: calc(2 * var(--ant-font-size-sm) * var(--ant-line-height-sm));
-  overflow: hidden;
+  min-height: calc(2 * var(--ant-font-size-sm) * var(--ant-line-height-sm));
+  align-content: center;
   font-size: var(--ant-font-size-sm);
   line-height: var(--ant-line-height-sm);
   overflow-wrap: anywhere;
 }
 
+/* The keys stay where they are, level with the middle of the two lines. */
+.foot > :first-child {
+  height: calc(2 * var(--ant-font-size-sm) * var(--ant-line-height-sm));
+  align-content: center;
+}
+
 .foot {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--ant-margin);
   padding: var(--ant-padding-xs) var(--ant-padding);
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);

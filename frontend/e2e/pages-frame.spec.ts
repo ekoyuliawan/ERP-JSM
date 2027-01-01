@@ -702,6 +702,10 @@ test.describe('pencarian dan daftar pintasan', () => {
       const whole = dialog.locator('[data-whole-words]');
       await expect(whole).toContainText(unbroken);
       expect(await whole.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
+      // A Faktur says its kind before the name, which then has less of the two lines.
+      await search(page).press('ArrowDown');
+      await expect(whole).toContainText(unbroken);
+      expect(await whole.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
     });
   }
 
