@@ -339,12 +339,12 @@ test.describe('form dokumen', () => {
           '/api/v1/sales-invoices/form-options': {
             ...formOptions,
             items: formOptions.items.map((each) =>
-              each.id === first?.item?.id ? { ...each, name } : each,
+              each.id === first.item?.id ? { ...each, name } : each,
             ),
           },
           [`/api/v1/sales-invoices/${draft.id}`]: {
             ...draft,
-            lines: [{ ...first, item: { ...first?.item, name } }, ...others],
+            lines: [{ ...first, item: { ...first.item, name } }, ...others],
           },
         },
       );
