@@ -73,6 +73,16 @@ export function installUses() {
     keep(list.getEntries());
   });
   observer.observe({ type: 'layout-shift', buffered: true });
+  // A font that arrives moves text too, and once it is cached not at all: what moved until the
+  // second frame after it is drawn does not count. `loadFaults` holds the answers back until then.
+  document.fonts.addEventListener('loadingdone', () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        observer.takeRecords();
+        moved.length = 0;
+      });
+    });
+  });
 
   /** Whether the box itself is seen: its words, its ground or its edge, or what it draws. */
   const drawn = (element: Element) => {
@@ -337,16 +347,25 @@ export async function focusFaults(page: Page) {
   return found;
 }
 
-/** What moves while `load` opens a page whose answers come one after another, 200 to 800ms late. */
+/**
+ * What moves while `load` opens a page whose answers come one at a time: the first 200ms after the
+ * fonts are in, each next one 150ms after the one before. In turn, and never two at once, so a run
+ * sees what the one before it saw.
+ */
 export async function loadFaults(page: Page, load: () => Promise<unknown>) {
-  let asked = 0;
+  let turn = Promise.resolve();
+  let wait = 200;
   const api = (url: URL) => url.pathname.startsWith('/api/');
   const late = async (route: Route) => {
     // Without who is signed in, there is no page to shift.
     if (new URL(route.request().url()).pathname !== '/api/v1/me') {
-      const wait = 200 + 150 * (asked % 5);
-      asked += 1;
-      await new Promise((done) => setTimeout(done, wait));
+      const after = wait;
+      wait = 150;
+      turn = turn.then(async () => {
+        await page.evaluate(() => document.fonts.ready);
+        await new Promise((done) => setTimeout(done, after));
+      });
+      await turn;
     }
     await route.fallback();
   };
