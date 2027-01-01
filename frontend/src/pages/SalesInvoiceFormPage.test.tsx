@@ -2262,17 +2262,21 @@ describe('Draf Faktur Penjualan yang menunggu Uang Muka Pelanggan', () => {
   });
 
   it('tetap membuka form bila Uang Muka Pelanggannya gagal dimuat', async () => {
+    let requests = 0;
     server.use(
       signedInAs(admin),
-      http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
-        response.untyped(new HttpResponse(null, { status: 500 })),
-      ),
+      http.get('/api/v1/sales-invoices/open-deposits', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
       serveOptions,
       serveInvoice(salesInvoice.draft()),
     );
     renderApp(`/sales/invoices/${invoiceId}/edit`);
 
-    expect(await screen.findByText(messages.salesInvoices.depositsFailed)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.salesInvoices.depositsFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

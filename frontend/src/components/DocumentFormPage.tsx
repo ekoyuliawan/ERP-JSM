@@ -24,6 +24,7 @@ import {
 } from 'react-hook-form';
 import type { z } from 'zod';
 
+import { AskedAhead } from '../hooks/useAskedAhead';
 import { useMe } from '../hooks/useAuth';
 import { noLineMark, useDropNoLineMark } from '../hooks/useDropNoLineMark';
 import { FirstDrawing, useFirstDrawing } from '../hooks/useFirstDrawing';
@@ -478,7 +479,11 @@ function EditDocument<
   if (!opened) {
     setOpened(true);
   }
-  return <DocumentForm form={form} options={options.data} current={current.data} />;
+  return (
+    <AskedAhead value>
+      <DocumentForm form={form} options={options.data} current={current.data} />
+    </AskedAhead>
+  );
 }
 
 /** Where a save leads: the Draf's page, the same once submitted, or nowhere. */

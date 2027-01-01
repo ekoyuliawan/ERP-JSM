@@ -1195,7 +1195,11 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
 
     held.resolve();
     await checkAll(user);
-    expect(summary()).toHaveProperty([text.totalLabel]);
+    expect(summary()).toMatchObject({
+      [text.totalLabel]: '13.320.000,00',
+      [text.ppnLabel]: '1.320.000,00',
+      [text.pph23CorrectionLabel]: '240.000,00',
+    });
   });
 
   it('hanya menampilkan Sisa faktur bila baris faktur dijawab 500, dan seluruh ringkasan sesudah Coba lagi', async () => {
@@ -1443,5 +1447,26 @@ describe('Draf Nota Kredit yang menunggu baris faktur', () => {
     await waitFor(() => {
       expect(save()).toBeInTheDocument();
     });
+  });
+
+  it('tetap membuka form bila baris fakturnya gagal dimuat', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.creditNotes.invoiceLinesFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

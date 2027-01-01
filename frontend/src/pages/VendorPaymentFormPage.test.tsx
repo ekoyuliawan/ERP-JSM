@@ -1050,17 +1050,21 @@ describe('Draf Pembayaran Vendor yang menunggu tagihan terbuka', () => {
   });
 
   it('tetap membuka form bila tagihan terbukanya gagal dimuat', async () => {
+    let requests = 0;
     server.use(
       signedInAs(admin),
-      http.get('/api/v1/vendor-payments/open-bills', ({ response }) =>
-        response.untyped(new HttpResponse(null, { status: 500 })),
-      ),
+      http.get('/api/v1/vendor-payments/open-bills', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
       serveOptions,
       serveDocument(vendorPayment.draft()),
     );
     renderApp(`/purchasing/payments/${documentId}/edit`);
 
-    expect(await screen.findByText(messages.vendorPayments.openBillsFailed)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.vendorPayments.openBillsFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

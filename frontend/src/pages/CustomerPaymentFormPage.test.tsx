@@ -20,6 +20,7 @@ import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
+import { queryKeys } from '../lib/queryKeys';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
@@ -2104,21 +2105,74 @@ describe('Draf Penerimaan Pelanggan yang menunggu faktur terbuka', () => {
     });
   });
 
-  it('tetap membuka form bila faktur terbukanya gagal dimuat', async () => {
+  it('menunggu jawaban baru, bukan memakai faktur terbuka dari kunjungan sebelumnya', async () => {
+    const held = deferred();
     server.use(
       signedInAs(admin),
-      http.get('/api/v1/customer-payments/open-invoices', ({ response }) =>
-        response.untyped(new HttpResponse(null, { status: 500 })),
-      ),
+      http.get('/api/v1/customer-payments/open-invoices', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    const { queryClient } = renderApp(`/sales/customer-payments/${documentId}/edit`);
+    const draft = customerPayment.draft();
+    queryClient.setQueryData(
+      queryKeys.customerPayments.openInvoicesOf(draft.customer.id, draft.document_date),
+      [],
+    );
+    queryClient.setQueryData(
+      queryKeys.customers.creditOf(draft.customer.id, draft.document_date),
+      sinarCredit,
+    );
+    const save = () => screen.queryByRole('button', { name: messages.documentForm.save });
+
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(save()).not.toBeInTheDocument();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(save()).toBeInTheDocument();
+    });
+  });
+
+  // Said a second after the form opens, as one brought about by typing is, it would move it.
+  it('menampilkan peringatan yang sudah berlaku sejak form dibuka', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOpenInvoices([], []),
+      serveOptions,
+      serveCredit(),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: messages.documentForm.save });
+
+    expect(screen.getAllByText(messages.documentForm.notOpen)).toHaveLength(2);
+  });
+
+  it('tetap membuka form bila faktur terbukanya gagal dimuat', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/open-invoices', ({ response }) => {
+        requests += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
       serveOptions,
       serveCredit(),
       serveDocument(customerPayment.draft()),
     );
     renderApp(`/sales/customer-payments/${documentId}/edit`);
 
-    expect(
-      await screen.findByText(messages.customerPayments.openInvoicesFailed),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: messages.documentForm.save })).toBeInTheDocument();
+    // With the buttons, not after them, which would move them; and not asked again to say so.
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    expect(screen.getByText(messages.customerPayments.openInvoicesFailed)).toBeInTheDocument();
+    expect(requests).toBe(1);
   });
 });

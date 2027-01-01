@@ -30,6 +30,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
 import { TermDiscountAmount } from '../components/TermDiscountAmount';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -852,7 +853,7 @@ function useInvoicesAndCreditAnswered(draft: CustomerPayment | undefined) {
   const date = draft?.document_date ?? '';
   const invoices = useOpenInvoices(customerId, date);
   const credit = useCustomerCredit(customerId, date);
-  return !invoices.isLoading && !credit.isLoading;
+  return answeredSinceOpened(invoices) && answeredSinceOpened(credit);
 }
 
 const customerPaymentForm: DocumentFormDeclaration<

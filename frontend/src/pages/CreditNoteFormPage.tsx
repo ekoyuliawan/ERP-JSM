@@ -27,6 +27,7 @@ import { PickSearch } from '../components/PickSearch';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePickRows } from '../hooks/usePickRows';
@@ -748,7 +749,7 @@ function NoteTotal(props: PartProps) {
 
 /** Every figure of a Draf is worked from its invoice's lines. */
 function useInvoiceLinesAnswered(draft: CreditNote | undefined) {
-  return !useInvoiceLines(draft?.sales_invoice.id ?? '').isLoading;
+  return answeredSinceOpened(useInvoiceLines(draft?.sales_invoice.id ?? ''));
 }
 
 const creditNoteForm: DocumentFormDeclaration<

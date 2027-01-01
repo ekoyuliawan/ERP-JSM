@@ -20,6 +20,7 @@ import { settlementListQuery } from '../lib/settlementSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
 import { type TaxInvoiceChange, taxInvoiceListQuery } from '../lib/taxInvoiceForm';
 import { useDocumentChange } from './useSourceDocument';
+import { useAskedAhead } from './useAskedAhead';
 
 const keys = queryKeys.salesInvoices;
 
@@ -126,7 +127,9 @@ async function fetchOpenCustomerDeposits(customerId: string): Promise<OpenCustom
  * chosen.
  */
 export function useOpenCustomerDeposits(customerId: string) {
+  const askedAhead = useAskedAhead();
   return useQuery({
+    ...askedAhead,
     queryKey: queryKeys.salesInvoices.openDepositsOf(customerId),
     queryFn: () => fetchOpenCustomerDeposits(customerId),
     enabled: customerId !== '',

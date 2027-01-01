@@ -28,6 +28,7 @@ import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SourceNotice } from '../components/SourceNotice';
 import { TermDiscountAmount } from '../components/TermDiscountAmount';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePickRows } from '../hooks/usePickRows';
 import { useSourceDocument } from '../hooks/useSourceDocument';
@@ -646,7 +647,7 @@ function DocumentTotal({ form, currency }: PartProps) {
 
 /** The rows of a Draf and its figures are read against the bills open on its date. */
 function useOpenBillsAnswered(draft: VendorPayment | undefined) {
-  return !useOpenBills(draft?.vendor.id ?? '', draft?.document_date ?? '').isLoading;
+  return answeredSinceOpened(useOpenBills(draft?.vendor.id ?? '', draft?.document_date ?? ''));
 }
 
 const vendorPaymentForm: DocumentFormDeclaration<

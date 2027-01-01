@@ -13,6 +13,20 @@ export function useHasArrived(arrived: boolean): boolean {
 }
 
 /**
+ * Whether a query has been answered since its page opened, or is not being asked: what is kept from
+ * an earlier visit may still change.
+ */
+export function answeredSinceOpened({
+  isFetching,
+  isFetchedAfterMount,
+}: {
+  isFetching: boolean;
+  isFetchedAfterMount: boolean;
+}): boolean {
+  return isFetchedAfterMount || !isFetching;
+}
+
+/**
  * Whether a query has been answered: with what was asked, or with a failure that is not being asked
  * again. A part asked again after it failed draws its outline, which is not its last size.
  */

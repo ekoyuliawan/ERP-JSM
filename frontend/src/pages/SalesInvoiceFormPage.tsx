@@ -27,6 +27,7 @@ import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SalesInvoiceDeposits } from '../components/SalesInvoiceDeposits';
 import { TextField } from '../components/TextField';
+import { answeredSinceOpened } from '../hooks/useHasArrived';
 import { useMe } from '../hooks/useAuth';
 import { useLastFound } from '../hooks/useLastFound';
 import {
@@ -583,7 +584,7 @@ function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
 
 /** The Uang Muka a Draf may deduct stand under its lines and take from its figures. */
 function useDepositsAnswered(draft: SalesInvoice | undefined) {
-  return !useOpenCustomerDeposits(draft?.customer.id ?? '').isLoading;
+  return answeredSinceOpened(useOpenCustomerDeposits(draft?.customer.id ?? ''));
 }
 
 const salesInvoiceForm: DocumentFormDeclaration<

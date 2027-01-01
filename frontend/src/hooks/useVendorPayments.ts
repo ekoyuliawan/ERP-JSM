@@ -16,6 +16,7 @@ import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { VendorPaymentSearch } from '../lib/vendorPaymentSearch';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
+import { useAskedAhead } from './useAskedAhead';
 
 /** One page of the list, for the document list module. */
 export async function fetchVendorPayments(search: VendorPaymentSearch): Promise<VendorPaymentPage> {
@@ -79,7 +80,9 @@ async function fetchOpenBills(vendorId: string, date: string): Promise<OpenBill[
 /** The bills of a Vendor open on a date; nothing is asked until both are chosen. */
 export function useOpenBills(vendorId: string, date: string) {
   const asked = vendorId !== '' && isDate(date);
+  const askedAhead = useAskedAhead();
   return useQuery({
+    ...askedAhead,
     queryKey: queryKeys.vendorPayments.openBillsOf(vendorId, date),
     queryFn: () => fetchOpenBills(vendorId, date),
     enabled: asked,
