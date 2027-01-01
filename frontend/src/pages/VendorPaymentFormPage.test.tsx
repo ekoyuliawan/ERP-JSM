@@ -978,3 +978,36 @@ describe('Form Pembayaran Vendor: Potongan hanya bila tagihan menjadi lunas', ()
     expect(discountOf(1)).toHaveValue('');
   });
 });
+
+describe('Simpan & ajukan Pembayaran Vendor tanpa baris', () => {
+  it('tidak mengirim apa pun, dan membawa ke kotak centang pertama', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills(),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+    );
+    const user = await startPayment();
+    const first = await screen.findByRole('checkbox', {
+      name: text.pickLabel(older.number),
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(first).toHaveFocus();
+    });
+    expect(screen.getByText(text.lineRequired)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+
+    // Picked, the row answers the message.
+    await user.click(first);
+    await waitFor(() => {
+      expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
+    });
+  });
+});

@@ -1998,3 +1998,41 @@ describe('Form Penerimaan Pelanggan: pesan atas isian yang diisi form', () => {
     });
   });
 });
+
+describe('Simpan & ajukan Penerimaan Pelanggan tanpa baris', () => {
+  it('tidak mengirim apa pun, dan menyebut yang kurang di kaki form', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    const first = await screen.findByRole('checkbox', {
+      name: text.pickLabel(oldInvoice.number),
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      // Tunai diterima is wrong too, and comes first on screen.
+      expect(cashReceivedField()).toHaveFocus();
+    });
+    expect(screen.getByText(shared.errorPosition(1, 2))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: shared.nextError }));
+    expect(screen.getByText(text.lineRequired)).toBeInTheDocument();
+    expect(first).toHaveFocus();
+    expect(sent).toEqual([]);
+
+    // Picked, the row answers the message.
+    await user.click(first);
+    await waitFor(() => {
+      expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
+    });
+  });
+});

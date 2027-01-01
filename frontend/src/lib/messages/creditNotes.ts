@@ -63,6 +63,7 @@ export const creditNotes = {
   reasonMissing: 'Alasan pembatalan belum diisi',
   buyerNotePair: 'Nomor dan tanggal nota pembatalan diisi bersama',
   invoiceLineRequired: 'Pilih baris faktur',
+  lineRequired: 'Centang minimal satu baris faktur',
   amountRequired: 'Nilai dibatalkan wajib diisi',
   amountInvalid: 'Tulis Nilai dibatalkan seperti 1.500.000,50',
   amountPositive: 'Nilai dibatalkan harus lebih dari 0',

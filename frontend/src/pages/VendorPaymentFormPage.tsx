@@ -668,6 +668,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
   useStanding: usePaymentStanding,
+  needsLine: { message: text.lineRequired },
   Header: DocumentHeader,
   framed: {
     pick: { Grid: BillGrid, Strip: BillStrip, lineName: billNameOf },

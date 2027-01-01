@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, ConfigProvider, Form } from 'antd';
+import { useContext, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { Amount } from './Amount';
@@ -13,11 +14,15 @@ import { HandoverDocumentsField } from './HandoverDocumentsField';
 import styles from './InvoiceHandoverForm.module.css';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
+import { KeyHints } from './KeyHints';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { usePageHelp } from '../hooks/useScreenShortcuts';
+import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
+import { useOneSave } from '../hooks/useOneSave';
+import { useSaveKeys } from '../hooks/useSaveKeys';
+import { usePageHelp, useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import {
   useCreateInvoiceHandover,
   useInvoiceHandoverFormOptions,
@@ -30,9 +35,12 @@ import {
   handoverFields,
   handoverSchema,
 } from '../lib/invoiceHandover';
+import { afterIsian, beforeIsian } from '../lib/formKeys';
 import { messages } from '../lib/messages';
+import { OpenHelpContext } from '../lib/pageHelp';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
+import { saveOnceShortcuts } from '../lib/shortcuts';
 import { shortFormQuery, shortHeadTheme } from '../theme';
 
 const text = messages.invoiceHandovers;
@@ -57,7 +65,7 @@ export function InvoiceHandoverForm({
   const isShort = useMediaQuery(shortFormQuery);
   const navigate = useNavigate();
   const save = useCreateInvoiceHandover();
-  const { control, handleSubmit, setError, formState } = useForm<HandoverValues>({
+  const form = useForm<HandoverValues>({
     resolver: zodResolver(handoverSchema),
     mode: 'onTouched',
     defaultValues: {
@@ -69,6 +77,8 @@ export function InvoiceHandoverForm({
       notes: '',
     },
   });
+  const { control, handleSubmit, setError, formState } = form;
+  useFocusFirstEmpty(form, ['customer_id', 'handover_date']);
   const unsaved = useUnsavedChanges(formState.isDirty);
   const customerId = useWatch({ control, name: 'customer_id' });
   const customers = useInvoiceHandoverFormOptions('');
@@ -93,6 +103,14 @@ export function InvoiceHandoverForm({
       placeServerErrors(error, handoverFields, setError);
     }
   });
+  // A second save asked for before the first is on its way would make a second Tanda Terima.
+  const send = useOneSave(onSubmit);
+  useSaveKeys({ save: send, submit: send });
+  const shortcuts = useMemo(() => saveOnceShortcuts(text.save), []);
+  useScreenShortcuts(shortcuts.list);
+  const openHelp = useContext(OpenHelpContext);
+  // Yellow only once it can be saved, as on a document's form.
+  const isReady = formState.isValid;
 
   return (
     <>
@@ -112,9 +130,15 @@ export function InvoiceHandoverForm({
         layout="vertical"
         requiredMark={requiredMark}
         aria-label={text.newTitle}
-        onFinish={() => void onSubmit()}
         noValidate
         rootClassName={formStyles.sheet ?? ''}
+        // Saved by its button and its keys only: Enter in an isian goes on to the next one.
+        onKeyDownCapture={(event) => {
+          beforeIsian(event, () => undefined);
+        }}
+        onKeyDown={(event) => {
+          afterIsian(event, () => undefined);
+        }}
       >
         {/* The fields stand as those of a document's form do. */}
         <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
@@ -126,6 +150,7 @@ export function InvoiceHandoverForm({
                   idPrefix="invoice-handover"
                   name="customer_id"
                   label={text.customerLabel}
+                  placeholder={text.customerLabel}
                   required
                   source={{ query: customers, failedMessage: text.customersFailed }}
                   options={(customers.data?.customers ?? []).map(({ id, code, name }) => ({
@@ -195,7 +220,14 @@ export function InvoiceHandoverForm({
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}
-          hints={null}
+          hints={
+            <>
+              <KeyHints hints={shortcuts.saveHints} />
+              <Button type="link" className={styles.shortcutsLink ?? ''} onClick={openHelp}>
+                {messages.documentForm.shortcutsLink}
+              </Button>
+            </>
+          }
           total={
             <span className={styles.total}>
               <span>{text.chosenCount(chosen.length)}</span>
@@ -207,7 +239,7 @@ export function InvoiceHandoverForm({
           }
         >
           <Link to="/sales/invoice-handovers">{text.cancelLink}</Link>
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
+          <Button type={isReady ? 'primary' : 'default'} loading={save.isPending} onClick={send}>
             {text.save}
           </Button>
         </FormBar>

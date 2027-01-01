@@ -42,7 +42,7 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { formatClock, today } from '../lib/dates';
-import { type Ref, heldRefs, lineCopy } from '../lib/documentForm';
+import { type Ref, heldRefs, isBlankLine, lineCopy } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
@@ -288,6 +288,12 @@ export interface DocumentFormDeclaration<
    * that stays on the form, where such a line may hold the focus.
    */
   dropsBlankLines?: boolean;
+  /**
+   * On a document the server submits only with a line: what Simpan & ajukan asked without one is
+   * refused with, before anything is sent. `field` is the first isian a line needs, marked on line
+   * 1, which is put back when every line was removed; none where lines are picked from a list.
+   */
+  needsLine?: { message: string; field?: string };
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -492,6 +498,14 @@ function DocumentForm<
   useFocusFirstEmpty(form, declaration.focusFirstEmpty);
   // Whether the last save was refused for what is in the form, which the bar then counts.
   const [refused, setRefused] = useState(false);
+  // Whether the last save asked to submit, on a form whose lines are picked from a list.
+  const [askedUnpicked, setAskedUnpicked] = useState(false);
+  const work = useRef<HTMLDivElement>(null);
+  const focusFirstPick = () => {
+    work.current
+      ?.querySelector<HTMLElement>('tbody input[type="checkbox"]:not(:disabled)')
+      ?.focus();
+  };
   // Saves refused only for the lines as a whole, whose message then takes the focus.
   const [refusedLines, setRefusedLines] = useState(0);
   const linesError =
@@ -571,6 +585,8 @@ function DocumentForm<
       : (index: number) => pick.lineName(lineCopy(form.getValues(), 'lines', index));
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
+  const unpicked =
+    askedUnpicked && edits.lineIds.length === 0 ? declaration.needsLine?.message : undefined;
   const mistakes: FormMistake[] = refused
     ? [
         ...fields.flatMap((name) => {
@@ -582,14 +598,17 @@ function DocumentForm<
         ...(linesError === undefined
           ? []
           : [{ name: wholeLines, said: text.errorInAllLines(linesError) }]),
+        ...(unpicked === undefined ? [] : [{ name: wholeLines, said: unpicked }]),
       ]
     : [];
   const goToMistake = (name: string) => {
     const field = fields.find((candidate) => candidate === name);
-    if (field === undefined) {
-      setRefusedLines((count) => count + 1);
-    } else {
+    if (field !== undefined) {
       form.setFocus(field);
+    } else if (unpicked !== undefined) {
+      focusFirstPick();
+    } else {
+      setRefusedLines((count) => count + 1);
     }
   };
   // Nothing typed yet, but not saved either: what was filled in would be lost.
@@ -603,7 +622,46 @@ function DocumentForm<
   // Posting Engine rejects stays saved here, each rule it breaks shown on the field or line it
   // names.
   const persist = (way: SaveWay, onSaved: () => void) => {
+    // Refused here, so no Draf is left behind by a Simpan & ajukan the server would not take.
+    const needed = way === 'submit' ? declaration.needsLine : undefined;
+    const rows = () =>
+      needed === undefined ? [] : (form.getValues(linesName as Path<Values>) as object[]);
+    const hasNoLine = () => needed !== undefined && rows().every(isBlankLine);
+    // Every line was removed: one is put back to be filled in, as a new form starts with it.
+    if (needed?.field !== undefined && emptyLine !== undefined && rows().length === 0) {
+      flushSync(() => {
+        edits.append(emptyLine(), { shouldFocus: false });
+      });
+    }
+    const markNoLine = () => {
+      if (needed?.field === undefined) {
+        setAskedUnpicked(true);
+        return;
+      }
+      const name = `lines.0.${needed.field}` as Path<Values>;
+      if (!form.getFieldState(name).invalid) {
+        form.setError(name, { message: needed.message });
+      }
+    };
+    // The first isian on screen that is wrong, or else the first row that can be picked.
+    const focusWrong = () => {
+      const first = fieldsNow().find((name) => form.getFieldState(name).invalid);
+      if (first !== undefined) {
+        form.setFocus(first);
+      } else if (needed?.field === undefined) {
+        focusFirstPick();
+      } else {
+        // The line just put back is not among the fields of this render yet.
+        form.setFocus(`lines.0.${needed.field}` as Path<Values>);
+      }
+    };
     const saveDraft = async (values: Values) => {
+      if (hasNoLine()) {
+        markNoLine();
+        setRefused(true);
+        focusWrong();
+        return;
+      }
       const body = declaration.toInput(values, { options, saved });
       // Before the refusals of the server are placed, which number the lines as they were saved.
       if (declaration.dropsBlankLines === true && way !== 'stay') {
@@ -650,9 +708,17 @@ function DocumentForm<
         setRefused(error instanceof ServerValidationError);
       }
     };
+    setAskedUnpicked(false);
     return form.handleSubmit(saveDraft, (errors) => {
       setRefused(true);
-      const focused = focusFirstError(errors, fieldsNow(), form.setFocus);
+      let focused: boolean;
+      if (hasNoLine()) {
+        markNoLine();
+        focusWrong();
+        focused = true;
+      } else {
+        focused = focusFirstError(errors, fieldsNow(), form.setFocus);
+      }
       const wholeRows = wholeLinesError(errors) ?? wholeLinesError(errors, framed.more?.name);
       if (!focused && wholeRows !== undefined) {
         setRefusedLines((count) => count + 1);
@@ -947,6 +1013,7 @@ function DocumentForm<
             </ConfigProvider>
             <div className={framed.lane ? styles.area : styles.through}>
               <div
+                ref={work}
                 id={workScrollerId}
                 className={styles.work}
                 data-lane={framed.lane ? true : undefined}
@@ -1180,6 +1247,9 @@ const copyNothing = () => undefined;
 
 /** Stands for the rows as a whole among the mistakes, which no field is. */
 const wholeLines = 'lines';
+
+/** The form value of the lines, as the path of any form's values. */
+const linesName = 'lines' as const;
 
 /** What is wrong with a field, after the row it stands in, if it stands in one. */
 function whereWrong(

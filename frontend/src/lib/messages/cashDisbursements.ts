@@ -34,6 +34,7 @@ export const cashDisbursements = {
     'Baris bersisi Debit menambah pengeluaran; baris bersisi Kredit mengurangi, misalnya potongan yang dikembalikan.',
   cashAccountRequired: 'Pilih Rekening Kas/Bank',
   dateRequired: 'Tanggal wajib diisi',
+  accountRequired: 'Pilih Akun',
   amountRequired: 'Nominal wajib diisi',
   amountInvalid: 'Tulis nominal seperti 1.500.000,50',
   amountPositive: 'Nominal harus lebih dari 0',

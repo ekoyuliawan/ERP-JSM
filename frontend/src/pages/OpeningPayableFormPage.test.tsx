@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -238,5 +238,32 @@ describe('Form Saldo Awal Utang', () => {
     renderApp('/purchasing/opening-payables/new');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+  });
+});
+
+describe('Simpan & ajukan Saldo Awal Utang tanpa baris', () => {
+  it('memberi satu baris untuk diisi bila semuanya sudah dihapus, tanpa mengirim apa pun', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/opening-payables', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(openingPayable.draft());
+      }),
+    );
+    const user = await openNew();
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const vendor = await screen.findByRole('combobox', {
+      name: shared.inLine(text.vendorLabel, 1),
+    });
+    await waitFor(() => {
+      expect(vendor).toHaveFocus();
+    });
+    expect(vendor).toHaveAccessibleDescription(text.vendorRequired);
+    expect(sent).toEqual([]);
   });
 });

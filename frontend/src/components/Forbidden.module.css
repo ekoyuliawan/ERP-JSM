@@ -1,0 +1,6 @@
+/* Stands in the middle of the page it takes the place of, as a list without rows does. */
+.page {
+  display: flex;
+  flex: 1;
+  min-height: calc(var(--ant-control-height) * 10);
+}

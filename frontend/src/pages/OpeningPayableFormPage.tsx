@@ -103,6 +103,7 @@ const openingPayableForm: DocumentFormDeclaration<
   fields: openingPayableFields,
   toInput: openingPayableInput,
   emptyLine: emptyOldBill,
+  needsLine: { field: 'vendor_id', message: text.vendorRequired },
   held: (document) => document.lines.map((line) => line.vendor),
   focusFirstEmpty: ['document_date'],
   Header: DocumentHeader,

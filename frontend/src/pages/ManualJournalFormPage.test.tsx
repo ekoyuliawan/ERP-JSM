@@ -939,3 +939,31 @@ describe('Detail Jurnal Umum', () => {
     );
   });
 });
+
+describe('Simpan & ajukan Jurnal Umum tanpa baris', () => {
+  it('tidak mengirim apa pun, dan menandai Akun baris 1 dari dua baris yang tetap ada', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/manual-journals', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(journal());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const account = screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) });
+    await waitFor(() => {
+      expect(account).toHaveFocus();
+    });
+    expect(account).toHaveAccessibleDescription(text.accountRequired);
+    expect(screen.getByRole('button', { name: shared.removeLine(2) })).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});
