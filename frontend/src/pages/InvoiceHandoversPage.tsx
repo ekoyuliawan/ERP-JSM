@@ -199,6 +199,7 @@ function InvoiceHandoverList() {
           filter({ queue: chosen === handoverQueue ? handoverQueue : '' });
         },
         failed: query.isError,
+        counting: query.isFetching,
       }}
       search={{
         word: search.search,

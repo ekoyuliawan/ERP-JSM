@@ -7,6 +7,7 @@ import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useFocusOnArrival } from '../hooks/useFocusOnArrival';
+import { answered, useHasArrived } from '../hooks/useHasArrived';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useRememberOpened } from '../hooks/useRememberOpened';
@@ -16,6 +17,7 @@ import {
   useDeleteDocument,
   queueQuery,
   useDocumentTransition,
+  useJournalPreview,
   useReturnDocument,
   useSourceDocument,
   useWaitingQueue,
@@ -634,6 +636,10 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     : undefined;
 
   const checked = current.status === 'SUBMITTED';
+  // The journal preview and Perlu diperiksa change how much stands above and beside the lines, so
+  // a document to check is shown under its head once both are answered, once for each (#750).
+  const preview = useJournalPreview(document, version, { enabled: checked });
+  const arrived = useHasArrived(!checked || (answered(preview) && review.pending === undefined));
   const at = checked ? (queue.data?.findIndex(({ id }) => id === current.id) ?? -1) : -1;
   const openWaiting = (index: number) => {
     const other = queue.data?.[index];
@@ -716,6 +722,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           </>
         }
         asideLeads={checked}
+        held={!arrived}
         above={
           checked && (
             <JournalPreviewCard

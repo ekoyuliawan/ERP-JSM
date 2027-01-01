@@ -428,14 +428,27 @@ describe('Catatan server pada faktur Diajukan', () => {
     expect(screen.queryByText(text.nonBlocking)).not.toBeInTheDocument();
   });
 
+  // On a first load the content is held until they are in, so the card says this only over
+  // content that was already on screen: a Draf that has just been submitted.
   it('mengatakan bahwa catatannya masih diperiksa selama server belum menjawab', async () => {
+    const draft = salesInvoice.draft();
+    const submitted = salesInvoice.submitted({ id: draft.id, version: draft.version + 1 });
+    let current: SalesInvoice = draft;
+    const api = `${window.location.origin}/api/v1/sales-invoices/:id`;
+    const user = await open(invoice(draft), admin, null);
     server.use(
-      http.get(`${window.location.origin}/api/v1/sales-invoices/:id/review`, async () => {
+      http.get(api, () => HttpResponse.json(current)),
+      http.get(`${api}/review`, async () => {
         await delay('infinite');
         return HttpResponse.json(nothing);
       }),
+      http.post(`${api}/submit`, () => {
+        current = submitted;
+        return HttpResponse.json(submitted);
+      }),
     );
-    await open(invoice(salesInvoice.submitted()), admin, null);
+
+    await user.click(screen.getByRole('button', { name: cycle.submit }));
 
     const region = await screen.findByRole('region', { name: text.title });
     expect(within(region).getByText(text.pending)).toBeInTheDocument();

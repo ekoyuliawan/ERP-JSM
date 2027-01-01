@@ -74,7 +74,7 @@ function serveQueue(
   return asked;
 }
 
-const open = (invoice: Invoice) => renderApp(`/sales/invoices/${invoice.id}`);
+const open = (invoice: { id: string }) => renderApp(`/sales/invoices/${invoice.id}`);
 
 const title = (code: string) => screen.findByRole('heading', { name: text.detailTitle(code) });
 
@@ -87,6 +87,93 @@ async function loadedCard() {
   });
   return card();
 }
+
+describe('Isi dokumen Diajukan saat dimuat', () => {
+  // By its words: a hidden element has no name to be found by.
+  const lineHead = () => screen.findByText('Barang/Jasa', { selector: 'th' });
+
+  it('menahan isi di bawah kepala sampai pratinjau jurnal dijawab, tombolnya tidak', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    const answer = deferred();
+    serveQueue([invoice], async () => {
+      await answer.promise;
+      return HttpResponse.json(journal());
+    });
+    open(invoice);
+
+    const lines = await lineHead();
+    expect(lines).not.toBeVisible();
+    expect(screen.getByRole('button', { name: text.post })).toBeVisible();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+
+    answer.resolve();
+
+    await waitFor(() => {
+      expect(lines).toBeVisible();
+    });
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('menahan isi sampai Perlu diperiksa dijawab, sekalipun pratinjau jurnal sudah masuk', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    const answer = deferred();
+    serveQueue([invoice]);
+    server.use(
+      http.get(`${api}/:id/review`, async () => {
+        await answer.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    open(invoice);
+
+    const lines = await lineHead();
+    const journalDate = await screen.findByText(preview.dated('10 Mar 2026', 'Mar 2026'));
+    expect(journalDate).not.toBeVisible();
+    expect(lines).not.toBeVisible();
+
+    answer.resolve();
+
+    await waitFor(() => {
+      expect(lines).toBeVisible();
+    });
+  });
+
+  it('tetap menampilkan isi bila pratinjau jurnal gagal dimuat', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    serveQueue([invoice], () => new HttpResponse(null, { status: 500 }));
+    open(invoice);
+
+    const lines = await lineHead();
+    await waitFor(() => {
+      expect(lines).toBeVisible();
+    });
+    expect(within(await card()).getByText(preview.failedPostable)).toBeVisible();
+  });
+
+  it('tidak mengosongkan isi yang sudah tampil ketika Draf diajukan', async () => {
+    const draft = salesInvoice.draft();
+    const submitted = salesInvoice.submitted({ id: draft.id, version: draft.version + 1 });
+    let current: object = draft;
+    serveQueue([submitted], () => new Promise<never>(() => undefined));
+    server.use(
+      http.get(`${api}/:id`, () => HttpResponse.json(current)),
+      http.post(`${api}/:id/submit`, () => {
+        current = submitted;
+        return HttpResponse.json(submitted);
+      }),
+    );
+    const user = userEvent.setup();
+    open(draft);
+
+    const lines = await lineHead();
+    expect(lines).toBeVisible();
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    // The journal of the new version is on its way, in its own card.
+    expect(within(await card()).getByText(preview.loading)).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: 'Barang/Jasa' })).toBeVisible();
+  });
+});
 
 describe('Jurnal yang akan terbentuk', () => {
   it('tampil di atas baris dokumen Diajukan, dengan tanggal dan periodenya', async () => {

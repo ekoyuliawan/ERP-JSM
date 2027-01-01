@@ -1482,26 +1482,26 @@ test.describe('daftar dengan nama tiga sampai lima kata', () => {
       );
       await page.reload();
       const dates = page.getByRole('button', { name: new RegExp(text.allDates) });
+      // The tabs stay out of sight until their counts are in (#750): their room is what is kept.
+      const tabs = page.getByRole('radiogroup', { name: text.queues, includeHidden: true });
       const parts = async () => {
-        const tabs = await page
-          .getByRole('radiogroup', { name: text.queues })
-          .locator('label')
-          .evaluateAll((all) =>
-            all.map((tab) => {
-              const { x, width: wide } = tab.getBoundingClientRect();
-              return [tab.textContent.replaceAll(/[\d\s]/g, ''), Math.round(x), Math.round(wide)];
-            }),
-          );
+        const room = await tabs.boundingBox();
         const head = await page.getByRole('columnheader').first().boundingBox();
-        return { tabs, head: head?.y, dates: await dates.boundingBox() };
+        return {
+          tabs: [room?.y, room?.height],
+          head: head?.y,
+          dates: await dates.boundingBox(),
+        };
       };
       await expect(page.getByRole('columnheader').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await expect(tabs).toBeHidden();
       const before = await parts();
 
       release?.();
       await expect(page.getByText(names[0] ?? '')).toBeVisible();
 
+      await expect(tabs).toBeVisible();
       expect(await parts()).toEqual(before);
     });
   }

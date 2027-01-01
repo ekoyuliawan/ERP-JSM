@@ -2,6 +2,7 @@
 // the shared components through the pages that stand on them.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
@@ -81,6 +82,44 @@ describe('memuat pertama kali', () => {
     expect(skeleton()).toBeNull();
   });
 
+  it('menampilkan tab antrean sesudah hitungannya diketahui', async () => {
+    const answer = deferred();
+    server.use(signedInAs(admin), filterOptions, heldList([invoice], answer.promise));
+    renderApp('/sales/invoices');
+
+    await screen.findByRole('columnheader', { name: cycle.codeLabel });
+    // Hidden, it has no name to be found by.
+    const tabs = screen.getByRole('radiogroup', { hidden: true });
+    expect(tabs).not.toBeVisible();
+
+    answer.resolve();
+    await screen.findByText(invoice.draft_code);
+    expect(tabs).toBeVisible();
+  });
+
+  it('tetap menampilkan tab antrean bila daftarnya tidak diminta, karena rentangnya terbalik', async () => {
+    server.use(signedInAs(admin), filterOptions);
+    renderApp('/sales/invoices?invoice_date_from=2026-04-10&invoice_date_to=2026-04-01');
+
+    // No answer is on its way, so nothing is waited for.
+    expect(
+      await screen.findByRole('radiogroup', { name: messages.documentList.queues }),
+    ).toBeVisible();
+  });
+
+  it('tetap menampilkan tab antrean bila daftarnya gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.untyped.get('*/api/v1/sales-invoices', () => new HttpResponse(null, { status: 500 })),
+    );
+    renderApp('/sales/invoices');
+
+    expect(
+      await screen.findByRole('radiogroup', { name: messages.documentList.queues }),
+    ).toBeVisible();
+  });
+
   it('tetap memakai pemutar tabel saat memuat ulang di samping baris lama', async () => {
     const answer = deferred();
     server.use(signedInAs(admin), filterOptions, heldList([invoice], Promise.resolve()));
@@ -110,7 +149,9 @@ describe('memuat pertama kali', () => {
       messages.reports.accountLabel,
     ],
     ['Neraca', '/finance/balance-sheet?as_of=2026-03-31', messages.reports.accountLabel],
-  ])('menampilkan kepala kolom %s dan baris kerangka', async (_, path, column) => {
+    // The stylesheet of a report keeps the names out of sight until the figures arrive (#750),
+    // which e2e/pages-report.spec.ts holds.
+  ])('menyiapkan kepala kolom %s di atas baris kerangka', async (_, path, column) => {
     const answer = deferred();
     server.use(
       signedInAs(admin),

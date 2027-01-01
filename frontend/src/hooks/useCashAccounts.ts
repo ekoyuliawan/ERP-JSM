@@ -55,8 +55,9 @@ async function fetchEveryCashAccount(): Promise<CashAccountPage> {
 }
 
 /** Every Rekening Kas/Bank, active or not, with its balance today. */
-export function useEveryCashAccount() {
+export function useEveryCashAccount({ enabled = true } = {}) {
   return useQuery({
+    enabled,
     // Under the lists, so a Posting or Void reloads it (lib/queryKeys).
     queryKey: queryKeys.cashAccounts.list('every'),
     queryFn: fetchEveryCashAccount,

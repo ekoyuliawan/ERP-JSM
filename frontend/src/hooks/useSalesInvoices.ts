@@ -45,8 +45,9 @@ export async function countSalesInvoicesWithoutTaxInvoice(): Promise<number> {
 }
 
 /** The invoices longest past their due date, and how many there are past it in all (#538). */
-export function useOverdueSalesInvoices(shown: number) {
+export function useOverdueSalesInvoices(shown: number, { enabled = true } = {}) {
   return useQuery({
+    enabled,
     // Under the lists, so a Posting, a payment or a Void reloads it.
     queryKey: keys.list(`overdue-first-${String(shown)}`),
     queryFn: async (): Promise<SalesInvoicePage> =>
