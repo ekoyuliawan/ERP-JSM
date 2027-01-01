@@ -185,7 +185,7 @@ describe('Alasan dikembalikan', () => {
     await waitFor(() => {
       expect(banner()).toBe(cycle.returnedBy(admin.name));
     });
-    expect(dialog.getByText(cycle.conflictReloaded)).toBeInTheDocument();
+    expect(await dialog.findByText(cycle.conflictReloaded)).toBeInTheDocument();
     expect(dialog.getByText(cycle.returnHelpOnHome(admin.name))).toBeInTheDocument();
     expectRequired(element, [reasonLabel]);
   });

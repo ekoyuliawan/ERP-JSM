@@ -1,5 +1,6 @@
-// The fixtures' answers as long as the company's own data, for `npm run sweep` (../sweep.ts) alone:
-// the reference pictures and the other checks keep the short ones. A part that is cut or that jumps
+// The fixtures' answers as long as the company's own data, for `npm run sweep` (../sweep.ts) and the
+// checks of lists in a narrow window (pages-list.spec.ts): the reference pictures and the other
+// checks keep the short ones. A part that is cut or that jumps
 // only with data this long was not seen with the short one (30 December 2026, #714). Every name and
 // code is made up.
 import { type Schemas, idr, user } from '../fixtures.ts';

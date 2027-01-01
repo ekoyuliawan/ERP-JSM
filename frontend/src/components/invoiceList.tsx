@@ -52,6 +52,9 @@ export function invoiceListOf(
       }),
       dateColumn('due-date', text.dueDateLabel, (invoice) => invoice.due_date, {
         sortKey: 'due_date',
+        // Beside a kept name and the invoice date sorted by, nothing else is left to give way at
+        // 1200px.
+        ...(nameLeast > 0 && { yields: 3 }),
       }),
     ],
     amounts: [

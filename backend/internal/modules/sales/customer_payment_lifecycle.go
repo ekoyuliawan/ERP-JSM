@@ -183,6 +183,10 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read customer payment: %w", err)
 	}
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
 	allocations, err := q.ListCustomerPaymentAllocations(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
@@ -225,7 +229,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			invoiceID = *a.OpeningReceivableLineID
 		}
 		invoice := states[invoiceID]
-		if violation, found := allocationViolation(i, a, invoice, header); found {
+		if violation, found := allocationViolation(i, a, invoice, header, currency); found {
 			violations = append(violations, violation)
 		}
 		// A line refused only for its date still counts towards the date named.
@@ -236,7 +240,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
 	overpayment := header.CashReceived.Sub(totalCash)
 	incomplete := len(allocations) == 0 || overpayment.IsNegative()
-	insufficient, short := insufficientCreditViolation(allocations, totalAvailable(sources), header.DocumentDate)
+	insufficient, short := insufficientCreditViolation(allocations, totalAvailable(sources), header.DocumentDate, currency)
 	// The date rule of the credit is only asked of credit that suffices, and of what the payment takes net of
 	// what it overpays.
 	if totalCredit.IsPositive() && !short {
@@ -260,7 +264,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	} else if incomplete {
 		violations = append(violations, finance.PostingViolation{
 			Field:   "cash_received",
-			Message: fmt.Sprintf("Tunai diterima %s kurang dari jumlah Tunai alokasi %s", header.CashReceived, totalCash),
+			Message: fmt.Sprintf("Tunai diterima %s kurang dari jumlah Tunai alokasi %s", currency.Format(header.CashReceived), currency.Format(totalCash)),
 		})
 	}
 
@@ -332,7 +336,7 @@ func withholdingCertificatesOf(header store.GetCustomerPaymentRow, allocations [
 
 // allocationViolation is why allocation i, number i of the payment header, may not settle its
 // invoice as it is now, or false when it may.
-func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoice openInvoice, header store.GetCustomerPaymentRow) (finance.PostingViolation, bool) {
+func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoice openInvoice, header store.GetCustomerPaymentRow, currency finance.Currency) (finance.PostingViolation, bool) {
 	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 	noun := InvoiceKind(a.InvoiceKind).noun()
 	switch {
@@ -350,7 +354,7 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 	case a.Settled.GreaterThan(invoice.outstanding):
 		return finance.PostingViolation{
 			Field:   at("cash"),
-			Message: fmt.Sprintf("Dilunasi %s melebihi sisa %s %s, yaitu %s", a.Settled, noun, a.InvoiceNumber, invoice.outstanding),
+			Message: fmt.Sprintf("Dilunasi %s melebihi sisa %s %s, yaitu %s", currency.Format(a.Settled), noun, a.InvoiceNumber, currency.Format(invoice.outstanding)),
 		}, true
 	}
 	return finance.PostingViolation{}, false

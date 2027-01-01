@@ -453,7 +453,7 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 			}
 			fields = append(fields, amountFields...)
 			if left := invoiceLine.Amount.Sub(invoiceLine.Cancelled); found && len(amountFields) == 0 && l.Amount.Decimal.GreaterThan(left) {
-				fields = append(fields, core.FieldError{Field: at("amount"), Message: fmt.Sprintf("melebihi sisa baris faktur yang dapat dibatalkan, yaitu %s", left)})
+				fields = append(fields, core.FieldError{Field: at("amount"), Message: fmt.Sprintf("melebihi sisa baris faktur yang dapat dibatalkan, yaitu %s", currency.Format(left))})
 			}
 		}
 		pricing = append(pricing, priced)

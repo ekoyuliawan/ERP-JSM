@@ -104,6 +104,10 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read vendor payment: %w", err)
 	}
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
 	allocations, err := q.ListVendorPaymentAllocations(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read vendor payment allocations: %w", err)
@@ -131,7 +135,7 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	for i, a := range allocations {
 		totalSettled, totalCash, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalDiscount.Add(a.Discount)
 		bill := bills[billIDOf(a)]
-		if violation, found := billViolation(i, a, bill, header); found {
+		if violation, found := billViolation(i, a, bill, header, currency); found {
 			violations = append(violations, violation)
 		}
 		// A line refused only for its date still counts towards the date named.
@@ -239,7 +243,7 @@ func freezeVendorBank(ctx context.Context, q *store.Queries, header store.GetVen
 
 // billViolation is why allocation a, number i of the payment header, may not settle its bill as it
 // is now, or false when it may.
-func billViolation(i int, a store.ListVendorPaymentAllocationsRow, bill openBill, header store.GetVendorPaymentRow) (finance.PostingViolation, bool) {
+func billViolation(i int, a store.ListVendorPaymentAllocationsRow, bill openBill, header store.GetVendorPaymentRow, currency finance.Currency) (finance.PostingViolation, bool) {
 	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 	switch {
 	case !bill.posted:
@@ -255,7 +259,7 @@ func billViolation(i int, a store.ListVendorPaymentAllocationsRow, bill openBill
 	case a.Settled.GreaterThan(bill.outstanding):
 		return finance.PostingViolation{
 			Field:   at("cash"),
-			Message: fmt.Sprintf("Dilunasi %s melebihi sisa tagihan %s, yaitu %s", a.Settled, bill.name, bill.outstanding),
+			Message: fmt.Sprintf("Dilunasi %s melebihi sisa tagihan %s, yaitu %s", currency.Format(a.Settled), bill.name, currency.Format(bill.outstanding)),
 		}, true
 	}
 	return finance.PostingViolation{}, false

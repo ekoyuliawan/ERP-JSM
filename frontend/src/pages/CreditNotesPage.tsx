@@ -36,6 +36,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
     refColumn('customer', text.customerLabel, ({ customer }) => customer, {
       always: true,
       sortKey: 'customer',
+      keepsName: true,
     }),
     dateColumn('date', text.dateLabel, (note) => note.document_date, {
       sortKey: 'date',
