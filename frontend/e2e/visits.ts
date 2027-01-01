@@ -25,6 +25,8 @@ import {
   customerDeposit,
   disbursement,
   journal,
+  journalReversal,
+  reversedJournal,
   longAccount,
   note,
   oldPayable,
@@ -1174,6 +1176,17 @@ function collectedNoteVisits(
   ];
 }
 
+/** A Jurnal Umum and its pembalikan bulan berikutnya, each naming the other (#607). */
+function reversalVisits(): Visit[] {
+  const visit = (journal: Schemas['ManualJournal'], state: string): Visit => ({
+    route: '/finance/manual-journals/$manualJournalId',
+    path: `/finance/manual-journals/${journal.id}`,
+    state,
+    instead: { [`/api/v1/manual-journals/${journal.id}`]: journal },
+  });
+  return [visit(reversedJournal, 'dibalik'), visit(journalReversal, 'pembalikan')];
+}
+
 export const visits: Visit[] = [
   ...examinationVisits(),
   ...returnedVisits(),
@@ -1258,4 +1271,5 @@ export const visits: Visit[] = [
   ...documents.flatMap(documentVisits),
   // Last, so that a check which looks up the list by its route finds the plain one.
   approvalQueueVisit(),
+  ...reversalVisits(),
 ];

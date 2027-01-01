@@ -8,6 +8,7 @@ import type { components } from '../src/lib/api/schema.d.ts';
 import { messages } from '../src/lib/messages/index.ts';
 import { answerHealth, open } from './browser.ts';
 import { me, posted } from './fixtures.ts';
+import { journal, reversedJournal } from './fixtures/documents.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as userData from './fixtures/users.ts';
 import { measureRoom } from './spacing/measure.ts';
@@ -28,6 +29,9 @@ const barHeight = 48;
 
 const answersOf = (path: string) =>
   visits.find((visit) => visit.path === path && visit.state === undefined)?.instead ?? {};
+
+const answersOfState = (path: string, state: string) =>
+  visits.find((visit) => visit.path === path && visit.state === state)?.instead ?? {};
 
 interface Opened {
   /** What opened: its box is what keeps off the edges of the window. */
@@ -126,6 +130,36 @@ const voided: Kind = {
   },
 };
 
+const manual = messages.sourceDocument(messages.manualJournals.title);
+
+/** Buat pembalikan of a posted Jurnal Umum (#607). */
+const reversing: Kind = {
+  name: 'pembalikan',
+  path: `/finance/manual-journals/${journal.id}`,
+  answers: answersOf(`/finance/manual-journals/${journal.id}`),
+  opens: async (page) => {
+    await page.getByRole('button', { name: manual.moreActions }).click();
+    await page.getByRole('menuitem', { name: messages.manualJournals.reverse }).click();
+    const dialog = page.getByRole('dialog');
+    await settled(dialog);
+    return { box: dialogBox(page), primary: dialog.locator('button[type="submit"]') };
+  },
+};
+
+/** Void of a Jurnal Umum whose pembalikan is still a Draf only says why not (#607). */
+const reversedVoid: Kind = {
+  name: 'Void jurnal yang sudah dibalik',
+  path: `/finance/manual-journals/${reversedJournal.id}`,
+  answers: answersOfState(`/finance/manual-journals/${reversedJournal.id}`, 'dibalik'),
+  opens: async (page) => {
+    await page.getByRole('button', { name: manual.moreActions }).click();
+    await page.getByRole('menuitem', { name: manual.void }).click();
+    const dialog = page.getByRole('dialog', { name: messages.manualJournals.voidReversedTitle });
+    await settled(dialog);
+    return { box: dialogBox(page) };
+  },
+};
+
 const item: Kind = {
   name: 'isian',
   path: '/sales/items',
@@ -147,6 +181,8 @@ const kinds: Kind[] = [
   item,
   credit,
   voided,
+  reversing,
+  reversedVoid,
   {
     name: 'konfirmasi',
     path: '/settings/users',
