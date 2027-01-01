@@ -377,6 +377,57 @@ export async function loadFaults(page: Page, load: () => Promise<unknown>) {
   }
 }
 
+/** How many amounts of a form are typed in: those of its head, its first line, and their lane. */
+const typedIn = 8;
+
+/**
+ * The foot of a form moved by what is typed in an isian, and a lane that then holds more than its
+ * box shows (#773). Typing an amount brings out what the form says of it.
+ */
+export async function footFaults(page: Page): Promise<StateFinding[]> {
+  const amounts = page
+    .locator('main form input[inputmode="decimal"]:not([readonly], :disabled)')
+    .filter({ visible: true });
+  /** Where the bar, its buttons, and the lane with its isian stand. */
+  const foot = () =>
+    page.evaluate(() =>
+      ['[data-form-bar]', '[data-form-bar] button', '[data-lane-box]', '[data-lane-box] input'].map(
+        (part) =>
+          [...document.querySelectorAll(part)]
+            .filter((each) => window.faults.shown(each))
+            .map((each) => {
+              const { top, height } = each.getBoundingClientRect();
+              return `${String(Math.round(top))}/${String(Math.round(height))}`;
+            })
+            .join(' '),
+      ),
+    );
+  const found: StateFinding[] = [];
+  const count = Math.min(await amounts.count(), typedIn);
+  for (let at = 0; at < count; at += 1) {
+    const amount = amounts.nth(at);
+    await amount.focus({ timeout: 1500 });
+    await settle(page);
+    const before = await foot();
+    const element =
+      (await amount.getAttribute('aria-label')) ??
+      (await amount.evaluate((input) =>
+        input instanceof HTMLInputElement ? (input.labels?.[0]?.textContent ?? input.id) : '',
+      ));
+    await amount.fill('1', { timeout: 1500 });
+    // What is worked out of it follows a moment later.
+    await page.waitForTimeout(400);
+    await settle(page);
+    const after = await foot();
+    if (after.join('|') !== before.join('|')) {
+      const detail = `${before.join(' | ')} lalu ${after.join(' | ')}`;
+      found.push({ kind: 'kaki form bergeser', element, detail });
+    }
+    found.push(...(await page.evaluate(() => window.faults.lanes())));
+  }
+  return found;
+}
+
 /** Whether the choices on screen keep their heights while the arrow moves through them. */
 export async function choiceFaults(page: Page, element: string): Promise<StateFinding[]> {
   const heights = () => page.evaluate(() => window.uses.heights().slice(0, 8).join(', '));

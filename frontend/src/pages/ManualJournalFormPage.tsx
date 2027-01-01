@@ -194,10 +194,11 @@ function NewManualJournalCopy({ sourceId }: { sourceId: string }) {
       values={(journal, options) => manualJournalCopy(journal, options, day).values}
       filled
       notice={(journal, options) => {
-        const { changes, emptied } = manualJournalCopy(journal, options, day);
+        const { summary, changes, emptied } = manualJournalCopy(journal, options, day);
         return (
           <CopyNotice
             title={text.copiedFrom(journal.number ?? journal.draft_code)}
+            summary={summary}
             changes={changes}
             emptiedTitle={text.copiedEmptied}
             emptied={emptied}

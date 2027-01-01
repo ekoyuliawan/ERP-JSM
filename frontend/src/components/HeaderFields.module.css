@@ -196,21 +196,22 @@
   }
 }
 
-/* In a short window the room under an isian is 24px (shortHeadTheme). */
+/* In a short window the room under an isian is 22px (shortHeadTheme). */
 @media screen and (min-width: 1024px) and (max-height: 760px) {
   .fields + .note {
-    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
+    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg) + 2 * var(--ant-line-width));
   }
 
-  /* As much as the shorter room under an isian holds beside a line of message. */
+  /* The shorter room holds a line of message and the 4px over it, and no more of what AntD keeps
+     for one. */
   .field :global(.ant-form-item-explain) {
-    padding-bottom: var(--ant-padding-xxs);
+    min-height: 0;
+    padding-bottom: 0;
   }
 
-  /* Every pixel is a row's: the sentence is as low and as small as a Termin's (PaymentTermPanel),
-     and the 4px the head gives up above the isian (DocumentFormPage) is room under it. */
+  /* Every pixel is a row's: the sentence is as low and as small as a Termin's (PaymentTermPanel). */
   .note {
-    padding-bottom: calc(var(--ant-padding) + var(--ant-padding-xxs));
+    padding-bottom: var(--ant-padding);
     font-size: var(--ant-font-size-sm);
     line-height: var(--ant-head-line-height);
   }

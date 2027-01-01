@@ -122,6 +122,8 @@ export const salesInvoices = {
   copy: 'Salin faktur',
   copiedFrom: (number: string) => `Disalin dari Faktur Penjualan ${number}`,
   copiedDate: (date: string) => `Tanggal faktur menjadi hari ini, ${date}.`,
+  copiedNewDates: 'Tanggal dan Jatuh tempo baru',
+  copiedReferenceShort: 'No. PO dikosongkan',
   copiedDueByTerm: 'Jatuh tempo mengikuti Termin pembayaran Pelanggan.',
   copiedDueUnset: 'Jatuh tempo terisi sesudah Pelanggan dipilih.',
   copiedReferenceCleared: (reference: string) =>

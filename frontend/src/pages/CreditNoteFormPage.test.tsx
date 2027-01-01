@@ -215,6 +215,19 @@ async function startNote(user: User) {
   await user.type(screen.getByLabelText(text.reasonLabel), 'Jasa dibatalkan sebagian');
 }
 
+/** What is said under the head of a nota pembatalan that is not whole, beside its warning mark. */
+function buyerWarning(): HTMLElement | null {
+  const mark = screen.queryByRole('img', { name: text.buyerNoteIncomplete });
+  return mark?.closest<HTMLElement>('[data-header-note]') ?? null;
+}
+
+async function findBuyerWarning(): Promise<HTMLElement> {
+  await screen.findByRole('img', { name: text.buyerNoteIncomplete });
+  const warning = buyerWarning();
+  expect(warning).not.toBeNull();
+  return warning ?? document.body;
+}
+
 function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
   return {
     type: 'about:blank',
@@ -932,22 +945,18 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
 
-    const warning = await screen.findByRole('alert', { name: text.buyerNoteIncomplete });
-    expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
-    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+    const warning = await findBuyerWarning();
+    expect(warning).toHaveTextContent(text.taxInvoiceMissing);
+    expect(warning).toHaveTextContent(text.buyerNoteMayFollow);
 
     await user.type(screen.getByLabelText(text.buyerNoteNumberLabel), 'NP-0042');
     await typeDate(user, screen.getByLabelText(text.buyerNoteDateLabel), '21/3/2026');
-    expect(within(warning).queryByText(text.buyerNoteMissing)).not.toBeInTheDocument();
-    expect(
-      within(warning).getByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
-    ).toBeInTheDocument();
+    expect(warning).not.toHaveTextContent(text.buyerNoteMayFollow);
+    expect(warning).toHaveTextContent(text.buyerNoteDateDiffers(formatDate('2026-03-21')));
 
     await typeDate(user, screen.getByLabelText(text.buyerNoteDateLabel), '20/3/2026');
-    expect(
-      within(warning).queryByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
-    ).not.toBeInTheDocument();
-    expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+    expect(warning).not.toHaveTextContent(text.buyerNoteDateDiffers(formatDate('2026-03-21')));
+    expect(warning).toHaveTextContent(text.taxInvoiceMissing);
   });
 
   it('menganggap nota pembeli belum lengkap selama tanggalnya bukan tanggal', async () => {
@@ -959,8 +968,7 @@ describe('Form Nota Kredit', () => {
 
     await typeDate(user, date, 'minggu lalu');
 
-    const warning = screen.getByRole('alert', { name: text.buyerNoteIncomplete });
-    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+    expect(buyerWarning()).toHaveTextContent(text.buyerNoteMayFollow);
     await user.tab();
     await waitFor(() => {
       expect(date).toHaveAccessibleDescription(messages.date.unreadable);
@@ -973,9 +981,9 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
 
-    const warning = await screen.findByRole('alert', { name: text.buyerNoteIncomplete });
-    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
-    expect(within(warning).queryByText(text.taxInvoiceMissing)).not.toBeInTheDocument();
+    const warning = await findBuyerWarning();
+    expect(warning).toHaveTextContent(text.buyerNoteMayFollow);
+    expect(warning).not.toHaveTextContent(text.taxInvoiceMissing);
   });
 
   it('tidak memperingatkan nota pembatalan atas faktur tanpa PPN', async () => {
@@ -984,7 +992,7 @@ describe('Form Nota Kredit', () => {
     await startNote(user);
 
     await screen.findByRole('combobox', { name: text.invoiceLabel });
-    expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
+    expect(buyerWarning()).toBeNull();
   });
 
   it('menampilkan nomor faktur saja di isiannya, dan menyebut Pelanggan serta sisanya di bawah kepala', async () => {
@@ -1260,9 +1268,8 @@ describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
       http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(held)),
     );
     const { queryClient } = renderApp(`/sales/credit-notes/${documentId}/edit`);
-    const warning = () => screen.queryByRole('alert', { name: text.buyerNoteIncomplete });
     await screen.findByRole('button', { name: shared.save });
-    expect(warning()).toBeInTheDocument();
+    expect(buyerWarning()).toBeInTheDocument();
 
     // Someone else moves the Draf to an invoice without PPN.
     held = creditNote.draft({
@@ -1276,7 +1283,7 @@ describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
     });
     await reconnectAndSettle(queryClient);
 
-    expect(warning()).toBeInTheDocument();
+    expect(buyerWarning()).toBeInTheDocument();
   });
 });
 

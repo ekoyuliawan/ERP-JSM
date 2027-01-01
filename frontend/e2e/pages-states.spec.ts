@@ -12,7 +12,7 @@ import { installFaults } from './spacing/faults.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { installProbe } from './spacing/states.ts';
-import { arrowFaults, choiceFaults, focusFaults, installUses } from './spacing/uses.ts';
+import { arrowFaults, choiceFaults, focusFaults, footFaults, installUses } from './spacing/uses.ts';
 import { type Visit, visits } from './visits.ts';
 
 const size = { width: 1440, height: 900 };
@@ -754,6 +754,39 @@ test.describe('alat keadaan', () => {
   test('sel kepala yang tetap di atas barisnya tidak dilaporkan', async ({ page }) => {
     await draw(page, stuck('z-index: 2'));
     expect(await headsScrolled(page)).toEqual([]);
+  });
+
+  const lane = (height: number) =>
+    `<div data-lane-box style="height: 40px; overflow-y: auto">
+       <div style="height: ${String(height)}px">PPN baris</div></div>`;
+
+  test('lajur yang isinya lebih tinggi dari kotaknya dilaporkan', async ({ page }) => {
+    await draw(page, lane(59));
+    expect(await page.evaluate(() => window.faults.lanes())).toMatchObject([
+      { kind: 'lajur terpotong', detail: 'isinya 59px, kotaknya 40px' },
+    ]);
+    await draw(page, lane(40));
+    expect(await page.evaluate(() => window.faults.lanes())).toEqual([]);
+  });
+
+  // A form at the foot of the window, whose bar takes a second line, or not, as its amount changes.
+  const footed = (grows: boolean) =>
+    `<main><form style="display: flex; flex-direction: column; height: 400px">
+       <div style="flex: 1"><input inputmode="decimal" aria-label="Jumlah" value="5"
+         oninput="${grows ? "document.querySelector('[data-note]').textContent = 'PPN berbeda'" : ''}"></div>
+       <div data-form-bar><button type="button">Simpan</button><div data-note></div></div>
+     </form></main>`;
+
+  test('kaki form yang bergeser saat angka diketik dilaporkan', async ({ page }) => {
+    await draw(page, footed(true));
+    expect(await footFaults(page)).toMatchObject([
+      { kind: 'kaki form bergeser', element: 'Jumlah' },
+    ]);
+  });
+
+  test('kaki form yang diam saat angka diketik tidak dilaporkan', async ({ page }) => {
+    await draw(page, footed(false));
+    expect(await footFaults(page)).toEqual([]);
   });
 
   const wrongField = (room: number, inCell = false) => {

@@ -67,12 +67,11 @@
     container-type: inline-size;
   }
 
-  /* There the room under an isian is 24px (shortHeadTheme), and every pixel is a row's: the line
-     is as low as its words, and the 4px the head gives up above the isian (DocumentFormPage) is
-     room under it, so it steps clear of a message and the lines of the document stay where they
-     were. */
+  /* There the room under an isian is 22px (shortHeadTheme), and every pixel is a row's: the line
+     is as low as its words, and steps clear of a message while the lines of the document stay where
+     they were. */
   .line {
-    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg));
+    margin-top: calc(var(--ant-margin-xs) - var(--ant-margin-lg) + 2 * var(--ant-line-width));
     line-height: var(--ant-head-line-height);
   }
 

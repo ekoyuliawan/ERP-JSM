@@ -1317,11 +1317,12 @@ function DocumentBar<
     refusedDraft === undefined;
   // Said only where Simpan would take the Draf as it stands.
   const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
-  // Once it is saved there is no need to say that it can be.
+  // Said only where nothing else is told, which the line under the readiness has no room beside
+  // (#773). Once it is saved there is no need to say that it can be.
   const notes =
-    lacking === undefined || savedNote !== undefined
+    lacking === undefined || savedNote !== undefined || (standing?.notes?.length ?? 0) > 0
       ? standing?.notes
-      : [text.draftStillSaves, ...(standing?.notes ?? [])];
+      : [text.draftStillSaves];
   // "Belum lengkap" alone says nothing the count of isian has not.
   const named = standing?.lacking
     ?.split('; ')

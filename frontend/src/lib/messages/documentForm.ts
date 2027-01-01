@@ -5,6 +5,11 @@ import { joinWithDan, refLabel } from './shared.ts';
 export const documentForm = {
   /** Under the title of the notice above a copied document's form. */
   copiedUnsaved: 'Belum tersimpan. Periksa isinya, lalu simpan.',
+  /** The parts of the one line that says what a copy changed. */
+  copiedSummary: (parts: readonly string[]) => `${parts.join(', ')}.`,
+  copiedNewDate: 'Tanggal baru',
+  copiedMonthsShort: 'nama bulan disesuaikan',
+  copiedEmptiedShort: 'ada isian yang dikosongkan',
   linesTitle: 'Baris',
   showAllLines: (count: number) => `Tampilkan semua ${String(count)} baris`,
   lineNumberLabel: 'No.',
@@ -37,6 +42,13 @@ export const documentForm = {
   moreFields: 'Lainnya',
   draftSaved: (time: string) => `Draf tersimpan pukul ${time}`,
   readyToSubmit: 'Siap diajukan',
+  /** At the foot of a form, beside the first warning; all of them show on hover and focus. */
+  moreNotes: (count: number) => `dan ${String(count)} lainnya`,
+  /** Beside a warning cut short where it is the only one. */
+  wholeNote: 'selengkapnya',
+  /** Opens what a copy changed and left empty. */
+  copyDetails: 'Rincian',
+  closeCopyNotice: 'Tutup pemberitahuan salinan',
   submitRefused: (draft: string) => `Belum diajukan, tersimpan sebagai ${draft}`,
   unchangedSinceReturn: 'Belum ada perubahan sejak dikembalikan',
   readyToSave: 'Siap disimpan',

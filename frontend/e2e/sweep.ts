@@ -28,7 +28,14 @@ import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { sisa } from './spacing/sapuan-sisa.ts';
 import { type StateFinding, installProbe } from './spacing/states.ts';
-import { arrowFaults, choiceFaults, focusFaults, installUses, loadFaults } from './spacing/uses.ts';
+import {
+  arrowFaults,
+  choiceFaults,
+  focusFaults,
+  footFaults,
+  installUses,
+  loadFaults,
+} from './spacing/uses.ts';
 import { type Visit, visits } from './visits.ts';
 
 const { values, positionals } = parseArgs({
@@ -282,6 +289,7 @@ async function sweep(page: Page, { visit, window: size, turn, withFrame }: Job) 
 
   await openVisit(page, visit);
   await roomLost(new Map(), 'diam');
+  await say(await page.evaluate(() => window.faults.lanes()));
   const atRest = await roomNow(page);
 
   if (turn !== undefined) {
@@ -334,6 +342,8 @@ async function sweepOnce(
   await say(await page.evaluate(() => window.faults.heads()));
 
   if (form) {
+    await openVisit(page, visit);
+    await say(await footFaults(page));
     // A date that cannot be read, in every date of the head.
     await openVisit(page, visit);
     const dates = page.locator('main .ant-picker input');

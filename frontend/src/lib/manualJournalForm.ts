@@ -107,7 +107,7 @@ export function manualJournalCopy(
   source: ManualJournal,
   options: ManualJournalFormOptions,
   day: string,
-): { values: ManualJournalValues; changes: string[]; emptied: string[] } {
+): { values: ManualJournalValues; summary: string; changes: string[]; emptied: string[] } {
   const move = { from: source.journal_date, to: day };
   const moveNamed = (words: string) => moveMonths(words, [move]);
   const lost = lostRefs([text.accountLabel, text.costCenterLabel]);
@@ -134,6 +134,14 @@ export function manualJournalCopy(
   });
   const from = monthYear(move.from);
   const to = monthYear(move.to);
+  const emptied = lost.emptied(text.copiedEmptiedLines);
+  const { documentForm } = messages;
+  const summary = documentForm.copiedSummary([
+    documentForm.copiedNewDate,
+    ...(source.external_reference === undefined ? [] : [text.copiedReferenceShort]),
+    ...(description.moved.length > 0 || renamed.length > 0 ? [documentForm.copiedMonthsShort] : []),
+    ...(emptied.length > 0 ? [documentForm.copiedEmptiedShort] : []),
+  ]);
   return {
     values: {
       journal_date: day,
@@ -141,6 +149,7 @@ export function manualJournalCopy(
       external_reference: '',
       lines,
     },
+    summary,
     changes: [
       text.copiedDate(formatDate(day)),
       ...(source.external_reference === undefined
@@ -149,7 +158,7 @@ export function manualJournalCopy(
       ...(description.moved.length === 0 ? [] : [text.copiedDescriptionMonth(from, to)]),
       ...(renamed.length === 0 ? [] : [text.copiedMemoMonth(renamed.join(', '), from, to)]),
     ],
-    emptied: lost.emptied(text.copiedEmptiedLines),
+    emptied,
   };
 }
 

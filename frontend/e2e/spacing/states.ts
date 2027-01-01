@@ -25,7 +25,9 @@ export type StateKind =
   | 'bergeser saat memuat'
   | 'pilihan berubah tinggi'
   | 'tanya tanpa peran'
-  | 'petunjuk tidak bekerja';
+  | 'petunjuk tidak bekerja'
+  | 'lajur terpotong'
+  | 'kaki form bergeser';
 
 export interface StateFinding {
   kind: StateKind;

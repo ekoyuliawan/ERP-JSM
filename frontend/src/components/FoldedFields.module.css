@@ -4,6 +4,13 @@
   margin-bottom: var(--ant-margin-lg);
 }
 
+/* In a short window the room under an isian is 22px (shortHeadTheme). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  .place {
+    margin-bottom: calc(var(--ant-margin-lg) - 2 * var(--ant-line-width));
+  }
+}
+
 /* Where the isian of a head all but fill its row, the button ends it, not just short of the end
    (#667). In a wider window it stands after them, and a narrower one wraps them anyway. */
 @media (min-width: 1240px) and (max-width: 1439.98px) {

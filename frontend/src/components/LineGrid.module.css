@@ -7,6 +7,14 @@
   font-size: var(--ant-grid-font-size);
 }
 
+/* Where the lines are reached sideways they are as much wider as their columns are, so the names
+   keep their room. */
+@media screen and (max-width: 1023.98px) {
+  .grid {
+    min-width: calc(var(--ant-line-grid-min-width) + var(--ant-margin-xl));
+  }
+}
+
 /* The names of the columns, and the heading of a second set of rows, look alike. */
 .grid thead :is(th, td),
 .grid .heading > * {
@@ -29,9 +37,9 @@
   line-height: var(--ant-head-line-height);
 }
 
-/* What belongs to the column before it stands as far from it as two columns do. */
+/* What belongs to the column before it stands as far from it as two columns do, its name too. */
 .grid thead th[data-muted] {
-  padding-inline-start: var(--ant-grid-cell-padding);
+  padding-inline-start: calc(var(--ant-margin) - var(--ant-grid-cell-padding));
 }
 
 /* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
@@ -347,6 +355,15 @@
 
   .lane :global(.ant-form-item) {
     margin: 0;
+  }
+}
+
+/* Below 1536px what is said of the taxes keeps a line of its own under them, as high while nothing
+   is said, so nothing in the lane moves when it comes (#773). */
+@media screen and (min-width: 1024px) and (max-width: 1535.98px) {
+  .lane [data-tax-said] {
+    flex-basis: 100%;
+    min-height: var(--ant-control-height-sm);
   }
 }
 

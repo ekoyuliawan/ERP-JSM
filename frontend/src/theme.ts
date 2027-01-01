@@ -156,6 +156,7 @@ export const windowQueries = {
   below1240: '(max-width: 1239.98px)',
   below1366: '(max-width: 1365.98px)',
   below1440: '(max-width: 1439.98px)',
+  below1536: '(max-width: 1535.98px)',
   from1680: '(min-width: 1680px)',
 } as const;
 
@@ -166,11 +167,12 @@ export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
 
 /**
  * The isian above a form's lines in such a window: lower, and with the room of one line of a
- * message under them, so more lines show (#569).
+ * message under them, so more lines show (#569): 22px, which keeps a message 4px off the name
+ * under it (#716, #773).
  */
 export const shortHeadTheme: ThemeConfig = {
   token: { controlHeight: 32 },
-  components: { Form: { itemMarginBottom: 24 } },
+  components: { Form: { itemMarginBottom: 22 } },
 };
 
 const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
@@ -184,11 +186,11 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // description may run in a list before it wraps, and the least room it keeps. Then a document's line
 // grid, whose text is a size smaller where its many columns would not fit: the text, the room at the
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
-function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
+function sized({ short, below1240, below1366, below1440, below1536, from1680 }: WindowSize) {
   return {
-    // The lane under a line grid: a line of isian with the same room above and under it; where the
-    // window is too narrow for both taxes beside each other, a second one under it.
-    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (below1240 ? 26 : 0),
+    // The lane under a line grid: a line of isian with the same room above and under it, and below
+    // 1536px a second one under it for what is said of the taxes, there also while nothing is (#773).
+    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (below1536 ? 26 : 0),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
@@ -242,7 +244,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
     // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
     markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
-    unitColumnWidth: below1366 ? 58 : 64,
+    // A unit of 11 letters whole, such as Orang/Bulan, with the room its column starts at (#773).
+    // Near 1024px the names beside it have no room to give, so it gets the room as the window does.
+    unitColumnWidth: below1240 ? 'clamp(58px, 100vw - 966px, 96px)' : below1366 ? 96 : 104,
   };
 }
 
