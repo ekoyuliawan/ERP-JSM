@@ -909,7 +909,7 @@ test.describe('cetak Ctrl P halaman master', () => {
     ],
   ] as const;
 
-  // A master's page, and what it was picked from: its Nama, and the chosen Termin.
+  // A master's page: what was typed, its Nama among it. A chosen value is Pemetaan Akun's case.
   for (const route of ['/sales/customers/$customerId', '/purchasing/vendors/$vendorId']) {
     test(`${route} mencetak isian panjang secara utuh`, async ({ page }) => {
       const visit = visits.find((each) => each.route === route);
