@@ -89,7 +89,8 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     });
     await page.evaluate(() => document.fonts.ready);
 
-    const name = page.getByRole('row').nth(1).getByText(customer.name);
+    // The name that is drawn; the whole beside it, with the code, is only read out and printed.
+    const name = page.getByRole('row').nth(1).getByText(customer.name, { exact: true });
     expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     const room = await page
       .getByRole('columnheader', { name: certificateText.receivedDateLabel, exact: true })
