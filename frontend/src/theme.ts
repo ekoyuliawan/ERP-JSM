@@ -199,7 +199,12 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
     fieldAmountWidth: 184,
-    fieldCodeWidth: 160,
+    // The Akun of a fee, beside its Nominal: a name such as BIAYA ADM. BANK PERMATA is whole in it
+    // from 1240px (#720).
+    fieldPairedAccountWidth: below1240 ? 200 : 256,
+    // A Kode Pajak of 11 letters and its name, such as PPN12-PPH23 — PPN 12%, whole from 1240px;
+    // below it the fields of a Uang Muka have no room left to give (#720).
+    fieldCodeWidth: below1240 ? 160 : 216,
     fieldDateWidth: below1240 ? 132 : 148,
     fieldReadWidth: below1240 ? 88 : 104,
     titleHeight: short ? 48 : 56,
@@ -284,7 +289,10 @@ export const creditDialogWidth = 1240;
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
 
-/** For the choices of a Rekening Kas/Bank: its code of 12 letters before a name of 30. */
+/**
+ * For the choices of a Rekening Kas/Bank, whose code of 12 letters stands before a name of 30, and
+ * of an Akun or a Pusat Biaya above the lines.
+ */
 export const accountPopupWidth = 400;
 
 /** Icons are Phosphor's, a little larger than the text beside them. */

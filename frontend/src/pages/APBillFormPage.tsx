@@ -486,6 +486,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date'],
   useStanding: useBillStanding,
   dropsBlankLines: true,
+  needsLine: { field: 'account_id', message: text.accountRequired },
   Header: BillHeader,
   framed: {
     columns: lineColumns,

@@ -1312,3 +1312,46 @@ describe('Form Nota Kredit atas faktur yang PPN-nya dipungut Pelanggan', () => {
     expect(figure(text.creditMadeLabel)).toBe('0,00');
   });
 });
+
+describe('Simpan & ajukan Nota Kredit tanpa baris', () => {
+  it('tidak mengirim apa pun, dan membawa ke kotak centang pertama', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.post('/api/v1/credit-notes', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(creditNote.draft());
+      }),
+    );
+    const user = await openNew();
+    await startNote(user);
+    const box = await screen.findByRole('checkbox', { name: text.pickLabel(first) });
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(box).toHaveFocus();
+    });
+    expect(screen.getByRole('button', { name: text.lineRequired })).toBeInTheDocument();
+    expect(sent).toEqual([]);
+
+    // Picked, the row answers the message.
+    await user.click(box);
+    await waitFor(() => {
+      expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
+    });
+  });
+
+  it('tidak meminta centang selagi Faktur Penjualannya belum dipilih', async () => {
+    server.use(signedInAs(admin), serveOptions());
+    const user = await openNew();
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    // The one thing wrong is the invoice.
+    expect(await screen.findByText(shared.errorCount(1))).toBeInTheDocument();
+    expect(screen.queryByText(text.lineRequired)).not.toBeInTheDocument();
+  });
+});

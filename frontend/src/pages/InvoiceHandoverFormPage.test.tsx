@@ -188,4 +188,58 @@ describe('Form Tanda Terima Faktur', () => {
 
     expect(await within(form).findByText(/sudah ada di Tanda Terima lain/)).toBeInTheDocument();
   });
+
+  it('dibuka seperti form dokumen lain: fokus di Pelanggan, dengan petunjuk dan pintasannya', async () => {
+    serve();
+    const form = await openForm();
+
+    expect(screen.getByRole('heading', { name: 'Tanda Terima Faktur baru' })).toBeInTheDocument();
+    const customer = within(form).getByRole('combobox', { name: text.customerLabel });
+    await waitFor(() => {
+      expect(customer).toHaveFocus();
+    });
+    expect(
+      within(form).getByText(text.customerLabel, { selector: '.ant-select-placeholder' }),
+    ).toBeInTheDocument();
+    const bar = within(form).getByRole('group', { name: messages.documentForm.barLabel });
+    expect(within(bar).getByText('Ctrl S')).toBeInTheDocument();
+  });
+
+  it('tidak membuat Tanda Terima dari Enter di isian', async () => {
+    const user = userEvent.setup();
+    serve();
+    const sent = collect();
+    await openForm(`?customer_id=${sinar.id}&invoice_id=${handedInvoice.id}`);
+    const other = screen.getByRole('textbox', { name: text.otherEnclosuresLabel });
+
+    await user.type(other, 'Surat jalan{Enter}');
+
+    expect(screen.getByRole('textbox', { name: text.notesLabel })).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it.each(['s', 'Enter'])('menyimpan dengan Ctrl+%s', async (key) => {
+    const user = userEvent.setup();
+    serve();
+    const sent = collect();
+    await openForm(`?customer_id=${sinar.id}&invoice_id=${handedInvoice.id}`);
+    await screen.findByRole('checkbox', { name: /INV\/2026\/03\/0001/ });
+
+    await user.keyboard(key === 's' ? '{Control>}s{/Control}' : '{Control>}{Enter}{/Control}');
+
+    await screen.findByText(text.saved('TTF/2026/03/0001'));
+    expect(sent).toHaveLength(1);
+  });
+
+  it('baru menyorot Simpan Tanda Terima sesudah isiannya lengkap', async () => {
+    const user = userEvent.setup();
+    serve();
+    await openForm(`?customer_id=${sinar.id}`);
+    const button = screen.getByRole('button', { name: text.save });
+    expect(button).not.toHaveClass('ant-btn-primary');
+
+    await user.click(await screen.findByRole('checkbox', { name: /INV\/2026\/03\/0002/ }));
+
+    expect(button).toHaveClass('ant-btn-primary');
+  });
 });

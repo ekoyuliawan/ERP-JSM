@@ -108,6 +108,7 @@ export const customerPayments = {
   cashReceivedRequired: 'Tunai diterima wajib diisi',
   cashReceivedInvalid: 'Tulis Tunai diterima seperti 1.500.000,50',
   invoiceRequired: 'Pilih faktur yang dilunasi',
+  lineRequired: 'Centang minimal satu faktur',
   cashRequired: 'Tunai wajib diisi',
   cashInvalid: 'Tulis Tunai seperti 1.500.000,50',
   cashPositive: 'Tunai harus lebih dari 0',

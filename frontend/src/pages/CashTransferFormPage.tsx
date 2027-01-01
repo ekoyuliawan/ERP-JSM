@@ -61,7 +61,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
-            cashAccountChoices
+            nameOnceChosen
           />
         </HeaderField>
         <HeaderField holds="account">
@@ -74,7 +74,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
-            cashAccountChoices
+            nameOnceChosen
           />
         </HeaderField>
         <MoneyHeaderFields
@@ -105,6 +105,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
                 control={control}
                 idPrefix={idPrefix}
                 name="fee_account_id"
+                nameOnceChosen
                 label={text.feeAccountLabel}
                 id={`${idPrefix}-fee-account`}
                 required={charged}
@@ -131,6 +132,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
               control={control}
               idPrefix={idPrefix}
               name="fee_cost_center_id"
+              nameOnceChosen
               label={text.feeCostCenterLabel}
               id={`${idPrefix}-fee-cost-center`}
               width="100%"

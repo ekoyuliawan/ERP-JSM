@@ -45,6 +45,16 @@ export interface LinedValues extends FieldValues {
   lines: object[];
 }
 
+/** The lines a form holds, none on a form without them. */
+export function linesOf(values: FieldValues): object[] {
+  return (values as Partial<LinedValues>).lines ?? [];
+}
+
+/** The path of a field of line 1 in any form's values. */
+export function firstLinePath<Values extends FieldValues>(field: string): Path<Values> {
+  return `lines.0.${field}` as Path<Values>;
+}
+
 /**
  * The control of a document's form, seen as only its lines, so the module can add and remove
  * them. Control is invariant in its values, but the module only appends a document's own empty

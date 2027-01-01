@@ -193,6 +193,7 @@ export const salesInvoices = {
   collectedDepositsDiffer: (numbers: string) =>
     `PPN uang muka ${numbers} dipungut berbeda dari PPN faktur ini, sehingga ditolak saat diajukan. Samakan pilihan PPN dipungut atau lepaskan uang mukanya.`,
   customerRequired: 'Pilih Pelanggan',
+  itemRequired: 'Pilih Barang/Jasa',
   invoiceDateRequired: 'Tanggal faktur wajib diisi',
   descriptionRequired: 'Deskripsi wajib diisi',
   quantityRequired: 'Kuantitas wajib diisi',

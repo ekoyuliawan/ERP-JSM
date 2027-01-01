@@ -55,7 +55,8 @@
 }
 
 .pair > .field[data-holds='account'] {
-  width: var(--ant-field-name-width);
+  flex-basis: var(--ant-field-paired-account-width);
+  width: var(--ant-field-paired-account-width);
 }
 
 .pair > .field[data-holds='number'] {
@@ -197,6 +198,7 @@
   }
 
   .pair > .field:nth-child(n) {
+    flex-basis: auto;
     width: auto;
   }
 }

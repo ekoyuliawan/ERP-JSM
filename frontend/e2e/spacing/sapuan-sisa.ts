@@ -33,18 +33,11 @@ export const sisa: Sisa[] = [
   { kind: 'jarak (timpa)', element: 'h2.title.text | button.button>span', alasan: scrolledUnder },
   { kind: 'jarak (timpa)', element: 'h2.title.text | span.text', alasan: scrolledUnder },
   // The one isian, pointed at by its value and by its name.
-  ...['«6301 —', '«Akun biaya transfer'].map((saat) => ({
+  ...['«Beban Administrasi Bank', '«Akun biaya transfer'].map((saat) => ({
     kind: 'jarak (ikon)',
     element: 'div.field',
     saat,
     alasan: 'Bukan cacat (#707): jarak ke kotak tombol hapus, bukan ke gambarnya.',
-  })),
-  // The pick itself, and the isian it is typed in: both say which isian is too narrow.
-  ...['«PPN12-PPH23', '«Kode Pajak', '«OPS-JKT', '«Pusat Biaya'].map((saat) => ({
-    kind: 'jarak (ikon)',
-    element: 'div.field',
-    saat,
-    alasan: '#720: isian di kepala form memotong Kode Pajak atau Pusat Biaya.',
   })),
   {
     kind: 'salah sebelum diisi',

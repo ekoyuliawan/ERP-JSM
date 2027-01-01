@@ -314,3 +314,35 @@ describe('Form Kas Masuk', () => {
     expect(screen.getByLabelText(text.payerLabel)).toHaveValue('Bank BCA Baru');
   });
 });
+
+describe('Simpan & ajukan Kas Masuk tanpa baris', () => {
+  it('memberi satu baris untuk diisi bila semuanya sudah dihapus, tanpa mengirim apa pun', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/cash-receipts', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(cashReceipt.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/receipts/new');
+    await screen.findByRole('button', { name: shared.save });
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const account = await screen.findByRole('combobox', {
+      name: shared.inLine(text.accountLabel, 1),
+    });
+    await waitFor(() => {
+      expect(account).toHaveFocus();
+    });
+    expect(account).toHaveAccessibleDescription(text.accountRequired);
+    // The row is back: Urungkan must not add a second one.
+    expect(screen.queryByRole('button', { name: shared.undo })).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});

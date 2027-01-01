@@ -82,6 +82,7 @@ const cashReceiptForm: DocumentFormDeclaration<
   focusFirstEmpty: ['cash_account_id', 'document_date'],
   useStanding: ({ form }) => useCashMovementStanding(form, 'CREDIT', text),
   dropsBlankLines: true,
+  needsLine: { field: 'account_id', message: text.accountRequired },
   Header: ReceiptHeader,
   framed: { columns, Total: NetTotal },
 };
