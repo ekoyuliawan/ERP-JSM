@@ -1,5 +1,8 @@
+/// <reference types="node" />
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
+import { createRequire } from 'node:module';
+import { useId } from 'react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { server } from './server';
@@ -12,6 +15,19 @@ configure({
   // screen readers only (src/test/resultCount.ts reads that).
   defaultIgnore: 'script, style, [data-result-count]',
 });
+
+// In tests, AntD gives every dialog title, tooltip and list the one id "test-id". A dialog is named
+// by the first element with the id of its title, so a tooltip left in the page (jsdom never ends
+// its leaving motion) renamed the dialog opened after it, but only in a run slow enough for the
+// tooltip to show (#785). Give them React's own ids, as in the browser.
+const require = createRequire(import.meta.url);
+const rcUseId = require('@rc-component/util/lib/hooks/useId') as {
+  default: (id?: string) => string;
+};
+rcUseId.default = function useUniqueId(id) {
+  const generated = useId();
+  return id ?? generated;
+};
 
 // jsdom lacks these browser APIs; AntD's responsive components and the router call them.
 Object.defineProperty(window, 'matchMedia', {
