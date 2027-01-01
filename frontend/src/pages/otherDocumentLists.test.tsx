@@ -220,11 +220,15 @@ describe('Kaki antrean yang menunggu', () => {
     '/cash-bank/receipts': 'kas masuk',
     '/cash-bank/transfers': 'transfer',
   };
-  // The status Diajukan, chosen in Saring, holds both queues and is none of them.
+  // A status or filter that holds nothing posted, chosen in Saring or from Beranda, is no queue.
   const addresses = [
     ['queue=AWAITING_APPROVAL', 'menunggu persetujuan'],
     ['queue=SUBMITTED', 'menunggu Posting'],
     ['status=SUBMITTED', messages.documentStatus.SUBMITTED],
+    ['status=DRAFT', messages.documentStatus.DRAFT],
+    ['status=DRAFT&mine=true', messages.documentStatus.DRAFT],
+    ['returned=true&mine=true', 'dikembalikan ke Draf'],
+    ['status=VOIDED', messages.documentStatus.VOIDED],
   ] as const;
 
   it.each(Object.values(sourceDocuments))(
