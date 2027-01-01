@@ -367,7 +367,7 @@ function PickRowView<Row extends GridRow>({
         <tr className={lineStyles.note} role="none" data-note={row.key}>
           <td role="none" />
           <td role="none" colSpan={noteSpan}>
-            {row.line === undefined ? null : note(row, row.line)}
+            <div className={styles.note}>{row.line === undefined ? null : note(row, row.line)}</div>
           </td>
         </tr>
       )}

@@ -14,6 +14,7 @@ import { budi, idr, noListSummary } from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { sheetArrived } from '../test/sheet';
 import { trailStep } from '../test/trail';
 
 const cycle = cycleText(salesInvoices);
@@ -71,6 +72,7 @@ async function openAs(viewer: Me, first: SalesInvoice = waiting) {
   const user = userEvent.setup();
   renderApp(`/sales/invoices/${first.id}`);
   await screen.findByRole('heading', { name: cycle.detailTitle(number) });
+  await sheetArrived();
   return { user, sent };
 }
 

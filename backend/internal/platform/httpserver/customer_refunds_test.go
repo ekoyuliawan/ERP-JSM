@@ -192,7 +192,7 @@ func TestACustomerRefundBeyondTheCreditAvailableOnItsDateIsRefusedAtSubmitAndAtP
 	if problem := res.postingProblem(t); problem.code != "CUSTOMER_CREDIT_INSUFFICIENT" || !slices.Equal(problem.fields, []string{"amount CUSTOMER_CREDIT_INSUFFICIENT"}) {
 		t.Fatalf("submit refusal = %s %v, want CUSTOMER_CREDIT_INSUFFICIENT on amount; body %s", problem.code, problem.fields, res.body)
 	}
-	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "400000") {
+	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "400.000,00") {
 		t.Errorf("message = %q, want it to name the 400000 available", message)
 	}
 
@@ -215,7 +215,7 @@ func TestACustomerRefundIsRefusedForAnInactiveCashAccountAtSubmitAndForABalanceB
 
 	res := customerRefunds.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
 
-	w.assertNegativeBalance(t, res, "cash_account_id", "MDR", "5 Apr 2026", "300000")
+	w.assertNegativeBalance(t, res, "cash_account_id", "MDR", "5 Apr 2026", "300.000,00")
 	if got, want := w.customerCredit(t, w.sinar).Available, "400000"; got != want {
 		t.Errorf("credit after the refused post = %s, want %s: nothing was drawn", got, want)
 	}

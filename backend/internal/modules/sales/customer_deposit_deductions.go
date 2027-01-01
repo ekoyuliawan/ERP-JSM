@@ -392,7 +392,7 @@ func (c invoiceChecker) checkDeposits(
 			refuse("customer_deposit_id", "uang muka %s baru lunas %s, sesudah tanggal faktur %s", number, core.FormatDate(*paidOn), date)
 		}
 		if left := d.Subtotal.Sub(taken[d.ID].amount); r.Amount.GreaterThan(left) {
-			refuse("amount", "melebihi sisa uang muka %s, yaitu %s", number, left)
+			refuse("amount", "melebihi sisa uang muka %s, yaitu %s", number, currency.Format(left))
 		} else {
 			take := finance.PendingReduction{Owing: "uang muka " + number, Owed: d.Subtotal, Amount: r.Amount}
 			for _, u := range deductions {

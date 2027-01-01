@@ -13,6 +13,8 @@ export interface ViewedColumn {
   always?: boolean;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** Not left out where the table scrolls sideways even without what yields. */
+  stays?: boolean;
 }
 
 export interface ListViewControl {
@@ -44,10 +46,10 @@ export function useListView(
     ({ key, always }) => always === true || view.columns[key] !== false,
   );
   const yielding = wanted
-    .flatMap(({ key, width, always, yields }) =>
+    .flatMap(({ key, width, always, yields, stays }) =>
       yields === undefined || always === true || view.columns[key] === true
         ? []
-        : [{ key, width, yields }],
+        : [{ key, width, yields, stays }],
     )
     .sort((a, b) => a.yields - b.yields);
   const needed = wanted.reduce((sum, { width }) => sum + width, besideList + beside);
@@ -59,13 +61,16 @@ export function useListView(
   const spared = yielding.reduce((sum, { width }) => sum + width, 0);
   const crampedQuery = `screen and (max-width: ${String(needed - spared - 0.02)}px)`;
   const without = useMediaQueries([...queries, crampedQuery]);
+  const cramped = without[queries.length] === true;
   const left = new Set(
-    yielding.filter((_, index) => without[index] === true).map(({ key }) => key),
+    yielding
+      .filter(({ stays }, index) => without[index] === true && !(cramped && stays === true))
+      .map(({ key }) => key),
   );
   const shown = new Set(wanted.flatMap(({ key }) => (left.has(key) ? [] : [key])));
 
   return {
-    cramped: without[queries.length] === true,
+    cramped,
     shows: (key) => shown.has(key),
     show: (key, on) => {
       change({ ...view, columns: { ...view.columns, [key]: on } });
