@@ -183,15 +183,17 @@ function journalFacts(journal: ManualJournal): DocumentFacts {
   ];
 }
 
-/** Of a marked journal: that it is to be reversed, or that it has been. A voided one says neither. */
+/** Of a marked journal: that it is to be reversed, and once posted whether it has been. */
 function reversalFact({ reverse_next_month, reversals, status }: ManualJournal) {
   if (!reverse_next_month || status === 'VOIDED') {
     return undefined;
   }
-  const done = reversals?.some((reversal) => reversal.status === 'POSTED') === true;
+  const posted = reversals?.some((reversal) => reversal.status === 'POSTED') === true;
+  // Posted without a posted reversal is Belum dibalik, as the queue and Beranda count it.
+  const standing = status === 'POSTED' ? text.reverseNextMonthWaiting : text.reverseNextMonthLabel;
   return {
     label: text.reverseNextMonthHeading,
-    value: done ? text.reverseNextMonthDone : text.reverseNextMonthLabel,
+    value: posted ? text.reverseNextMonthDone : standing,
   };
 }
 

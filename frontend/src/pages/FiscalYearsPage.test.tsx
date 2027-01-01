@@ -809,6 +809,7 @@ describe('Peringatan saat menutup Periode Fiskal', () => {
 
     const dialog = await ask(user);
     expect(await within(dialog).findByText(text.unreversedFailed)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: text.retry })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: text.confirmClose }));
 
     expect(await screen.findByText(text.closedDone('Maret 2026'))).toBeInTheDocument();

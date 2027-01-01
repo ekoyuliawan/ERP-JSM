@@ -70,7 +70,7 @@ func TestTheQueueBelumDibalikHoldsMarkedPostedJournalsWithoutAPostedReversal(t *
 	manualJournals.mustCreate(t, srv.URL, admin, markedBody(w, "2026-03-31", "Draf"))
 	waiting := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, markedBody(w, "2026-03-31", "Diajukan")))
 	manualJournals.mustTransition(t, srv.URL, admin, "submit", waiting.ID, waiting.Version)
-	unmarked := accrual(t, w, "2026-03-31", "Tidak bertanda")
+	accrual(t, w, "2026-03-31", "Tidak bertanda")
 	later := postMarked(t, w, "2026-04-30", "Akrual April")
 
 	mustReverse(t, srv.URL, admin, withDraft.ID, "2026-04-01")
@@ -93,7 +93,6 @@ func TestTheQueueBelumDibalikHoldsMarkedPostedJournalsWithoutAPostedReversal(t *
 	if got := unreversed(t, w, "&date_to=2026-03-31"); !slices.Equal(got, want) {
 		t.Errorf("queue to March = %v, want %v", got, want)
 	}
-	_ = unmarked
 }
 
 type closeWarnings struct {

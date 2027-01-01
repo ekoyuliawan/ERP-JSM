@@ -37,6 +37,7 @@ export const manualJournals = {
   /** The mark of a journal that is to be reversed, which only reminds. */
   reverseNextMonthHeading: 'Pembalikan',
   reverseNextMonthLabel: 'Perlu dibalik bulan berikutnya',
+  reverseNextMonthWaiting: 'Belum dibalik',
   reverseNextMonthDone: 'Sudah dibalik',
   reversedByTitle: 'Dibalik oleh',
   reversesTitle: 'Pembalikan dari',

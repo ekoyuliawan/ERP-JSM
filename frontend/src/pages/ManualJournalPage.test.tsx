@@ -154,6 +154,15 @@ describe('Detail Jurnal Umum bertanda', () => {
     expect(screen.queryByText(text.reverseNextMonthLabel)).not.toBeInTheDocument();
   });
 
+  it('menyebut belum dibalik begitu jurnalnya diposting', async () => {
+    await openDetail({
+      ...manualJournal.posted({}, { submittedBy: admin, postedBy: admin }),
+      reverse_next_month: true,
+    });
+
+    expect(screen.getByText(text.reverseNextMonthWaiting)).toBeInTheDocument();
+  });
+
   it('tidak menyebut apa pun bila tidak bertanda', async () => {
     await openDetail(manualJournal.draft());
 

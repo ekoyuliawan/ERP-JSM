@@ -34,7 +34,7 @@ const (
 	QueueUnreversed DocumentQueue = "UNREVERSED"
 )
 
-// DocumentQueues are every queue, in the order a list shows them.
+// DocumentQueues are every queue of a list of documents that are owed, in the order it shows them.
 var DocumentQueues = []DocumentQueue{QueueOpen, QueueOverdue, QueueAwaitingApproval, QueueSubmitted, QueueNoTaxInvoice}
 
 // UnowedQueues are the queues of a list whose documents are not owed: the two a Diajukan one waits in.

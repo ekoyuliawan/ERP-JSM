@@ -30,6 +30,7 @@ export const fiscalPeriods = {
   unreversed: (total: number, before: string) =>
     `${count(total)} Jurnal Umum bertanggal sebelum ${before} belum dibalik.`,
   seeUnreversed: 'Lihat daftarnya',
+  retry: 'Coba lagi',
   unreversedFailed: 'Jurnal Umum belum dibalik gagal diperiksa. Periode tetap bisa ditutup.',
   reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
   confirmClose: 'Tutup periode',

@@ -352,21 +352,34 @@ function CloseWarnings({ period }: { period: FiscalPeriod }) {
   const me = useMe();
   const query = useCloseWarnings(period.id);
   const said = warningText(period);
+  // Each answer stands as high as a warning of two lines, so the buttons do not move under the
+  // pointer when it arrives.
+  const room = { minHeight: token.controlHeight * 2 };
   return (
-    // Room for a warning from the start, so the buttons do not move under the pointer.
-    <div role="status" style={{ minHeight: token.controlHeight * 2, marginTop: token.marginSM }}>
+    <div role="status" style={{ marginTop: token.marginSM }}>
       {query.isError ? (
-        <Alert type="warning" showIcon title={text.unreversedFailed} />
+        <Alert
+          type="warning"
+          showIcon
+          style={room}
+          title={text.unreversedFailed}
+          action={
+            <Button size="small" loading={query.isFetching} onClick={() => void query.refetch()}>
+              {text.retry}
+            </Button>
+          }
+        />
       ) : query.data === undefined ? (
-        <Typography.Text type="secondary">{text.checkingUnreversed}</Typography.Text>
+        <Alert type="info" showIcon style={room} title={text.checkingUnreversed} />
       ) : query.data.warnings.length === 0 ? (
-        <Typography.Text type="secondary">{text.noUnreversed}</Typography.Text>
+        <Alert type="info" showIcon style={room} title={text.noUnreversed} />
       ) : (
         query.data.warnings.map(({ kind, count }) => (
           <Alert
             key={kind}
             type="warning"
             showIcon
+            style={room}
             // The link goes with the sentence: the box stays as low as the room kept for it.
             title={
               <>
