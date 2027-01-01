@@ -1,10 +1,12 @@
 /// <reference lib="dom" />
-// `npm run sweep -- [<part of a route>] [--jendela 1366x650,1440x900]`
+// `npm run sweep -- [<part of a route>] [--jendela 1366x650,1440x900] [--bagian i/n] [--periksa]`
 // uses every page as a User would, and writes what goes wrong while it is used to
 // .scratch/sweep/laporan.md, with a picture of each: points at every kind of control and row, Tabs
 // through the page, presses what may open something, and asks a form to save with nothing in it.
-// The answers are those of the page checks, with document numbers as long as the company's own.
-// It judges nothing: look at each finding before it is reported (docs/agents/ui-ticket.md).
+// The answers are those of the page checks, with data as long as the company's own
+// (fixtures/asUsed.ts). `--bagian i/n` uses the i-th of n parts of the pages. It judges nothing:
+// look at each finding before it is reported (docs/agents/ui-ticket.md). `--periksa`, which CI
+// runs, fails on a finding that spacing/sapuan-sisa.ts does not list and on a page not looked at.
 // It starts its own Vite server unless E2E_BASE_URL names one, such as `vite preview`, which is
 // several times faster.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -17,9 +19,11 @@ import { createServer } from 'vite';
 import config from '../playwright.config.ts';
 import { answer, answerHealth, busy, refuseSaves } from './browser.ts';
 import { today } from './fixtures.ts';
+import { asUsed } from './fixtures/asUsed.ts';
 import { responses } from './fixtures/responses.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
+import { sisa } from './spacing/sapuan-sisa.ts';
 import { type StateFinding, installProbe } from './spacing/states.ts';
 import { type Visit, visits } from './visits.ts';
 
@@ -27,76 +31,27 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     jendela: { type: 'string', default: '1366x650,1440x900' },
+    bagian: { type: 'string', default: '1/1' },
+    periksa: { type: 'boolean', default: false },
   },
 });
 const windows = values.jendela.split(',').map((each) => {
   const [width = 0, height = 0] = each.split('x').map(Number);
   return { width, height };
 });
-const wanted = visits.filter(
-  ({ route }) => !route.startsWith('/print/') && route.includes(positionals.at(0) ?? ''),
-);
+const [part = 0, parts = 0] = values.bagian.split('/').map(Number);
+if (!Number.isInteger(part) || !Number.isInteger(parts) || part < 1 || part > parts) {
+  throw new Error(`--bagian ${values.bagian}: tulis i/n dengan i dari 1 sampai n`);
+}
+// Every n-th page, so each part holds some of each kind.
+const wanted = visits
+  .filter(({ route }) => !route.startsWith('/print/') && route.includes(positionals.at(0) ?? ''))
+  .filter((_, at) => at % parts === part - 1);
 const folder = fileURLToPath(new URL('../../.scratch/sweep/', import.meta.url));
 /** On how many pages one look is tried: the same part on a fourth page has told what it can. */
 const enough = 3;
 /** Pages open at once; more make the frames of a page too few to see a flash in. */
 const abreast = 4;
-
-/** How the server begins the numbers of each list of documents. */
-const numbers: Partial<Record<string, string>> = {
-  '/api/v1/ap-bills': 'TV',
-  '/api/v1/cash-disbursements': 'BKK/MANDIRIGIRO1',
-  '/api/v1/cash-receipts': 'BKM/MANDIRIGIRO1',
-  '/api/v1/cash-transfers': 'TRF/MANDIRIGIRO1',
-  '/api/v1/credit-notes': 'NK',
-  '/api/v1/customer-deposits': 'UMP',
-  '/api/v1/customer-payments': 'PP/MANDIRIGIRO1',
-  '/api/v1/customer-refunds': 'PDP/MANDIRIGIRO1',
-  '/api/v1/manual-journals': 'JV',
-  '/api/v1/opening-payables': 'SAU',
-  '/api/v1/opening-receivables': 'SAP',
-  '/api/v1/vendor-deposits': 'UMV',
-  '/api/v1/vendor-payments': 'PV/MANDIRIGIRO1',
-};
-
-/**
- * `body` as the company would fill it: the number of a document paid from a bank names its
- * Rekening Kas/Bank, whose code there has up to 12 letters, and a list whose rows are all Draf
- * holds a posted one of each too. A list of Draf alone showed no number, and none was seen to run
- * over the name beside it (30 December 2026).
- */
-function asUsed(path: string, body: unknown): unknown {
-  const named: unknown = JSON.parse(
-    JSON.stringify(body).replace(
-      /"(PAY|PP|PV|BKM|BKK|TRF|PDP)(?:\/[A-Z\d]+)?\/(\d{4}\/\d{2}\/\d{4})"/g,
-      (_, kind: string, rest: string) => `"${kind === 'PAY' ? 'PP' : kind}/MANDIRIGIRO1/${rest}"`,
-    ),
-  );
-  const start = numbers[path];
-  if (
-    start === undefined ||
-    typeof named !== 'object' ||
-    named === null ||
-    !('items' in named) ||
-    !Array.isArray(named.items)
-  ) {
-    return named;
-  }
-  const rows: unknown[] = named.items;
-  const posted = rows.flatMap((row, at) =>
-    typeof row === 'object' && row !== null && !('number' in row) && 'id' in row
-      ? [
-          {
-            ...row,
-            id: `${String(row.id).slice(0, -3)}9${String(at).padStart(2, '0')}`,
-            status: 'POSTED',
-            number: `${start}/2026/12/000${String(at + 1)}`,
-          },
-        ]
-      : [],
-  );
-  return { ...named, items: [...posted, ...rows], total: rows.length + posted.length };
-}
 
 interface Size {
   width: number;
@@ -111,7 +66,8 @@ interface Found {
   window: string;
   picture?: string;
 }
-const found = new Map<string, Found & { pages: Set<string> }>();
+/** `row` is that of spacing/sapuan-sisa.ts that lists the finding, or -1. */
+const found = new Map<string, Found & { pages: Set<string>; row: number; details: Set<string> }>();
 let pictures = 0;
 const tries = new Map<string, number>();
 
@@ -122,17 +78,33 @@ function untried(what: string) {
   return times < enough;
 }
 
-/** Keeps a finding once, with every page it is on, and a picture of the first. */
+/**
+ * Keeps a finding once, with every page it is on, and a picture of the first. One that no row lists
+ * stays apart from a listed one of the same kind and element.
+ */
 async function keep(page: Page, one: Found) {
-  const key = `${one.kind}|${one.element}`;
+  const row = sisa.findIndex(
+    ({ kind, element, saat }) =>
+      kind === one.kind &&
+      element === one.element &&
+      (saat === undefined || one.detail.includes(saat)),
+  );
+  const key = `${one.kind}|${one.element}|${String(row)}`;
   const known = found.get(key);
   if (known !== undefined) {
     known.pages.add(one.page);
+    known.details.add(one.detail);
     return;
   }
   pictures += 1;
   const picture = `${String(pictures).padStart(3, '0')}.png`;
-  found.set(key, { ...one, picture, pages: new Set([one.page]) });
+  found.set(key, {
+    ...one,
+    picture,
+    row,
+    pages: new Set([one.page]),
+    details: new Set([one.detail]),
+  });
   await page.screenshot({ path: `${folder}${picture}` });
 }
 
@@ -152,7 +124,19 @@ async function roomNow(page: Page): Promise<Room> {
 
 type Room = Map<string, Finding>;
 
+/**
+ * The turn of a page to choose what it tries. The pages choose in the order of the list, not in the
+ * order they load, so a run tries the same parts on the same pages as the run before it.
+ */
+interface Turn {
+  /** Resolved once the pages before have chosen. */
+  mine: Promise<unknown>;
+  /** Says this page has chosen, or never will. */
+  pass: () => void;
+}
+
 interface Swept {
+  turn: Turn;
   atRest: Room;
   withFrame: boolean;
   say: (all: readonly StateFinding[]) => Promise<void>;
@@ -161,12 +145,17 @@ interface Swept {
 }
 
 /** Points at, Tabs through and presses what `visit` shows. */
-async function tryOut(page: Page, visit: Visit, { atRest, withFrame, say, roomLost, at }: Swept) {
+async function tryOut(
+  page: Page,
+  visit: Visit,
+  { turn, atRest, withFrame, say, roomLost, at }: Swept,
+) {
   // The pointer, on one of each.
   await page.mouse.move(1, 1);
-  const targets = (await page.evaluate(() => window.probe.targets())).filter(
-    ({ frame, look }) => (!frame || withFrame) && untried(look),
-  );
+  const all = await page.evaluate(() => window.probe.targets());
+  await turn.mine;
+  const targets = all.filter(({ frame, look }) => (!frame || withFrame) && untried(look));
+  turn.pass();
   const point = async (id: string, name: string, box: { x: number; y: number }, wait = 60) => {
     // What the one before it moved is back by then.
     await page.mouse.move(1, 1);
@@ -260,15 +249,7 @@ async function tryOut(page: Page, visit: Visit, { atRest, withFrame, say, roomLo
   }
 }
 
-async function sweep(
-  page: Page,
-  {
-    visit,
-    window,
-    whole,
-    withFrame,
-  }: { visit: Visit; window: Size; whole: boolean; withFrame: boolean },
-) {
+async function sweep(page: Page, { visit, window, turn, withFrame }: Job) {
   const at = { page: pageOf(visit), window: `${String(window.width)}x${String(window.height)}` };
   const say = async (all: readonly StateFinding[]) => {
     for (const one of all) {
@@ -290,8 +271,8 @@ async function sweep(
   await roomLost(new Map(), 'diam');
   const atRest = await roomNow(page);
 
-  if (whole) {
-    await tryOut(page, visit, { atRest, withFrame, say, roomLost, at });
+  if (turn !== undefined) {
+    await tryOut(page, visit, { turn, atRest, withFrame, say, roomLost, at });
   }
 
   // A form asked to save with nothing in it.
@@ -304,16 +285,47 @@ async function sweep(
   }
 }
 
-async function run(browser: Browser, baseURL: string | undefined) {
+interface Job {
+  visit: Visit;
+  window: Size;
+  /** Set where the page is used, not only looked at. */
+  turn: Turn | undefined;
+  withFrame: boolean;
+}
+
+function jobs(): Job[] {
+  let before: Promise<unknown> = Promise.resolve();
+  const next = (): Turn => {
+    const mine = before;
+    let chosen: () => void = () => undefined;
+    before = new Promise<void>((resolve) => {
+      chosen = resolve;
+    });
+    return {
+      mine,
+      pass: () => {
+        void mine.then(chosen);
+      },
+    };
+  };
   // Used in the first window; the others are looked at, at rest and with a save refused.
-  const queue = wanted.flatMap((visit, first) =>
-    windows.map((window, nth) => ({ visit, window, whole: nth === 0, withFrame: first === 0 })),
+  return wanted.flatMap((visit, first) =>
+    windows.map((window, nth) => ({
+      visit,
+      window,
+      turn: nth === 0 ? next() : undefined,
+      withFrame: first === 0,
+    })),
   );
+}
+
+async function run(browser: Browser, baseURL: string | undefined) {
+  const queue = jobs();
   const failed: string[] = [];
   await Promise.all(
     Array.from({ length: abreast }, async () => {
       for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-        const { visit, window } = next;
+        const { visit, window, turn } = next;
         const page = await browser.newPage({
           ...devices['Desktop Chrome'],
           baseURL,
@@ -353,6 +365,9 @@ async function run(browser: Browser, baseURL: string | undefined) {
           console.log(`${pageOf(visit)} ${String(window.width)}`);
         } catch (error) {
           failed.push(`${pageOf(visit)} ${String(window.width)}: ${String(error).split('\n')[0]}`);
+        } finally {
+          // A page that broke before it chose must not hold up those after it.
+          turn?.pass();
         }
         await page.close();
       }
@@ -376,6 +391,36 @@ function report(failed: readonly string[]) {
   const missed =
     failed.length === 0 ? [] : ['\n## Tidak terperiksa\n', ...failed.map((x) => `- ${x}`)];
   return [`# Sapuan ${String(wanted.length)} halaman`, ...lines, ...missed].join('\n');
+}
+
+/** Says what fails the run, and which listed rows this run did not see. */
+function check(failed: readonly string[]) {
+  const all = [...found.values()];
+  const seen = new Set(all.map(({ row }) => row));
+  // One part sees only its own pages, so a row it misses is no fault.
+  sisa.forEach(({ kind, element, saat }, row) => {
+    if (!seen.has(row)) {
+      console.log(
+        `Peringatan: tidak terlihat di bagian ini: ${kind} · ${element} ${saat ?? ''}`.trimEnd(),
+      );
+    }
+  });
+  const unlisted = all.filter(({ row }) => row === -1);
+  // Every way it was seen: a bare element may stand for more than one part.
+  for (const { kind, element, details, page, window, picture } of unlisted) {
+    for (const detail of details) {
+      console.log(
+        `TIDAK TERCATAT ${kind} · ${element}: ${detail} [${window}, ${page}] ${picture ?? ''}`,
+      );
+    }
+  }
+  for (const each of failed) {
+    console.log(`TIDAK TERPERIKSA ${each}`);
+  }
+  if (wanted.length === 0) {
+    console.log('Tidak ada halaman yang cocok.');
+  }
+  return unlisted.length === 0 && failed.length === 0 && wanted.length > 0;
 }
 
 await rm(folder, { recursive: true, force: true });
@@ -402,6 +447,9 @@ try {
   const failed = await run(browser, given ?? server?.resolvedUrls?.local[0]);
   await writeFile(`${folder}laporan.md`, report(failed));
   console.log(`${String(found.size)} temuan: ${folder}laporan.md`);
+  if (values.periksa && !check(failed)) {
+    process.exitCode = 1;
+  }
 } finally {
   await browser.close();
   await server?.close();
