@@ -446,7 +446,7 @@ describe('Form Jurnal Umum', () => {
         screen.getByRole('combobox', { name: shared.inLine(text.costCenterLabel, 1) }),
       ).toHaveAccessibleDescription('Akun 1101 mewajibkan Pusat Biaya');
     });
-    expect(screen.getByText('Total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
 
     // The draft is saved already, so trying again updates it instead of creating another.
