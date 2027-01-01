@@ -803,3 +803,65 @@ test.describe('cetak Ctrl P halaman pengaturan dan Role', () => {
     });
   }
 });
+
+// On paper a button cannot be pressed (#751).
+test.describe('cetak Ctrl P halaman master', () => {
+  const pages = [
+    ['Pelanggan', '/sales/customers/$customerId', messages.customers.submit],
+    ['Vendor', '/purchasing/vendors/$vendorId', messages.vendors.submit],
+    ['Pemetaan Akun', '/finance/account-mappings', messages.accountMappings.submit],
+  ] as const;
+
+  for (const [name, route, save] of pages) {
+    test(`${name} mencetak tanpa tombol`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit === undefined) {
+        throw new Error(route);
+      }
+      // A row's button is named after its row.
+      const button = page.getByRole('button', { name: new RegExp(`^${save}`) }).first();
+      await openAt(page, visit.path, button, visit.instead);
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }))).join(
+        '\n',
+      );
+
+      expect(paper).not.toContain(save);
+      await page.emulateMedia({ media: 'print' });
+      await expect(
+        page.getByRole('main').getByRole('button').filter({ visible: true }),
+      ).toHaveCount(0);
+    });
+  }
+
+  test('Bagan Akun mencetak tanpa tombol, dengan jenjang yang tetap', async ({ page }) => {
+    const visit = visits.find((each) => each.route === '/finance/accounts');
+    await openAt(
+      page,
+      '/finance/accounts',
+      page.getByText('6103', { exact: true }),
+      visit?.instead,
+    );
+    const codes = ['6000', '6100', '6101'];
+    const lefts = () =>
+      Promise.all(
+        codes.map(
+          async (code) => (await page.getByText(code, { exact: true }).boundingBox())?.x ?? 0,
+        ),
+      );
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(page.getByRole('main').getByRole('button').filter({ visible: true })).toHaveCount(
+      0,
+    );
+    const [root = 0, header = 0, leaf = 0] = await lefts();
+    expect(header).toBeGreaterThan(root);
+    expect(leaf).toBeGreaterThan(header);
+    const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }))).join(
+      '\n',
+    );
+    for (const code of codes) {
+      expect(paper).toContain(code);
+    }
+  });
+});

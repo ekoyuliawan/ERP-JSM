@@ -8,6 +8,9 @@ import styles from './AccountExpandIcon.module.css';
 /** The class of a table that is a tree of Accounts. */
 export const accountTreeClass = styles.tree ?? '';
 
+/** The column of what can be done with an Account, which paper leaves empty. */
+export const accountActionsClass = styles.actions ?? '';
+
 type ExpandIcon = NonNullable<
   NonNullable<TableProps<{ account: Account }>['components']>['ExpandIcon']
 >;
