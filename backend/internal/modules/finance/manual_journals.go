@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -30,6 +31,12 @@ func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 // *core.ValidationError.
 type ManualJournals interface {
 	DocumentKind[ManualJournal, ManualJournalFilter, ManualJournalPage, ManualJournalFormOptions, ManualJournalDraft]
+	// CreateAccrualReversal saves a new DRAFT dated date that reverses the POSTED journal id: its
+	// lines with their sides swapped, named after it and tied to it. It is ErrVersionConflict when
+	// id is not POSTED, a *PostingRejectedError when id is itself an accrual reversal, an
+	// *AccrualReversalExistsError while one not VOIDED exists, and a *core.ValidationError when
+	// date is not after id's date.
+	CreateAccrualReversal(ctx context.Context, by uuid.UUID, id uuid.UUID, date time.Time) (ManualJournal, error)
 }
 
 type manualJournals struct {
@@ -110,6 +117,118 @@ func (s manualJournals) Create(ctx context.Context, by uuid.UUID, draft ManualJo
 	return s.Get(ctx, id)
 }
 
+// CreateAccrualReversal locks the journal id, so a Void of it and a second reversal wait.
+func (s manualJournals) CreateAccrualReversal(ctx context.Context, by uuid.UUID, id uuid.UUID, date time.Time) (ManualJournal, error) {
+	var reversalID uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		locked, err := q.LockManualJournal(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrManualJournalNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock manual journal: %w", err)
+		}
+		if DocumentStatus(locked.Status) != DocumentPosted {
+			return ErrVersionConflict
+		}
+		original, err := q.GetManualJournal(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read manual journal: %w", err)
+		}
+		if err := mayBeReversed(ctx, q, original, date); err != nil {
+			return err
+		}
+		lines, err := q.ListManualJournalLines(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read manual journal lines: %w", err)
+		}
+		n, err := q.NextManualJournalDraftNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		reversalID, err = q.InsertManualJournal(ctx, store.InsertManualJournalParams{
+			DraftCode:               DraftCode(n),
+			JournalDate:             date,
+			Description:             reversalDescription(db.TextOf(original.Number), original.Description),
+			CurrencyCode:            original.CurrencyCode,
+			ExchangeRate:            original.ExchangeRate,
+			ReversesManualJournalID: &id,
+			Now:                     s.now(),
+			By:                      by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert accrual reversal: %w", err)
+		}
+		// Not through checkDraft: an Account or Cost Center retired since stays on the Draf, and
+		// the Posting Engine refuses it there as on any journal.
+		reversed := make([]ManualJournalDraftLine, 0, len(lines))
+		for _, l := range lines {
+			if l.AccountID == nil {
+				return fmt.Errorf("posted manual journal %s has a line without an account", id)
+			}
+			reversed = append(reversed, ManualJournalDraftLine{
+				AccountID: *l.AccountID, Side: oppositeSide(JournalSide(l.Side)), Amount: l.Amount,
+				CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Memo),
+			})
+		}
+		return insertLines(ctx, q, reversalID, reversed)
+	})
+	if err != nil {
+		return ManualJournal{}, fmt.Errorf("create accrual reversal: %w", err)
+	}
+	return s.Get(ctx, reversalID)
+}
+
+// mayBeReversed is why the POSTED journal original takes no accrual reversal dated date, reading
+// under its lock.
+func mayBeReversed(ctx context.Context, q *store.Queries, original store.FinManualJournal, date time.Time) error {
+	if original.ReversesManualJournalID != nil {
+		return &PostingRejectedError{Violations: []PostingViolation{{
+			Code: PostingAccrualReversalNotAllowed, Field: "manual_journal",
+			Message: "Pembalikan tidak dapat dibalik lagi. Bila keliru, void pembalikan ini lalu balik ulang jurnal asalnya.",
+		}}}
+	}
+	reversals, err := q.ListAccrualReversals(ctx, original.ID)
+	if err != nil {
+		return fmt.Errorf("read accrual reversals: %w", err)
+	}
+	for _, r := range reversals {
+		if link := manualJournalLink(r); link.Status != DocumentVoided {
+			return &AccrualReversalExistsError{ID: link.ID, Code: link.Code()}
+		}
+	}
+	if !date.After(original.JournalDate) {
+		return core.InvalidField("journal_date", "harus sesudah tanggal jurnal asal, "+core.FormatDate(original.JournalDate))
+	}
+	return nil
+}
+
+func manualJournalLink(r store.ListAccrualReversalsRow) ManualJournalLink {
+	return journalLink(r.ID, r.DraftCode, r.Number, r.JournalDate, r.Status)
+}
+
+// journalLink names a stored journal.
+func journalLink(id uuid.UUID, draftCode string, number *string, date time.Time, status string) ManualJournalLink {
+	return ManualJournalLink{ID: id, DraftCode: draftCode, Number: number, JournalDate: date, Status: DocumentStatus(status)}
+}
+
+// reversalDescription names the journal reversed, cut at the longest Deskripsi a journal holds.
+func reversalDescription(number, original string) string {
+	text := []rune("Pembalikan " + number + ": " + original)
+	if len(text) > core.MaxLongText {
+		text = text[:core.MaxLongText]
+	}
+	return strings.TrimSpace(string(text))
+}
+
+func oppositeSide(side JournalSide) JournalSide {
+	if side == JournalSideDebit {
+		return JournalSideCredit
+	}
+	return JournalSideDebit
+}
+
 // Update replaces the header and every line of a DRAFT, provided version is still its current
 // version; otherwise it fails with ErrVersionConflict.
 func (s manualJournals) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error) {
@@ -162,8 +281,9 @@ func (s *service) journalRef(id uuid.UUID, version int) DocumentRef {
 }
 
 // manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own
-// check finds only what a Draf saved incomplete still lacks: a Manual Journal names only Accounts
-// and Cost Centers, which the engine checks.
+// check finds what a Draf saved incomplete still lacks, and where an accrual reversal no longer
+// reverses its journal: a Manual Journal names only Accounts and Cost Centers, which the engine
+// checks.
 func manualJournalDocument(q *store.Queries) SourceDocument {
 	// statusChange is the status write that moves the document from one status to another.
 	statusChange := func(from, to DocumentStatus, w DocumentWrite) store.ChangeManualJournalStatusParams {
@@ -185,10 +305,14 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 			if err != nil {
 				return DocumentCheck{}, err
 			}
+			mismatches, err := reversalViolations(ctx, q.WithTx(tx), id)
+			if err != nil {
+				return DocumentCheck{}, err
+			}
 			// An incomplete line is why the journal would not balance, a missing Keterangan is not.
 			lacksLine := slices.ContainsFunc(missing, func(v PostingViolation) bool { return v.Field != "description" })
 			return DocumentCheck{
-				Journal: request, Violations: missing, JournalIncomplete: lacksLine,
+				Journal: request, Violations: append(missing, mismatches...), JournalIncomplete: lacksLine,
 				Describe: func(string) string { return description },
 			}, nil
 		},
@@ -222,7 +346,112 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
 			return q.WithTx(tx).CountPendingManualJournals(ctx, store.CountPendingManualJournalsParams{FromDate: from, ToDate: to})
 		},
+		CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void DocumentVoid) (VoidCheck, error) {
+			violations, err := reversedVoidViolations(ctx, q.WithTx(tx), id, void.Date)
+			return VoidCheck{Violations: violations}, err
+		},
 	}
+}
+
+// reversalViolations is where the journal id, if it is an accrual reversal, is no longer dated
+// after the journal it reverses, or no longer its exact opposite: the same lines by Account, Cost
+// Center and Nominal, each on the other side, in any order and with any Keterangan. Its journal is
+// POSTED and stays so while the reversal is not VOIDED, so nothing here needs a lock.
+func reversalViolations(ctx context.Context, q *store.Queries, id uuid.UUID) ([]PostingViolation, error) {
+	header, err := q.GetManualJournal(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read manual journal: %w", err)
+	}
+	if header.ReversesManualJournalID == nil {
+		return nil, nil
+	}
+	original, err := q.GetManualJournal(ctx, *header.ReversesManualJournalID)
+	if err != nil {
+		return nil, fmt.Errorf("read the journal reversed: %w", err)
+	}
+	lines, err := q.ListManualJournalLines(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read manual journal lines: %w", err)
+	}
+	originalLines, err := q.ListManualJournalLines(ctx, original.ID)
+	if err != nil {
+		return nil, fmt.Errorf("read the lines of the journal reversed: %w", err)
+	}
+	number := db.TextOf(original.Number)
+	var violations []PostingViolation
+	if !header.JournalDate.After(original.JournalDate) {
+		violations = append(violations, PostingViolation{
+			Code: PostingAccrualReversalMismatch, Field: "journal_date",
+			Message: "Tanggal pembalikan harus sesudah tanggal Jurnal Umum " + number + ", " + core.FormatDate(original.JournalDate) + ".",
+		})
+	}
+	// How many lines of each Account, Cost Center, side and Nominal are still to be answered.
+	type reversedLine struct {
+		account, costCenter uuid.UUID
+		side                JournalSide
+		amount              string
+	}
+	keyOf := func(l store.ListManualJournalLinesRow, side JournalSide) reversedLine {
+		return reversedLine{account: idOf(l.AccountID), costCenter: idOf(l.CostCenterID), side: side, amount: l.Amount.Decimal.String()}
+	}
+	open := map[reversedLine]int{}
+	for _, l := range originalLines {
+		open[keyOf(l, oppositeSide(JournalSide(l.Side)))]++
+	}
+	opposite := len(lines) == len(originalLines)
+	for _, l := range lines {
+		key := keyOf(l, JournalSide(l.Side))
+		opposite = opposite && open[key] > 0
+		open[key]--
+	}
+	if !opposite {
+		violations = append(violations, PostingViolation{
+			Code: PostingAccrualReversalMismatch, Field: "lines",
+			Message: "Baris pembalikan harus tepat kebalikan Jurnal Umum " + number + ": Akun, Pusat Biaya, dan nominal yang sama, dengan sisi ditukar. Koreksi nilai dibuat sebagai Jurnal Umum lain.",
+		})
+	}
+	return violations, nil
+}
+
+func idOf(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.Nil
+	}
+	return *id
+}
+
+// reversedVoidViolations is why the journal id may not be voided on date: an accrual reversal of it
+// is not VOIDED, or was voided later, so that between the two dates it would reverse nothing. The
+// lifecycle holds the journal's lock, which making a reversal takes too.
+func reversedVoidViolations(ctx context.Context, q *store.Queries, id uuid.UUID, date time.Time) ([]PostingViolation, error) {
+	reversals, err := q.ListAccrualReversals(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read accrual reversals: %w", err)
+	}
+	refusal := func(field, message string) []PostingViolation {
+		return []PostingViolation{{Code: PostingAccrualReversalExists, Field: field, Message: message}}
+	}
+	var lastVoided store.ListAccrualReversalsRow
+	for _, r := range reversals {
+		link := manualJournalLink(r)
+		switch link.Status {
+		case DocumentDraft:
+			return refusal("accrual_reversal", "Jurnal ini punya pembalikan "+link.Code()+" yang masih Draf. Hapus Draf itu lebih dulu."), nil
+		case DocumentSubmitted:
+			return refusal("accrual_reversal", "Jurnal ini punya pembalikan "+link.Code()+" yang sudah diajukan. Kembalikan ke Draf lalu hapus lebih dulu."), nil
+		case DocumentPosted:
+			return refusal("accrual_reversal", "Jurnal ini sudah dibalik oleh "+link.Code()+". Void pembalikan itu lebih dulu."), nil
+		case DocumentVoided:
+			if r.VoidDate != nil && (lastVoided.VoidDate == nil || r.VoidDate.After(*lastVoided.VoidDate)) {
+				lastVoided = r
+			}
+		}
+	}
+	if lastVoided.VoidDate != nil && date.Before(*lastVoided.VoidDate) {
+		return refusal("void_date", "Pembalikan "+manualJournalLink(lastVoided).Code()+" baru dibatalkan per "+
+			core.FormatDate(*lastVoided.VoidDate)+". Tanggal void jurnal ini tidak boleh lebih awal dari itu."), nil
+	}
+	return nil, nil
 }
 
 // journalRequestOf is the stored journal as the Posting Engine checks it, with its description and
@@ -499,6 +728,22 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		journal.Lines = append(journal.Lines, line)
 	}
 	journal.Provisional = isProvisionalJournal(journal)
+	q := s.q.WithTx(tx)
+	if row.ReversesManualJournalID != nil {
+		original, err := q.GetManualJournal(ctx, *row.ReversesManualJournalID)
+		if err != nil {
+			return ManualJournal{}, fmt.Errorf("read the journal manual journal %s reverses: %w", row.ID, err)
+		}
+		link := journalLink(original.ID, original.DraftCode, original.Number, original.JournalDate, original.Status)
+		journal.Reverses = &link
+	}
+	reversals, err := q.ListAccrualReversals(ctx, row.ID)
+	if err != nil {
+		return ManualJournal{}, fmt.Errorf("read accrual reversals of manual journal %s: %w", row.ID, err)
+	}
+	for _, r := range reversals {
+		journal.Reversals = append(journal.Reversals, manualJournalLink(r))
+	}
 	return journal, nil
 }
 

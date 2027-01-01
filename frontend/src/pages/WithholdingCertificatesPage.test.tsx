@@ -314,6 +314,9 @@ describe('Bukti Potong', () => {
     expect(screen.getByRole('button', { name: text.receive })).toBeEnabled();
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
     await user.click(within(row('INV/2026/03/0005')).getByRole('checkbox'));
+    // The ticked row shows its Pelanggan whole after a rest. The dialog opened next is still named
+    // by its own title, with that tooltip in the page (#785).
+    await screen.findByRole('tooltip');
     expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: text.receiveCorrection }));
 

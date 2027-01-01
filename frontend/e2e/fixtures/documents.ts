@@ -388,6 +388,57 @@ export const journal: Schemas['ManualJournal'] = {
   ],
 };
 
+/**
+ * A posted Jurnal Umum with its pembalikan bulan berikutnya, and that Draf (#607): each names the
+ * other under Dokumen terkait. Ids of their own, so `npm run shoot` opens them by their addresses.
+ */
+const reversedId = '0190f1d2-0000-7000-8000-00000000a826';
+const reversalId = '0190f1d2-0000-7000-8000-00000000a827';
+export const reversedJournal: Schemas['ManualJournal'] = {
+  ...journal,
+  id: reversedId,
+  reversals: [
+    {
+      id: reversalId,
+      draft_code: 'DRAFT-0827',
+      journal_date: '2026-04-01',
+      status: 'DRAFT',
+    },
+  ],
+};
+export const journalReversal: Schemas['ManualJournal'] = {
+  ...journal,
+  id: reversalId,
+  draft_code: 'DRAFT-0827',
+  number: undefined,
+  status: 'DRAFT',
+  journal_date: '2026-04-01',
+  description: `Pembalikan JV/2026/03/0001: ${journal.description}`,
+  external_reference: undefined,
+  trail: {
+    ...journal.trail,
+    // Made after its journal was posted.
+    created_at: '2026-03-13T02:00:00Z',
+    updated_at: '2026-03-13T02:00:00Z',
+    submitted_at: undefined,
+    submitted_by: undefined,
+    posted_at: undefined,
+    posted_by: undefined,
+    journal_entry: undefined,
+  },
+  lines: journal.lines.map((line) => ({
+    ...line,
+    side: line.side === 'DEBIT' ? 'CREDIT' : 'DEBIT',
+  })),
+  reverses: {
+    id: reversedId,
+    draft_code: journal.draft_code,
+    number: 'JV/2026/03/0001',
+    journal_date: journal.journal_date,
+    status: 'POSTED',
+  },
+};
+
 /** The documents other than Faktur Penjualan, each under its own address. */
 export const others = [
   { path: `/sales/customer-payments/${payment.id}`, print: true },

@@ -1,5 +1,8 @@
+/// <reference types="node" />
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
+import { createRequire } from 'node:module';
+import { createElement, type FunctionComponent, useId } from 'react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { server } from './server';
@@ -12,6 +15,22 @@ configure({
   // screen readers only (src/test/resultCount.ts reads that).
   defaultIgnore: 'script, style, [data-result-count]',
 });
+
+// In tests, AntD gives every dialog title, tooltip and popover the one id "test-id". A dialog is
+// named by the first element with the id of its title, so a tooltip left in the page (jsdom never
+// ends its leaving motion) renamed the dialog opened after it, but only in a run slow enough for
+// the tooltip to show (#785). Tooltips and popovers therefore get React's own ids. Nothing else
+// does: AntD's stack of what Escape closes is keyed by this id too, and a closed dialog that never
+// finishes leaving would then keep the Escape for itself.
+const require = createRequire(import.meta.url);
+const tooltip = require('@rc-component/tooltip') as {
+  default: FunctionComponent<{ id?: string }>;
+};
+const RcTooltip = tooltip.default;
+tooltip.default = function IdentifiedTooltip(props) {
+  const id = useId();
+  return createElement(RcTooltip, { ...props, id: props.id ?? id });
+};
 
 // jsdom lacks these browser APIs; AntD's responsive components and the router call them.
 Object.defineProperty(window, 'matchMedia', {

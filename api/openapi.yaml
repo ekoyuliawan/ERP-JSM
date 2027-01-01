@@ -9198,6 +9198,52 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals/{manualJournalId}/reversal:
+    post:
+      operationId: createAccrualReversal
+      summary: Membuat pembalikan bulan berikutnya dari Jurnal Umum POSTED
+      description: >
+        Membuat Jurnal Umum DRAFT baru yang membalik jurnal ini: semua baris dengan urutan, Akun,
+        Pusat Biaya, nominal, dan Keterangan yang sama, sisinya ditukar, bertanggal `journal_date`,
+        yang harus sesudah tanggal jurnal ini. Deskripsinya `Pembalikan <nomor>: <deskripsi>` dan
+        referensi eksternalnya kosong. Jurnal ini tidak berubah. Satu jurnal hanya punya satu
+        pembalikan yang belum di-void, dan pembalikan tidak dapat dibalik lagi
+        (`ACCRUAL_REVERSAL_NOT_ALLOWED`). Draf pembalikan diperiksa saat Ajukan dan Posting harus
+        tetap kebalikan tepat jurnal ini (`ACCRUAL_REVERSAL_MISMATCH`).
+      x-required-permission: manual_journal.create
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccrualReversalRequest"
+      responses:
+        "201":
+          description: Jurnal Umum DRAFT pembalikan yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `VERSION_CONFLICT`: jurnal ini tidak lagi POSTED. `ACCRUAL_REVERSAL_EXISTS`: sudah ada
+            pembalikan yang belum di-void; `accrual_reversal` menyebutnya.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/manual-journals/{manualJournalId}/submit:
     post:
       operationId: submitManualJournal
@@ -17750,6 +17796,34 @@ components:
             version:
               description: "`version` dari Jurnal Umum yang sedang diubah"
               type: integer
+    AccrualReversalRequest:
+      type: object
+      additionalProperties: false
+      required: [journal_date]
+      properties:
+        journal_date:
+          description: Tanggal pembalikan, sesudah tanggal jurnal asal
+          type: string
+          format: date
+    ManualJournalLink:
+      description: Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, journal_date, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        journal_date:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
     ManualJournalLine:
       type: object
       additionalProperties: false
@@ -17868,6 +17942,17 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+        reverses:
+          description: Jurnal asal yang dibalik; hanya ada pada pembalikan bulan berikutnya
+          allOf:
+            - $ref: "#/components/schemas/ManualJournalLink"
+        reversals:
+          description: >-
+            Pembalikan bulan berikutnya atas jurnal ini menurut urutan dibuat, termasuk yang sudah
+            di-void; paling banyak satu yang belum. Tidak ada bila belum pernah dibalik
+          type: array
+          items:
+            $ref: "#/components/schemas/ManualJournalLink"
     JournalEntry:
       description: >
         Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya
@@ -18603,6 +18688,9 @@ components:
         - POSTING_OWN_SUBMISSION
         - RECEIVABLE_SUBLEDGER_MISMATCH
         - PASSWORD_CHANGE_REQUIRED
+        - ACCRUAL_REVERSAL_EXISTS
+        - ACCRUAL_REVERSAL_MISMATCH
+        - ACCRUAL_REVERSAL_NOT_ALLOWED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -18645,6 +18733,9 @@ components:
         - ErrorCodePostingOwnSubmission
         - ErrorCodeReceivableSubledgerMismatch
         - ErrorCodePasswordChangeRequired
+        - ErrorCodeAccrualReversalExists
+        - ErrorCodeAccrualReversalMismatch
+        - ErrorCodeAccrualReversalNotAllowed
     FieldError:
       type: object
       additionalProperties: false
@@ -18705,6 +18796,21 @@ components:
           description: Untuk `RECEIVABLE_SUBLEDGER_MISMATCH`
           allOf:
             - $ref: "#/components/schemas/ReceivableMismatch"
+        accrual_reversal:
+          description: Untuk `ACCRUAL_REVERSAL_EXISTS` pada 409, pembalikan yang sudah ada
+          allOf:
+            - $ref: "#/components/schemas/AccrualReversalRef"
+    AccrualReversalRef:
+      type: object
+      additionalProperties: false
+      required: [id, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Nomornya, atau kode DRAFT-xxxx selama belum diposting
+          type: string
     ReceivableMismatch:
       description: Selisih antara piutang per Pelanggan dan saldo Akun Piutang Usaha pada satu tanggal.
       type: object
@@ -18845,7 +18951,13 @@ components:
         Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
-        tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.
+        tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. Ajukan dan Posting sebuah
+        pembalikan bulan berikutnya menolak dengan `ACCRUAL_REVERSAL_MISMATCH` (field `lines` atau
+        `journal_date`) bila ia bukan lagi kebalikan tepat jurnal asalnya atau tidak bertanggal
+        sesudahnya; Void jurnal asalnya ditolak dengan `ACCRUAL_REVERSAL_EXISTS` (field
+        `accrual_reversal`) selama pembalikannya belum di-void, atau (field `void_date`) bila tanggalnya
+        lebih awal daripada void pembalikannya. `ACCRUAL_REVERSAL_NOT_ALLOWED`: membalik sebuah
+        pembalikan.
       content:
         application/problem+json:
           schema:

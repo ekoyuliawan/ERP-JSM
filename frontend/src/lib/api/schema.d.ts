@@ -4272,6 +4272,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/reversal': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Membuat pembalikan bulan berikutnya dari Jurnal Umum POSTED
+     * @description Membuat Jurnal Umum DRAFT baru yang membalik jurnal ini: semua baris dengan urutan, Akun, Pusat Biaya, nominal, dan Keterangan yang sama, sisinya ditukar, bertanggal `journal_date`, yang harus sesudah tanggal jurnal ini. Deskripsinya `Pembalikan <nomor>: <deskripsi>` dan referensi eksternalnya kosong. Jurnal ini tidak berubah. Satu jurnal hanya punya satu pembalikan yang belum di-void, dan pembalikan tidak dapat dibalik lagi (`ACCRUAL_REVERSAL_NOT_ALLOWED`). Draf pembalikan diperiksa saat Ajukan dan Posting harus tetap kebalikan tepat jurnal ini (`ACCRUAL_REVERSAL_MISMATCH`).
+     */
+    post: operations['createAccrualReversal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/manual-journals/{manualJournalId}/submit': {
     parameters: {
       query?: never;
@@ -8717,6 +8737,24 @@ export interface components {
       /** @description `version` dari Jurnal Umum yang sedang diubah */
       version: number;
     };
+    AccrualReversalRequest: {
+      /**
+       * Format: date
+       * @description Tanggal pembalikan, sesudah tanggal jurnal asal
+       */
+      journal_date: string;
+    };
+    /** @description Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya */
+    ManualJournalLink: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      /** Format: date */
+      journal_date: string;
+      status: components['schemas']['DocumentStatus'];
+    };
     ManualJournalLine: {
       /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
       incomplete: boolean;
@@ -8770,6 +8808,10 @@ export interface components {
       total_credit: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
+      /** @description Jurnal asal yang dibalik; hanya ada pada pembalikan bulan berikutnya */
+      reverses?: components['schemas']['ManualJournalLink'];
+      /** @description Pembalikan bulan berikutnya atas jurnal ini menurut urutan dibuat, termasuk yang sudah di-void; paling banyak satu yang belum. Tidak ada bila belum pernah dibalik */
+      reversals?: components['schemas']['ManualJournalLink'][];
     };
     /** @description Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya nomor sendiri; memakai nomor resmi dokumen sumbernya. */
     JournalEntry: {
@@ -9153,7 +9195,10 @@ export interface components {
       | 'APPROVAL_NOT_REQUIRED'
       | 'POSTING_OWN_SUBMISSION'
       | 'RECEIVABLE_SUBLEDGER_MISMATCH'
-      | 'PASSWORD_CHANGE_REQUIRED';
+      | 'PASSWORD_CHANGE_REQUIRED'
+      | 'ACCRUAL_REVERSAL_EXISTS'
+      | 'ACCRUAL_REVERSAL_MISMATCH'
+      | 'ACCRUAL_REVERSAL_NOT_ALLOWED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -9181,6 +9226,14 @@ export interface components {
       pending_documents?: components['schemas']['PendingDocument'][];
       /** @description Untuk `RECEIVABLE_SUBLEDGER_MISMATCH` */
       receivable_mismatch?: components['schemas']['ReceivableMismatch'];
+      /** @description Untuk `ACCRUAL_REVERSAL_EXISTS` pada 409, pembalikan yang sudah ada */
+      accrual_reversal?: components['schemas']['AccrualReversalRef'];
+    };
+    AccrualReversalRef: {
+      /** Format: uuid */
+      id: string;
+      /** @description Nomornya, atau kode DRAFT-xxxx selama belum diposting */
+      code: string;
     };
     /** @description Selisih antara piutang per Pelanggan dan saldo Akun Piutang Usaha pada satu tanggal. */
     ReceivableMismatch: {
@@ -9272,7 +9325,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Posting dokumen apa pun juga ditolak dengan `APPROVAL_REQUIRED` bila jenisnya wajib disetujui dan belum disetujui, atau dengan `POSTING_OWN_SUBMISSION` bila yang memposting adalah pengajunya sementara Approval Settings melarangnya. Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Hal yang sama berlaku bagi Void Faktur Penjualan terhadap tanggal void Nota Kredit atas faktur itu, juga Nota Kredit yang tidak mengurangi sisanya; pesannya menyebut Nota Kredit dan penerimaan yang menghalangi menurut tanggal void, lalu tanggal paling akhir. Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void pembayarannya). Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Ajukan dan Posting Pembayaran Vendor, Penerimaan Pelanggan, dan Nota Kredit juga ditolak (tanpa kode, field `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling awal yang dapat dipakai. Kredit Pelanggan juga tidak boleh minus pada tanggal mana pun (per Pelanggan): Ajukan dan Posting Penerimaan Pelanggan yang memakai kredit dan Pengembalian Dana Pelanggan ditolak dengan cara yang sama (tanpa kode, field `document_date`; penerimaan mendapat satu pelanggaran bersama fakturnya), dan Void Penerimaan Pelanggan yang menambah kredit bersih atau Void Nota Kredit dengan Kredit Pelanggan terbentuk ditolak dengan `CUSTOMER_CREDIT_USED` (field `void_date`) bila mulai tanggal void ada tanggal yang menjadi minus; pesannya menyebut dokumen yang di-Void beserta tanggal void-nya dan tanggal paling awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Posting dokumen apa pun juga ditolak dengan `APPROVAL_REQUIRED` bila jenisnya wajib disetujui dan belum disetujui, atau dengan `POSTING_OWN_SUBMISSION` bila yang memposting adalah pengajunya sementara Approval Settings melarangnya. Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Hal yang sama berlaku bagi Void Faktur Penjualan terhadap tanggal void Nota Kredit atas faktur itu, juga Nota Kredit yang tidak mengurangi sisanya; pesannya menyebut Nota Kredit dan penerimaan yang menghalangi menurut tanggal void, lalu tanggal paling akhir. Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void pembayarannya). Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Ajukan dan Posting Pembayaran Vendor, Penerimaan Pelanggan, dan Nota Kredit juga ditolak (tanpa kode, field `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling awal yang dapat dipakai. Kredit Pelanggan juga tidak boleh minus pada tanggal mana pun (per Pelanggan): Ajukan dan Posting Penerimaan Pelanggan yang memakai kredit dan Pengembalian Dana Pelanggan ditolak dengan cara yang sama (tanpa kode, field `document_date`; penerimaan mendapat satu pelanggaran bersama fakturnya), dan Void Penerimaan Pelanggan yang menambah kredit bersih atau Void Nota Kredit dengan Kredit Pelanggan terbentuk ditolak dengan `CUSTOMER_CREDIT_USED` (field `void_date`) bila mulai tanggal void ada tanggal yang menjadi minus; pesannya menyebut dokumen yang di-Void beserta tanggal void-nya dan tanggal paling awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. Ajukan dan Posting sebuah pembalikan bulan berikutnya menolak dengan `ACCRUAL_REVERSAL_MISMATCH` (field `lines` atau `journal_date`) bila ia bukan lagi kebalikan tepat jurnal asalnya atau tidak bertanggal sesudahnya; Void jurnal asalnya ditolak dengan `ACCRUAL_REVERSAL_EXISTS` (field `accrual_reversal`) selama pembalikannya belum di-void, atau (field `void_date`) bila tanggalnya lebih awal daripada void pembalikannya. `ACCRUAL_REVERSAL_NOT_ALLOWED`: membalik sebuah pembalikan. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -18008,6 +18061,46 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['ManualJournalConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  createAccrualReversal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccrualReversalRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum DRAFT pembalikan yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      /** @description `VERSION_CONFLICT`: jurnal ini tidak lagi POSTED. `ACCRUAL_REVERSAL_EXISTS`: sudah ada pembalikan yang belum di-void; `accrual_reversal` menyebutnya. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      422: components['responses']['PostingRejected'];
     };
   };
   submitManualJournal: {
