@@ -2,6 +2,7 @@ import { type GetRef, Select } from 'antd';
 import { type ComponentProps, type Ref, useId, useImperativeHandle, useRef } from 'react';
 
 import { messages } from '../lib/messages';
+import { PaperValue } from './PaperValue';
 
 export interface SelectChoice<Value> {
   value: Value;
@@ -96,6 +97,10 @@ export function SelectInput<Value extends string | number = string>({
           ((chosen) =>
             options.some((option) => option.value === chosen.value) ? chosen.label : unlisted)
         }
+      />
+      <PaperValue
+        className={props.className}
+        value={value === null || value === undefined ? '' : (said ?? '')}
       />
       {said !== undefined && <img id={valueId} hidden alt={said} />}
     </>

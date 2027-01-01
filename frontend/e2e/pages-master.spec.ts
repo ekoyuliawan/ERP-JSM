@@ -22,7 +22,7 @@ import {
 } from './browser.ts';
 import { sheetsOf } from './pdf.ts';
 import { visits } from './visits.ts';
-import { huge, me, unbroken } from './fixtures.ts';
+import { account, huge, longName, me, unbroken } from './fixtures.ts';
 import { cashAccounts, holding } from './fixtures/responses.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
@@ -864,4 +864,94 @@ test.describe('cetak Ctrl P halaman master', () => {
       expect(paper).toContain(code);
     }
   });
+
+  // A box of one line ends where the box does, and paper cannot be scrolled (#753).
+  const address = Array.from({ length: 4 }, () => longName).join(', ');
+  const company = { ...ownPages.company, address };
+  // Not the words of the locked row, which is no box and was whole already.
+  const chosen = account('2103', `PPN Keluaran ${unbroken}`);
+  const mappings = {
+    items: ownPages.mappings.items.map((mapping) =>
+      mapping.code === 'PPN_OUT' ? { ...mapping, account: chosen, candidates: [chosen] } : mapping,
+    ),
+  };
+  /** No box stands on paper: its words stand in its place. */
+  const expectNoBoxes = async (page: Page) => {
+    await page.emulateMedia({ media: 'print' });
+    await expect(
+      page
+        .getByRole('main')
+        .locator('input.ant-input, textarea.ant-input, .ant-select')
+        .filter({ visible: true }),
+    ).toHaveCount(0);
+  };
+  const longValues = [
+    [
+      'Pengaturan Perusahaan',
+      '/settings/company',
+      { ...ownPages.instead, '/api/v1/company-settings': company },
+      [company.legal_name, address],
+    ],
+    [
+      'Pemetaan Akun',
+      '/finance/account-mappings',
+      { ...ownPages.instead, '/api/v1/account-mappings': mappings },
+      [`${chosen.code} — ${chosen.name}`],
+    ],
+    [
+      'Role',
+      `/settings/roles/${roleData.sales.id}`,
+      {
+        '/api/v1/me': roleData.manager,
+        [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+      },
+      [roleData.worstRole.name],
+    ],
+  ] as const;
+
+  // A master's page: what was typed, its Nama among it. A chosen value is Pemetaan Akun's case.
+  for (const route of ['/sales/customers/$customerId', '/purchasing/vendors/$vendorId']) {
+    test(`${route} mencetak isian panjang secara utuh`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit?.worst === undefined) {
+        throw new Error(route);
+      }
+      await openAt(page, visit.path, page.getByRole('main').getByRole('button').first(), {
+        ...visit.instead,
+        ...visit.worst,
+      });
+      // What the boxes hold, as the screen has it.
+      const held = await page
+        .getByRole('main')
+        .locator('input[type="text"]:not([role="combobox"]), textarea')
+        .evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).value));
+      expect(held.some((value) => value.length >= 100)).toBe(true);
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false })))
+        .join('')
+        .replaceAll(/\s/g, '');
+
+      for (const value of held) {
+        expect(paper).toContain(value.replaceAll(/\s/g, ''));
+      }
+      await expectNoBoxes(page);
+    });
+  }
+
+  for (const [name, path, instead, values] of longValues) {
+    test(`${name} mencetak isian panjang secara utuh`, async ({ page }) => {
+      await openAt(page, path, page.getByRole('main').getByRole('button').first(), instead);
+
+      const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false })))
+        .join('')
+        .replaceAll(/\s/g, '');
+
+      for (const value of values) {
+        expect(paper).toContain(value.replaceAll(/\s/g, ''));
+      }
+      // The row says it is not mapped; an empty box asking for an Akun says nothing on paper.
+      expect(paper).not.toContain(messages.accountMappings.placeholder.replaceAll(/\s/g, ''));
+      await expectNoBoxes(page);
+    });
+  }
 });
