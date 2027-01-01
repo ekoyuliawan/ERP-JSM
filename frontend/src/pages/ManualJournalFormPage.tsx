@@ -140,7 +140,7 @@ function lacks({ description, lines }: ManualJournalValues): string {
 function sides({ lines }: ManualJournalValues) {
   const { debit, heavier } = lineTotals(lines);
   if (heavier !== null) {
-    return { said: text.heavier(text.side[heavier]), blocks: true };
+    return { said: text.heavier(text.side[heavier]), blocks: true, warns: true };
   }
   return debit === '0'
     ? { said: text.unbalanced, blocks: true }

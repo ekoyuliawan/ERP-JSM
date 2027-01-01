@@ -65,9 +65,6 @@ function Line({
   );
 }
 
-/** The longest thing said at the start of the bar that may turn to more lines for the figures. */
-const briefLength = 40;
-
 const marks = {
   ready: CheckCircleIcon,
   open: CircleDashedIcon,
@@ -128,8 +125,6 @@ export function FormBar({
   const Mark = marks[mark];
   const besideCount =
     counted === null || standing?.besideCount === undefined ? undefined : [standing.besideCount];
-  // The line under it is cut to the room there is, so it does not count.
-  const isBrief = standing?.said.every((part) => part.length <= briefLength) === true;
   const [first, ...rest] = (counted === null ? standing?.notes : besideCount) ?? [];
   return (
     <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>
@@ -150,11 +145,7 @@ export function FormBar({
           </span>
         </div>
       ) : (
-        <div
-          className={styles.standing}
-          data-brief={isBrief || undefined}
-          data-saved={saved !== undefined || undefined}
-        >
+        <div className={styles.standing}>
           <Mark
             aria-hidden
             weight={mark === 'open' ? 'regular' : 'fill'}

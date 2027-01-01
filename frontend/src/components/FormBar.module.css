@@ -42,12 +42,14 @@
 /* How a document's form stands: its mark, what is said, and the keys that save it under that. */
 .standing {
   display: flex;
-  /* The room beside the figures is its second line's. */
-  flex: 1 1 auto;
+  /* Its lines are cut to the room beside the figures, so nothing said here turns the bar to
+     another row, which would move it under the User and take it from the lines (#642, #773). The
+     room it asks for, in which a warning reads whole, is the same whatever it says. */
+  flex: 1 1 calc(var(--ant-field-name-width) + var(--ant-field-date-width));
   /* The mark is of the first line, not of the lines together. */
   align-items: flex-start;
   gap: var(--ant-margin-xs);
-  min-width: var(--ant-field-number-width);
+  min-width: 0;
 }
 
 /* A key stands a little over its line of text, so its line is a pixel further from the one above. */
@@ -127,9 +129,9 @@
   color: inherit;
 }
 
-/* A link among the words, as low as their line. */
-.line > .others:global(.ant-btn),
-.note > .others:global(.ant-btn) {
+/* A link among the words, as low as their line, under the pointer too. */
+.line > .others:global(.ant-btn):not(:disabled):not(:global(.ant-btn-disabled)),
+.note > .others:global(.ant-btn):not(:disabled):not(:global(.ant-btn-disabled)) {
   flex: none;
   height: auto;
   padding: 0;
@@ -157,15 +159,6 @@
 /* Nothing is said yet, and the region that says it takes no gap. */
 .saved:empty {
   position: absolute;
-}
-
-/* What is said of a save keeps its room rather than pushing the figures to another row, which
-   would take it from the lines the User is in (#642). */
-@media screen and (min-width: 1024px) and (max-width: 1365.98px),
-  screen and (min-width: 1024px) and (max-height: 760px) {
-  .standing[data-saved] {
-    flex-basis: var(--ant-field-number-width);
-  }
 }
 
 /* On a narrower window the figures need the room; the list of shortcuts names these keys too.
@@ -196,6 +189,11 @@
     padding-block: var(--ant-padding-xxs);
   }
 
+  /* A row of the bar is a row of the lines here: it asks for less, and cuts sooner. */
+  .standing {
+    flex-basis: var(--ant-field-number-width);
+  }
+
   /* No key stands here, so its two lines are as near as lines of text, and as high as their words. */
   .standing > div {
     display: flex;
@@ -212,12 +210,6 @@
 
   .under {
     height: calc(var(--ant-line-height-sm) * var(--ant-font-size-sm));
-  }
-
-  /* What is said there in few words turns to more lines before the bar takes a second row. A
-     long sentence does not: beside the figures it would stand on many lines. */
-  .standing[data-brief] {
-    flex-basis: var(--ant-field-number-width);
   }
 }
 

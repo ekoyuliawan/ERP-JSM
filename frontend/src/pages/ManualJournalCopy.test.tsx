@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -115,6 +115,7 @@ describe('Salin jurnal', () => {
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('');
     expect(memo(1)).toHaveValue('Sewa bulan JANUARI');
     expect(memo(2)).toHaveValue('Kontrak Desember 2025');
+    await user.click(within(notice()).getByRole('button', { name: shared.copyDetails }));
     const said = within(notice());
     for (const change of [
       shared.copiedUnsaved,
@@ -123,7 +124,10 @@ describe('Salin jurnal', () => {
       text.copiedDescriptionMonth('Desember 2026', 'Januari 2027'),
       text.copiedMemoMonth('1', 'Desember 2026', 'Januari 2027'),
     ]) {
-      expect(said.getByText(change)).toBeVisible();
+      // The panel may still be coming in.
+      await waitFor(() => {
+        expect(said.getByText(change)).toBeVisible();
+      });
     }
     expect(said.queryByText(text.copiedEmptied)).not.toBeInTheDocument();
     expect(bodies).toEqual([]);
