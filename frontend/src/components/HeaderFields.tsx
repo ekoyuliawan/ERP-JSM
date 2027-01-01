@@ -27,8 +27,9 @@ export function HeaderPair({ children }: { children: ReactNode }) {
  * - code: a choice shown by a short name, such as a Kode Pajak.
  * - date: a date, which is also what it is when left out.
  * - range: two months in one box.
- * - party and subject: a name and what it is billed for, on a form whose fields are many; they give up
- *   width before the line breaks, which would cost the grid its rows.
+ * - party: a name on a form whose fields are many; it gives up width before the line breaks, which
+ *   would cost the grid its rows.
+ * - subject: what a document is billed for, a sentence as wide as it needs.
  * - read: a value that is only read, such as the Jatuh tempo its Termin gives.
  */
 export function HeaderField({

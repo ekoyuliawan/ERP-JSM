@@ -11,9 +11,6 @@ export interface Sisa {
   alasan: string;
 }
 
-const scrolledUnder =
-  'Bukan cacat (#707): judul "Potong uang muka" sedang tergulir keluar dari kotak baris, dan pengukurnya masih menghitung isi yang tergulir.';
-
 export const sisa: Sisa[] = [
   {
     kind: 'jarak (tepi)',
@@ -27,11 +24,6 @@ export const sisa: Sisa[] = [
     alasan:
       'Bukan cacat (#697, PR 706): sama dengan papan 4B Menu; entri tidak berkotak saat diam.',
   },
-  { kind: 'jarak (tegak)', element: 'span.label | button.button', alasan: scrolledUnder },
-  { kind: 'jarak (tegak)', element: 'span.digits | button.button', alasan: scrolledUnder },
-  { kind: 'jarak (tegak)', element: 'span.cents | button.button', alasan: scrolledUnder },
-  { kind: 'jarak (timpa)', element: 'h2.title.text | button.button>span', alasan: scrolledUnder },
-  { kind: 'jarak (timpa)', element: 'h2.title.text | span.text', alasan: scrolledUnder },
   // The one isian, pointed at by its value and by its name.
   ...['«Beban Administrasi Bank', '«Akun biaya transfer'].map((saat) => ({
     kind: 'jarak (ikon)',
@@ -64,25 +56,6 @@ export const sisa: Sisa[] = [
   },
   {
     kind: 'terpotong',
-    element: 'div.ant-form-item-control-input-content>div.field>div.ant-select-content',
-    saat: 'Seragam',
-    alasan: '#730: pilihan di form terpotong.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'div.ant-form-item-control-input-content>div.field>div.ant-select-content',
-    saat: 'INV/',
-    alasan: '#730: pilihan di form terpotong.',
-  },
-  {
-    kind: 'terpotong',
-    element:
-      'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
-    saat: 'INV/',
-    alasan: '#730: pilihan di form terpotong.',
-  },
-  {
-    kind: 'terpotong',
     element:
       'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
     saat: 'SINAR — ',
@@ -90,33 +63,9 @@ export const sisa: Sisa[] = [
   },
   {
     kind: 'terpotong',
-    element: 'div.ant-form-item-control-input>div.ant-form-item-control-input-content>input.field',
-    saat: '"Kuantitas"',
-    alasan: '#730: petunjuk isian "Kuantitas" terpotong.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'div.field>div.ant-select-content>div.ant-select-placeholder',
-    saat: 'Pusat Biaya pengurang',
-    alasan: '#730: petunjuk isian terpotong.',
-  },
-  {
-    kind: 'terpotong',
     element: 'td.grow.cell>div.name>span.cut',
     saat: 'SINAR',
     alasan: '#730: nama Pelanggan di daftar Bukti Potong.',
-  },
-  {
-    kind: 'berubah saat fokus',
-    element: 'div.ant-form-item-control-input>div.ant-form-item-control-input-content>input.field',
-    saat: '184.5px',
-    alasan: '#730: isian Hal melebar saat difokus.',
-  },
-  {
-    kind: 'menutupi saat fokus',
-    element: 'div.ant-form-item-control-input>div.ant-form-item-control-input-content>input.field',
-    saat: 'input.field «»',
-    alasan: '#730: isian Hal menutupi No. PO.',
   },
   {
     kind: 'bergeser saat memuat',

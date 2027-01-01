@@ -179,9 +179,6 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.customerReferenceLabel}
         />
       </HeaderField>
-      <HeaderField holds="subject">
-        <TextField control={control} idPrefix={idPrefix} name="subject" label={text.subjectLabel} />
-      </HeaderField>
       <HeaderField holds="range">
         <MonthRangeField
           control={control}
@@ -200,6 +197,9 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
         />
       </HeaderField>
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
+      <HeaderField holds="subject">
+        <TextField control={control} idPrefix={idPrefix} name="subject" label={text.subjectLabel} />
+      </HeaderField>
     </HeaderFields>
   );
 }
@@ -366,7 +366,13 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
 }
 
 const lineColumns = pricedLineColumns<SalesInvoiceValues, LineCellProps>(text, {
-  first: { key: 'item', title: text.itemLabel, required: true, Cell: ItemCell },
+  first: {
+    key: 'item',
+    title: text.itemLabel,
+    required: true,
+    width: 'var(--ant-item-column-width)',
+    Cell: ItemCell,
+  },
   afterQuantity: [
     {
       key: 'unit',

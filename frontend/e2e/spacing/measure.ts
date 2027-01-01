@@ -92,7 +92,9 @@ export function measureRoom(): Finding[] {
         left = Math.max(left, box.left);
         right = Math.min(right, box.right);
       }
-      if (hides(style.overflowY)) {
+      // One that scrolls up and down draws nothing of what it holds past its edge either: a row
+      // scrolled under the buttons below a grid is not drawn through them.
+      if (style.overflowY !== 'visible') {
         // A line cut by a part of a pixel is still read; one mostly past the edge is not.
         if (Math.min(bottom, box.bottom) - Math.max(top, box.top) < (bottom - top) / 2) {
           return null;

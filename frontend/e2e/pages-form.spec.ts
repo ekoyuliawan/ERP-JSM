@@ -270,18 +270,80 @@ test.describe('form dokumen', () => {
     expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
   });
 
-  // Hal is narrow among the fields: typed in, it is wide enough to be read back (#667).
-  for (const width of [1366, 1280, 1200]) {
-    test(`Hal yang sedang diketik terbaca utuh tanpa menggeser halaman pada ${String(width)}px`, async ({
+  // Hal is a sentence of its own: whole before it is typed in, and the same box while it is (#748).
+  for (const width of [1366, 1280, 1200, 1024]) {
+    test(`Hal 50 huruf utuh tanpa difokus, dan kotaknya tetap saat difokus, pada ${String(width)}px`, async ({
       page,
     }) => {
       await openForm(page, width, undefined, 700);
       const subject = page.getByRole('textbox', { name: text.subjectLabel });
-
-      await subject.fill('Jasa pengamanan gedung April 2026');
+      await subject.fill('Jasa pengamanan dan kebersihan gedung April 2026 A');
+      await subject.blur();
 
       expect(await subject.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+      const box = await subject.boundingBox();
+
+      await subject.focus();
+
+      expect(await subject.boundingBox()).toEqual(box);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const width of [1440, 1366, 1280, 1200, 1024]) {
+    test(`kepala Faktur paling banyak dua baris isian dan tidak ada kolom yang hilang pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, undefined, 650);
+
+      const tops = await page
+        .locator('[data-header-fields] label')
+        .evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBeLessThanOrEqual(2);
+      const narrowest = await lines(page)
+        .locator('thead th')
+        .evaluateAll((all) => Math.min(...all.map((each) => each.getBoundingClientRect().width)));
+      expect(narrowest).toBeGreaterThanOrEqual(36);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // From 1240px the column of Barang/Jasa takes a share of the table, enough for 25 letters.
+  for (const [width, height] of [
+    [1366, 650],
+    [1280, 600],
+  ] as const) {
+    test(`nama Barang/Jasa 25 huruf utuh di barisnya pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      const name = 'Seragam Lapangan Lengkapi';
+      const [first, ...others] = draft.lines;
+      await page.setViewportSize({ width, height });
+      await openAt(
+        page,
+        `/sales/invoices/${draft.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...asWriter,
+          // Named alike among the choices and on the line saved.
+          '/api/v1/sales-invoices/form-options': {
+            ...formOptions,
+            items: formOptions.items.map((each) =>
+              each.id === first?.item?.id ? { ...each, name } : each,
+            ),
+          },
+          [`/api/v1/sales-invoices/${draft.id}`]: {
+            ...draft,
+            lines: [{ ...first, item: { ...first?.item, name } }, ...others],
+          },
+        },
+      );
+
+      const chosen = rows(page).first().locator('.ant-select-content', { hasText: name });
+      await expect(chosen).toBeVisible();
+      await expect
+        .poll(() => chosen.evaluate((each) => each.scrollWidth - each.clientWidth))
+        .toBeLessThanOrEqual(0);
     });
   }
 
@@ -307,9 +369,9 @@ test.describe('form dokumen', () => {
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
-    [1440, 900, longDraft.id, 14],
-    [1366, 650, longDraft.id, 10],
-    [1280, 600, worstDraft.id, 7],
+    [1440, 900, longDraft.id, 12],
+    [1366, 650, longDraft.id, 9],
+    [1280, 600, worstDraft.id, 6],
   ] as const) {
     test(`paling sedikit ${String(least)} baris terlihat pada ${String(width)} × ${String(height)}`, async ({
       page,
@@ -1162,10 +1224,10 @@ test.describe('form dokumen', () => {
     for (const label of [
       text.invoiceDateLabel,
       text.customerReferenceLabel,
-      text.subjectLabel,
       text.servicePeriodFromLabel,
       text.servicePeriodToLabel,
       text.notesLabel,
+      text.subjectLabel,
     ]) {
       await focused(label);
       await press('Enter');

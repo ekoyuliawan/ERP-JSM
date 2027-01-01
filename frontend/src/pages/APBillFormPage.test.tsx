@@ -428,6 +428,13 @@ describe('Form Tagihan Vendor', () => {
     expect(
       screen.getByRole('combobox', { name: shared.inLine(text.deductionAccountLabel, 1) }),
     ).toHaveFocus();
+    // Its isian is as narrow as the column: empty, it shows the column's name, and keeps its own.
+    const costCenter = screen.getByRole('combobox', {
+      name: shared.inLine(text.deductionCostCenterLabel, 1),
+    });
+    expect(
+      costCenter.closest('.ant-select')?.querySelector('.ant-select-placeholder'),
+    ).toHaveTextContent(new RegExp(`^${text.costCenterLabel}$`));
     await chooseOption(
       user,
       document.body,

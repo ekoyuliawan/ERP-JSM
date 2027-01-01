@@ -987,6 +987,40 @@ describe('Form Nota Kredit', () => {
     expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
   });
 
+  it('menampilkan nomor faktur saja di isiannya, dan menyebut Pelanggan serta sisanya di bawah kepala', async () => {
+    server.use(signedInAs(admin), serveOptions('13000000'), serveInvoiceLines);
+    const user = await openNew();
+    const chooser = screen.getByRole('combobox', { name: text.invoiceLabel });
+    expect(screen.getByText(text.invoiceUnchosen)).toBeInTheDocument();
+
+    await user.click(chooser);
+    await user.click(await screen.findByTitle(/INV\/2026\/03\/0001 — .*, sisa 13\.000\.000,00/));
+
+    const shown = chooser.closest('.ant-select')?.querySelector('.ant-select-content');
+    expect(shown).toHaveTextContent(/^INV\/2026\/03\/0001$/);
+    expect(screen.getByText(text.invoiceOwes(sinar.name, '13.000.000,00'))).toBeInTheDocument();
+    expect(screen.queryByText(text.invoiceUnchosen)).not.toBeInTheDocument();
+  });
+
+  it('cukup menyebut Pelanggan untuk Draf yang fakturnya sudah tidak punya sisa', async () => {
+    const draft = creditNote.draft();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+        response(200).json({ currency: idr, invoices: [] }),
+      ),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(draft)),
+    );
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+
+    expect(await screen.findByText(text.invoiceSettled(draft.customer.name))).toBeInTheDocument();
+    const chooser = screen.getByRole('combobox', { name: text.invoiceLabel });
+    expect(chooser.closest('.ant-select')?.querySelector('.ant-select-content')).toHaveTextContent(
+      draft.sales_invoice.number,
+    );
+  });
+
   it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
     server.use(
       signedInAs(admin),

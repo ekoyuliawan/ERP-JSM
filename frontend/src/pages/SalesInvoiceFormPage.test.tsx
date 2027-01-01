@@ -688,6 +688,10 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
         within(row).getByRole('textbox', { name: shared.inLine(label, 1) }),
       ).toBeInTheDocument();
     }
+    // The column of a quantity is too narrow for its name as the isian's own hint.
+    expect(
+      within(row).getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) }),
+    ).toHaveAttribute('placeholder', '0');
   });
 
   it('tidak membacakan id mentah sesudah memilih Kode Pajak di baris', async () => {
@@ -1044,10 +1048,10 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     for (const next of [
       screen.getByLabelText(text.invoiceDateLabel),
       screen.getByLabelText(text.customerReferenceLabel),
-      screen.getByLabelText(text.subjectLabel),
       screen.getByRole('textbox', { name: text.servicePeriodFromLabel }),
       screen.getByRole('textbox', { name: text.servicePeriodToLabel }),
       screen.getByLabelText(text.notesLabel),
+      screen.getByLabelText(text.subjectLabel),
       list(text.itemLabel, 1),
       field(text.descriptionLabel, 1),
     ]) {

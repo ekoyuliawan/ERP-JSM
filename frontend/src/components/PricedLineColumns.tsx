@@ -64,6 +64,8 @@ function QuantityField({ index, text, ...field }: PricedFieldProps) {
       required
       width="100%"
       format={formatQuantity}
+      // The column is too narrow for its name, which the head says.
+      placeholder="0"
     />
   );
 }

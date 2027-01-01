@@ -17,7 +17,7 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LoadFailed } from '../components/LoadFailed';
@@ -71,6 +71,7 @@ import {
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import { creditNotes, documentPermission } from '../lib/sourceDocuments';
 import { SelectInput } from '../components/SelectInput';
+import { invoicePopupWidth } from '../theme';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -93,6 +94,31 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
   return held === undefined || offered.some(({ value }) => value === held.id)
     ? offered
     : [...offered, { value: held.id, label: `${held.number} — ${saved?.customer.name ?? ''}` }];
+}
+
+/** The number of the invoice chosen, all that its isian has room to show of its choice. */
+function invoiceNumber({ options, saved }: PartProps, id: string): string {
+  return (
+    options.invoices.find((invoice) => invoice.id === id)?.number ??
+    (saved?.sales_invoice.id === id ? saved.sales_invoice.number : messages.unknownChoice)
+  );
+}
+
+/** Under the fields, what the isian of the chosen invoice leaves out: its Pelanggan and sisa. */
+function ChosenInvoice({ form, options, saved, currency }: PartProps) {
+  const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
+  const invoice = options.invoices.find(({ id }) => id === invoiceId);
+  // A Draf whose invoice no longer owes anything is not offered it, and still names its Pelanggan.
+  const customer =
+    invoice?.customer.name ??
+    (saved?.sales_invoice.id === invoiceId ? saved.customer.name : undefined);
+  const said =
+    customer === undefined
+      ? text.invoiceUnchosen
+      : invoice === undefined || !isPositive(invoice.outstanding)
+        ? text.invoiceSettled(customer)
+        : text.invoiceOwes(customer, formatAmount(invoice.outstanding, currency.minor_unit));
+  return <HeaderNote>{said}</HeaderNote>;
 }
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
@@ -136,6 +162,8 @@ function DocumentHeader(props: PartProps) {
                 placeholder={text.chooseInvoice}
                 style={{ width: '100%' }}
                 showSearch={{ optionFilterProp: 'label' }}
+                popupMatchSelectWidth={invoicePopupWidth}
+                labelRender={({ value }) => invoiceNumber(props, String(value))}
                 options={options}
                 value={field.value === '' ? null : field.value}
                 onChange={(id: string) => {
@@ -189,6 +217,7 @@ function DocumentHeader(props: PartProps) {
         </HeaderField>
         <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
       </HeaderFields>
+      <ChosenInvoice {...props} />
       <BuyerNoteGaps {...props} />
     </>
   );
