@@ -1,10 +1,12 @@
-import { Result } from 'antd';
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 
 import { useMe } from '../hooks/useAuth';
 import { useTakeLostFocus } from '../hooks/useTakeLostFocus';
 import { messages } from '../lib/messages';
 import { rolesSummary } from '../lib/roleForm';
 import { ButtonLink } from './ButtonLink';
+import { CenteredNotice } from './CenteredNotice';
+import styles from './Forbidden.module.css';
 
 const text = messages.forbidden;
 
@@ -13,18 +15,19 @@ export function Forbidden() {
   const takeLostFocus = useTakeLostFocus();
   const roles = rolesSummary(useMe().data?.roles ?? []);
   return (
-    <div ref={takeLostFocus}>
-      <Result
-        status="403"
-        title={text.title}
-        subTitle={
-          <>
+    <div ref={takeLostFocus} className={styles.page} data-alone>
+      <CenteredNotice
+        Icon={LockSimpleIcon}
+        hint={
+          <div className={styles.why}>
             <div>{text.description}</div>
             {roles !== undefined && <div>{text.roles(roles)}</div>}
-          </>
+          </div>
         }
-        extra={<ButtonLink to="/">{text.home}</ButtonLink>}
-      />
+        action={<ButtonLink to="/">{text.home}</ButtonLink>}
+      >
+        {text.title}
+      </CenteredNotice>
     </div>
   );
 }

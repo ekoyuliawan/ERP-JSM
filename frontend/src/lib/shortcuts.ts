@@ -128,6 +128,29 @@ export function formShortcuts({
   };
 }
 
+/**
+ * The shortcuts of a form saved once, with no Draf and no lines, such as a Tanda Terima: its
+ * keys are those of a document's form, and both save. `does` names what is saved.
+ */
+export function saveOnceShortcuts(does: string): {
+  list: ShortcutList;
+  saveHints: readonly KeyHint[];
+} {
+  const { form } = text;
+  const command = commandKey();
+  return {
+    list: {
+      title: form.title,
+      shortcuts: [
+        { keys: ['Enter'], does: form.enter },
+        { keys: ['Shift Enter'], does: form.newLineInText },
+        { keys: [`${command} S`, `${command} Enter`], does },
+      ],
+    },
+    saveHints: [{ keys: `${command} S`, does: form.saveOnceHint }],
+  };
+}
+
 /** The keys of a list of documents: its list, and the hints at its foot. */
 export const listShortcuts: { list: ShortcutList; hints: readonly KeyHint[] } = {
   list: {

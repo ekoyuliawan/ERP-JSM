@@ -864,6 +864,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
   useStanding: usePaymentStanding,
+  needsLine: { message: text.lineRequired, after: 'customer_id' },
   Header: DocumentHeader,
   framed: {
     pick: { Grid: InvoiceGrid, Strip: InvoiceStrip, lineName: invoiceName },

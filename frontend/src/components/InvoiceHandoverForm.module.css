@@ -23,3 +23,13 @@
   justify-content: flex-end;
   gap: var(--ant-margin-xxs) var(--ant-margin-lg);
 }
+
+/* Its words stand at the height of the keys beside it. */
+.shortcutsLink {
+  padding: 0;
+}
+
+/* The first key starts where the title and the fields do. */
+.hints :global(kbd) {
+  margin-inline-start: 0;
+}

@@ -597,6 +597,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
   focusFirstEmpty: ['customer_id', 'invoice_date'],
   useStanding: useInvoiceStanding,
   dropsBlankLines: true,
+  needsLine: { field: 'item_id', message: text.itemRequired },
   Header: InvoiceHeader,
   framed: {
     columns: lineColumns,
