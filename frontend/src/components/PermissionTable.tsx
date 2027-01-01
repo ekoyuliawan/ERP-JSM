@@ -1,7 +1,7 @@
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { Checkbox, Flex, Table, type TableColumnsType, Tabs, theme, Typography } from 'antd';
 
-import { useStickyTable } from '../hooks/usePrinting';
+import { usePrinting, useStickyTable } from '../hooks/usePrinting';
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { Permission } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -52,37 +52,49 @@ interface PermissionProps {
 
 /**
  * The Permissions of a Role: the menu's modules on the left, each with how many it holds, and on
- * the right a row for each page of the one chosen, a column for each action.
+ * the right a row for each page of the one chosen, a column for each action. Paper has every
+ * module, one under the next.
  */
 export function PermissionModules({ value, onChange }: PermissionProps) {
   const { token } = theme.useToken();
+  const printing = usePrinting();
   const held = new Set(value);
+  const countLabel = (group: PermissionGroup) => {
+    const count = group.rows
+      .flatMap((each): readonly Permission[] => each.permissions)
+      .filter((permission) => held.has(permission)).length;
+    return count === 0 ? text.moduleEmpty : text.moduleCount(count);
+  };
   return (
     <>
+      {/* Only hidden on paper, so the module chosen is still open afterwards. */}
       <Tabs
-        className={styles.tabs ?? ''}
+        className={`${styles.tabs ?? ''} ${styles.screenOnly ?? ''}`}
         tabPlacement="start"
         tabBarExtraContent={{
           left: <span className={styles.modules}>{text.modulesLabel}</span>,
         }}
-        items={permissionGroups.map((group) => {
-          const count = group.rows
-            .flatMap((each): readonly Permission[] => each.permissions)
-            .filter((permission) => held.has(permission)).length;
-          return {
-            key: group.module,
-            label: (
-              <Flex justify="space-between" gap={token.marginLG} className={styles.module ?? ''}>
-                <span>{group.module}</span>
-                <Typography.Text type="secondary">
-                  {count === 0 ? text.moduleEmpty : text.moduleCount(count)}
-                </Typography.Text>
-              </Flex>
-            ),
-            children: <PermissionTable group={group} value={value} onChange={onChange} />,
-          };
-        })}
+        items={permissionGroups.map((group) => ({
+          key: group.module,
+          label: (
+            <Flex justify="space-between" gap={token.marginLG} className={styles.module ?? ''}>
+              <span>{group.module}</span>
+              <Typography.Text type="secondary">{countLabel(group)}</Typography.Text>
+            </Flex>
+          ),
+          children: <PermissionTable group={group} value={value} onChange={onChange} />,
+        }))}
       />
+      {printing &&
+        permissionGroups.map((group) => (
+          <section key={group.module} className={styles.onPaper}>
+            <h2 className={styles.paperTitle}>
+              {group.module}
+              <Typography.Text type="secondary">{countLabel(group)}</Typography.Text>
+            </h2>
+            <PermissionTable group={group} value={value} onChange={onChange} />
+          </section>
+        ))}
       <Flex gap={token.marginXS} align="start" className={styles.separation ?? ''}>
         <InfoIcon aria-hidden />
         <Typography.Text type="secondary">{text.separationNote}</Typography.Text>
@@ -96,6 +108,7 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
   const { token } = theme.useToken();
   const label = `${text.permissionsTitle} ${group.module}`;
   const scrollRegion = useScrollRegion(label);
+  const printing = usePrinting();
   const stickyTable = useStickyTable(true, true);
   const held = new Set(value);
 
@@ -120,8 +133,9 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
       title: text.actions[action],
       key: action,
       align: 'center' as const,
-      // Every action as wide as the next, whatever its name is long.
-      width: '10%',
+      // Every action as wide as the next, whatever its name is long. Narrower on paper, where the
+      // pages' names would otherwise take two lines.
+      width: printing ? '8%' : '10%',
       onCell: (row: TableRow) => (row.section === undefined ? {} : { colSpan: 0 }),
       render: (_: unknown, row: TableRow) => {
         if (row.section !== undefined) {

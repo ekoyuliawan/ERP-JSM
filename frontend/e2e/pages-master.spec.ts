@@ -807,6 +807,57 @@ test.describe('cetak Ctrl P halaman pengaturan dan Role', () => {
   }
 });
 
+// A Role's paper is read as the whole list of what it may do, whichever module is open (#754).
+test('Role mencetak semua modul, bukan hanya yang sedang dibuka', async ({ page }) => {
+  await openAt(
+    page,
+    `/settings/roles/${roleData.sales.id}`,
+    page.getByRole('button', { name: messages.roles.save }),
+    {
+      '/api/v1/me': roleData.manager,
+      [`/api/v1/roles/${roleData.sales.id}`]: roleData.sales,
+    },
+  );
+  // What the paper must hold, read off the screen one module at a time.
+  const tabs = page.getByRole('tab');
+  const panel = page.getByRole('tabpanel');
+  const rows: string[] = [];
+  let boxesOnScreen = 0;
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    rows.push(...(await panel.locator('tbody tr > td:first-child').allInnerTexts()));
+    boxesOnScreen += await panel.getByRole('checkbox').count();
+  }
+  expect(await tabs.count()).toBeGreaterThan(1);
+  // Left on a module in the middle, which is the one to come back to.
+  const open = page.getByRole('tab', { name: new RegExp(messages.nav.finance) });
+  await open.click();
+
+  const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false })))
+    .join('')
+    .replaceAll(/\s/g, '');
+  for (const row of rows) {
+    expect(paper).toContain(row.replaceAll(/\s/g, ''));
+  }
+  // Each module's name and how much of it the Role holds, as its tab says them.
+  for (const module of await tabs.allInnerTexts()) {
+    expect(paper).toContain(module.replaceAll(/\s/g, ''));
+  }
+
+  // The boxes of the paper: one for every Permission, ticked where the Role holds it.
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ media: 'print' });
+  const boxes = page.getByRole('main').getByRole('checkbox').filter({ visible: true });
+  await expect(boxes).toHaveCount(boxesOnScreen);
+  await expect(boxes.and(page.locator(':checked'))).toHaveCount(roleData.sales.permissions.length);
+
+  // The screen comes back as it was, its chosen module still open.
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({ media: 'screen' });
+  await expect(open).toHaveAttribute('aria-selected', 'true');
+});
+
 // On paper a button cannot be pressed (#751).
 test.describe('cetak Ctrl P halaman master', () => {
   const pages = [
@@ -866,6 +917,24 @@ test.describe('cetak Ctrl P halaman master', () => {
     for (const code of codes) {
       expect(paper).toContain(code);
     }
+  });
+
+  test('Bagan Akun mencetak juga Akun di bawah jenjang yang sedang ditutup', async ({ page }) => {
+    const visit = visits.find((each) => each.route === '/finance/accounts');
+    const leaf = page.getByText('6103', { exact: true });
+    await openAt(page, '/finance/accounts', leaf, visit?.instead);
+    await page.getByRole('button', { name: messages.accounts.collapseAll }).click();
+    await expect(leaf).toBeHidden();
+
+    const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false }))).join(
+      '\n',
+    );
+
+    for (const code of ['6000', '6100', '6101', '6103']) {
+      expect(paper).toContain(code);
+    }
+    // On screen the branches stay as they were closed.
+    await expect(leaf).toBeHidden();
   });
 
   // A box of one line ends where the box does, and paper cannot be scrolled (#753).

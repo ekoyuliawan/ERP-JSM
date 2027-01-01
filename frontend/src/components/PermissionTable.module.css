@@ -63,3 +63,23 @@
   padding-top: var(--ant-padding-sm);
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
+
+/* Paper has every module, each whole on its sheet, in place of the one chosen (#754). */
+.onPaper {
+  break-inside: avoid;
+}
+
+.paperTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  /* Nearer to the table it names than to the one before it. */
+  margin: var(--ant-margin-lg) 0 var(--ant-margin-xxs);
+  font-size: var(--ant-font-size-lg);
+}
+
+@media print {
+  .tabs.screenOnly {
+    display: none;
+  }
+}
