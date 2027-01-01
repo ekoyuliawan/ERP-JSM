@@ -69,7 +69,7 @@ function RefundHeader({ form, options, currency }: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
-            cashAccountChoices
+            nameOnceChosen
           />
         </HeaderField>
         <MoneyHeaderFields

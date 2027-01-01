@@ -108,6 +108,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
             control={control}
             idPrefix={idPrefix}
             name="fee_account_id"
+            nameOnceChosen
             label={text.feeAccountLabel}
             id="vendor-payment-fee-account"
             required={charged}
@@ -134,6 +135,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           control={control}
           idPrefix={idPrefix}
           name="fee_cost_center_id"
+          nameOnceChosen
           label={text.feeCostCenterLabel}
           id="vendor-payment-fee-cost-center"
           width="100%"
@@ -183,7 +185,7 @@ function DocumentHeader(props: PartProps) {
                 required
                 width="100%"
                 offered={options.cash_accounts}
-                cashAccountChoices
+                nameOnceChosen
               />
             </HeaderField>
           }
