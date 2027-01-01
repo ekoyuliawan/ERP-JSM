@@ -533,7 +533,7 @@ describe('Form Tagihan Vendor', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(text.taxInvoiceNumberInvalid)).toBeInTheDocument();
-    expect(screen.getByText(text.taxInvoiceDateRequired)).toBeInTheDocument();
+    expect(dateInput(text.taxInvoiceDateLabel)).toHaveAccessibleDescription(messages.date.required);
     expect(bodies).toEqual([]);
 
     await user.type(screen.getByLabelText(text.taxInvoiceNumberLabel), '12345');
@@ -626,12 +626,16 @@ describe('Form Tagihan Vendor', () => {
     const numberInput = () => screen.getByLabelText(text.taxInvoiceNumberLabel);
     await user.type(numberInput(), '04002600000012345');
     await user.click(screen.getByRole('button', { name: shared.save }));
-    expect(await screen.findByText(text.taxInvoiceDateRequired)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(dateInput(text.taxInvoiceDateLabel)).toHaveAccessibleDescription(
+        messages.date.required,
+      );
+    });
 
     await user.clear(numberInput());
 
     await waitFor(() => {
-      expect(screen.queryByText(text.taxInvoiceDateRequired)).not.toBeInTheDocument();
+      expect(dateInput(text.taxInvoiceDateLabel)).toBeValid();
     });
 
     await typeDate(user, dateInput(text.taxInvoiceDateLabel), '11/3/2026');
@@ -672,7 +676,7 @@ describe('Form Tagihan Vendor', () => {
     await waitFor(() => {
       expect(number).toBeInvalid();
     });
-    expect(screen.queryByText(text.taxInvoiceDateRequired)).not.toBeInTheDocument();
+    expect(dateInput(text.taxInvoiceDateLabel)).toBeValid();
   });
 
   it('memindahkan fokus ke isian Faktur Pajak yang salah sebelum Catatan di bawahnya', async () => {
@@ -1119,12 +1123,14 @@ describe('Form Tagihan Vendor: bagian uang muka dan jalur pajak pada Draf', () =
 });
 
 describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
-  it('menghilangkan "Jatuh tempo wajib diisi" begitu Termin Vendor mengisinya', async () => {
+  it('menghilangkan pesan Jatuh tempo kosong begitu Termin Vendor mengisinya', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
     await retype(user, dateInput(text.billDateLabel), '10/3/2026');
     await user.click(screen.getByRole('button', { name: shared.save }));
-    expect(await screen.findByText(text.dueDateRequired)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(dateInput(text.dueDateLabel)).toHaveAccessibleDescription(messages.date.required);
+    });
 
     const [vendor] = formOptions.vendors;
     if (vendor === undefined) {
@@ -1134,7 +1140,7 @@ describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
 
     expect(dateInput(text.dueDateLabel)).not.toHaveValue('');
     await waitFor(() => {
-      expect(screen.queryByText(text.dueDateRequired)).not.toBeInTheDocument();
+      expect(dateInput(text.dueDateLabel)).toBeValid();
     });
   });
 

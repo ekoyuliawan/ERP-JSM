@@ -26,6 +26,8 @@ export const unsavedChanges = {
 } as const;
 
 export const date = {
+  // Under an isian as narrow as a date; elsewhere a date's own message names its label.
+  required: 'Tanggal wajib diisi',
   unreadable: 'Contoh: 1/12/2026',
   // Said away from its isian, as in the list of a form's mistakes, where an example alone says
   // nothing of what is wrong.

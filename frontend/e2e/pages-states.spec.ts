@@ -396,6 +396,118 @@ test('kalimat di kepala Saldo Awal Piutang satu ukuran huruf di jendela pendek',
   expect(new Set(sizes).size).toBe(1);
 });
 
+/** The forms of a new document with a date above their lines. */
+const datedForms = [
+  '/sales/invoices/new',
+  '/sales/deposits/new',
+  '/sales/opening-receivables/new',
+  '/sales/customer-payments/new',
+  '/sales/customer-refunds/new',
+  '/sales/credit-notes/new',
+  '/purchasing/bills/new',
+  '/purchasing/deposits/new',
+  '/purchasing/opening-payables/new',
+  '/purchasing/payments/new',
+  '/cash-bank/receipts/new',
+  '/cash-bank/disbursements/new',
+  '/cash-bank/transfers/new',
+  '/finance/manual-journals/new',
+];
+
+// A message naming a long label took two lines under an isian as narrow as a date, and covered the
+// sentence or the isian below it (#724).
+for (const route of datedForms) {
+  test(`pesan tanggal kosong di ${route} satu baris dan lepas dari sekitarnya`, async ({
+    page,
+  }) => {
+    await openForm(page, newForm(route));
+    const dates = page.locator('main [data-header-fields] .ant-picker input');
+    const wrong: string[] = [];
+    // 1200px and 1024px hold a narrower isian (theme.ts).
+    for (const [width, height] of [
+      [1440, 900],
+      [1366, 650],
+      [1280, 650],
+      [1200, 900],
+      [1024, 650],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
+      await settled(page);
+      await expect(dates.first()).toBeVisible();
+      for (const input of await dates.all()) {
+        await input.fill('');
+        await input.press('Tab');
+      }
+      await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
+      await expect(page.getByText(messages.date.required, { exact: true }).first()).toBeVisible();
+      await expect(
+        page.locator(
+          '[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]',
+        ),
+      ).toHaveCount(0);
+
+      const at = `${String(width)}x${String(height)}`;
+      const tall = await page
+        .locator('main [data-header-fields] .ant-picker')
+        .evaluateAll((pickers) =>
+          pickers.flatMap((picker) => {
+            const message = picker
+              .closest('.ant-form-item')
+              ?.querySelector('.ant-form-item-explain-error');
+            const height = message?.getBoundingClientRect().height ?? 0;
+            return height > 20 ? [`«${message?.textContent ?? ''}» ${String(height)}px`] : [];
+          }),
+        );
+      const crowded = width >= 1280 ? await crowdedMessages(page) : [];
+      wrong.push(...[...tall, ...crowded].map((each) => `${at}: ${each}`));
+    }
+    expect(wrong).toEqual([]);
+  });
+}
+
+// Tanda Terima Faktur is a form of its own, without the bar of a document.
+test('pesan tanggal kosong di Tanda Terima Faktur baru satu baris', async ({ page }) => {
+  await page.addInitScript(installProbe);
+  await answerHealth(page);
+  const visit = newForm('/sales/invoice-handovers/new');
+  await open(page, visit.path, visit.instead);
+  await refuseSaves(page);
+  for (const { width, height } of windows) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    const date = page.getByLabel(messages.invoiceHandovers.handoverDateLabel, { exact: true });
+    await expect(date).toBeVisible();
+    await settled(page);
+    await date.fill('');
+    await date.press('Tab');
+    await page.getByRole('button', { name: messages.invoiceHandovers.save, exact: true }).click();
+    const message = page.getByText(messages.date.required, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(
+      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
+    expect((await message.boundingBox())?.height).toBeLessThanOrEqual(20);
+    expect(await crowdedMessages(page), `pada ${String(width)}x${String(height)}`).toEqual([]);
+  }
+});
+
+test('daftar salah masih menyebut isian tanggal yang di bawah isiannya disingkat', async ({
+  page,
+}) => {
+  await openForm(page, newForm('/sales/customer-refunds/new'));
+  const date = page.getByLabel(messages.customerRefunds.dateLabel);
+  await date.fill('');
+  await date.press('Tab');
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await expect(page.getByText(messages.date.required, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: text.allErrors }).click();
+  await expect(
+    page.getByText(text.errorInHeader(messages.customerRefunds.dateRequired)).first(),
+  ).toBeVisible();
+});
+
 // A name of 30 letters, under a code as long as the company's own.
 const longAccountName = {
   ...bankAccount,
