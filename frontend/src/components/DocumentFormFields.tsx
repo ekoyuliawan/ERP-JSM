@@ -116,8 +116,12 @@ interface RefSelectProps<
   keepsChosen?: boolean;
   /** Draws the choices as a table. */
   table?: ChoiceTable;
-  /** For a Rekening Kas/Bank: opens its choices wider than the isian, which cuts them short. */
-  cashAccountChoices?: boolean;
+  /**
+   * For a choice above the lines whose code before its name leaves no room for both, such as a
+   * Rekening Kas/Bank: the isian shows the name of the chosen one, its tooltip both, and its choices
+   * open wider than the isian (#720).
+   */
+  nameOnceChosen?: boolean;
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
@@ -141,11 +145,12 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   shows,
   keepsChosen = false,
   table,
-  cashAccountChoices = false,
+  nameOnceChosen = false,
   onChosen,
 }: RefSelectProps<Values, Name>) {
   const saved = useContext(HeldRefs);
   const inGrid = useContext(InGrid);
+  const shownAs = inGrid ? shows : nameOnceChosen ? 'name' : undefined;
   const value = String(useWatch({ control, name }));
   const last = useLastFound(value, offered.find((ref) => ref.id === value) ?? saved.get(value));
   const held = keepsChosen && last !== undefined ? new Map(saved).set(last.id, last) : saved;
@@ -166,16 +171,15 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           placeholder={placeholder ?? label}
           isWrong={isLeftWrong}
           style={{ width }}
-          {...(cashAccountChoices && { popupMatchSelectWidth: accountPopupWidth })}
+          {...(nameOnceChosen && { popupMatchSelectWidth: accountPopupWidth })}
           {...(inGrid && gridList)}
           {...(table !== undefined && tableProps(table))}
-          {...(inGrid &&
-            shows !== undefined && {
-              // Text, not an element: AntD reads the chosen one out, and would read its id instead.
-              // Its tooltip then says the whole option, which the narrow column may cut.
-              labelRender: ({ value }) =>
-                (offered.find((ref) => ref.id === value) ?? held.get(String(value)))?.[shows] ?? '',
-            })}
+          {...(shownAs !== undefined && {
+            // Text, not an element: AntD reads the chosen one out, and would read its id instead.
+            // Its tooltip then says the whole option, which the narrow isian may cut.
+            labelRender: ({ value }) =>
+              (offered.find((ref) => ref.id === value) ?? held.get(String(value)))?.[shownAs] ?? '',
+          })}
           allowClear={clearable}
           showSearch={{ optionFilterProp: 'label' }}
           options={refChoices(offered, held, field.value)}
