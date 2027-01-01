@@ -172,7 +172,7 @@ func TestAVendorPaymentSettlesAnOldBillAndANewOneTogether(t *testing.T) {
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2025-12-31", oldBillAllocation(old.ID, "1"))),
 		"allocations.0.bill_id: tagihan lama INV-OLD di SAU/2026/0001 dibukukan 1 Jan 2026, sesudah tanggal pembayaran 31 Des 2025")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", oldBillAllocation(old.ID, "600001"))),
-		"allocations.0.cash: Dilunasi 600001 melebihi sisa tagihan lama INV-OLD di SAU/2026/0001, yaitu 600000")
+		"allocations.0.cash: Dilunasi 600.001,00 melebihi sisa tagihan lama INV-OLD di SAU/2026/0001, yaitu 600.000,00")
 
 	paid := p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-31",
 		oldBillAllocation(old.ID, "600000"), vendorAllocation(newBill.ID, "400000")))

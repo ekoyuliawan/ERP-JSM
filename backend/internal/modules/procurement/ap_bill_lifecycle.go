@@ -179,7 +179,7 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 		refused = append(refused, finance.PostingViolation{Field: "total_ppn", Message: fmt.Sprintf(
 			"PPN uang muka yang tidak dikreditkan (%s) melebihi PPN baris tagihan yang tidak dikreditkan (%s); "+
 				"pisahkan baris senilai uang muka, lalu tandai PPN-nya tidak dapat dikreditkan "+
-				"(bila masih selisih karena pembulatan, samakan PPN baris itu dengan PPN uang muka)", paid, billed)})
+				"(bila masih selisih karena pembulatan, samakan PPN baris itu dengan PPN uang muka)", currency.Format(paid), currency.Format(billed))})
 	}
 	if deposits.pph23.GreaterThan(withheld) {
 		refused = append(refused, finance.PostingViolation{Field: "total_pph23", Message: "PPh 23 tagihan sesudah dipotong uang muka tidak boleh negatif"})

@@ -2,15 +2,17 @@ package httpapi
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
 func TestMoneyIsWrittenExactlyOrNotAtAll(t *testing.T) {
-	sheet := &reportSheet{money: 7}
+	sheet := &reportSheet{money: 7, currency: finance.Currency{Code: "IDR", MinorUnit: 2}}
 	for _, tc := range []struct {
 		amount string
 		fits   bool
@@ -33,6 +35,8 @@ func TestMoneyIsWrittenExactlyOrNotAtAll(t *testing.T) {
 			t.Errorf("%s: style %d, want the money format", tc.amount, cell.StyleID)
 		case !tc.fits && !errors.As(err, &invalid):
 			t.Errorf("%s: error %v, want refused as invalid", tc.amount, err)
+		case !tc.fits && !strings.HasPrefix(invalid.Fields[0].Message, "nilai "+sheet.currency.Format(d)+" "):
+			t.Errorf("%s: message %q, want the value written as money", tc.amount, invalid.Fields[0].Message)
 		}
 	}
 }

@@ -208,7 +208,7 @@ func TestEveryReportOfAReceivableUsesTheNetTotalOfAnInvoiceDeductingADeposit(t *
 	over := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
 		paymentBody(w.sinar, bank, "2026-04-20", "77700001", invoiceAllocation(invoice.submittedInvoice, "77700001"))))
 	refused := customerPayments.transition(t, w.srv.URL, w.admin, "submit", over.ID, over.Version)
-	if got := violation(t, refused, "allocations.0.cash"); !strings.Contains(got, "77700000") {
+	if got := violation(t, refused, "allocations.0.cash"); !strings.Contains(got, "77.700.000,00") {
 		t.Errorf("paying more than the net total: %q", got)
 	}
 	w.postedReceipt(t, bank, "2026-04-20", "77700000", invoiceAllocation(invoice.submittedInvoice, "77700000"))
@@ -306,7 +306,7 @@ func TestACustomerDepositIsDeductedOnlyWhenPaidByThenOfTheSameCustomerAndWithEno
 	})
 	t.Run("more than left", func(t *testing.T) {
 		res := w.refusedDeduction(t, w.deductingBody("2026-04-15", "5000000", fromDeposit(paid, "1000001")))
-		if got := violation(t, res, "deposits.0.amount"); !strings.Contains(got, "melebihi sisa uang muka") {
+		if got := violation(t, res, "deposits.0.amount"); !strings.Contains(got, "melebihi sisa uang muka") || !strings.HasSuffix(got, ",00") {
 			t.Errorf("deposits.0.amount = %q", got)
 		}
 	})
