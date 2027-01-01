@@ -235,7 +235,7 @@ describe('Bukti Potong Vendor', () => {
     expect(served.cancelled).toEqual([]);
     // A step back is not the next step's yellow.
     expect(
-      within(screen.getByRole('tooltip')).getByRole('button', { name: text.cancelRecord }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: text.cancelRecord }),
     ).toHaveClass('ant-btn-dangerous');
     await approveByKeyboard(user);
 

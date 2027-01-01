@@ -74,6 +74,9 @@ export const creditNotes = {
   buyerNoteIncomplete: 'Nota pembatalan belum lengkap',
   buyerNoteIncompleteHelp:
     'Nota Kredit atas faktur ber-PPN baru dapat diposting setelah ini lengkap. Boleh diajukan lebih dulu.',
+  /** Under the reasons the journal preview gives, while the Nota Kredit waits for its Approval. */
+  approvableWhileIncomplete:
+    'Nota Kredit tetap boleh disetujui. Kekurangan di atas baru menahan Posting.',
   taxInvoiceMissing: 'Faktur Pajak faktur ini belum dicatat. Catat di halaman Faktur Penjualan.',
   buyerNoteMissing: 'Nomor dan tanggal nota pembatalan dari pembeli belum diisi.',
   buyerNoteDateDiffers: (date: string) =>

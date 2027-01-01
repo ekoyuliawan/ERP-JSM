@@ -26,6 +26,7 @@ export function JournalPreviewCard({
   date,
   minorUnit,
   postable,
+  note,
 }: {
   document: SourceDocumentAdapter<unknown>;
   current: DocumentVersion;
@@ -34,6 +35,8 @@ export function JournalPreviewCard({
   minorUnit: number;
   /** The User has a Posting button. */
   postable: boolean;
+  /** What the document's kind says under the reasons of a refusal. */
+  note?: (refused: readonly FieldError[]) => string | undefined;
 }) {
   const { token } = theme.useToken();
   const query = useJournalPreview(document, current);
@@ -55,7 +58,7 @@ export function JournalPreviewCard({
   const body = () => {
     if (answer !== undefined) {
       return 'refused' in answer ? (
-        <Refusals document={document} fields={answer.refused} />
+        <Refusals document={document} fields={answer.refused} note={note?.(answer.refused)} />
       ) : (
         <LoadFailed message={cycleText(document).conflict} retry={[reload, query]} />
       );
@@ -89,10 +92,13 @@ export function JournalPreviewCard({
 function Refusals({
   document,
   fields,
+  note,
 }: {
   document: SourceDocumentAdapter<unknown>;
   fields: readonly FieldError[];
+  note: string | undefined;
 }) {
+  const { token } = theme.useToken();
   return (
     <Alert
       type="error"
@@ -104,6 +110,7 @@ function Refusals({
         <>
           <ViolationList fields={fields} lineError={cycleText(document).lineError} />
           <RefusalFixes fields={fields} />
+          {note !== undefined && <div style={{ marginTop: token.marginXS }}>{note}</div>}
         </>
       }
     />

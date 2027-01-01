@@ -12,7 +12,8 @@ import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLi
 import { SheetNotes } from '../components/SheetParty';
 import { SideSection } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
-import type { CreditNote, CreditNoteLine } from '../lib/api/client';
+import { useJournalPreview } from '../hooks/useSourceDocument';
+import type { CreditNote, CreditNoteLine, FieldError } from '../lib/api/client';
 import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatDate } from '../lib/dates';
@@ -38,6 +39,11 @@ export function CreditNotePage() {
         date: (note) => note.document_date,
         facts: creditNoteFacts,
         incomplete: (note) => note.provisional,
+        // Its Posting waits for the buyer's note; its Approval does not.
+        refusalNote: (note, refused) =>
+          note.approval_state === 'WAITING' && refused.some(isTaxGap)
+            ? text.approvableWhileIncomplete
+            : undefined,
         sheet: (note) => <CreditNoteSheet note={note} />,
         related: (note) => (
           <>
@@ -162,9 +168,24 @@ function CreditNoteSheet({ note }: { note: CreditNote }) {
   );
 }
 
-/** The warning while the Nota Kredit still waits for the buyer's note: once it is POSTED it is complete. */
+const isTaxGap = ({ code }: FieldError) => code === 'CREDIT_NOTE_TAX_INCOMPLETE';
+
+/**
+ * The warning while the Nota Kredit still waits for the buyer's note: once it is POSTED it is
+ * complete. Not where the journal preview of a Diajukan one gives the same reasons (#710).
+ */
 function BuyerNoteWhileWaiting({ note }: { note: CreditNote }) {
-  if (note.status !== 'DRAFT' && note.status !== 'SUBMITTED') {
+  const submitted = note.status === 'SUBMITTED';
+  const preview = useJournalPreview(creditNotes, note, { enabled: submitted });
+  if (note.status !== 'DRAFT' && !submitted) {
+    return null;
+  }
+  const answer = preview.isError ? undefined : preview.data;
+  // Until the preview answers, lest the warning show and then leave.
+  if (submitted && answer === undefined && preview.errorUpdatedAt === 0) {
+    return null;
+  }
+  if (answer !== undefined && 'refused' in answer && answer.refused.some(isTaxGap)) {
     return null;
   }
   return (

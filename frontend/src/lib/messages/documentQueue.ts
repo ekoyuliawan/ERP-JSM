@@ -11,6 +11,9 @@ export const documentQueue = {
   done: (draft: string, number: string) => `${draft} diposting sebagai ${number}. Antrean selesai.`,
   approvedOpening: (draft: string, next: string) => `${draft} disetujui. Sekarang membuka ${next}.`,
   approvedDone: (draft: string) => `${draft} disetujui. Antrean selesai.`,
+  returnedOpening: (draft: string, next: string) =>
+    `${draft} dikembalikan. Sekarang membuka ${next}.`,
+  returnedDone: (draft: string) => `${draft} dikembalikan. Antrean selesai.`,
   see: (noun: string) => `Lihat ${noun}`,
   toList: 'Ke daftar',
 } as const;

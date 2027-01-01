@@ -311,7 +311,7 @@ describe('Detail Faktur Penjualan', () => {
       'Pelanggan nonaktif',
       'Baris 1: Barang/Jasa JASA nonaktif',
       'Akun PPN Keluaran belum dipetakan di Pemetaan Akun',
-      'tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
+      'Tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
     ]);
     expect(
       screen.getByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),

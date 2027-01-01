@@ -8,7 +8,9 @@ import { messages } from '../lib/messages';
 export async function confirmPosting(user: UserEvent) {
   const text = messages.sourceDocument('');
   await user.click(await screen.findByRole('button', { name: text.post }));
-  const question = within(await screen.findByRole('tooltip'));
+  const question = within(
+    await screen.findByRole('dialog', { name: new RegExp(`^${text.post} \\S`) }),
+  );
   // Named by the document, whose label this helper need not know.
   await user.click(question.getByRole('button', { name: new RegExp(`^${text.post} \\S`) }));
 }

@@ -588,7 +588,7 @@ describe('Bukti Potong', () => {
     await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
     expect(served.cancelled).toEqual([]);
-    const confirm = await screen.findByRole('tooltip');
+    const confirm = await screen.findByRole('dialog');
     // A step back is not the next step's yellow.
     expect(within(confirm).getByRole('button', { name: text.cancelReceipt })).toHaveClass(
       'ant-btn-dangerous',
@@ -648,7 +648,7 @@ describe('Bukti Potong', () => {
     await screen.findByText(text.total(2));
     await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
-    const confirm = await screen.findByRole('tooltip');
+    const confirm = await screen.findByRole('dialog');
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
     await screen.findByText(text.cancelled(1));
     expect(successMessage()).toBeInTheDocument();
@@ -690,7 +690,7 @@ describe('Bukti Potong', () => {
 
     await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
-    const confirm = await screen.findByRole('tooltip');
+    const confirm = await screen.findByRole('dialog');
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
 
     expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
@@ -747,7 +747,7 @@ describe('Bukti Potong', () => {
     await user.click(within(row(item.invoice.number)).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: button }));
     if (kind === 'batalkan') {
-      const confirm = await screen.findByRole('tooltip');
+      const confirm = await screen.findByRole('dialog');
       await user.click(within(confirm).getByRole('button', { name: button }));
       return;
     }

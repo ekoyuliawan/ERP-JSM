@@ -1,9 +1,10 @@
-import { Button, type ButtonProps, Popconfirm } from 'antd';
-import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useState } from 'react';
+import { Button, type ButtonProps } from 'antd';
+import { type ReactNode, type RefAttributes, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
-import { questionIcon } from './noticeIcons';
+import { Dialog } from './Dialog';
 
 interface ConfirmButtonProps extends Pick<
   ButtonProps,
@@ -15,17 +16,17 @@ interface ConfirmButtonProps extends Pick<
   confirmLabel: string;
   cancelLabel: string;
   /**
-   * Sends the action, told the button that asked. Both buttons of the question stay busy until
-   * this settles.
+   * Sends the action, told the button that asked. The answer stays busy until this settles.
    */
   onConfirm: (button: HTMLButtonElement | null) => Promise<unknown>;
 }
 
 /**
- * A button that asks before it acts. Batal takes the focus on every opening, so the keyboard
- * reaches the question and a second Enter does not act. However the question closes, the focus
- * goes back to the button, unless the User has moved elsewhere, or to the page's content once
- * the button leaves it; a page that says how the action went moves the focus on to that
+ * A button that asks before it acts, in a dialog named by the question: a popup beside the button
+ * is a nameless tooltip to a screen reader (#710). Batal takes the focus on every opening, so the
+ * keyboard reaches the question and a second Enter does not act. However the question closes, the
+ * focus goes back to the button, unless the User has moved elsewhere, or to the page's content
+ * once the button leaves it; a page that says how the action went moves the focus on to that
  * message, which keeps it. A rejected action is the page's to show. A primary button stands as an
  * ordinary one while its question is open, so that the answer is the one yellow button.
  */
@@ -41,7 +42,9 @@ export function ConfirmButton({
 }: ConfirmButtonProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const keepFocus = useKeepFocusInPage();
-  const cancel = useFocusOnOpen();
+  // Not `autoFocus`, which does nothing in a popup.
+  const onOpen = useFocusOnOpen();
+  const cancelProps: ButtonProps & RefAttributes<HTMLButtonElement> = { ref: onOpen.ref };
   // Kept on the button as well: a question dismissed mid-request must not be asked again.
   const [sending, setSending] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -49,17 +52,17 @@ export function ConfirmButton({
   const focusTrigger = () => {
     trigger.current?.focus();
   };
-  const focusTriggerOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      focusTrigger();
-    }
+  // The dialog is taken away as it closes, so that the focus it holds is free to move at once.
+  const close = () => {
+    flushSync(() => {
+      setAsking(false);
+    });
   };
-  const cancelProps: ButtonProps & RefAttributes<HTMLButtonElement> = {
-    ref: cancel.ref,
-    onKeyDown: focusTriggerOnEscape,
+  const cancel = () => {
+    close();
+    focusTrigger();
   };
   const confirm = async () => {
-    const pressed = document.activeElement;
     setSending(true);
     try {
       await onConfirm(trigger.current);
@@ -67,49 +70,47 @@ export function ConfirmButton({
       // The page shows why.
     }
     setSending(false);
-    // Anywhere in the question counts, such as on Batal: it closes under the focus.
-    const question = pressed?.closest('[role="tooltip"]') ?? pressed;
-    if (
-      document.activeElement === document.body ||
-      question?.contains(document.activeElement) === true
-    ) {
+    close();
+    // Anywhere the User has gone keeps the focus; one it held in the question falls to the body.
+    if (document.activeElement === document.body) {
       focusTrigger();
     }
   };
 
   return (
-    // Popconfirm takes the button's ref over, so what keeps the focus in the page sits around it.
     <span ref={keepFocus} style={{ display: 'contents' }}>
-      <Popconfirm
-        title={title}
-        description={description}
-        icon={questionIcon}
-        okText={confirmLabel}
-        cancelText={cancelLabel}
-        disabled={button.disabled === true}
-        // AntD keeps the popup open and its button busy until a returned promise settles,
-        // which its `void` type does not say.
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
-        onConfirm={confirm}
-        onCancel={focusTrigger}
-        onOpenChange={(open) => {
-          cancel.onOpenChange(open);
-          setAsking(open);
+      <Button
+        ref={trigger}
+        danger={danger === true}
+        loading={sending}
+        onClick={() => {
+          // Safari leaves the focus where it was on a click, and AntD gives it back to there.
+          focusTrigger();
+          onOpen.onOpenChange(true);
+          setAsking(true);
         }}
-        destroyOnHidden
-        cancelButtonProps={cancelProps}
-        okButtonProps={{ danger: danger === true, onKeyDown: focusTriggerOnEscape }}
+        {...button}
+        {...(asking && button.type === 'primary' && { type: 'default' })}
       >
-        <Button
-          ref={trigger}
-          danger={danger === true}
-          loading={sending}
-          {...button}
-          {...(asking && button.type === 'primary' && { type: 'default' })}
+        {children}
+      </Button>
+      {asking && (
+        <Dialog
+          open
+          title={title}
+          // Batal and Escape close it; the icon of AntD's close button is read out in English.
+          closable={false}
+          okText={confirmLabel}
+          cancelText={cancelLabel}
+          onOk={() => void confirm()}
+          onCancel={cancel}
+          // Not `confirmLoading`, which would also hold the question open while it is sent.
+          okButtonProps={{ danger: danger === true, loading: sending }}
+          cancelButtonProps={cancelProps}
         >
-          {children}
-        </Button>
-      </Popconfirm>
+          {description}
+        </Dialog>
+      )}
     </span>
   );
 }

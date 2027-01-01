@@ -26,6 +26,7 @@ import type {
   Currency,
   DocumentStatus,
   DocumentTrail,
+  FieldError,
   JournalEntry,
 } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -37,6 +38,7 @@ import {
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { LineChecks } from '../lib/lineChecks';
+import type { ReturnValues } from '../lib/returnForm';
 import { documentFailure } from '../lib/queryState';
 import {
   type CycleActions,
@@ -131,6 +133,8 @@ export interface Arrangement<Document> {
   totals?: (current: Document) => RecapRow[];
   /** Its lines and totals, with the facts the strip leaves out. */
   sheet: (current: Document) => ReactNode;
+  /** Under the reasons the journal preview gives for why Posting would be refused. */
+  refusalNote?: (current: Document, refused: readonly FieldError[]) => string | undefined;
   /** Above the sheet: what a Draf is warned about. */
   warnings?: (current: Document) => ReactNode;
   /** The card of what settled it, beside the sheet. */
@@ -211,7 +215,8 @@ const queueText = messages.documentQueue;
 
 /** A step of the cycle that has a queue, and what it says on the way to the next one. */
 interface QueueStep {
-  mutation: { mutateAsync: (version: DocumentVersion) => Promise<CycleDocument> };
+  /** Sends it, answering the document as it now is. */
+  take: () => Promise<CycleDocument>;
   queue: WaitingQueue;
   done: (number: string) => string;
   opening: (number: string, next: string) => string;
@@ -326,7 +331,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     const { pathname } = router.state.location;
     setMovingFrom(step.queue);
     try {
-      const taken = await step.mutation.mutateAsync(version);
+      const taken = await step.take();
       const waiting = await queryClient
         .query({ ...queueQuery(document, step.queue), staleTime: 0 })
         .catch(() => undefined);
@@ -354,18 +359,38 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   };
   const onApprove = (button: HTMLElement | null) =>
     takeStep(button, {
-      mutation: approve,
+      take: () => approve.mutateAsync(version),
       queue: 'AWAITING_APPROVAL',
       done: () => queueText.approvedDone(current.draft_code),
       opening: (_, next) => queueText.approvedOpening(current.draft_code, next),
     });
   const onPost = (button: HTMLElement | null) =>
     takeStep(button, {
-      mutation: post,
+      take: () => post.mutateAsync(version),
       queue: 'SUBMITTED',
       done: (number) => queueText.done(current.draft_code, number),
       opening: (number, next) => queueText.opening(current.draft_code, number, next),
     });
+
+  // Sending one back is as much a decision on the queue as approving it, so whoever may approve it
+  // goes on to the next one the same way. Anyone else stays on the document.
+  const onReturn = ({ reason }: ReturnValues) => {
+    const change = { ...version, reason };
+    if (!actions.approvable) {
+      return returnToDraft.mutateAsync(change);
+    }
+    return takeStep(null, {
+      take: () => returnToDraft.mutateAsync(change),
+      queue: 'AWAITING_APPROVAL',
+      done: () => queueText.returnedDone(current.draft_code),
+      opening: (_, next) => queueText.returnedOpening(current.draft_code, next),
+    });
+  };
+
+  // A change refused because another got there first: the page has mostly loaded what they saved
+  // by now, and says so rather than asking to open it again.
+  const conflictOf = (sent: DocumentVersion | undefined) =>
+    sent !== undefined && current.version > sent.version ? text.conflictReloaded : text.conflict;
 
   const onDelete = async (button: HTMLElement | null) => {
     start(button);
@@ -525,7 +550,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       )}
       <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
         {remove.error !== null &&
-          (refusalAlert(remove.error, text.conflict, { marginBottom: token.marginMD }) ?? (
+          (refusalAlert(remove.error, conflictOf(remove.variables), {
+            marginBottom: token.marginMD,
+          }) ?? (
             <Alert
               type="error"
               showIcon
@@ -539,7 +566,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             error={mutation.error}
             rejectedMessage={rejected}
             failedMessage={failed}
-            conflictMessage={text.conflict}
+            conflictMessage={conflictOf(mutation.variables)}
             lineError={text.lineError}
           />
         ))}
@@ -556,7 +583,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         title={text.voidTitle(code)}
         help={text.voidHelp}
         confirmLabel={text.confirmVoid}
-        conflictMessage={text.conflict}
+        conflictMessage={conflictOf(voidDocument.variables)}
         failedMessage={text.voidFailed}
         summary={recap}
         warning={arrangement.voidWarning?.(current)}
@@ -590,10 +617,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       required={!withdrawing}
       confirmLabel={text.returnToDraft}
       cancelLabel={text.cancel}
-      conflictMessage={text.conflict}
+      conflictMessage={conflictOf(returnToDraft.variables)}
       failedMessage={text.returnFailed}
-      onReturn={({ reason }) => returnToDraft.mutateAsync({ ...version, reason })}
-      pending={returnToDraft.isPending}
+      onReturn={onReturn}
+      // Stays busy while the next one waiting is being found.
+      pending={returnToDraft.isPending || movingOn}
       error={returnToDraft.error}
       onClose={() => {
         setReturning(undefined);
@@ -696,6 +724,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               date={date}
               minorUnit={minorUnit}
               postable={actions.postable}
+              note={(refused) => arrangement.refusalNote?.(current, refused)}
             />
           )
         }

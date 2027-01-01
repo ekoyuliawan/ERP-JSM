@@ -117,9 +117,10 @@ test.describe('detail dokumen', () => {
 
     const askToPost = async (page: Page) => {
       await page.getByRole('button', { name: cycle.post, exact: true }).click();
-      const question = page.getByRole('tooltip');
+      // Named by its question, so a screen reader says what is asked (#710).
+      const question = page.getByRole('dialog', { name: cycle.postConfirm(unposted.draft_code) });
       await expect(question).toBeVisible();
-      await expect(page.locator('.ant-popover')).not.toHaveClass(/-(appear|enter)/);
+      await expect(page.locator('.ant-modal')).not.toHaveClass(/-(appear|enter)/);
       return question;
     };
 

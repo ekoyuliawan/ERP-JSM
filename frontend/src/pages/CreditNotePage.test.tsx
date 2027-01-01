@@ -308,9 +308,68 @@ describe('Detail Nota Kredit', () => {
     await confirmPosting(user);
 
     expect(
-      await screen.findByText('nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
+      await screen.findByText('Nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: cycle.post })).toBeInTheDocument();
+  });
+
+  /** The journal preview refuses a Nota Kredit for what its tax still lacks, as the server does. */
+  function refusedPreview() {
+    return http.get('/api/v1/credit-notes/{creditNoteId}/journal-preview', ({ response }) =>
+      response(422).json({
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'CREDIT_NOTE_TAX_INCOMPLETE',
+        errors: [
+          {
+            field: 'buyer_note_number',
+            code: 'CREDIT_NOTE_TAX_INCOMPLETE',
+            message: 'nomor dan tanggal nota pembatalan dari pembeli belum diisi',
+          },
+        ],
+      }),
+    );
+  }
+
+  // The same reason was written twice: in the preview and in the warning (#710).
+  it('menulis alasan nota pembatalan sekali bila pratinjau jurnal sudah menyebutnya, dan menyatakan tetap boleh disetujui', async () => {
+    const waiting = {
+      ...creditNote.submitted(),
+      approval_state: 'WAITING' as const,
+      invoice_tax: { total_ppn: '1440000', tax_invoice_number: '010.000-26.00000001' },
+    };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(waiting),
+      ),
+      refusedPreview(),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+
+    expect(
+      await screen.findByText('Nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(text.approvableWhileIncomplete)).toBeInTheDocument();
+    expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.buyerNoteMissing)).not.toBeInTheDocument();
+  });
+
+  it('tidak bicara soal persetujuan pada Nota Kredit yang tidak menunggunya', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json({ ...creditNote.submitted(), invoice_tax: { total_ppn: '1440000' } }),
+      ),
+      refusedPreview(),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+
+    expect(
+      await screen.findByText('Nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(text.approvableWhileIncomplete)).not.toBeInTheDocument();
   });
 
   it('menampilkan di dialog Void Nota Kredit lain yang harus di-void lebih dulu', async () => {

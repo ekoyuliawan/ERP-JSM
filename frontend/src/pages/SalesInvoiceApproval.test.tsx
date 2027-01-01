@@ -8,6 +8,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { salesInvoice } from '../test/documents';
 import { budi, idr, noListSummary } from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
@@ -82,7 +83,9 @@ describe('Persetujuan pada Faktur Penjualan', () => {
     expect(button(cycle.returnToDraft)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: cycle.approve }));
-    const question = within(await screen.findByRole('tooltip'));
+    const question = within(
+      await screen.findByRole('dialog', { name: cycle.approveConfirm(number) }),
+    );
     expect(question.getByText(cycle.approveConfirm(number))).toBeInTheDocument();
     expect(question.getByText(/PT Sinar Jaya/)).toBeInTheDocument();
     expect(question.getByText(formatDate(waiting.invoice_date))).toBeInTheDocument();
@@ -114,11 +117,43 @@ describe('Persetujuan pada Faktur Penjualan', () => {
     );
 
     await user.click(screen.getByRole('button', { name: cycle.approve }));
-    const question = within(await screen.findByRole('tooltip'));
+    const question = within(
+      await screen.findByRole('dialog', { name: cycle.approveConfirm(number) }),
+    );
     await user.click(question.getByRole('button', { name: cycle.confirmApprove }));
 
     expect(await screen.findByText(cycle.approveRejected)).toBeInTheDocument();
     expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
+  // Two approve at the same time: the one refused already sees what the other did (#710).
+  it('mengatakan yang tampil sudah versi terbaru bila keburu disetujui orang lain', async () => {
+    let current = waiting;
+    const { user } = await openAs(head);
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/approve', ({ response }) => {
+        current = approved;
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        });
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: cycle.approve }));
+    const question = within(
+      await screen.findByRole('dialog', { name: cycle.approveConfirm(number) }),
+    );
+    await user.click(question.getByRole('button', { name: cycle.confirmApprove }));
+
+    expect(await screen.findByText(cycle.conflictReloaded)).toBeInTheDocument();
+    expect(screen.queryByText(cycle.conflict)).not.toBeInTheDocument();
+    expect(trailStep(cycle.approvedLabel)).toHaveTextContent(head.name);
   });
 
   it('mengatakan kepada pengaju bahwa ajuannya sendiri disetujui orang lain', async () => {
@@ -227,11 +262,24 @@ describe('Antrean menunggu persetujuan', () => {
         documents.set(after.id, after);
         return HttpResponse.json(after);
       }),
+      anyRequest.post('*/api/v1/sales-invoices/:id/return-to-draft', ({ params }) => {
+        const before = documents.get(String(params.id)) ?? first;
+        const after: SalesInvoice = {
+          ...salesInvoice.draft(),
+          id: before.id,
+          draft_code: before.draft_code,
+          invoice_date: before.invoice_date,
+          version: before.version + 1,
+        };
+        documents.set(after.id, after);
+        return HttpResponse.json(after);
+      }),
       anyRequest.get('*/api/v1/sales-invoices', ({ request }) => {
         const wanted = new URL(request.url).searchParams.get('queue') ?? '';
         asked.push(wanted);
         const items = [...documents.values()].filter(
-          ({ approval_state: state }) =>
+          ({ status, approval_state: state }) =>
+            status === 'SUBMITTED' &&
             state === (wanted === 'AWAITING_APPROVAL' ? 'WAITING' : 'APPROVED'),
         );
         return HttpResponse.json({ items, total: items.length });
@@ -248,7 +296,7 @@ describe('Antrean menunggu persetujuan', () => {
 
   async function approve(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: cycle.approve }));
-    const question = within(await screen.findByRole('tooltip'));
+    const question = within(await screen.findByRole('dialog', { name: /^Setujui / }));
     await user.click(question.getByRole('button', { name: cycle.confirmApprove }));
   }
 
@@ -278,6 +326,109 @@ describe('Antrean menunggu persetujuan', () => {
     expect(await screen.findByText(queue.approvedDone(second.draft_code))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: queue.toList })).toBeInTheDocument();
     expect(new Set(asked)).toEqual(new Set(['AWAITING_APPROVAL']));
+  });
+
+  async function returnWithReason(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(
+      dialog.getByRole('textbox', { name: messages.returnForm.reasonLabel }),
+      'Harga belum sesuai PO',
+    );
+    await user.click(dialog.getByRole('button', { name: cycle.returnToDraft }));
+  }
+
+  // One queue, some approved and some sent back, without going back to Beranda (#710).
+  it('membuka yang menunggu berikutnya juga sesudah Kembalikan, lalu menyatakan antrean selesai', async () => {
+    const third = another(13, '2026-03-20');
+    serveQueues(head, [third, second, first]);
+    const user = userEvent.setup();
+    await open(first);
+    expect(await screen.findByText(queue.position(1, 3))).toBeInTheDocument();
+
+    await returnWithReason(user);
+
+    expect(
+      await screen.findByText(queue.returnedOpening(first.draft_code, second.draft_code)),
+    ).toBeInTheDocument();
+    const title = screen.getByRole('heading', { name: cycle.detailTitle(second.draft_code) });
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: queue.see('faktur') })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${first.id}`,
+    );
+    expect(await screen.findByText(queue.position(1, 2))).toBeInTheDocument();
+
+    await approve(user);
+    expect(
+      await screen.findByText(queue.approvedOpening(second.draft_code, third.draft_code)),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(queue.position(1, 1))).toBeInTheDocument();
+
+    await returnWithReason(user);
+
+    expect(await screen.findByText(queue.returnedDone(third.draft_code))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: queue.toList })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // The reason is sent by then: asking to throw it away would say nothing was returned.
+  it('tidak bertanya membuang alasan yang sedang dikirim', async () => {
+    serveQueues(head, [first, second]);
+    const held = deferred();
+    server.use(
+      anyRequest.post('*/api/v1/sales-invoices/:id/return-to-draft', async () => {
+        await held.promise;
+        return HttpResponse.json(salesInvoice.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    await open(first);
+
+    await returnWithReason(user);
+    await user.keyboard('{Escape}');
+
+    expect(
+      screen.getByRole('dialog', { name: cycle.returnTitle(first.draft_code) }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(messages.unsavedChanges.discardTitle(cycle.returnTitle(first.draft_code))),
+    ).not.toBeInTheDocument();
+    held.resolve();
+    // Seen through to the next one, which would otherwise be opened under the test after this.
+    expect(
+      await screen.findByText(queue.returnedOpening(first.draft_code, second.draft_code)),
+    ).toBeInTheDocument();
+  });
+
+  it('tetap di fakturnya bila yang mengembalikan tidak boleh menyetujuinya', async () => {
+    serveQueues(poster, [first, second]);
+    const user = userEvent.setup();
+    await open(first);
+
+    await returnWithReason(user);
+
+    expect(await screen.findByText(cycle.returned)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: cycle.detailTitle(first.draft_code) }),
+    ).toBeInTheDocument();
+  });
+
+  it('tetap di fakturnya bila yang dikembalikan sudah disetujui', async () => {
+    const ready = { ...approved, id: first.id, draft_code: first.draft_code };
+    serveQueues(head, [ready, second]);
+    const user = userEvent.setup();
+    await open(ready);
+
+    await returnWithReason(user);
+
+    expect(await screen.findByText(cycle.returned)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: cycle.detailTitle(first.draft_code) }),
+    ).toBeInTheDocument();
   });
 
   it('membawa pemosting hanya di antara yang sudah boleh diposting', async () => {

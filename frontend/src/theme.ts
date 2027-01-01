@@ -75,10 +75,6 @@ const shape = {
   borderRadiusLG: 10,
   borderRadiusSM: 4,
   controlHeight: 36,
-  // Not an AntD token: the two buttons of a question, such as that of a Void.
-  questionButtonHeight: 32,
-  // Not an AntD token: the widest a question opens, as a dialog of isian does.
-  questionWidth: 480,
   // Not an AntD token: the form a User signs in with.
   signInWidth: 380,
   // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
@@ -112,7 +108,7 @@ const shape = {
   totalRuleWidth: 4,
   meterHeight: 8,
   totalsWidth: 320,
-  // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
+  // Not an AntD token: the width from which the wider column of Beranda turns to its own row.
   recapWidth: 360,
   lineNoteWidth: 88,
   // Not an AntD token: the least room a document's party keeps in the strip of facts.
@@ -609,10 +605,9 @@ export const appearance: ConfigProviderProps = {
   form: { classNames: { root: fieldMessage.form ?? '' } },
   table: { classNames: { root: look.table ?? '' } },
   typography: { classNames: { root: look.text ?? '' } },
-  // Every menu, question and panel keeps off the edges of the window (Popups.module.css).
+  // Every menu and panel keeps off the edges of the window (Popups.module.css).
   dropdown: { classNames: { root: popups.popup ?? '' } },
   popover: { classNames: { root: popups.popup ?? '' } },
-  popconfirm: { classNames: { root: `${popups.popup ?? ''} ${popups.question ?? ''}` } },
   // A long title turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

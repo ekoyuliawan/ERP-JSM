@@ -119,7 +119,11 @@ describe('Detail Kas Keluar', () => {
     await confirmPosting(user);
 
     expect(await screen.findByText(cycle.postRejected)).toBeInTheDocument();
-    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Saldo Rekening Kas/Bank BCA menjadi negatif mulai tanggal 2026-12-10, kurang 500000',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 
