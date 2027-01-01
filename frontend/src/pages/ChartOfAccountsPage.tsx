@@ -47,6 +47,7 @@ import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePrinting } from '../hooks/usePrinting';
 import {
   type AccountFormValues,
   accountFormFields,
@@ -152,6 +153,7 @@ function ChartOfAccountsContent() {
     setSearchFolds({ of: searched, keys: noKeys });
   }
   const folded = word === '' ? collapsed : searchFolds.keys;
+  const printing = usePrinting();
   const setFolded = (keys: ReadonlySet<string>) => {
     if (word === '') {
       setCollapsed(keys);
@@ -354,7 +356,8 @@ function ChartOfAccountsContent() {
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
               indentSize: treeIndent,
-              expandedRowKeys: parents.filter((key) => !folded.has(key)),
+              // Paper has every Akun, closed on screen or not (#754).
+              expandedRowKeys: parents.filter((key) => printing || !folded.has(key)),
               onExpand: (expanded, { key }) => {
                 const next = new Set(folded);
                 if (expanded) {
