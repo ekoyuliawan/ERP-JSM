@@ -49,6 +49,28 @@ body {
   }
 }
 
+/* On those pages, and on a master's, an isian prints as its words (PaperValue). */
+[data-on-paper] {
+  display: none;
+}
+
+@media print {
+  main:has([data-no-buttons-on-paper]) [data-on-paper] {
+    display: block;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  main:has([data-no-buttons-on-paper]) [data-on-paper]::before {
+    content: attr(data-on-paper);
+  }
+
+  main:has([data-no-buttons-on-paper]) :is(.ant-input, .ant-select):has(~ [data-on-paper]) {
+    display: none !important;
+  }
+}
+
 /* As large to point at as the least WCAG 2.2 asks, without moving the icon in it. */
 .app-theme .ant-input-password-icon {
   padding: 5px;
@@ -78,5 +100,12 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
+  }
+  /* However short, an opening animation is drawn first as it starts: a dialog at a fifth of its
+     size, whose buttons then jump away from the pointer between press and release (#723). */
+  [class*='ant-zoom-'],
+  [class*='ant-slide-'],
+  [class*='ant-move-'] {
+    transform: none !important;
   }
 }

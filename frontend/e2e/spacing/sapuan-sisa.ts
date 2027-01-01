@@ -39,35 +39,6 @@ export const sisa: Sisa[] = [
   },
   // What #715 began to measure.
   {
-    kind: 'kertas',
-    element: 'tombol div.end>div.actions>button.button',
-    saat: '«Simpan»',
-    alasan: '#730: "Simpan" di form Pelanggan dan Vendor tercetak.',
-  },
-  {
-    kind: 'kertas',
-    element: 'tombol div.content>form.row.form>button.action.button',
-    alasan: '#730: "Simpan" di Pemetaan Akun tercetak.',
-  },
-  {
-    kind: 'kertas',
-    element: 'tombol tr.ant-table-row>td.cell>button.ant-table-row-expand-icon',
-    alasan: '#730: tombol buka-tutup baris di Bagan Akun tercetak.',
-  },
-  {
-    kind: 'terpotong',
-    element:
-      'div.ant-select-dropdown-list-holder-inner>div.ant-select-item>div.ant-select-item-option-content',
-    saat: 'SINAR — ',
-    alasan: '#730: pilihan di form terpotong.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'td.grow.cell>div.name>span.cut',
-    saat: 'SINAR',
-    alasan: '#730: nama Pelanggan di daftar Bukti Potong.',
-  },
-  {
     kind: 'bergeser saat memuat',
     element: 'form.sheet.form>div.bar>div.standing',
     alasan: '#730: isi bergeser saat data datang.',

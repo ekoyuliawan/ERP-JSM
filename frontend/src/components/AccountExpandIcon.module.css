@@ -16,3 +16,20 @@
   position: relative;
   inset-block-start: calc(-1 * var(--ant-line-width));
 }
+
+@media print {
+  /* A column squeezed by the names wraps the Kode under its indent, which flattens the levels. */
+  .tree :global(.ant-table-cell-with-append) {
+    white-space: nowrap;
+  }
+
+  /* A button cannot be pressed on paper. It keeps its room, so the levels stay indented and the
+     rules of a row reach the edge; the head of the actions then names nothing. */
+  .tree :global(button) {
+    visibility: hidden;
+  }
+
+  .tree th.actions {
+    color: transparent;
+  }
+}

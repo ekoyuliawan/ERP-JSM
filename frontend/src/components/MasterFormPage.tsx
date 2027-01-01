@@ -37,6 +37,7 @@ import type {
   MasterRecord,
 } from './MasterRecordDialog';
 import { Page } from './Page';
+import { PaperValue } from './PaperValue';
 import { ReloadableConflict } from './ReloadableConflict';
 import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
@@ -278,6 +279,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
       {...(record !== undefined &&
         Actions !== undefined && { actions: <Actions record={record} /> })}
     >
+      <span data-no-buttons-on-paper hidden />
       <UnsavedChangesDialog changes={unsaved} title={messages.unsavedChanges.discardTitle(title)} />
       {saving.error instanceof VersionConflictError ? (
         <ReloadableConflict
@@ -333,6 +335,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
                       extra={page.text.codeFixed}
                     >
                       <Input id={codeId} value={record.code} disabled />
+                      <PaperValue value={record.code} />
                     </Form.Item>
                   )}
                 </div>
