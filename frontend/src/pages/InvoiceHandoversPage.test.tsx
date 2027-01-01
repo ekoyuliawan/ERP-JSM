@@ -103,6 +103,15 @@ describe('Daftar Tanda Terima Faktur', () => {
     expect(box).toHaveFocus();
   });
 
+  it('tidak menulis Total bila tidak ada yang dijumlahkan', async () => {
+    serve({ queues: { all: 1, awaiting: 0 }, counted: { count: 0, total: '0' } });
+    renderApp('/sales/invoice-handovers');
+
+    await screen.findByRole('radio', { name: `${messages.documentList.allQueue} 1` });
+
+    expect(screen.queryByText(text.counted(0))).not.toBeInTheDocument();
+  });
+
   it('menawarkan mencari tanpa antrean dan saringan bila tidak ada yang cocok', async () => {
     const user = userEvent.setup();
     const asked: URLSearchParams[] = [];

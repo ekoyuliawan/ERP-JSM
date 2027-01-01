@@ -515,14 +515,18 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     date: below1366 ? 112 : 116,
     longDate: below1366 ? 156 : 160,
     // A long heading that sorts, such as "Tanggal pembayaran" in bold beside its mark.
-    sortedLongDate: below1366 ? 168 : 172,
+    sortedLongDate: below1366 ? 168 : 170,
     status: below1366 ? 116 : 122,
     // With "Dikembalikan" among them (#532): only while a Draf sent back is on the page.
     returnedStatus: below1366 ? 124 : 128,
+    // With "Belum lengkap" among them: only while such a Draf is on the page.
+    incompleteStatus: below1366 ? 136 : 140,
     // With "Lunas sebagian" among them.
-    settlement: below1366 ? 138 : 144,
+    settlement: below1366 ? 138 : 141,
+    // Of a Tanda Terima Faktur, "Menunggu diterima" beside its icon.
+    handoverStatus: below1366 ? 172 : 180,
     taxInvoice: below1366 ? 148 : 156,
-    reference: below1366 ? 140 : 150,
+    reference: below1366 ? 140 : 142,
     count: 130,
     // A date with its time, as "20 April 2026 pukul 01.30", and a date under a heading as long as
     // "Tanggal rekening koran".
@@ -540,7 +544,8 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     actions: 152,
     // Days past due, such as "120 hari".
     days: 96,
-    amount: below1366 ? 164 : 172,
+    // 13 digits and the sen, which 1366px's room for a name is taken from (#711).
+    amount: below1366 ? 160 : 164,
   } as const;
 }
 
@@ -554,6 +559,12 @@ export const besideList = shape.railWidth + 17;
  * the longest of a Rekening Kas/Bank, is whole in it, and a longer one is cut.
  */
 export const listCodeMost = 320;
+
+/**
+ * What a party's name of 25 letters takes in a list, with its cell's room: a column that gives way
+ * does so before such a name is cut (#711).
+ */
+export const listNameLeast = 192;
 
 /** The bar of a list, whose controls are lower than a form's. */
 export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };

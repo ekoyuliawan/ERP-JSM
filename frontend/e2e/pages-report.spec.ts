@@ -1122,3 +1122,34 @@ test.describe('Beranda', () => {
     await expect(page).toHaveScreenshot('beranda.png', { animations: 'disabled', fullPage: true });
   });
 });
+
+// A Vendor's number beside the company's own was cut at 120px in a column four times as wide (#711).
+test.describe('Umur Utang dengan kolom yang lega', () => {
+  const report = {
+    ...reportData.payablesAging,
+    vendors: reportData.payablesAging.vendors.map((each) => ({
+      ...each,
+      bills: each.bills.map((bill) => ({
+        ...bill,
+        number: 'UMV/2027/01/0001',
+        vendor_bill_number: 'INV-SRJ/2027/000123',
+      })),
+    })),
+  };
+  // Figures of an ordinary day, which leave the first column its room.
+  const numbered = JSON.parse(
+    JSON.stringify(report).replaceAll(/"\d{8,}(\.\d+)?"/g, '"18500000"'),
+  ) as Record<string, unknown>;
+
+  for (const width of [1280, 1366]) {
+    test(`nomor tagihan dan nomor dari Vendor utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 650 });
+      await openAt(page, '/purchasing/payables-aging', page.getByText(/UMV\/2027/).first(), {
+        '/api/v1/reports/payables-aging': numbered,
+      });
+
+      expect((await clippedText(page)).filter((words) => words.includes('UMV/'))).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});

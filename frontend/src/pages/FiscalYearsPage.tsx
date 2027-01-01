@@ -33,7 +33,7 @@ import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { PartHead } from '../components/PartHead';
 import { PastEndNotice } from '../components/PastEndNotice';
-import { pageTableLook, rowActionClass } from '../components/pageTable';
+import { pageTableLook, rowActionClass, wholeClass } from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
@@ -68,7 +68,7 @@ import {
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
 import { Controller } from '../lib/formController';
 import { messages } from '../lib/messages';
-import { cycleText, documentPermission, sourceDocuments } from '../lib/sourceDocuments';
+import { documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
@@ -260,7 +260,7 @@ function TransitionFailure({
   }
   if (error instanceof FiscalPeriodHasPendingDocumentsError) {
     return rejection(
-      text.closePending(periodName(period), pendingSummary(error.documents)),
+      text.closePending(periodName(period)),
       <PendingDocumentLinks period={period} documents={error.documents} />,
     );
   }
@@ -274,16 +274,10 @@ function TransitionFailure({
   );
 }
 
-/** Counts the documents holding a close back, e.g. "2 Jurnal Umum dan 1 Faktur Penjualan". */
-function pendingSummary(documents: PendingDocument[]): string {
-  const counts = documents.map(
-    ({ document_type, count }) => `${String(count)} ${sourceDocuments[document_type].label}`,
-  );
-  const last = counts.pop();
-  return counts.length === 0 ? (last ?? '') : `${counts.join(', ')} dan ${last ?? ''}`;
-}
-
-/** A link to the list of each kind of document still waiting to be posted in period, that the User may read. */
+/**
+ * Each kind of document still waiting to be posted in period, as how many there are: a link to
+ * that list for whoever may read it.
+ */
 function PendingDocumentLinks({
   period,
   documents,
@@ -294,20 +288,23 @@ function PendingDocumentLinks({
   const { token } = theme.useToken();
   const me = useMe();
   return (
-    <Flex gap={token.marginMD}>
-      {documents.map(({ document_type }) => {
+    <Flex wrap gap={token.marginMD}>
+      {documents.map(({ document_type, count }) => {
         const document = sourceDocuments[document_type];
-        // No link to a list the User would be refused; the sentence above still counts them.
-        if (me.data === undefined || !can(me.data, documentPermission(document, 'read'))) {
-          return null;
-        }
-        return (
+        const words = text.pendingCount(count, document.label);
+        // No link to a list the User would be refused; it still counts them.
+        return me.data !== undefined && can(me.data, documentPermission(document, 'read')) ? (
           <Link
             key={document_type}
+            className={wholeClass}
             {...document.routes.submittedBetween(period.start_date, period.end_date)}
           >
-            {cycleText(document).pendingLink}
+            {words}
           </Link>
+        ) : (
+          <span key={document_type} className={wholeClass}>
+            {words}
+          </span>
         );
       })}
     </Flex>

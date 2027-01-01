@@ -103,7 +103,6 @@ export const sourceDocument = (label: string) => ({
   reversalTitle: 'Jurnal Pembalik',
   reversalHelp: (date: string) =>
     `Dibuat saat void, bertanggal ${date}: setiap baris Entri Jurnal dengan sisi ditukar.`,
-  pendingLink: `Lihat ${label} Diajukan`,
 });
 
 /** In the dialog of a Void, about a recorded Faktur Pajak: of ours, and of a Vendor. */

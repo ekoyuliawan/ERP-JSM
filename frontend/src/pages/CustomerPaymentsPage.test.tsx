@@ -90,7 +90,8 @@ describe('Daftar Penerimaan Pelanggan', () => {
     const done = within(row('PP/KAS/2026/12/0001'));
     expect(done.getByText('CV Budi')).toBeInTheDocument();
     expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
-    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
+    // Nothing posted in this answer, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
   });
 
   it('menyaring daftar menurut Pelanggan, rekening, dan rentang tanggal lewat server', async () => {
@@ -104,7 +105,7 @@ describe('Daftar Penerimaan Pelanggan', () => {
     await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
-    await screen.findByText(`${messages.documentList.rowsOf(1, 2)} 2`);
+    await screen.findByText(text.total(2), { selector: 'span' });
     const last = queries.at(-1);
     expect(last?.get('customer_id')).toBe(budi.id);
     expect(last?.get('cash_account_id')).toBe(kasKecilRef.id);

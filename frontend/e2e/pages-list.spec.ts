@@ -10,6 +10,7 @@ import {
   busy,
   clippedText,
   fewOf,
+  open,
   onScreen,
   openAt,
   pageOverflow,
@@ -17,7 +18,8 @@ import {
   widths,
   worstOf,
 } from './browser.ts';
-import { customer, draft, huge, longName, posted, summaries, unbroken } from './fixtures.ts';
+import { customer, draft, huge, longName, me, posted, summaries, unbroken } from './fixtures.ts';
+import { handovers as handoverFixtures } from './fixtures/handovers.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { certificates, reconciliation } from './fixtures/records.ts';
@@ -1380,4 +1382,234 @@ test.describe('daftar master dengan data biasa', () => {
       });
     }
   }
+});
+
+// What a judge saw on an ordinary day, with names of three to five words and one row of each
+// status (#711).
+test.describe('daftar dengan nama tiga sampai lima kata', () => {
+  const text = messages.documentList;
+  const names = [
+    'CV Seragam Jaya Abadi',
+    'CV Bumi Lestari Sejahtera',
+    'PT Karya Boga Nusantara',
+    'PT Mitra Usaha Sejahtera',
+    'PT Mega Mandiri Makmur',
+  ];
+  const states = [
+    { status: 'DRAFT', provisional: true },
+    { status: 'DRAFT', returned: true },
+    { status: 'SUBMITTED' },
+    { status: 'POSTED' },
+    { status: 'VOIDED' },
+  ];
+  /** The list of `api`, one row of each status, its parties under `names`. */
+  const rowsOf = (api: string) => {
+    const body = responses[api] as { items: Record<string, unknown>[] };
+    const items = states.map((state, index) => {
+      const row: Record<string, unknown> = {
+        ...body.items[index % body.items.length],
+        id: `0190f1d2-0000-7000-8000-00000000e0${String(index + 1).padStart(2, '0')}`,
+        returned: false,
+        provisional: false,
+        ...state,
+      };
+      for (const party of ['customer', 'vendor'] as const) {
+        if (party in row) {
+          row[party] = { ...(row[party] as object), name: names[index] };
+        }
+      }
+      delete row.settlement_status;
+      delete row.outstanding;
+      delete row.approval_state;
+      if (state.status === 'POSTED' || state.status === 'VOIDED') {
+        row.number ??= `INV/2026/04/000${String(index + 1)}`;
+      } else {
+        delete row.number;
+      }
+      return state.status === 'POSTED'
+        ? { ...row, settlement_status: 'PARTIAL', outstanding: '3320000' }
+        : row;
+    });
+    return { ...summed(items), total: items.length };
+  };
+  const approver = {
+    ...me,
+    permissions: [...me.permissions, 'sales_invoice.approve', 'manual_journal.approve'],
+  };
+  const waiting = () => {
+    const list = rowsOf('/api/v1/sales-invoices');
+    return {
+      ...list,
+      summary: {
+        ...list.summary,
+        queues: { ...list.summary.queues, awaiting_approval: 11, submitted: 12 },
+      },
+    };
+  };
+
+  for (const width of [1280, 1366]) {
+    test(`tidak ada yang bergeser saat daftar pimpinan selesai dimuat pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 650 });
+      await open(page, '/sales/invoices', {
+        '/api/v1/me': approver,
+        '/api/v1/sales-invoices': waiting(),
+      });
+      let release: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // The later route wins: the list waits until released, then is answered as the rest.
+      await page.route(
+        (url) => url.pathname === '/api/v1/sales-invoices',
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.reload();
+      const dates = page.getByRole('button', { name: new RegExp(text.allDates) });
+      const parts = async () => {
+        const tabs = await page
+          .getByRole('radiogroup', { name: text.queues })
+          .locator('label')
+          .evaluateAll((all) =>
+            all.map((tab) => {
+              const { x, width: wide } = tab.getBoundingClientRect();
+              return [tab.textContent.replaceAll(/[\d\s]/g, ''), Math.round(x), Math.round(wide)];
+            }),
+          );
+        const head = await page.getByRole('columnheader').first().boundingBox();
+        return { tabs, head: head?.y, dates: await dates.boundingBox() };
+      };
+      await expect(page.getByRole('columnheader').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const before = await parts();
+
+      release?.();
+      await expect(page.getByText(names[0] ?? '')).toBeVisible();
+
+      expect(await parts()).toEqual(before);
+    });
+  }
+
+  const [handed] = handoverFixtures.items;
+  const handovers = {
+    ...handoverFixtures,
+    items: ['AWAITING', 'RECEIVED', 'CANCELLED'].map((status, index) => ({
+      ...handed,
+      id: `0190f1d2-0000-7000-8000-00000000e1${String(index + 1).padStart(2, '0')}`,
+      number: `TTF/2027/01/000${String(index + 1)}`,
+      customer: { ...customer, name: names[index] },
+      status,
+      ...(status !== 'RECEIVED' && { received_date: undefined, recipient_name: undefined }),
+    })),
+    total: 3,
+  };
+  const viewer = visits.find(({ route }) => route === '/sales/invoice-handovers')?.instead ?? {};
+
+  for (const width of [1366, 1920]) {
+    for (const [path, answers] of [
+      ['/sales/invoice-handovers', { ...viewer, '/api/v1/invoice-handovers': handovers }],
+      ['/finance/manual-journals', {}],
+    ] as const) {
+      test(`nomor dan status ${path} utuh pada ${String(width)}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 650 });
+        const journals = path === '/finance/manual-journals';
+        await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), {
+          ...answers,
+          ...(journals && { '/api/v1/manual-journals': rowsOf('/api/v1/manual-journals') }),
+        });
+
+        // A description may be cut; what says which row it is and where it stands may not.
+        const cut = (await clippedText(page)).filter((words) =>
+          /^(TTF|JU|DRAFT)\b|^Menunggu|^Belum|^Dikembalikan/.test(words),
+        );
+        expect(cut).toEqual([]);
+        const state = journals
+          ? messages.documentForm.incompleteLabel
+          : messages.invoiceHandovers.status.AWAITING;
+        await expect(page.locator('tbody').getByText(state)).toBeVisible();
+      });
+    }
+  }
+
+  for (const [path, api] of [
+    // Uang Muka has the same columns as Faktur Penjualan, under a longer date heading.
+    ['/sales/deposits', '/api/v1/customer-deposits'],
+    ['/sales/invoices', '/api/v1/sales-invoices'],
+    ['/purchasing/bills', '/api/v1/ap-bills'],
+    ['/sales/customer-payments', '/api/v1/customer-payments'],
+  ] as const) {
+    test(`nama sampai 25 huruf utuh di ${path} pada 1366px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), {
+        [api]: rowsOf(api),
+      });
+      await expect(page.getByText(names[0] ?? '')).toBeVisible();
+
+      const cut = (await clippedText(page)).filter((words) => names.includes(words));
+      expect(cut).toEqual([]);
+    });
+  }
+
+  test('panah bawah pada daftar yang baru dibuka memilih baris pertama', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), {
+      '/api/v1/sales-invoices': rowsOf('/api/v1/sales-invoices'),
+    });
+    const first = page.locator('tbody tr[data-row-key] a').first();
+
+    await page.keyboard.press('ArrowDown');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('tbody tr[data-row-key] a').nth(1)).toBeFocused();
+    // Among the tabs, which are isian, the key stays its own.
+    const tab = page.getByRole('radio', { name: new RegExp(text.allQueue) });
+    await tab.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(first).not.toBeFocused();
+    await expect(tab).not.toBeChecked();
+  });
+
+  test('panah bawah di panel menu dan di Bantuan tetap milik panel itu', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), {
+      '/api/v1/sales-invoices': rowsOf('/api/v1/sales-invoices'),
+    });
+    const first = page.locator('tbody tr[data-row-key] a').first();
+
+    const module = page.getByRole('button', { name: messages.nav.purchasing, exact: true });
+    await module.click();
+    await module.press('ArrowDown');
+    await expect(first).not.toBeFocused();
+    await expect(module).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    const help = page.getByRole('complementary', { name: messages.help.title });
+    await help.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(first).not.toBeFocused();
+  });
+
+  test('daftar yang dibuka dari menu juga memilih baris pertama dengan panah bawah', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), {
+      '/api/v1/sales-invoices': rowsOf('/api/v1/sales-invoices'),
+      '/api/v1/ap-bills': rowsOf('/api/v1/ap-bills'),
+    });
+
+    await page.getByRole('button', { name: messages.nav.purchasing, exact: true }).click();
+    await page.getByRole('link', { name: messages.nav.apBills, exact: true }).click();
+    await expect(page.getByRole('heading', { name: messages.apBills.title })).toBeVisible();
+    await expect(page.locator('tbody tr[data-row-key]').first()).toBeVisible();
+    await page.clock.runFor(1_000);
+
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('tbody tr[data-row-key] a').first()).toBeFocused();
+  });
 });

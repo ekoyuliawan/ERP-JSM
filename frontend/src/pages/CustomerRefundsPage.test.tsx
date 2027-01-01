@@ -86,7 +86,8 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
     const done = within(row('PDP/KAS/2026/12/0001'));
     expect(done.getByText('CV Budi')).toBeInTheDocument();
     expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
-    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
+    // Nothing posted in this answer, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
   });
 
   it('menyaring daftar menurut Pelanggan, rekening, dan rentang tanggal lewat server', async () => {
