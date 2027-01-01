@@ -9268,6 +9268,36 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/manual-journals/{manualJournalId}/remove-reversal-mark:
+    post:
+      operationId: removeManualJournalReversalMark
+      summary: Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
+      description: >
+        Hapus tanda: hanya untuk jurnal yang Belum dibalik (POSTED, bertanda, tanpa pembalikan
+        POSTED). Jurnal keluar dari antrean Belum dibalik dan peringatan Tutup periode, dan tanda
+        tidak dapat dipasang lagi. Buku Besar, `version`, dan Jejak Dokumen tidak berubah, jadi
+        tetap boleh walaupun Periode Fiskal jurnalnya sudah ditutup. Siapa dan kapan dicatat di
+        `reversal_mark_removed_by` dan `reversal_mark_removed_at`.
+      x-required-permission: manual_journal.post
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      responses:
+        "200":
+          description: Jurnal Umum tanpa tanda
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
   /api/v1/manual-journals/{manualJournalId}/submit:
     post:
       operationId: submitManualJournal
@@ -17980,6 +18010,14 @@ components:
         reverse_next_month:
           description: Ditandai Perlu dibalik bulan berikutnya
           type: boolean
+        reversal_mark_removed_at:
+          description: Kapan tanda Perlu dibalik bulan berikutnya dihapus; hanya ada bila dihapus
+          type: string
+          format: date-time
+        reversal_mark_removed_by:
+          description: Siapa yang menghapus tanda itu
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
         status:
           $ref: "#/components/schemas/DocumentStatus"
         approval_state:

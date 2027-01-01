@@ -150,7 +150,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month
+       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month,
+       reversal_mark_removed_at, reversal_mark_removed_by_user_id
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -190,6 +191,8 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 		&i.ApprovedByUserID,
 		&i.ReversesManualJournalID,
 		&i.ReverseNextMonth,
+		&i.ReversalMarkRemovedAt,
+		&i.ReversalMarkRemovedByUserID,
 	)
 	return i, err
 }
@@ -643,6 +646,27 @@ func (q *Queries) PostManualJournal(ctx context.Context, arg PostManualJournalPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const removeManualJournalReversalMark = `-- name: RemoveManualJournalReversalMark :exec
+UPDATE fin_manual_journals SET
+    reverse_next_month               = false,
+    reversal_mark_removed_at         = $1::timestamptz,
+    reversal_mark_removed_by_user_id = $2::uuid
+WHERE id = $3
+`
+
+type RemoveManualJournalReversalMarkParams struct {
+	Now time.Time
+	By  uuid.UUID
+	ID  uuid.UUID
+}
+
+// Outside the version and updated_at: the mark only reminds, so removing it is no change of the
+// journal. The caller has locked the row and found it Belum dibalik.
+func (q *Queries) RemoveManualJournalReversalMark(ctx context.Context, arg RemoveManualJournalReversalMarkParams) error {
+	_, err := q.db.Exec(ctx, removeManualJournalReversalMark, arg.Now, arg.By, arg.ID)
+	return err
 }
 
 const summarizeManualJournals = `-- name: SummarizeManualJournals :one

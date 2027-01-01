@@ -459,7 +459,9 @@ type ManualJournal struct {
 	Description       string
 	ExternalReference string
 	ReverseNextMonth  bool
-	Status            DocumentStatus
+	// ReversalMarkRemoved is who took the mark off it once posted, and when; nil otherwise.
+	ReversalMarkRemoved *ReversalMarkRemoval
+	Status              DocumentStatus
 	// ApprovalState is empty unless the document is SUBMITTED and its kind needs an Approval.
 	ApprovalState ApprovalState
 	Currency      Currency
@@ -476,6 +478,12 @@ type ManualJournal struct {
 	// Reversals are the accrual reversals made of this journal, voided ones too, in the order they
 	// were made; at most one of them is not VOIDED.
 	Reversals []ManualJournalLink
+}
+
+// ReversalMarkRemoval records that the mark Perlu dibalik bulan berikutnya was removed.
+type ReversalMarkRemoval struct {
+	At time.Time
+	By core.UserRef
 }
 
 // ManualJournalLink names another Manual Journal tied to one by an accrual reversal.

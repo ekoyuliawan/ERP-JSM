@@ -10,7 +10,7 @@ import {
 import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
-import { invalidateEntity } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type ManualJournalSearch, unreversedBefore } from '../lib/manualJournalSearch';
 
 /** One page of the list, for the document list module. */
@@ -46,6 +46,27 @@ export function useCreateAccrualReversal(id: string) {
         'pembalikan Jurnal Umum',
       ),
     // The journal reversed now names the Draf, and a refusal says its page is out of date.
+    onSettled: () => {
+      void invalidateEntity(queryClient, 'manualJournals');
+    },
+  });
+}
+
+/** Takes the mark Perlu dibalik off the posted journal `id`, for good. */
+export function useRemoveReversalMark(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<ManualJournal> =>
+      unwrap(
+        await api.POST('/api/v1/manual-journals/{manualJournalId}/remove-reversal-mark', {
+          params: { path: { manualJournalId: id } },
+        }),
+        'hapus tanda Jurnal Umum',
+      ),
+    onSuccess: (journal) => {
+      queryClient.setQueryData(queryKeys.manualJournals.detail(id), journal);
+    },
+    // The counts of Belum dibalik change with it, and a refusal says the page is out of date.
     onSettled: () => {
       void invalidateEntity(queryClient, 'manualJournals');
     },

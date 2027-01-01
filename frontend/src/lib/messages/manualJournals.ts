@@ -39,6 +39,19 @@ export const manualJournals = {
   reverseNextMonthLabel: 'Perlu dibalik bulan berikutnya',
   reverseNextMonthWaiting: 'Belum dibalik',
   reverseNextMonthDone: 'Sudah dibalik',
+  /** Hapus tanda, of a journal Belum dibalik: for good, and the ledger stays. */
+  removeMark: 'Hapus tanda',
+  removeMarkTitle: (number: string) => `Hapus tanda Perlu dibalik ${number}?`,
+  removeMarkHelp:
+    'Jurnal ini tidak lagi diingatkan. Buku Besar tidak berubah. Tanda tidak bisa dipasang lagi.',
+  removeMarkConfirm: 'Hapus tanda',
+  removeMarkConflict:
+    'Jurnal ini sudah dibalik atau diubah oleh orang lain. Tutup jendela ini dan periksa jurnalnya lagi.',
+  removeMarkFailed: 'Tanda gagal dihapus. Coba lagi beberapa saat lagi.',
+  markRemovedDone: 'Tanda pembalikan sudah dihapus.',
+  /** The fact Pembalikan afterwards, and the step of the Document Trail. */
+  markRemoved: 'Tanda dihapus',
+  markRemovedStep: 'Tanda pembalikan dihapus',
   reversedByTitle: 'Dibalik oleh',
   reversesTitle: 'Pembalikan dari',
   /** Under the link of a reversal that is still a Draf, which may be edited. */

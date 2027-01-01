@@ -4692,6 +4692,12 @@ type ManualJournal struct {
 	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
 	Provisional bool `json:"provisional"`
 
+	// ReversalMarkRemovedAt Kapan tanda Perlu dibalik bulan berikutnya dihapus; hanya ada bila dihapus
+	ReversalMarkRemovedAt *time.Time `json:"reversal_mark_removed_at,omitempty"`
+
+	// ReversalMarkRemovedBy Siapa yang menghapus tanda itu
+	ReversalMarkRemovedBy *UserRef `json:"reversal_mark_removed_by,omitempty"`
+
 	// Reversals Pembalikan bulan berikutnya atas jurnal ini menurut urutan dibuat, termasuk yang sudah di-void; paling banyak satu yang belum. Tidak ada bila belum pernah dibalik
 	Reversals *[]ManualJournalLink `json:"reversals,omitempty"`
 
@@ -10356,6 +10362,9 @@ type ServerInterface interface {
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 	// (POST /api/v1/manual-journals/{manualJournalId}/post)
 	PostManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
+	// RemoveManualJournalReversalMark Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
+	// (POST /api/v1/manual-journals/{manualJournalId}/remove-reversal-mark)
+	RemoveManualJournalReversalMark(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// ReturnManualJournalToDraft Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
 	// (POST /api/v1/manual-journals/{manualJournalId}/return-to-draft)
 	ReturnManualJournalToDraft(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
@@ -11819,6 +11828,12 @@ func (_ Unimplemented) PreviewManualJournalJournal(w http.ResponseWriter, r *htt
 // PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 // (POST /api/v1/manual-journals/{manualJournalId}/post)
 func (_ Unimplemented) PostManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveManualJournalReversalMark Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
+// (POST /api/v1/manual-journals/{manualJournalId}/remove-reversal-mark)
+func (_ Unimplemented) RemoveManualJournalReversalMark(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19821,6 +19836,32 @@ func (siw *ServerInterfaceWrapper) PostManualJournal(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveManualJournalReversalMark operation middleware
+func (siw *ServerInterfaceWrapper) RemoveManualJournalReversalMark(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveManualJournalReversalMark(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReturnManualJournalToDraft operation middleware
 func (siw *ServerInterfaceWrapper) ReturnManualJournalToDraft(w http.ResponseWriter, r *http.Request) {
 
@@ -26306,6 +26347,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/reversal", wrapper.CreateAccrualReversal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/remove-reversal-mark", wrapper.RemoveManualJournalReversalMark)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/submit", wrapper.SubmitManualJournal)
@@ -43386,6 +43430,108 @@ func (response PostManualJournal422ApplicationProblemPlusJSONResponse) VisitPost
 	return err
 }
 
+type RemoveManualJournalReversalMarkRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+}
+
+type RemoveManualJournalReversalMarkResponseObject interface {
+	VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error
+}
+
+type RemoveManualJournalReversalMark200JSONResponse ManualJournal
+
+func (response RemoveManualJournalReversalMark200JSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveManualJournalReversalMark400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveManualJournalReversalMark400ApplicationProblemPlusJSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveManualJournalReversalMark401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveManualJournalReversalMark401ApplicationProblemPlusJSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveManualJournalReversalMark403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveManualJournalReversalMark403ApplicationProblemPlusJSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveManualJournalReversalMark404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveManualJournalReversalMark404ApplicationProblemPlusJSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveManualJournalReversalMark409ApplicationProblemPlusJSONResponse struct {
+	ManualJournalConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveManualJournalReversalMark409ApplicationProblemPlusJSONResponse) VisitRemoveManualJournalReversalMarkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ManualJournalConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReturnManualJournalToDraftRequestObject struct {
 	ManualJournalId ManualJournalId `json:"manualJournalId"`
 	Body            *ReturnManualJournalToDraftJSONRequestBody
@@ -56632,6 +56778,9 @@ type StrictServerInterface interface {
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 	// (POST /api/v1/manual-journals/{manualJournalId}/post)
 	PostManualJournal(ctx context.Context, request PostManualJournalRequestObject) (PostManualJournalResponseObject, error)
+	// RemoveManualJournalReversalMark Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
+	// (POST /api/v1/manual-journals/{manualJournalId}/remove-reversal-mark)
+	RemoveManualJournalReversalMark(ctx context.Context, request RemoveManualJournalReversalMarkRequestObject) (RemoveManualJournalReversalMarkResponseObject, error)
 	// ReturnManualJournalToDraft Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
 	// (POST /api/v1/manual-journals/{manualJournalId}/return-to-draft)
 	ReturnManualJournalToDraft(ctx context.Context, request ReturnManualJournalToDraftRequestObject) (ReturnManualJournalToDraftResponseObject, error)
@@ -62186,6 +62335,32 @@ func (sh *strictHandler) PostManualJournal(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostManualJournalResponseObject); ok {
 		if err := validResponse.VisitPostManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveManualJournalReversalMark operation middleware
+func (sh *strictHandler) RemoveManualJournalReversalMark(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request RemoveManualJournalReversalMarkRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveManualJournalReversalMark(ctx, request.(RemoveManualJournalReversalMarkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveManualJournalReversalMark")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveManualJournalReversalMarkResponseObject); ok {
+		if err := validResponse.VisitRemoveManualJournalReversalMarkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

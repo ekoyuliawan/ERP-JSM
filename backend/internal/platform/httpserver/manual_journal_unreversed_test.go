@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -181,5 +182,89 @@ func TestTheMarkIsKeptByADraftLockedAfterSubmitAndRefusedOnAReversal(t *testing.
 	got := manualJournals.update(t, srv.URL, admin, reversal.ID, reversal.Version, body).invalidFields(t)
 	if !slices.Equal(got, []string{"reverse_next_month"}) {
 		t.Errorf("marking a reversal: fields = %v, want [reverse_next_month]", got)
+	}
+}
+
+func removeMark(t *testing.T, w world, cookie *http.Cookie, id string) response {
+	t.Helper()
+	return call(t, http.MethodPost, w.srv.URL+string(manualJournals)+"/"+id+"/remove-reversal-mark", nil, cookie)
+}
+
+// unmarkedJournal is what removing the mark changes, beside what it must leave as it was.
+type unmarkedJournal struct {
+	ReverseNextMonth bool    `json:"reverse_next_month"`
+	RemovedAt        *string `json:"reversal_mark_removed_at"`
+	RemovedBy        *struct {
+		Name string `json:"name"`
+	} `json:"reversal_mark_removed_by"`
+	Version int             `json:"version"`
+	Trail   json.RawMessage `json:"trail"`
+}
+
+func TestRemovingTheMarkDropsAJournalFromTheRemindersAndLeavesTheLedger(t *testing.T) {
+	w := newWorld(t)
+	srv, admin := w.srv, w.admin
+	periods := yearOf(t, srv.URL, admin, "TF 2026").Periods
+	january, february := periods[0], periods[1]
+	wrong := postMarked(t, w, "2026-01-31", "Salah dicentang")
+	// A reversal that is still a Draf leaves its journal Belum dibalik.
+	drafted := postMarked(t, w, "2026-01-31", "Pembalikan masih Draf")
+	mustReverse(t, srv.URL, admin, drafted.ID, "2026-02-01")
+	left := postMarked(t, w, "2026-01-31", "Tetap diingatkan")
+	before := decodeInto[unmarkedJournal](t, manualJournals.mustGet(t, srv.URL, admin, wrong.ID))
+	// The mark goes also once the journal's period is closed: nothing is posted.
+	mustTransition(t, srv.URL, admin, "close", january)
+
+	res := manualJournals.must(t, http.StatusOK, "remove mark", removeMark(t, w, admin, wrong.ID))
+
+	got := decodeInto[unmarkedJournal](t, res)
+	if got.ReverseNextMonth || got.RemovedAt == nil || got.RemovedBy == nil || got.RemovedBy.Name == "" {
+		t.Errorf("removed = %s, want no mark, and when and who", res.body)
+	}
+	if got.Version != before.Version || string(got.Trail) != string(before.Trail) {
+		t.Errorf("version %d trail %s, want %d and %s", got.Version, got.Trail, before.Version, before.Trail)
+	}
+	manualJournals.must(t, http.StatusOK, "remove mark", removeMark(t, w, admin, drafted.ID))
+	if queue := unreversed(t, w, ""); !slices.Equal(queue, []string{numberOf(left)}) {
+		t.Errorf("queue = %v, want only %s", queue, numberOf(left))
+	}
+	warned := decodeInto[closeWarnings](t, closeWarningsOf(t, w, admin, february.ID))
+	if len(warned.Warnings) != 1 || warned.Warnings[0].Count != 1 {
+		t.Errorf("February warns %+v, want one journal", warned.Warnings)
+	}
+	// It is reversed like any journal without a mark.
+	mustReverse(t, srv.URL, admin, wrong.ID, "2026-02-01")
+}
+
+func TestTheMarkIsRemovedOnlyFromAJournalBelumDibalik(t *testing.T) {
+	w := newWorld(t)
+	srv, admin := w.srv, w.admin
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, markedBody(w, "2026-03-31", "Draf")))
+	waiting := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, markedBody(w, "2026-03-31", "Diajukan")))
+	manualJournals.mustTransition(t, srv.URL, admin, "submit", waiting.ID, waiting.Version)
+	voided := postMarked(t, w, "2026-03-31", "Di-void")
+	manualJournals.mustVoid(t, srv.URL, admin, voided.ID, voided.Version, "2026-04-02", "Salah")
+	unmarked := accrual(t, w, "2026-03-31", "Tidak bertanda")
+	done := postMarked(t, w, "2026-03-31", "Sudah dibalik")
+	reversal := mustReverse(t, srv.URL, admin, done.ID, "2026-04-01")
+	manualJournals.mustSubmitAndPost(t, srv.URL, admin, reversal.ID, reversal.Version)
+	twice := postMarked(t, w, "2026-03-31", "Dua kali")
+	manualJournals.must(t, http.StatusOK, "remove mark", removeMark(t, w, admin, twice.ID))
+
+	for name, id := range map[string]string{
+		"Draf": draft.ID, "Diajukan": waiting.ID, "di-void": voided.ID,
+		"tanpa tanda": unmarked.ID, "sudah dibalik": done.ID, "permintaan kedua": twice.ID,
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantProblem(t, removeMark(t, w, admin, id), http.StatusConflict, "VERSION_CONFLICT")
+		})
+	}
+	wantProblem(t, removeMark(t, w, admin, "019fb000-0000-7000-8000-000000000000"), http.StatusNotFound, "NOT_FOUND")
+
+	kept := postMarked(t, w, "2026-03-31", "Tanpa hak")
+	grantUser(t, w.Pool, "pembuat@jsm.co.id", map[string][]string{"Pembuat": {"manual_journal.read", "manual_journal.create"}})
+	wantProblem(t, removeMark(t, w, loginAs(t, srv.URL, "pembuat@jsm.co.id"), kept.ID), http.StatusForbidden, "PERMISSION_DENIED")
+	if got := decodeInto[unmarkedJournal](t, manualJournals.mustGet(t, srv.URL, admin, kept.ID)); !got.ReverseNextMonth || got.RemovedAt != nil {
+		t.Errorf("refused = %+v, want the mark kept", got)
 	}
 }

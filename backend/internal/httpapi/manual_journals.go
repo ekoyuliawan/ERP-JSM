@@ -102,6 +102,18 @@ func (s *Server) CreateAccrualReversal(ctx context.Context, request gen.CreateAc
 	return gen.CreateAccrualReversal201JSONResponse(toManualJournal(created)), nil
 }
 
+func (s *Server) RemoveManualJournalReversalMark(ctx context.Context, request gen.RemoveManualJournalReversalMarkRequestObject) (gen.RemoveManualJournalReversalMarkResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	journal, err := s.finance.ManualJournals().RemoveReversalMark(ctx, user.ID, request.ManualJournalId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.RemoveManualJournalReversalMark200JSONResponse(toManualJournal(journal)), nil
+}
+
 func (s *Server) UpdateManualJournal(ctx context.Context, request gen.UpdateManualJournalRequestObject) (gen.UpdateManualJournalResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -197,26 +209,34 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		}
 		lines = append(lines, line)
 	}
+	var removedAt *time.Time
+	var removedBy *gen.UserRef
+	if removal := j.ReversalMarkRemoved; removal != nil {
+		removedAt = &removal.At
+		removedBy = toUserRef(removal.By)
+	}
 	return gen.ManualJournal{
-		Id:                j.ID,
-		DraftCode:         j.DraftCode,
-		Number:            j.Number,
-		JournalDate:       openapi_types.Date{Time: j.JournalDate},
-		Description:       j.Description,
-		ExternalReference: optionalString(j.ExternalReference),
-		ReverseNextMonth:  j.ReverseNextMonth,
-		Status:            gen.DocumentStatus(j.Status),
-		ApprovalState:     approvalStateOf(j.ApprovalState),
-		Currency:          toCurrency(j.Currency),
-		ExchangeRate:      j.ExchangeRate,
-		Lines:             lines,
-		TotalDebit:        j.TotalDebit,
-		TotalCredit:       j.TotalCredit,
-		Version:           int(j.Version),
-		Trail:             toDocumentTrail(j.Trail),
-		Provisional:       j.Provisional,
-		Reverses:          optionalJournalLink(j.Reverses),
-		Reversals:         journalLinks(j.Reversals),
+		ReversalMarkRemovedAt: removedAt,
+		ReversalMarkRemovedBy: removedBy,
+		Id:                    j.ID,
+		DraftCode:             j.DraftCode,
+		Number:                j.Number,
+		JournalDate:           openapi_types.Date{Time: j.JournalDate},
+		Description:           j.Description,
+		ExternalReference:     optionalString(j.ExternalReference),
+		ReverseNextMonth:      j.ReverseNextMonth,
+		Status:                gen.DocumentStatus(j.Status),
+		ApprovalState:         approvalStateOf(j.ApprovalState),
+		Currency:              toCurrency(j.Currency),
+		ExchangeRate:          j.ExchangeRate,
+		Lines:                 lines,
+		TotalDebit:            j.TotalDebit,
+		TotalCredit:           j.TotalCredit,
+		Version:               int(j.Version),
+		Trail:                 toDocumentTrail(j.Trail),
+		Provisional:           j.Provisional,
+		Reverses:              optionalJournalLink(j.Reverses),
+		Reversals:             journalLinks(j.Reversals),
 	}
 }
 
