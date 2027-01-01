@@ -660,7 +660,7 @@ describe('Detail Faktur Penjualan', () => {
 
       expect(
         await within(dialog).findByText(
-          'tanggal 2026-03-31 tidak berada di Periode Fiskal yang terbuka',
+          'Tanggal 2026-03-31 tidak berada di Periode Fiskal yang terbuka',
         ),
       ).toBeInTheDocument();
       expect(within(dialog).getByLabelText(messages.voidForm.dateLabel)).toHaveAttribute(

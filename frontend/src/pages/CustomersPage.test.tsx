@@ -548,7 +548,7 @@ describe('Pelanggan', () => {
 
     await waitFor(() => {
       expect(within(form).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
-        'sudah dipakai Pelanggan lain',
+        'Sudah dipakai Pelanggan lain',
       );
     });
   });
@@ -965,7 +965,7 @@ describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
 
     const term = within(form).getByRole('combobox', { name: text.paymentTermLabel });
     await waitFor(() => {
-      expect(term).toHaveAccessibleDescription(`${net30.name} sudah dinonaktifkan`);
+      expect(term).toHaveAccessibleDescription(`${net30.name} Sudah dinonaktifkan`);
     });
     expect(term).toHaveFocus();
   });

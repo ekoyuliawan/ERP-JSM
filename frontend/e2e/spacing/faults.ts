@@ -14,6 +14,8 @@ export interface Faults {
   /** Text, values and choices cut short, in `within` alone when given. */
   cut: (within?: string) => StateFinding[];
   small: () => StateFinding[];
+  /** Text not set in the font of the application, such as the Arial of a plain button (#777). */
+  fonts: () => StateFinding[];
   uneven: () => StateFinding[];
   /** To be asked once the page is scrolled. */
   heads: () => StateFinding[];
@@ -34,6 +36,7 @@ export function installFaults() {
   /** A Pelanggan or an Akun may be longer than its column; one up to this long reads whole. */
   const longestName = 25;
   const smallest = 13;
+  const appFont = 'Instrument Sans';
   const styleOf = (element: Element) => getComputedStyle(element);
   const boxOf = (element: Element) => element.getBoundingClientRect();
   const px = (value: number) => `${String(Math.round(value * 10) / 10)}px`;
@@ -167,6 +170,25 @@ export function installFaults() {
               kind: 'huruf kecil',
               element: name(element),
               detail: `${px(size)} "${words.slice(0, 24)}"`,
+            },
+          ];
+    });
+
+  // Paper takes the fonts of the device it is printed on.
+  const fonts = () =>
+    all().flatMap((element): StateFinding[] => {
+      const words =
+        element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+          ? element.value || element.placeholder
+          : ownWords(element);
+      const family = styleOf(element).fontFamily;
+      return words === '' || family.includes(appFont) || element.closest('.printed-report') !== null
+        ? []
+        : [
+            {
+              kind: 'huruf lain',
+              element: name(element),
+              detail: `${family} "${words.slice(0, 24)}"`,
             },
           ];
     });
@@ -341,5 +363,5 @@ export function installFaults() {
     return found;
   };
 
-  window.faults = { name, shown, folded, cut, small, uneven, heads, crowded, paper };
+  window.faults = { name, shown, folded, cut, small, fonts, uneven, heads, crowded, paper };
 }

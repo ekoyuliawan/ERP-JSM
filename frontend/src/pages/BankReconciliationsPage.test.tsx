@@ -432,7 +432,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
 
     expect(
       await within(dialog).findByText(
-        'harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini',
+        'Harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.startTitle })).toBeInTheDocument();

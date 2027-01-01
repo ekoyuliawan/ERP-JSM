@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Me, SalesInvoice } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { asSentence } from '../lib/serverErrors';
 import { admin, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
@@ -113,7 +114,7 @@ describe('Alasan dikembalikan', () => {
 
     await user.click(confirm);
     await waitFor(() => {
-      expect(field).toHaveAccessibleDescription(new RegExp(missing));
+      expect(field).toHaveAccessibleDescription(new RegExp(asSentence(missing)));
     });
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveFocus();

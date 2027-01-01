@@ -17,6 +17,7 @@ import { messages } from '../lib/messages';
 import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { balanceSheetQuery } from '../lib/reportSearch';
 import { printStanding } from '../lib/printStanding';
+import { asSentence } from '../lib/serverErrors';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/balance-sheet');
@@ -38,7 +39,7 @@ function failure(error: Error): string {
     return receivableMismatchMessage(error.mismatch);
   }
   if (error instanceof ServerValidationError) {
-    return error.fields.map((f) => f.message).join('; ');
+    return asSentence(error.fields.map((f) => f.message).join('; '));
   }
   return text.loadFailed;
 }

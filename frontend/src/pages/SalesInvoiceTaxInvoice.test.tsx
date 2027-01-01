@@ -6,6 +6,7 @@ import type { SalesInvoice } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { asSentence } from '../lib/serverErrors';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import {
@@ -225,7 +226,7 @@ describe('Catat Faktur Pajak', () => {
     await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 
-    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(await within(dialog).findByText(asSentence(message))).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.recordTaxInvoice })).toBeInTheDocument();
   });
 

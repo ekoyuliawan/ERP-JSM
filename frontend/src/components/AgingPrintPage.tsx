@@ -4,6 +4,7 @@ import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors'
 import { formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { printStanding } from '../lib/printStanding';
+import { asSentence } from '../lib/serverErrors';
 import { Forbidden } from './Forbidden';
 import { type FailableQuery, LoadedContent } from './LoadedContent';
 import { PrintedReport } from './PrintedReport';
@@ -11,7 +12,7 @@ import { PrintedReport } from './PrintedReport';
 /** Why the report cannot be printed, as the User can act on it. */
 function failure(error: Error): string {
   if (error instanceof ServerValidationError) {
-    return error.fields.map((f) => f.message).join('; ');
+    return asSentence(error.fields.map((f) => f.message).join('; '));
   }
   return messages.reports.loadFailed;
 }

@@ -250,7 +250,8 @@ describe('Pelunasan Faktur Penjualan', () => {
     server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
     const user = await chooseVoid();
 
-    await user.click(within(await blocked()).getByRole('button', { name: invoiceCycle.cancel }));
+    // Nothing was begun to be cancelled: the explanation is closed (#777).
+    await user.click(within(await blocked()).getByText(invoiceCycle.close));
 
     expect(
       screen.getByRole('button', { name: messages.sourceDocument('').moreActions }),

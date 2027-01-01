@@ -50,7 +50,7 @@ export function ListAnswers({
         <Alert type="error" showIcon className={styles.answer ?? ''} title={exportFailed} />
       )}
       {submitted !== undefined && (
-        <div ref={result} tabIndex={-1} className={styles.result}>
+        <div ref={result} tabIndex={-1} data-message className={styles.result}>
           <Alert
             type={submitted.failures.length === 0 ? 'success' : 'warning'}
             showIcon

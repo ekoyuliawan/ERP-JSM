@@ -6,6 +6,8 @@ import {
   get,
 } from 'react-hook-form';
 
+import { wordsAfterName } from './serverErrors';
+
 /**
  * Focuses the first field of `fields`, the order on screen, that has an error; false when none
  * has one. A form whose inputs do not all mount in that order uses this with
@@ -30,6 +32,17 @@ export function focusFirstError<Values extends FieldValues>(
  * lines of the document when `name` is left out.
  */
 export function wholeLinesError(errors: object, name = 'lines'): string | undefined {
-  const message: unknown = get(errors, `${name}.root.message`) ?? get(errors, `${name}.message`);
+  const message: unknown = get(wholeLines(errors, name), 'message');
   return typeof message === 'string' ? message : undefined;
+}
+
+/** The same, as it follows "Semua baris". */
+export function wholeLinesWords(errors: object, name = 'lines'): string | undefined {
+  return wordsAfterName(wholeLines(errors, name));
+}
+
+function wholeLines(errors: object, name: string): unknown {
+  return get(errors, `${name}.root.message`) === undefined
+    ? get(errors, name)
+    : get(errors, `${name}.root`);
 }

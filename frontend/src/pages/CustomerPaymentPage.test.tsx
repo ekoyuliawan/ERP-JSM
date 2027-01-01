@@ -255,7 +255,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(
-      await within(dialog).findByText(/saldo Rekening Kas\/Bank BCA akan menjadi negatif/),
+      await within(dialog).findByText(/Saldo Rekening Kas\/Bank BCA akan menjadi negatif/),
     ).toBeInTheDocument();
   });
 

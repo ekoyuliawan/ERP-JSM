@@ -7,6 +7,7 @@ import {
   VersionConflictError,
 } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { asSentence } from '../lib/serverErrors';
 
 /**
  * The server's refusal of a change that the form cannot place on a field: a version conflict, a
@@ -31,7 +32,7 @@ export function refusalAlert(
         showIcon
         style={style}
         title={messages.rejected}
-        description={error.detail}
+        description={error.detail === undefined ? undefined : asSentence(error.detail)}
       />
     );
   }

@@ -212,7 +212,7 @@ describe('Form Uang Muka Vendor', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     await waitFor(() => {
-      expect(field(text.amountLabel)).toHaveAccessibleDescription('terlalu besar');
+      expect(field(text.amountLabel)).toHaveAccessibleDescription('Terlalu besar');
     });
   });
 });

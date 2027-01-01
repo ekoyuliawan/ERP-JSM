@@ -294,7 +294,7 @@ describe('Rekening Kas/Bank', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.accountLabel)).toHaveAccessibleDescription(
-        '1103 — Bank Mandiri sudah dimiliki Rekening Kas/Bank lain',
+        '1103 — Bank Mandiri Sudah dimiliki Rekening Kas/Bank lain',
       );
     });
   });
@@ -486,7 +486,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
     const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
     await waitFor(() => {
       expect(account).toHaveAccessibleDescription(
-        '1102 — Bank BCA sudah dipetakan di Pemetaan Akun',
+        '1102 — Bank BCA Sudah dipetakan di Pemetaan Akun',
       );
     });
     expect(account).toHaveFocus();

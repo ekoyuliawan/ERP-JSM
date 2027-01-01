@@ -8,6 +8,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { answerHealth, busy, open, refuseSaves } from './browser.ts';
+import * as ownPages from './fixtures/ownPages.ts';
 import { type Visit, visits } from './visits.ts';
 
 const text = messages.documentForm;
@@ -396,3 +397,77 @@ for (const route of ['/purchasing/vendors/new', '/sales/customers/new']) {
     expect(near).toEqual([]);
   });
 }
+
+// A message takes the focus so that it is read and Tab starts there (FailureMessage); a ring around
+// its box made it look like an isian that was chosen (#777).
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement ?? document.body;
+    const { outlineStyle, outlineWidth } = getComputedStyle(at);
+    return {
+      // A message, or the box that holds one; not the control in it.
+      message:
+        at.getAttribute('role') === 'status' || at.matches('[tabindex="-1"]:has(.ant-alert)'),
+      ring: outlineStyle !== 'none' && parseFloat(outlineWidth) > 0,
+    };
+  });
+
+const bareMessage = (page: Page) =>
+  expect.poll(() => focused(page)).toEqual({ message: true, ring: false });
+
+const refuse = (page: Page, url: string, method: string, status: number, code: string) =>
+  page.route(url, async (route) => {
+    if (route.request().method() !== method) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status,
+      json: { type: 'about:blank', title: code, status, code },
+    });
+  });
+
+test('pesan login salah berfokus tanpa cincin', async ({ page }) => {
+  await answerHealth(page);
+  await open(page, '/login');
+  await refuse(page, '**/api/v1/auth/login', 'POST', 401, 'INVALID_CREDENTIALS');
+  await page.getByLabel(messages.auth.emailLabel).fill('staf@jsm.co.id');
+  await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-salah');
+  await page.keyboard.press('Enter');
+  await bareMessage(page);
+});
+
+test('pesan bentrok berfokus tanpa cincin, tombol di dalamnya tetap bercincin', async ({
+  page,
+}) => {
+  await answerHealth(page);
+  await open(page, '/settings/company', ownPages.instead);
+  await refuse(page, '**/api/v1/company-settings', 'PUT', 409, 'COMPANY_SETTINGS_VERSION_CONFLICT');
+  await page.getByRole('button', { name: messages.companySettings.submit }).press('Enter');
+  await bareMessage(page);
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: messages.reload })).toBeFocused();
+  expect((await focused(page)).ring).toBe(true);
+});
+
+test('pesan berhasil berfokus tanpa cincin', async ({ page }) => {
+  await answerHealth(page);
+  await open(page, '/settings/company', ownPages.instead);
+  await page.getByRole('button', { name: messages.companySettings.submit }).press('Enter');
+  await bareMessage(page);
+});
+
+// A dialog stands outside the application's own element, where no rule scoped to it reaches.
+test('pesan di dalam dialog berfokus tanpa cincin', async ({ page }) => {
+  const visit = visitOf('/sales/invoices/$salesInvoiceId');
+  await answerHealth(page);
+  await open(page, visit.path, visit.instead);
+  await refuse(page, '**/api/v1/sales-invoices/*/return-to-draft', 'POST', 409, 'VERSION_CONFLICT');
+  const cycle = messages.sourceDocument(messages.salesInvoices.title);
+  await page.getByRole('button', { name: cycle.returnToDraft, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(messages.returnForm.reasonLabel).fill('harga belum sesuai PO');
+  await dialog.locator('button[type="submit"]').press('Enter');
+  await bareMessage(page);
+});

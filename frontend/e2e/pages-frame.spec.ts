@@ -325,6 +325,34 @@ test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurang
   await expect(page.locator('.ant-picker-dropdown')).toBeInViewport();
 });
 
+// A plain button takes no font from what it stands in, and the month and year over a calendar are
+// two of them (#777).
+test('semua teks kalender memakai huruf aplikasi', async ({ page }) => {
+  await open(page, '/sales/invoices');
+  await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
+  await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
+  const calendar = page.locator('.ant-picker-dropdown');
+  await expect(calendar).toBeInViewport();
+  const others = () =>
+    calendar.evaluate((box) =>
+      [...box.querySelectorAll('*')]
+        .filter(
+          (element) =>
+            [...element.childNodes].some(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '',
+            ) && !getComputedStyle(element).fontFamily.includes('Instrument Sans'),
+        )
+        .map((element) => `${element.textContent}: ${getComputedStyle(element).fontFamily}`),
+    );
+  expect(await others()).toEqual([]);
+
+  // The months and the years have headings of their own.
+  await calendar.locator('.ant-picker-month-btn').first().click();
+  expect(await others()).toEqual([]);
+  await calendar.locator('.ant-picker-year-btn').first().click();
+  expect(await others()).toEqual([]);
+});
+
 // Leaving the input accepts what was typed and turns the calendar to it, so a click on the
 // calendar must not leave it.
 test('hari yang diklik di kalender menang atas ketikan yang belum diterima', async ({ page }) => {

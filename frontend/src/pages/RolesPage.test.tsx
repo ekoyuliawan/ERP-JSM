@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CreateRoleRequest, Role, RoleDetail, UpdateRoleRequest } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { asSentence } from '../lib/serverErrors';
 import { admin, everyPermission, signedInAs, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { deferred } from '../test/deferred';
@@ -256,7 +257,7 @@ describe('Role form', () => {
     await user.click(box(invoices, 'read'));
     await user.click(screen.getByRole('button', { name: text.save }));
 
-    const alert = await screen.findByText(refusal);
+    const alert = await screen.findByText(asSentence(refusal));
     expect(alert.closest('[tabindex="-1"]')).toHaveFocus();
     expect(box(invoices, 'read')).toBeChecked();
   });
