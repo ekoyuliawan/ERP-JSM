@@ -1779,6 +1779,23 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     });
   }
 
+  // A wide Kode sends the sums to a second line of the foot (#765).
+  for (const route of ['/sales/customer-payments', '/sales/deposits']) {
+    test(`jumlah di kaki ${route} tidak menempel tepi jendela pada 1024px`, async ({ page }) => {
+      await openList(page, route, 1024);
+      const foot = page.locator('.ant-pagination').locator('..');
+      const bottoms = await foot
+        .locator(':scope > div:last-child span')
+        .evaluateAll((all) =>
+          all
+            .filter((each) => each.checkVisibility())
+            .map((each) => window.innerHeight - each.getBoundingClientRect().bottom),
+        );
+
+      expect(Math.min(...bottoms)).toBeGreaterThanOrEqual(4);
+    });
+  }
+
   for (const [route, column] of [
     ['/sales/invoices', messages.salesInvoices.dateColumn],
     ['/sales/deposits', messages.customerDeposits.invoiceDateLabel],
