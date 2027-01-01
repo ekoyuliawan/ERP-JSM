@@ -11,7 +11,8 @@
   text-align: left;
 }
 
-.cut:focus-visible {
+.cut:focus-visible,
+.more:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
   outline-offset: var(--ant-line-width);
 }

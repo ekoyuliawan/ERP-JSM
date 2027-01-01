@@ -40,6 +40,11 @@ export function CutText({
     focusable ? whole : undefined,
     more === true || beside,
   );
+  // Readers are given the `.said` text instead of the row's. What is hidden from them cannot hold the
+  // focus, so the stop then stands around both.
+  const hidden = more === true && !beside;
+  const stop =
+    cut || (focusable && beside) ? { tabIndex: 0, 'data-own-words': true as const } : undefined;
   const shown = (
     <Tooltip
       title={beside ? [whole, ...rest].map((each, index) => <div key={index}>{each}</div>) : whole}
@@ -53,8 +58,8 @@ export function CutText({
         ref={ref}
         className={styles.cut}
         {...(keepsEnd && { 'data-keeps-end': true })}
-        {...((cut || (focusable && beside)) && { tabIndex: 0, 'data-own-words': true })}
-        {...(more && { 'aria-hidden': true })}
+        {...(!hidden && stop)}
+        {...(hidden && { 'aria-hidden': true })}
       >
         {keepsEnd ? <bdi dir="ltr">{children}</bdi> : children}
       </span>
@@ -79,7 +84,7 @@ export function CutText({
   }
   // What the row leaves out is still read out, and printed.
   return (
-    <span className={styles.more}>
+    <span className={styles.more} {...stop}>
       {shown}
       <span className={styles.said}>{whole}</span>
     </span>
