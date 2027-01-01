@@ -80,7 +80,7 @@ function JournalHeader({ form, idPrefix, saved }: PartProps) {
       </HeaderField>
       {/* A pembalikan is not itself reversed. */}
       {saved?.reverses === undefined && (
-        <HeaderField holds="read">
+        <HeaderField holds="tick">
           <CheckboxField
             control={form.control}
             idPrefix={idPrefix}

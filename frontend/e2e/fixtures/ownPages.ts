@@ -161,6 +161,10 @@ export const instead = {
   '/api/v1/accounts': chart,
   '/api/v1/report-lines': reportLines,
   '/api/v1/fiscal-years': fiscalYears,
+  // What the Tutup dialog of the period that may close next warns of.
+  [`/api/v1/fiscal-periods/${period(3).id}/close-warnings`]: {
+    warnings: [{ kind: 'UNREVERSED_JOURNALS', count: 3 }],
+  } satisfies Schemas['FiscalPeriodCloseWarnings'],
   '/api/v1/account-mappings': mappings,
   '/api/v1/company-settings': company,
 };

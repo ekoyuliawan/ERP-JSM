@@ -116,6 +116,15 @@
   flex-basis: var(--ant-field-read-width);
 }
 
+.field[data-holds='tick'] {
+  flex-basis: auto;
+  min-width: min-content;
+}
+
+.field[data-holds='tick'] :global(.ant-checkbox-wrapper) {
+  white-space: nowrap;
+}
+
 /* What is said of the fields and the lines stands close under the fields, in the room of their
    messages, and clear of what follows. */
 .note {

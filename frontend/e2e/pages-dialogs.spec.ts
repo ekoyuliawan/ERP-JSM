@@ -202,6 +202,23 @@ const kinds: Kind[] = [
     },
   },
   {
+    name: 'peringatan tutup periode',
+    path: '/finance/fiscal-years',
+    answers: answersOf('/finance/fiscal-years'),
+    opens: async (page) => {
+      await page.getByRole('button', { name: messages.fiscalPeriods.close, exact: true }).click();
+      const question = page.getByRole('dialog', {
+        name: messages.fiscalPeriods.closeConfirm('Maret 2026'),
+      });
+      await settled(question);
+      await expect(question.getByRole('link')).toBeVisible();
+      return {
+        box: dialogBox(page),
+        primary: question.getByRole('button', { name: messages.fiscalPeriods.confirmClose }),
+      };
+    },
+  },
+  {
     name: 'menu baris',
     path: '/sales/invoices/new',
     answers: answersOf('/sales/invoices/new'),
@@ -343,7 +360,7 @@ for (const window of windows) {
         if (await box.evaluate((element) => element.matches('.ant-modal-container'))) {
           expect.soft(gaps.height).toBeLessThanOrEqual(window.height - dialogMargin);
           // A confirmation has no close button: Batal is its way out.
-          if (kind.name !== 'konfirmasi') {
+          if (kind.name !== 'konfirmasi' && kind.name !== 'peringatan tutup periode') {
             await expect.soft(page.locator('.ant-modal-close')).toBeVisible();
           }
         }

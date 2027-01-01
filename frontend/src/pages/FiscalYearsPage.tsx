@@ -367,9 +367,12 @@ function CloseWarnings({ period }: { period: FiscalPeriod }) {
             key={kind}
             type="warning"
             showIcon
-            title={said[kind].said(count)}
-            description={
-              me.data !== undefined && can(me.data, said[kind].readBy) && said[kind].list
+            // The link goes with the sentence: the box stays as low as the room kept for it.
+            title={
+              <>
+                {said[kind].said(count)}{' '}
+                {me.data !== undefined && can(me.data, said[kind].readBy) && said[kind].list}
+              </>
             }
           />
         ))

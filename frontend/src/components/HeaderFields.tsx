@@ -31,6 +31,7 @@ export function HeaderPair({ children }: { children: ReactNode }) {
  *   would cost the grid its rows.
  * - subject: what a document is billed for, a sentence as wide as it needs.
  * - read: a value that is only read, such as the Jatuh tempo its Termin gives.
+ * - tick: a box with its words, never cut: it starts the next line where they do not fit.
  */
 export function HeaderField({
   holds = 'date',
@@ -45,6 +46,7 @@ export function HeaderField({
     | 'date'
     | 'range'
     | 'read'
+    | 'tick'
     | 'party'
     | 'subject';
   children: ReactNode;
