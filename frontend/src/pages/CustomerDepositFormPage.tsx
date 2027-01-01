@@ -67,6 +67,7 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           control={control}
           idPrefix={idPrefix}
           name="customer_id"
+          nameOnceChosen
           label={text.customerLabel}
           id={`${idPrefix}-customer`}
           required

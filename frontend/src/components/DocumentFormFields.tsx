@@ -117,9 +117,9 @@ interface RefSelectProps<
   /** Draws the choices as a table. */
   table?: ChoiceTable;
   /**
-   * For a choice above the lines whose code before its name leaves no room for both, such as a
-   * Rekening Kas/Bank: the isian shows the name of the chosen one, its tooltip both, and its choices
-   * open wider than the isian (#720).
+   * For a master record chosen above the lines, such as a Rekening Kas/Bank or a Pelanggan, whose
+   * code before its name can push the name out of sight: the isian shows the name of the chosen one,
+   * its tooltip both, and its choices open wider than the isian (#720, #735).
    */
   nameOnceChosen?: boolean;
   /** Called with the id chosen, after the field takes it. */
