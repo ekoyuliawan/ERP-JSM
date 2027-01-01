@@ -435,12 +435,13 @@ for (const route of datedForms) {
       await page.reload();
       await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
       await settled(page);
+      await expect(dates.first()).toBeVisible();
       for (const input of await dates.all()) {
         await input.fill('');
         await input.press('Tab');
       }
       await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
-      await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
+      await expect(page.getByText(messages.date.required, { exact: true }).first()).toBeVisible();
       await expect(
         page.locator(
           '[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]',
@@ -465,6 +466,32 @@ for (const route of datedForms) {
     expect(wrong).toEqual([]);
   });
 }
+
+// Tanda Terima Faktur is a form of its own, without the bar of a document.
+test('pesan tanggal kosong di Tanda Terima Faktur baru satu baris', async ({ page }) => {
+  await page.addInitScript(installProbe);
+  await answerHealth(page);
+  const visit = newForm('/sales/invoice-handovers/new');
+  await open(page, visit.path, visit.instead);
+  await refuseSaves(page);
+  for (const { width, height } of windows) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    const date = page.getByLabel(messages.invoiceHandovers.handoverDateLabel, { exact: true });
+    await expect(date).toBeVisible();
+    await settled(page);
+    await date.fill('');
+    await date.press('Tab');
+    await page.getByRole('button', { name: messages.invoiceHandovers.save, exact: true }).click();
+    const message = page.getByText(messages.date.required, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(
+      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
+    expect((await message.boundingBox())?.height).toBeLessThanOrEqual(20);
+    expect(await crowdedMessages(page), `pada ${String(width)}x${String(height)}`).toEqual([]);
+  }
+});
 
 test('daftar salah masih menyebut isian tanggal yang di bawah isiannya disingkat', async ({
   page,
