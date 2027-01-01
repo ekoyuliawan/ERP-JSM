@@ -446,7 +446,7 @@ describe('Form Jurnal Umum', () => {
         screen.getByRole('combobox', { name: shared.inLine(text.costCenterLabel, 1) }),
       ).toHaveAccessibleDescription('Akun 1101 mewajibkan Pusat Biaya');
     });
-    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByText('Total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
 
     // The draft is saved already, so trying again updates it instead of creating another.
@@ -749,10 +749,10 @@ describe('Detail Jurnal Umum', () => {
 
     expect(await screen.findByText(cycle.submitRejected)).toBeInTheDocument();
     expect(
-      screen.getByText('tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
+      screen.getByText('Tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
     ).toBeInTheDocument();
     expect(screen.getByText(cycle.lineError(2, 'Akun 1101 nonaktif'))).toBeInTheDocument();
-    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByText('Total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
     expect(screen.getByText(messages.documentStatus.DRAFT, statusLabel)).toBeInTheDocument();
   });
 
@@ -900,7 +900,7 @@ describe('Detail Jurnal Umum', () => {
 
     expect(await screen.findByText(cycle.postRejected)).toBeInTheDocument();
     expect(
-      screen.getByText('tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
+      screen.getByText('Tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
     ).toBeInTheDocument();
     expect(screen.getByText(cycle.lineError(1, 'Akun 6101 nonaktif'))).toBeInTheDocument();
     expect(screen.getByText(messages.documentStatus.SUBMITTED, statusLabel)).toBeInTheDocument();
