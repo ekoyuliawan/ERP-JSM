@@ -348,23 +348,22 @@ export async function focusFaults(page: Page) {
 }
 
 /**
- * What moves while `load` opens a page whose answers come one at a time: the first 200ms after the
- * fonts are in, each next one 150ms after the one before. In turn, and never two at once, so a run
- * sees what the one before it saw.
+ * What moves while `load` opens a page whose answers come one at a time: the first after 200ms, each
+ * next one 150ms after the one before. In turn, and never two at once, so a run sees what the one
+ * before it saw. Every face of every font is in before the first answer, the one saying who is signed
+ * in included: a face asked for only when its first letter is drawn moves text as it arrives.
  */
 export async function loadFaults(page: Page, load: () => Promise<unknown>) {
   let turn = Promise.resolve();
   let wait = 200;
   const api = (url: URL) => url.pathname.startsWith('/api/');
   const late = async (route: Route) => {
+    await page.evaluate(() => Promise.all([...document.fonts].map((face) => face.load())));
     // Without who is signed in, there is no page to shift.
     if (new URL(route.request().url()).pathname !== '/api/v1/me') {
       const after = wait;
       wait = 150;
-      turn = turn.then(async () => {
-        await page.evaluate(() => document.fonts.ready);
-        await new Promise((done) => setTimeout(done, after));
-      });
+      turn = turn.then(() => new Promise<void>((done) => setTimeout(done, after)));
       await turn;
     }
     await route.fallback();
