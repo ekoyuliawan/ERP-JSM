@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { ButtonLink } from '../components/ButtonLink';
@@ -22,9 +22,12 @@ import {
 } from '../components/Settlement';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
+  LineCode,
   LineCostCenter,
   LineName,
   LineNote,
+  LineText,
+  PaperOnly,
   SheetFoot,
   SheetLines,
   LineTax,
@@ -355,6 +358,34 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
   );
 }
 
+/**
+ * A line's Barang/Jasa over its Deskripsi, or over its Akun where the Deskripsi only says the name
+ * again; the Akun then comes with the name.
+ */
+function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
+  const { item, description, revenue_account: revenue } = line;
+  const name = item === undefined ? '–' : shared.refLabel(item.code, item.name);
+  const account =
+    revenue === undefined
+      ? undefined
+      : `${text.revenueAccountLabel}: ${shared.refLabel(revenue.code, revenue.name)}`;
+  const repeats = description === item?.name;
+  const other = description !== '' && !repeats;
+  return (
+    <LineName>
+      <LineText text={name} also={other && account !== undefined ? [account] : undefined} />
+      {/* Paper has the Deskripsi of every line. */}
+      {repeats && <PaperOnly>{description}</PaperOnly>}
+      {other ? (
+        <LineText second text={description} />
+      ) : (
+        account !== undefined && <LineText second text={account} />
+      )}
+      {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
+    </LineName>
+  );
+}
+
 /** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
 function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
   const money = (amount: string | undefined) => <Amount shown={shownAmount(amount, minorUnit)} />;
@@ -374,21 +405,7 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
     {
       title: text.itemLabel,
       key: 'item',
-      render: (_, line) => (
-        <LineName>
-          <Typography.Text strong>
-            {line.item === undefined ? '–' : shared.refLabel(line.item.code, line.item.name)}
-          </Typography.Text>
-          <div>{line.description}</div>
-          {line.revenue_account !== undefined && (
-            <LineNote>
-              <span>{text.revenueAccountLabel}:</span>{' '}
-              <span>{shared.refLabel(line.revenue_account.code, line.revenue_account.name)}</span>
-            </LineNote>
-          )}
-          {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
-        </LineName>
-      ),
+      render: (_, line) => <InvoiceLineName line={line} />,
     },
     {
       title: text.quantityLabel,
@@ -398,9 +415,9 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
         line.quantity === undefined ? (
           '–'
         ) : (
-          <>
+          <LineCode>
             <span>{formatQuantity(line.quantity)}</span> <span>{line.unit}</span>
-          </>
+          </LineCode>
         ),
     },
     {

@@ -15,6 +15,11 @@ interface CutTextProps {
   more?: boolean;
   /** Cut at the start: of a document's number, the end is what tells it from the next. */
   keepsEnd?: boolean;
+  /**
+   * What comes with it but has no place in the row: shown under the whole, read out after it, and
+   * printed. With `focusable`, the text is then a Tab stop also while nothing is cut.
+   */
+  also?: readonly string[] | undefined;
 }
 
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
@@ -24,11 +29,17 @@ export function CutText({
   focusable = false,
   more,
   keepsEnd = false,
+  also,
 }: CutTextProps) {
-  const { ref, cut, open, onOpenChange } = useCutText(focusable ? whole : undefined, more);
+  const rest = also ?? [];
+  const beside = rest.length > 0;
+  const { ref, cut, open, onOpenChange } = useCutText(
+    focusable ? whole : undefined,
+    more === true || beside,
+  );
   const shown = (
     <Tooltip
-      title={whole}
+      title={beside ? [whole, ...rest].map((each, index) => <div key={index}>{each}</div>) : whole}
       placement="bottomLeft"
       arrow={false}
       open={open}
@@ -39,13 +50,27 @@ export function CutText({
         ref={ref}
         className={styles.cut}
         {...(keepsEnd && { 'data-keeps-end': true })}
-        {...(cut && { tabIndex: 0, 'data-own-words': true })}
+        {...((cut || (focusable && beside)) && { tabIndex: 0, 'data-own-words': true })}
         {...(more && { 'aria-hidden': true })}
       >
         {keepsEnd ? <bdi dir="ltr">{children}</bdi> : children}
       </span>
     </Tooltip>
   );
+  if (beside) {
+    return (
+      <span className={styles.more}>
+        {shown}
+        <span className={styles.said}>
+          {rest.map((each, index) => (
+            <span key={index} className={styles.saidLine}>
+              {each}
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
   if (!more) {
     return shown;
   }

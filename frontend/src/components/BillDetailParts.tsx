@@ -294,18 +294,21 @@ export function BillTax({
 }) {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
-    <LineTax line={value} text={text} minorUnit={minorUnit}>
+    <LineTax
+      line={value}
+      text={text}
+      minorUnit={minorUnit}
+      {...((isPositive(value.pph23_amount ?? '0') || pph23Changed(value)) && {
+        withheld: {
+          label: text.pph23Label,
+          amount: value.pph23_amount ?? '0',
+          changed: pph23Changed(value),
+        },
+      })}
+    >
       {ppnChanged(value) && <LineNote>{text.ppnDiffers(money(value.ppn_computed))}</LineNote>}
       {!value.ppn_creditable && isPositive(value.ppn_amount ?? '0') && (
         <LineNote>{text.ppnNotCredited}</LineNote>
-      )}
-      {(isPositive(value.pph23_amount ?? '0') || pph23Changed(value)) && (
-        <LineNote figure>
-          <span>{text.pph23Label}</span>{' '}
-          <span>
-            <Amount shown={money(value.pph23_amount ?? '0')} />
-          </span>
-        </LineNote>
       )}
       {pph23Changed(value) && <LineNote>{text.pph23Differs(money(value.pph23_computed))}</LineNote>}
     </LineTax>

@@ -40,6 +40,40 @@
   overflow-wrap: anywhere;
 }
 
+/* The two rows of a line's name keep one line each. They ask for no width of their own: the name
+   takes what the figures leave. */
+.first,
+.second {
+  width: 0;
+  min-width: 100%;
+  overflow-wrap: normal;
+}
+
+.first,
+.number {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.number {
+  white-space: nowrap;
+}
+
+.second {
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
+  color: var(--ant-color-text-secondary);
+}
+
+/* A row with a name gives it all the room the other columns do not need. */
+.lines tr:has(.name) > .cell:not(:has(.name)) {
+  width: var(--ant-line-width) !important;
+}
+
+/* Two rows of text make a line of 50px, as on the 4B board. */
+.lines tr:has(.second, .figureNote) > .cell {
+  padding-block: calc(var(--ant-padding-xxs) + var(--ant-line-width) * 1.5) !important;
+}
+
 .note,
 .figureNote {
   font-size: var(--ant-font-size-sm);
@@ -74,7 +108,7 @@
 }
 
 /* Read out, and drawn on paper only. */
-.codeName {
+.paperOnly {
   position: absolute;
   overflow: hidden;
   min-width: 0;
@@ -102,8 +136,12 @@
 }
 
 .more {
-  padding-inline: var(--ant-padding-xs);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* Its words stand under the first column's, inside a border AntD draws unseen. */
+.more > button {
+  padding-inline: calc(var(--ant-padding) - var(--ant-line-width)) !important;
 }
 
 .foot {
@@ -163,6 +201,13 @@
     min-width: 0;
   }
 
+  .first,
+  .second {
+    width: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   /* No pointer on paper: a long code turns to the next line. */
   .namedCode {
     overflow: visible;
@@ -170,7 +215,7 @@
     white-space: normal;
   }
 
-  .codeName {
+  .paperOnly {
     display: block;
     position: static;
     width: auto;

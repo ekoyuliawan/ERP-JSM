@@ -1,4 +1,4 @@
-import { Button, ConfigProvider, Table, type TableProps, Tooltip, Typography } from 'antd';
+import { Button, ConfigProvider, Table, type TableProps, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -6,7 +6,7 @@ import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyTable } from '../hooks/usePrinting';
 import { useStickyOffset } from '../hooks/useStickyHead';
 import { lineRow } from '../lib/lineChecks';
-import { formatAmount } from '../lib/money';
+import { formatAmount, isPositive } from '../lib/money';
 import { messages } from '../lib/messages';
 import { sheetLinesTheme } from '../theme';
 import { Amount } from './Amount';
@@ -16,6 +16,37 @@ import styles from './SheetLines.module.css';
 /** What a line is for. It keeps its room, however many figures stand beside it. */
 export function LineName({ children }: { children: React.ReactNode }) {
   return <div className={styles.name}>{children}</div>;
+}
+
+/**
+ * One of the two rows of text a LineName holds: a long one ends in an ellipsis, and is whole on
+ * hover, on focus and on paper. The `second` is the smaller one under the name.
+ */
+export function LineText({
+  text,
+  also,
+  second = false,
+  children = text,
+}: {
+  text: string;
+  /** What comes with it when shown whole, and on paper, but has no room in the row. */
+  also?: readonly string[] | undefined;
+  second?: boolean;
+  /** What stands in the row, when it is more than the text. */
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={second ? styles.second : styles.first}>
+      <CutText whole={text} also={also} focusable>
+        {children}
+      </CutText>
+    </div>
+  );
+}
+
+/** A document's number as the first row of a LineName: on one line, and never cut. */
+export function LineNumber({ children }: { children: React.ReactNode }) {
+  return <div className={styles.number}>{children}</div>;
 }
 
 /** A line's Account, with what the line says about itself under it. */
@@ -29,10 +60,12 @@ export function LineAccount({
 }) {
   return (
     <LineName>
-      <Typography.Text strong>
-        {account === undefined ? '–' : messages.documentForm.refLabel(account.code, account.name)}
-      </Typography.Text>
-      {note !== undefined && <div>{note}</div>}
+      <LineText
+        text={
+          account === undefined ? '–' : messages.documentForm.refLabel(account.code, account.name)
+        }
+      />
+      {note !== undefined && <LineText second text={note} />}
     </LineName>
   );
 }
@@ -43,13 +76,15 @@ export function LineCode({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * A line's Kode Pajak, with the DPP and PPN it gives; `children` adds what else the document
- * works out from it.
+ * A line's Kode Pajak with the PPN it gives under it. The DPP it is worked out on comes with the
+ * code's name, and a PPh 23 with it while the row has a PPN to show; `children` adds what else the
+ * document has to say of it.
  */
 export function LineTax({
   line,
   text,
   minorUnit,
+  withheld,
   children,
 }: {
   line: {
@@ -59,35 +94,53 @@ export function LineTax({
   };
   text: { noTax: string; dppLabel: string; ppnLabel: string };
   minorUnit: number;
+  /** The PPh 23 of the line; `changed` keeps it in the row, as the User wrote it. */
+  withheld?: { label: string; amount: string; changed: boolean } | undefined;
   children?: React.ReactNode;
 }) {
-  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  const coded = line.tax_code !== undefined;
+  const inRow = withheld !== undefined && (withheld.changed || !isPositive(line.ppn_amount ?? '0'));
+  const figures = [
+    // Without a code there is nothing to point at: the row keeps it.
+    { label: text.dppLabel, amount: line.dpp_amount, shown: !coded },
+    {
+      label: text.ppnLabel,
+      amount: line.ppn_amount,
+      shown: !coded || withheld === undefined || isPositive(line.ppn_amount ?? '0'),
+    },
+    ...(withheld === undefined
+      ? []
+      : [{ label: withheld.label, amount: withheld.amount, shown: !coded || inRow }]),
+  ].flatMap(({ amount, ...figure }) => (amount === undefined ? [] : [{ ...figure, amount }]));
   return (
     <>
       {line.tax_code === undefined ? (
         <LineCode>{text.noTax}</LineCode>
       ) : (
-        <TaxCode {...line.tax_code} />
+        <TaxCode
+          {...line.tax_code}
+          also={figures
+            .filter(({ shown }) => !shown)
+            .map(({ label, amount }) => `${label} ${formatAmount(amount, minorUnit)}`)}
+        />
       )}
-      {line.dpp_amount !== undefined && (
-        <LineNote figure>
-          <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-        </LineNote>
-      )}
-      {line.ppn_amount !== undefined && (
-        <LineNote figure>
-          <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-        </LineNote>
-      )}
+      {figures.map(({ label, amount, shown }) => (
+        <div key={label} className={shown ? styles.figureNote : styles.paperOnly}>
+          <span>{label}</span>{' '}
+          <span>
+            <Amount shown={formatAmount(amount, minorUnit)} />
+          </span>
+        </div>
+      ))}
       {children}
     </>
   );
 }
 
-function TaxCode({ code, name }: { code: string; name: string }) {
+function TaxCode({ code, name, also }: { code: string; name: string; also: readonly string[] }) {
   return (
     <LineCode>
-      <NamedCode code={code} whole={name} />
+      <NamedCode code={code} whole={name} also={also} />
     </LineCode>
   );
 }
@@ -96,15 +149,33 @@ function TaxCode({ code, name }: { code: string; name: string }) {
  * A code that says its name to whom points at it or rests the keyboard on it. The name is read out
  * with it, and printed: paper has no pointer. A code too long for its column ends in an ellipsis.
  */
-function NamedCode({ code, whole, name = whole }: { code: string; whole: string; name?: string }) {
+function NamedCode({
+  code,
+  whole,
+  name = whole,
+  also = [],
+}: {
+  code: string;
+  whole: string;
+  name?: string;
+  /** Shown under the whole; the caller draws it for paper. */
+  also?: readonly string[];
+}) {
   return (
     <>
-      <Tooltip title={whole} trigger={['hover', 'focus']} placement="bottomLeft" arrow={false}>
+      <Tooltip
+        title={[whole, ...also].map((each, index) => (
+          <div key={index}>{each}</div>
+        ))}
+        trigger={['hover', 'focus']}
+        placement="bottomLeft"
+        arrow={false}
+      >
         <span tabIndex={0} data-own-words className={styles.namedCode}>
           {code}
         </span>
       </Tooltip>
-      <span className={`${styles.note ?? ''} ${styles.codeName ?? ''}`}>{name}</span>
+      <span className={`${styles.note ?? ''} ${styles.paperOnly ?? ''}`}>{name}</span>
     </>
   );
 }
@@ -134,6 +205,11 @@ export function LineCostCenter({
       )}
     </div>
   );
+}
+
+/** Read out, and drawn on paper, but not on the screen. */
+export function PaperOnly({ children }: { children: React.ReactNode }) {
+  return <div className={styles.paperOnly}>{children}</div>;
 }
 
 /** What a cell says under its main value, small. A `figure` is never broken over two lines. */

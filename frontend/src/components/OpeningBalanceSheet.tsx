@@ -1,4 +1,4 @@
-import { Typography, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import type { Currency, DocumentStatus, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -9,7 +9,7 @@ import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentS
 import { DocumentTotals } from './DocumentTotals';
 import { SettlementStanding } from './Settlement';
 import { SheetDetails, type SheetFact } from './SheetDetails';
-import { LineName, LineNote, SheetFoot, SheetLines } from './SheetLines';
+import { LineName, LineNote, LineText, SheetFoot, SheetLines } from './SheetLines';
 import { SheetNotes } from './SheetParty';
 
 const shared = messages.documentForm;
@@ -158,7 +158,11 @@ function openingColumns<Line extends OpeningLine>({
       key: 'party',
       render: (_, line) => {
         const { code, name } = party.of(line);
-        return <LineName>{shared.refLabel(code, name)}</LineName>;
+        return (
+          <LineName>
+            <LineText text={shared.refLabel(code, name)} />
+          </LineName>
+        );
       },
     },
     {
@@ -166,12 +170,13 @@ function openingColumns<Line extends OpeningLine>({
       key: 'number',
       render: (_, line) => (
         <>
-          <Typography.Text strong>{old.number(line)}</Typography.Text>
+          {/* The day of the old document comes with its number on hover, on focus, and on paper. */}
+          <LineText
+            text={old.number(line)}
+            also={[`${old.dateTitle}: ${formatDate(old.date(line))}`]}
+          />
           <LineNote figure>
-            <span>{old.dateTitle}:</span> <span>{formatDate(old.date(line))}</span>
-          </LineNote>
-          <LineNote figure>
-            <span>{text.dueDateLabel}:</span> <span>{formatDate(line.due_date)}</span>
+            <span>{text.dueDateLabel}</span> <span>{formatDate(line.due_date)}</span>
           </LineNote>
         </>
       ),
