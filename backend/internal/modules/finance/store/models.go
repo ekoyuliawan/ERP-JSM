@@ -88,4 +88,5 @@ type FinManualJournal struct {
 	ApprovedAt              *time.Time
 	ApprovedByUserID        *uuid.UUID
 	ReversesManualJournalID *uuid.UUID
+	ReverseNextMonth        bool
 }

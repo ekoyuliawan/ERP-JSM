@@ -101,6 +101,7 @@ func (s manualJournals) Create(ctx context.Context, by uuid.UUID, draft ManualJo
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: core.OptionalText(draft.ExternalReference),
+			ReverseNextMonth:  draft.ReverseNextMonth,
 			CurrencyCode:      currency.Code,
 			ExchangeRate:      currency.ExchangeRate,
 			Now:               s.now(),
@@ -244,12 +245,23 @@ func (s manualJournals) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 			return 0, err
 		}
 		q := s.q.WithTx(tx)
+		if draft.ReverseNextMonth {
+			// The journal is locked, and what it reverses never changes.
+			current, err := q.LockManualJournal(ctx, id)
+			if err != nil {
+				return 0, fmt.Errorf("lock manual journal: %w", err)
+			}
+			if current.ReversesManualJournalID != nil {
+				return 0, core.InvalidField("reverse_next_month", "tidak berlaku pada pembalikan bulan berikutnya")
+			}
+		}
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,
 			Version:           w.Version,
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: core.OptionalText(draft.ExternalReference),
+			ReverseNextMonth:  draft.ReverseNextMonth,
 			Now:               w.At,
 			By:                w.By,
 		})
@@ -696,6 +708,7 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
 		ExternalReference: db.TextOf(row.ExternalReference),
+		ReverseNextMonth:  row.ReverseNextMonth,
 		Status:            DocumentStatus(row.Status), ApprovalState: ApprovalStateOf(required, DocumentStatus(row.Status), row.ApprovedAt != nil),
 		Currency:     currency,
 		ExchangeRate: row.ExchangeRate,
@@ -766,7 +779,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
 		return ManualJournalPage{}, err
 	}
-	if err := CheckListOrder(filter.Queue, UnowedQueues, filter.Sort, manualJournalSortKeys...); err != nil {
+	if err := CheckListOrder(filter.Queue, manualJournalQueues, filter.Sort, manualJournalSortKeys...); err != nil {
 		return ManualJournalPage{}, err
 	}
 	match := store.SummarizeManualJournalsParams{
@@ -818,6 +831,7 @@ func (s manualJournals) List(ctx context.Context, filter ManualJournalFilter, pa
 	totals := ListSummary{
 		ApprovalRequired: match.ApprovalRequired, AwaitingApproval: summary.AwaitingApprovalCount,
 		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+		Unreversed: &summary.UnreversedCount,
 	}
 	return ManualJournalPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }

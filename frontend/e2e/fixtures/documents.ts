@@ -366,6 +366,7 @@ export const journal: Schemas['ManualJournal'] = {
   journal_date: '2026-03-31',
   description: 'Penyesuaian akrual gaji dan tunjangan karyawan outsourcing Maret 2026',
   external_reference: 'PAYROLL-2026-03',
+  reverse_next_month: false,
   total_debit: '98071750.5',
   total_credit: '98071750.5',
   lines: [

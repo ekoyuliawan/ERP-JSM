@@ -177,9 +177,22 @@ function journalFacts(journal: ManualJournal): DocumentFacts {
     journal.external_reference === undefined
       ? undefined
       : { label: text.referenceLabel, value: journal.external_reference },
+    reversalFact(journal),
     { ...amountFigure(labels.debit, journal.total_debit, journal), lead: true },
     amountFigure(labels.credit, journal.total_credit, journal),
   ];
+}
+
+/** Of a marked journal: that it is to be reversed, or that it has been. A voided one says neither. */
+function reversalFact({ reverse_next_month, reversals, status }: ManualJournal) {
+  if (!reverse_next_month || status === 'VOIDED') {
+    return undefined;
+  }
+  const done = reversals?.some((reversal) => reversal.status === 'POSTED') === true;
+  return {
+    label: text.reverseNextMonthHeading,
+    value: done ? text.reverseNextMonthDone : text.reverseNextMonthLabel,
+  };
 }
 
 /** A line with its 1-based place in the journal, which is also its row key. */

@@ -186,6 +186,26 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 	})
 }
 
+// FiscalPeriodCloseWarnings leaves out a kind that counts nothing.
+func (s *service) FiscalPeriodCloseWarnings(ctx context.Context, id uuid.UUID) ([]CloseWarning, error) {
+	period, err := s.q.GetFiscalPeriod(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrFiscalPeriodNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read fiscal period: %w", err)
+	}
+	unreversed, err := s.q.CountUnreversedManualJournals(ctx, period.StartDate)
+	if err != nil {
+		return nil, fmt.Errorf("count unreversed manual journals: %w", err)
+	}
+	warnings := []CloseWarning{}
+	if unreversed > 0 {
+		warnings = append(warnings, CloseWarning{Kind: CloseWarningUnreversedJournals, Count: unreversed})
+	}
+	return warnings, nil
+}
+
 func (s *service) ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error) {
 	return s.transitionFiscalPeriod(ctx, id, version, func(_ pgx.Tx, q *store.Queries) (int64, error) {
 		if err := mustBe(id, ErrReopenOutOfOrder)(optionalID(q.ReopenableFiscalPeriod(ctx))); err != nil {

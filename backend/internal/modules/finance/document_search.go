@@ -30,6 +30,8 @@ const (
 	// QueueSubmitted holds the SUBMITTED documents that may be posted.
 	QueueSubmitted    DocumentQueue = "SUBMITTED"
 	QueueNoTaxInvoice DocumentQueue = "NO_TAX_INVOICE"
+	// QueueUnreversed holds the Manual Journals Belum dibalik; no other list has it.
+	QueueUnreversed DocumentQueue = "UNREVERSED"
 )
 
 // DocumentQueues are every queue, in the order a list shows them.
@@ -45,6 +47,8 @@ type ListSummary struct {
 	// AwaitingApproval counts QueueAwaitingApproval, which the list has only when ApprovalRequired.
 	ApprovalRequired bool
 	AwaitingApproval int64
+	// Unreversed counts QueueUnreversed, which only the list of Manual Journals has.
+	Unreversed *int64
 	// Posted, Total and Outstanding are of the POSTED documents of the queue shown.
 	Posted             int64
 	Total, Outstanding decimal.Decimal
@@ -66,6 +70,10 @@ func (s ListSummary) Shown(queue *DocumentQueue) int64 {
 		return s.Submitted
 	case QueueNoTaxInvoice:
 		return s.NoTaxInvoice
+	case QueueUnreversed:
+		if s.Unreversed != nil {
+			return *s.Unreversed
+		}
 	}
 	return s.All
 }

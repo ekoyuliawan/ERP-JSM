@@ -80,7 +80,7 @@ func (s *Server) CreateManualJournal(ctx context.Context, request gen.CreateManu
 		return nil, errMissingBody
 	}
 	body := request.Body
-	created, err := s.finance.ManualJournals().Create(ctx, user.ID, draftOf(body.JournalDate, body.Description, body.ExternalReference, body.Lines))
+	created, err := s.finance.ManualJournals().Create(ctx, user.ID, draftOf(body.JournalDate, body.Description, body.ExternalReference, body.ReverseNextMonth, body.Lines))
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func (s *Server) UpdateManualJournal(ctx context.Context, request gen.UpdateManu
 		return nil, errMissingBody
 	}
 	body := request.Body
-	draft := draftOf(body.JournalDate, body.Description, body.ExternalReference, body.Lines)
+	draft := draftOf(body.JournalDate, body.Description, body.ExternalReference, body.ReverseNextMonth, body.Lines)
 	updated, err := s.finance.ManualJournals().Update(ctx, user.ID, request.ManualJournalId, draft, body.Version)
 	if err != nil {
 		return nil, err
@@ -160,11 +160,12 @@ func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.Ret
 	})
 }
 
-func draftOf(date openapi_types.Date, description string, reference *string, lines []gen.ManualJournalLineInput) finance.ManualJournalDraft {
+func draftOf(date openapi_types.Date, description string, reference *string, reverseNextMonth *bool, lines []gen.ManualJournalLineInput) finance.ManualJournalDraft {
 	draft := finance.ManualJournalDraft{
 		JournalDate:       date.Time,
 		Description:       description,
 		ExternalReference: textOrEmpty(reference),
+		ReverseNextMonth:  reverseNextMonth != nil && *reverseNextMonth,
 		Lines:             make([]finance.ManualJournalDraftLine, 0, len(lines)),
 	}
 	for _, l := range lines {
@@ -203,6 +204,7 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		JournalDate:       openapi_types.Date{Time: j.JournalDate},
 		Description:       j.Description,
 		ExternalReference: optionalString(j.ExternalReference),
+		ReverseNextMonth:  j.ReverseNextMonth,
 		Status:            gen.DocumentStatus(j.Status),
 		ApprovalState:     approvalStateOf(j.ApprovalState),
 		Currency:          toCurrency(j.Currency),

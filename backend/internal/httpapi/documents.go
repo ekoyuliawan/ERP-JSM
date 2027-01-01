@@ -171,6 +171,10 @@ func toListSummary(s finance.ListSummary) gen.DocumentListSummary {
 		awaiting := int(s.AwaitingApproval)
 		summary.Queues.AwaitingApproval = &awaiting
 	}
+	if s.Unreversed != nil {
+		unreversed := int(*s.Unreversed)
+		summary.Queues.Unreversed = &unreversed
+	}
 	summary.Posted.Count, summary.Posted.Total, summary.Posted.Outstanding = int(s.Posted), s.Total, s.Outstanding
 	return summary
 }

@@ -370,6 +370,7 @@ const (
 	DocumentQueueOpen             DocumentQueue = "OPEN"
 	DocumentQueueOverdue          DocumentQueue = "OVERDUE"
 	DocumentQueueSubmitted        DocumentQueue = "SUBMITTED"
+	DocumentQueueUnreversed       DocumentQueue = "UNREVERSED"
 )
 
 // Valid indicates whether the value is a known member of the DocumentQueue enum.
@@ -384,6 +385,8 @@ func (e DocumentQueue) Valid() bool {
 	case DocumentQueueOverdue:
 		return true
 	case DocumentQueueSubmitted:
+		return true
+	case DocumentQueueUnreversed:
 		return true
 	default:
 		return false
@@ -552,6 +555,21 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeWithholdingCertificateReceived:
 		return true
 	case ErrorCodeWithholdingCorrectionReceived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FiscalPeriodCloseWarningKind.
+const (
+	CloseWarningUnreversedJournals FiscalPeriodCloseWarningKind = "UNREVERSED_JOURNALS"
+)
+
+// Valid indicates whether the value is a known member of the FiscalPeriodCloseWarningKind enum.
+func (e FiscalPeriodCloseWarningKind) Valid() bool {
+	switch e {
+	case CloseWarningUnreversedJournals:
 		return true
 	default:
 		return false
@@ -4066,10 +4084,13 @@ type DocumentListSummary struct {
 
 		// Submitted Menunggu Posting
 		Submitted int `json:"submitted"`
+
+		// Unreversed Belum dibalik; hanya ada pada daftar Jurnal Umum
+		Unreversed *int `json:"unreversed,omitempty"`
 	} `json:"queues"`
 }
 
-// DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
+// DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422). Jurnal Umum juga punya `UNREVERSED` Belum dibalik: `POSTED` bertanda Perlu dibalik tanpa pembalikan `POSTED`
 type DocumentQueue string
 
 // DocumentReturnRequest Kembalikan ke Draf pada Source Document SUBMITTED. Alasannya (Return Reason) wajib bila yang mengembalikan bukan pengajunya, dan boleh kosong bila pengaju menarik dokumennya sendiri; spasi di awal dan akhir dibuang. Panjangnya sebatas alasan Void. Pelaku, waktu, dan alasan terakhir tersimpan di Document Trail.
@@ -4177,6 +4198,22 @@ type FiscalPeriod struct {
 
 	// Version Penanda optimistic locking; wajib dikirim kembali saat menutup atau membuka kembali
 	Version int `json:"version"`
+}
+
+// FiscalPeriodCloseWarning defines model for FiscalPeriodCloseWarning.
+type FiscalPeriodCloseWarning struct {
+	Count int `json:"count"`
+
+	// Kind `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+	Kind FiscalPeriodCloseWarningKind `json:"kind"`
+}
+
+// FiscalPeriodCloseWarningKind `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+type FiscalPeriodCloseWarningKind string
+
+// FiscalPeriodCloseWarnings defines model for FiscalPeriodCloseWarnings.
+type FiscalPeriodCloseWarnings struct {
+	Warnings []FiscalPeriodCloseWarning `json:"warnings"`
 }
 
 // FiscalPeriodStatus OPEN menerima posting; CLOSED menolak segala posting dan void.
@@ -4658,6 +4695,9 @@ type ManualJournal struct {
 	// Reversals Pembalikan bulan berikutnya atas jurnal ini menurut urutan dibuat, termasuk yang sudah di-void; paling banyak satu yang belum. Tidak ada bila belum pernah dibalik
 	Reversals *[]ManualJournalLink `json:"reversals,omitempty"`
 
+	// ReverseNextMonth Ditandai Perlu dibalik bulan berikutnya
+	ReverseNextMonth bool `json:"reverse_next_month"`
+
 	// Reverses Jurnal asal yang dibalik; hanya ada pada pembalikan bulan berikutnya
 	Reverses *ManualJournalLink `json:"reverses,omitempty"`
 
@@ -4701,6 +4741,9 @@ type ManualJournalInput struct {
 
 	// Lines Boleh belum seimbang selama DRAFT; paling banyak 500 baris
 	Lines []ManualJournalLineInput `json:"lines"`
+
+	// ReverseNextMonth Perlu dibalik bulan berikutnya; bawaannya false. Hanya mengingatkan. Ditolak pada pembalikan bulan berikutnya (422)
+	ReverseNextMonth *bool `json:"reverse_next_month,omitempty"`
 }
 
 // ManualJournalLine defines model for ManualJournalLine.
@@ -6618,6 +6661,9 @@ type UpdateManualJournalRequest struct {
 	// Lines Boleh belum seimbang selama DRAFT; paling banyak 500 baris
 	Lines []ManualJournalLineInput `json:"lines"`
 
+	// ReverseNextMonth Perlu dibalik bulan berikutnya; bawaannya false. Hanya mengingatkan. Ditolak pada pembalikan bulan berikutnya (422)
+	ReverseNextMonth *bool `json:"reverse_next_month,omitempty"`
+
 	// Version `version` dari Jurnal Umum yang sedang diubah
 	Version int `json:"version"`
 }
@@ -7617,7 +7663,7 @@ type CustomerRefundId = openapi_types.UUID
 // DocumentMine defines model for DocumentMine.
 type DocumentMine = bool
 
-// DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
+// DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422). Jurnal Umum juga punya `UNREVERSED` Belum dibalik: `POSTED` bertanda Perlu dibalik tanpa pembalikan `POSTED`
 type DocumentQueueFilter = DocumentQueue
 
 // DocumentReturned defines model for DocumentReturned.
@@ -10235,6 +10281,9 @@ type ServerInterface interface {
 	// CloseFiscalPeriod Menutup Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 	CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
+	// GetFiscalPeriodCloseWarnings Yang perlu diketahui sebelum menutup Periode Fiskal
+	// (GET /api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings)
+	GetFiscalPeriodCloseWarnings(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
 	// ReopenFiscalPeriod Membuka kembali Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/reopen)
 	ReopenFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
@@ -11620,6 +11669,12 @@ func (_ Unimplemented) GetCustomerCredit(w http.ResponseWriter, r *http.Request,
 // CloseFiscalPeriod Menutup Periode Fiskal
 // (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 func (_ Unimplemented) CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFiscalPeriodCloseWarnings Yang perlu diketahui sebelum menutup Periode Fiskal
+// (GET /api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings)
+func (_ Unimplemented) GetFiscalPeriodCloseWarnings(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -18730,6 +18785,32 @@ func (siw *ServerInterfaceWrapper) CloseFiscalPeriod(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseFiscalPeriod(w, r, fiscalPeriodId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFiscalPeriodCloseWarnings operation middleware
+func (siw *ServerInterfaceWrapper) GetFiscalPeriodCloseWarnings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fiscalPeriodId" -------------
+	var fiscalPeriodId FiscalPeriodId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fiscalPeriodId", chi.URLParam(r, "fiscalPeriodId"), &fiscalPeriodId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fiscalPeriodId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFiscalPeriodCloseWarnings(w, r, fiscalPeriodId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26195,6 +26276,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/close", wrapper.CloseFiscalPeriod)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings", wrapper.GetFiscalPeriodCloseWarnings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/reopen", wrapper.ReopenFiscalPeriod)
@@ -40977,6 +41061,92 @@ func (response CloseFiscalPeriod422ApplicationProblemPlusJSONResponse) VisitClos
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFiscalPeriodCloseWarningsRequestObject struct {
+	FiscalPeriodId FiscalPeriodId `json:"fiscalPeriodId"`
+}
+
+type GetFiscalPeriodCloseWarningsResponseObject interface {
+	VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error
+}
+
+type GetFiscalPeriodCloseWarnings200JSONResponse FiscalPeriodCloseWarnings
+
+func (response GetFiscalPeriodCloseWarnings200JSONResponse) VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFiscalPeriodCloseWarnings400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetFiscalPeriodCloseWarnings400ApplicationProblemPlusJSONResponse) VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFiscalPeriodCloseWarnings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetFiscalPeriodCloseWarnings401ApplicationProblemPlusJSONResponse) VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFiscalPeriodCloseWarnings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetFiscalPeriodCloseWarnings403ApplicationProblemPlusJSONResponse) VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFiscalPeriodCloseWarnings404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetFiscalPeriodCloseWarnings404ApplicationProblemPlusJSONResponse) VisitGetFiscalPeriodCloseWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -56387,6 +56557,9 @@ type StrictServerInterface interface {
 	// CloseFiscalPeriod Menutup Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 	CloseFiscalPeriod(ctx context.Context, request CloseFiscalPeriodRequestObject) (CloseFiscalPeriodResponseObject, error)
+	// GetFiscalPeriodCloseWarnings Yang perlu diketahui sebelum menutup Periode Fiskal
+	// (GET /api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings)
+	GetFiscalPeriodCloseWarnings(ctx context.Context, request GetFiscalPeriodCloseWarningsRequestObject) (GetFiscalPeriodCloseWarningsResponseObject, error)
 	// ReopenFiscalPeriod Membuka kembali Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/reopen)
 	ReopenFiscalPeriod(ctx context.Context, request ReopenFiscalPeriodRequestObject) (ReopenFiscalPeriodResponseObject, error)
@@ -61299,6 +61472,32 @@ func (sh *strictHandler) CloseFiscalPeriod(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseFiscalPeriodResponseObject); ok {
 		if err := validResponse.VisitCloseFiscalPeriodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFiscalPeriodCloseWarnings operation middleware
+func (sh *strictHandler) GetFiscalPeriodCloseWarnings(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	var request GetFiscalPeriodCloseWarningsRequestObject
+
+	request.FiscalPeriodId = fiscalPeriodId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFiscalPeriodCloseWarnings(ctx, request.(GetFiscalPeriodCloseWarningsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFiscalPeriodCloseWarnings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFiscalPeriodCloseWarningsResponseObject); ok {
+		if err := validResponse.VisitGetFiscalPeriodCloseWarningsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

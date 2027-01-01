@@ -97,6 +97,11 @@ function serveYears(page: FiscalYearPage) {
   return { handler, queries };
 }
 
+const serveWarnings = (...warnings: { kind: 'UNREVERSED_JOURNALS'; count: number }[]) =>
+  http.get('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', ({ response }) =>
+    response(200).json({ warnings }),
+  );
+
 async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', page = bothYears) {
   const list = serveYears(page);
   server.use(signedInAs(me), list.handler);
@@ -734,5 +739,78 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
   it('halaman tidak valid di URL jatuh ke halaman 1', async () => {
     const { queries } = await openFiscalYearsAs(admin, '/finance/fiscal-years?page=abc');
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
+  });
+});
+
+describe('Peringatan saat menutup Periode Fiskal', () => {
+  const ask = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    return screen.findByRole('dialog', { name: text.closeConfirm('Maret 2026') });
+  };
+
+  it('menyebut jurnal yang belum dibalik, menautkan daftarnya, dan tetap bisa ditutup', async () => {
+    let closed = false;
+    server.use(
+      serveWarnings({ kind: 'UNREVERSED_JOURNALS', count: 2 }),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) => {
+        closed = true;
+        return response(200).json({ ...periodIn(tf2026, 3), status: 'CLOSED', version: 2 });
+      }),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    const dialog = await ask(user);
+
+    expect(
+      await within(dialog).findByText(text.unreversed(2, '1 Mar 2026'), { exact: false }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: text.seeUnreversed })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals?queue=UNREVERSED&date_to=2026-02-28',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closedDone('Maret 2026'))).toBeInTheDocument();
+    expect(closed).toBe(true);
+  });
+
+  it('tidak menautkan daftar yang tidak boleh dibaca', async () => {
+    server.use(serveWarnings({ kind: 'UNREVERSED_JOURNALS', count: 2 }));
+    const { user } = await openFiscalYearsAs(without(admin, 'manual_journal.read'));
+
+    const dialog = await ask(user);
+
+    expect(
+      await within(dialog).findByText(text.unreversed(2, '1 Mar 2026'), { exact: false }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('menyebut bila tidak ada yang belum dibalik', async () => {
+    server.use(serveWarnings());
+    const { user } = await openFiscalYearsAs();
+
+    const dialog = await ask(user);
+
+    expect(await within(dialog).findByText(text.noUnreversed)).toBeInTheDocument();
+  });
+
+  it('mengatakan bila gagal diperiksa, dan penutupan tetap bisa dilakukan', async () => {
+    server.use(
+      http.get('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(200).json({ ...periodIn(tf2026, 3), status: 'CLOSED', version: 2 }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    const dialog = await ask(user);
+    expect(await within(dialog).findByText(text.unreversedFailed)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closedDone('Maret 2026'))).toBeInTheDocument();
   });
 });

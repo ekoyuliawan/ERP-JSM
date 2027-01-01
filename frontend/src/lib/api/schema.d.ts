@@ -4175,6 +4175,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Yang perlu diketahui sebelum menutup Periode Fiskal
+     * @description Peringatan saja: tidak ada yang menahan penutupan. Jenis yang tidak ada hitungannya tidak ikut.
+     */
+    get: operations['getFiscalPeriodCloseWarnings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-periods/{fiscalPeriodId}/reopen': {
     parameters: {
       query?: never;
@@ -7297,10 +7317,11 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     /**
-     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
+     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `AWAITING_APPROVAL` Menunggu persetujuan (`SUBMITTED` yang jenisnya wajib disetujui dan belum disetujui; kosong bila tidak wajib), `SUBMITTED` Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422). Jurnal Umum juga punya `UNREVERSED` Belum dibalik: `POSTED` bertanda Perlu dibalik tanpa pembalikan `POSTED`
      * @enum {string}
      */
-    DocumentQueue: 'OPEN' | 'OVERDUE' | 'AWAITING_APPROVAL' | 'SUBMITTED' | 'NO_TAX_INVOICE';
+    DocumentQueue:
+      'OPEN' | 'OVERDUE' | 'AWAITING_APPROVAL' | 'SUBMITTED' | 'NO_TAX_INVOICE' | 'UNREVERSED';
     /** @description Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian */
     DocumentListSummary: {
       /** @description Jumlah dokumen tiap antrean, antrean mana pun yang sedang dipilih */
@@ -7313,6 +7334,8 @@ export interface components {
         /** @description Menunggu persetujuan; hanya ada bila jenis dokumennya wajib disetujui */
         awaiting_approval?: number;
         no_tax_invoice: number;
+        /** @description Belum dibalik; hanya ada pada daftar Jurnal Umum */
+        unreversed?: number;
       };
       /** @description Dokumen POSTED di antrean yang dipilih */
       posted: {
@@ -8730,6 +8753,8 @@ export interface components {
       description: string;
       /** @description Referensi eksternal opsional, misal nomor dokumen pendukung */
       external_reference?: string;
+      /** @description Perlu dibalik bulan berikutnya; bawaannya false. Hanya mengingatkan. Ditolak pada pembalikan bulan berikutnya (422) */
+      reverse_next_month?: boolean;
       /** @description Boleh belum seimbang selama DRAFT; paling banyak 500 baris */
       lines: components['schemas']['ManualJournalLineInput'][];
     };
@@ -8743,6 +8768,17 @@ export interface components {
        * @description Tanggal pembalikan, sesudah tanggal jurnal asal
        */
       journal_date: string;
+    };
+    FiscalPeriodCloseWarnings: {
+      warnings: components['schemas']['FiscalPeriodCloseWarning'][];
+    };
+    FiscalPeriodCloseWarning: {
+      /**
+       * @description `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+       * @enum {string}
+       */
+      kind: 'UNREVERSED_JOURNALS';
+      count: number;
     };
     /** @description Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya */
     ManualJournalLink: {
@@ -8798,6 +8834,8 @@ export interface components {
       journal_date: string;
       description: string;
       external_reference?: string;
+      /** @description Ditandai Perlu dibalik bulan berikutnya */
+      reverse_next_month: boolean;
       status: components['schemas']['DocumentStatus'];
       approval_state?: components['schemas']['ApprovalState'];
       currency: components['schemas']['Currency'];
@@ -17812,6 +17850,32 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['FiscalPeriodConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  getFiscalPeriodCloseWarnings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fiscalPeriodId: components['parameters']['FiscalPeriodId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Peringatan penutupan Periode Fiskal ini */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FiscalPeriodCloseWarnings'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
     };
   };
   reopenFiscalPeriod: {

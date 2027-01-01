@@ -39,6 +39,7 @@ export const home = {
   tax: 'Pajak',
   returned: 'Dikembalikan ke Draf',
   myDrafts: 'Draf saya',
+  unreversedJournals: 'Jurnal Umum belum dibalik',
   nothingToDo: 'Tidak ada pekerjaan yang menunggu.',
   waitingApproval: (document: string) => `${document} menunggu persetujuan`,
   waitingPost: (document: string) => `${document} menunggu Posting`,

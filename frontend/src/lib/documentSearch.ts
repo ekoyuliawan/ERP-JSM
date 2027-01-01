@@ -48,6 +48,7 @@ export const listQueues = [
   'AWAITING_APPROVAL',
   'SUBMITTED',
   'NO_TAX_INVOICE',
+  'UNREVERSED',
 ] as const;
 export type ListQueueName = (typeof listQueues)[number];
 

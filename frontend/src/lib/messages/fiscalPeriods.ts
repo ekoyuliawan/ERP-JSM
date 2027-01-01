@@ -25,6 +25,12 @@ export const fiscalPeriods = {
   reopen: 'Buka kembali',
   closeConfirm: (period: string) => `Tutup Periode Fiskal ${period}?`,
   closeConfirmHelp: 'Periode Fiskal yang ditutup menolak semua posting dan void.',
+  checkingUnreversed: 'Memeriksa Jurnal Umum yang belum dibalik…',
+  noUnreversed: 'Tidak ada Jurnal Umum belum dibalik dari sebelum periode ini.',
+  unreversed: (total: number, before: string) =>
+    `${count(total)} Jurnal Umum bertanggal sebelum ${before} belum dibalik.`,
+  seeUnreversed: 'Lihat daftarnya',
+  unreversedFailed: 'Jurnal Umum belum dibalik gagal diperiksa. Periode tetap bisa ditutup.',
   reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
   confirmClose: 'Tutup periode',
   confirmReopen: 'Buka kembali periode',

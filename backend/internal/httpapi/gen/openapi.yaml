@@ -8951,6 +8951,30 @@ paths:
           $ref: "#/components/responses/FiscalPeriodConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings:
+    get:
+      operationId: getFiscalPeriodCloseWarnings
+      summary: Yang perlu diketahui sebelum menutup Periode Fiskal
+      description: >
+        Peringatan saja: tidak ada yang menahan penutupan. Jenis yang tidak ada hitungannya tidak ikut.
+      x-required-permission: fiscal_period.update
+      parameters:
+        - $ref: "#/components/parameters/FiscalPeriodId"
+      responses:
+        "200":
+          description: Peringatan penutupan Periode Fiskal ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalPeriodCloseWarnings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/fiscal-periods/{fiscalPeriodId}/reopen:
     post:
       operationId: reopenFiscalPeriod
@@ -15133,11 +15157,13 @@ components:
         Menunggu Posting (`SUBMITTED` yang boleh diposting), `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal
         Piutang punya `OPEN`, `OVERDUE`, `AWAITING_APPROVAL`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal
         Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank,
-        dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422)
+        dan Jurnal Umum hanya `AWAITING_APPROVAL` dan `SUBMITTED`; yang lain ditolak (422). Jurnal Umum juga
+        punya `UNREVERSED` Belum dibalik: `POSTED` bertanda Perlu dibalik tanpa pembalikan `POSTED`
       type: string
-      enum: [OPEN, OVERDUE, AWAITING_APPROVAL, SUBMITTED, NO_TAX_INVOICE]
+      enum: [OPEN, OVERDUE, AWAITING_APPROVAL, SUBMITTED, NO_TAX_INVOICE, UNREVERSED]
       x-enum-varnames:
-        [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueAwaitingApproval, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
+        [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueAwaitingApproval, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice,
+         DocumentQueueUnreversed]
     DocumentListSummary:
       description: >-
         Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
@@ -15164,6 +15190,9 @@ components:
               description: Menunggu persetujuan; hanya ada bila jenis dokumennya wajib disetujui
               type: integer
             no_tax_invoice:
+              type: integer
+            unreversed:
+              description: Belum dibalik; hanya ada pada daftar Jurnal Umum
               type: integer
         posted:
           description: Dokumen POSTED di antrean yang dipilih
@@ -17782,6 +17811,11 @@ components:
         external_reference:
           description: Referensi eksternal opsional, misal nomor dokumen pendukung
           type: string
+        reverse_next_month:
+          description: >-
+            Perlu dibalik bulan berikutnya; bawaannya false. Hanya mengingatkan. Ditolak pada
+            pembalikan bulan berikutnya (422)
+          type: boolean
         lines:
           description: Boleh belum seimbang selama DRAFT; paling banyak 500 baris
           type: array
@@ -17805,6 +17839,28 @@ components:
           description: Tanggal pembalikan, sesudah tanggal jurnal asal
           type: string
           format: date
+    FiscalPeriodCloseWarnings:
+      type: object
+      additionalProperties: false
+      required: [warnings]
+      properties:
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/FiscalPeriodCloseWarning"
+    FiscalPeriodCloseWarning:
+      type: object
+      additionalProperties: false
+      required: [kind, count]
+      properties:
+        kind:
+          description: >-
+            `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+          type: string
+          enum: [UNREVERSED_JOURNALS]
+          x-enum-varnames: [CloseWarningUnreversedJournals]
+        count:
+          type: integer
     ManualJournalLink:
       description: Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya
       type: object
@@ -17892,6 +17948,7 @@ components:
         - draft_code
         - journal_date
         - description
+        - reverse_next_month
         - status
         - currency
         - exchange_rate
@@ -17920,6 +17977,9 @@ components:
           type: string
         external_reference:
           type: string
+        reverse_next_month:
+          description: Ditandai Perlu dibalik bulan berikutnya
+          type: boolean
         status:
           $ref: "#/components/schemas/DocumentStatus"
         approval_state:

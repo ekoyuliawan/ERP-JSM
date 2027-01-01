@@ -33,7 +33,7 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
   ],
   // It adds nothing up at its foot (#530).
   // The bar of the chosen still does, by the debit.
-  worklist: { submittedOnly: true, totalKey: 'debit' },
+  worklist: { submittedOnly: true, unreversed: true, totalKey: 'debit' },
   dateRanges: [
     {
       ...manualJournalDateRange,

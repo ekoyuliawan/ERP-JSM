@@ -10,8 +10,8 @@ import {
 import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
-import type { ManualJournalSearch } from '../lib/manualJournalSearch';
 import { invalidateEntity } from '../lib/queryKeys';
+import { type ManualJournalSearch, unreversedBefore } from '../lib/manualJournalSearch';
 
 /** One page of the list, for the document list module. */
 export async function fetchManualJournals(search: ManualJournalSearch): Promise<ManualJournalPage> {
@@ -19,6 +19,18 @@ export async function fetchManualJournals(search: ManualJournalSearch): Promise<
     await api.GET('/api/v1/manual-journals', { params: { query: documentListQuery(search) } }),
     'daftar Jurnal Umum',
   );
+}
+
+/** How many journals dated before `day` are Belum dibalik. */
+export async function countUnreversedJournals(day: string): Promise<number> {
+  const page = unwrap(
+    // One row is enough: the answer carries the count of all of them.
+    await api.GET('/api/v1/manual-journals', {
+      params: { query: { ...unreversedBefore(day), page_size: 1 } },
+    }),
+    'daftar Jurnal Umum',
+  );
+  return page.total;
 }
 
 /** Makes the accrual reversal of the posted journal `id`: a new Draf dated as asked. */

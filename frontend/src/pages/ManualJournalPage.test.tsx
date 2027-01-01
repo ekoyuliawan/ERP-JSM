@@ -128,3 +128,35 @@ describe('Detail Jurnal Umum', () => {
     });
   });
 });
+
+describe('Detail Jurnal Umum bertanda', () => {
+  const reversal = (status: 'DRAFT' | 'POSTED') => ({
+    id: '0190f1d2-0000-7000-8000-00000000a009',
+    draft_code: 'DRAFT-0009',
+    journal_date: '2027-01-01',
+    status,
+  });
+
+  it('menyebut bahwa jurnalnya perlu dibalik, juga selagi pembalikannya masih Draf', async () => {
+    await openDetail(
+      manualJournal.draft({ reverse_next_month: true, reversals: [reversal('DRAFT')] }),
+    );
+
+    expect(screen.getByText(text.reverseNextMonthLabel)).toBeInTheDocument();
+  });
+
+  it('menyebut sudah dibalik begitu pembalikannya diposting', async () => {
+    await openDetail(
+      manualJournal.draft({ reverse_next_month: true, reversals: [reversal('POSTED')] }),
+    );
+
+    expect(screen.getByText(text.reverseNextMonthDone)).toBeInTheDocument();
+    expect(screen.queryByText(text.reverseNextMonthLabel)).not.toBeInTheDocument();
+  });
+
+  it('tidak menyebut apa pun bila tidak bertanda', async () => {
+    await openDetail(manualJournal.draft());
+
+    expect(screen.queryByText(text.reverseNextMonthHeading)).not.toBeInTheDocument();
+  });
+});

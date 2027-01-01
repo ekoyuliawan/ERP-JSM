@@ -303,3 +303,14 @@ describe('Salin jurnal', () => {
     expect(description()).toHaveValue('Amortisasi sewa Januari 2027');
   });
 });
+
+describe('Salin jurnal yang bertanda', () => {
+  it('membawa tanda Perlu dibalik bulan berikutnya', async () => {
+    const marked = { ...december, reverse_next_month: true };
+    server.use(signedInAs(admin), serveOptions(), serveJournal(marked));
+
+    await openCopy(marked);
+
+    expect(screen.getByRole('checkbox', { name: text.reverseNextMonthLabel })).toBeChecked();
+  });
+});

@@ -52,6 +52,22 @@ export function useOpenSince(allowed: boolean) {
   });
 }
 
+/** What is warned of before the period is closed, asked anew every time the question opens. */
+export function useCloseWarnings(periodId: string) {
+  return useQuery({
+    queryKey: queryKeys.fiscalYears.closeWarnings(periodId),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', {
+          params: { path: { fiscalPeriodId: periodId } },
+        }),
+        'peringatan tutup Periode Fiskal',
+      ),
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 async function createFiscalYear(body: CreateFiscalYearRequest): Promise<FiscalYear> {
   return unwrap(await api.POST('/api/v1/fiscal-years', { body }), 'buat Tahun Fiskal');
 }
