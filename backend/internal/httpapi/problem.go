@@ -97,6 +97,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		mismatch *finance.ReceivableSubledgerMismatchError
 		notFound *core.NotFoundError
 		locked   *finance.AccountMappingLockedError
+		reversed *finance.AccrualReversalExistsError
 	)
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
@@ -117,6 +118,12 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, notFound.Error())
 	case errors.As(err, &locked):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingLocked, locked.Error())
+	case errors.As(err, &reversed):
+		problem := newProblem(http.StatusConflict, gen.ErrorCodeAccrualReversalExists)
+		detail := reversed.Error()
+		problem.Detail = &detail
+		problem.AccrualReversal = &gen.AccrualReversalRef{Id: reversed.ID, Code: reversed.Code}
+		writeProblemBody(w, problem)
 	case errors.Is(err, finance.ErrAccountMapped):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMapped, finance.ErrAccountMapped.Error())
 	case errors.Is(err, finance.ErrJournalEntryAlreadyReversed):

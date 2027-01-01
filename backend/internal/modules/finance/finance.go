@@ -452,6 +452,36 @@ type ManualJournal struct {
 	TotalCredit decimal.Decimal
 	Version     int32
 	Trail       DocumentTrail
+	// Reverses is the journal this one is the accrual reversal of; nil otherwise.
+	Reverses *ManualJournalLink
+	// Reversals are the accrual reversals made of this journal, voided ones too, in the order they
+	// were made; at most one of them is not VOIDED.
+	Reversals []ManualJournalLink
+}
+
+// ManualJournalLink names another Manual Journal tied to one by an accrual reversal.
+type ManualJournalLink struct {
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	JournalDate time.Time
+	Status      DocumentStatus
+}
+
+// Code is its official number, or its temporary code until it is posted.
+func (l ManualJournalLink) Code() string {
+	return NumberOr(l.Number, l.DraftCode)
+}
+
+// AccrualReversalExistsError refuses a second accrual reversal of a journal, naming the one that
+// is not VOIDED.
+type AccrualReversalExistsError struct {
+	ID   uuid.UUID
+	Code string
+}
+
+func (e *AccrualReversalExistsError) Error() string {
+	return "jurnal ini sudah punya pembalikan " + e.Code
 }
 
 // JournalSourceType names the kind of source document a Journal Entry was posted from.

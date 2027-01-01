@@ -1,4 +1,5 @@
 import {
+  type AccrualReversalRef,
   type ErrorCode,
   type FieldError,
   type PendingDocument,
@@ -106,6 +107,17 @@ export class ServerValidationError extends Error {
   }
 }
 
+/** The journal already has an accrual reversal that is not voided, which `existing` names. */
+export class AccrualReversalExistsError extends Error {
+  readonly existing: AccrualReversalRef;
+
+  constructor(existing: AccrualReversalRef) {
+    super('Sudah ada pembalikan');
+    this.name = 'AccrualReversalExistsError';
+    this.existing = existing;
+  }
+}
+
 /**
  * The server refused the request for a reason the UI has no message of its own for, e.g. a
  * Journal Entry that was already reversed. Shown as a refusal with the server's reason, never as
@@ -127,6 +139,7 @@ interface ProblemBody {
   errors?: FieldError[];
   pending_documents?: PendingDocument[];
   receivable_mismatch?: ReceivableMismatch;
+  accrual_reversal?: AccrualReversalRef;
 }
 
 type ErrorOfProblem = (problem: ProblemBody, fallback: () => Error) => Error;
@@ -182,6 +195,12 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   POSTING_OWN_SUBMISSION: validation,
   APPROVAL_OWN_SUBMISSION: validation,
   APPROVAL_NOT_REQUIRED: validation,
+  ACCRUAL_REVERSAL_EXISTS: (problem, fallback) =>
+    problem.accrual_reversal === undefined
+      ? fallback()
+      : new AccrualReversalExistsError(problem.accrual_reversal),
+  ACCRUAL_REVERSAL_MISMATCH: validation,
+  ACCRUAL_REVERSAL_NOT_ALLOWED: validation,
   RECEIVABLE_SUBLEDGER_MISMATCH: (problem, fallback) =>
     problem.receivable_mismatch === undefined
       ? fallback()

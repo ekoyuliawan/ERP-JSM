@@ -19,6 +19,34 @@ export const manualJournals = {
     `Keterangan baris ${lines}: ${from} menjadi ${to}.`,
   copiedEmptied: 'Dikosongkan karena tidak bisa dipakai lagi:',
   copiedEmptiedLines: emptiedOnLines,
+  /** Pembalikan bulan berikutnya (GLOSSARY: Accrual Reversal). */
+  reverse: 'Buat pembalikan',
+  reverseTitle: (number: string) => `Buat pembalikan ${number}`,
+  reverseHelp: (number: string, date: string) =>
+    `Pembalikan bulan berikutnya: Draf baru berisi semua baris Jurnal Umum ${number} tanggal ${date} dengan sisi ditukar. Jurnal asalnya tidak berubah.`,
+  reverseDateLabel: 'Tanggal pembalikan',
+  reverseDateRequired: 'Tanggal pembalikan wajib diisi',
+  reverseDateNotAfter: (date: string) => `Tanggal harus sesudah ${date}`,
+  reverseCancel: 'Batal',
+  reverseConfirm: 'Buat pembalikan',
+  reverseExists: 'Jurnal ini sudah punya pembalikan.',
+  reverseOpenExisting: (code: string) => `Buka ${code}`,
+  reverseConflict:
+    'Jurnal ini sudah diubah oleh orang lain. Tutup jendela ini dan periksa jurnalnya lagi.',
+  reverseFailed: 'Pembalikan gagal dibuat. Coba lagi beberapa saat lagi.',
+  reversedByTitle: 'Dibalik oleh',
+  reversesTitle: 'Pembalikan dari',
+  /** Under the link of a reversal that is still a Draf, which may be edited. */
+  reversalKeepsLines: 'Akun, Pusat Biaya, sisi, dan nominalnya harus tetap kebalikan jurnal asal.',
+  /** Under the reversals when every one of them was voided. */
+  reversalsVoided: 'Pembalikannya dibatalkan, jadi jurnal ini belum dibalik.',
+  voidReversedTitle: 'Jurnal ini belum bisa dibatalkan',
+  voidReversedHelp: {
+    DRAFT: 'Jurnal ini punya pembalikan yang masih Draf. Hapus Draf itu lebih dulu.',
+    SUBMITTED:
+      'Jurnal ini punya pembalikan yang sudah diajukan. Kembalikan ke Draf lalu hapus lebih dulu.',
+    POSTED: 'Jurnal ini sudah dibalik. Void pembalikannya lebih dulu.',
+  },
   sourceNotFound:
     'Jurnal Umum yang akan disalin tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
   sourceLoadFailed: 'Jurnal Umum yang akan disalin gagal dimuat. Coba lagi beberapa saat lagi.',

@@ -420,6 +420,9 @@ const (
 	ErrorCodeAccountMappingLocked            ErrorCode = "ACCOUNT_MAPPING_LOCKED"
 	ErrorCodeAccountMappingMissing           ErrorCode = "ACCOUNT_MAPPING_MISSING"
 	ErrorCodeAccountNotPostable              ErrorCode = "ACCOUNT_NOT_POSTABLE"
+	ErrorCodeAccrualReversalExists           ErrorCode = "ACCRUAL_REVERSAL_EXISTS"
+	ErrorCodeAccrualReversalMismatch         ErrorCode = "ACCRUAL_REVERSAL_MISMATCH"
+	ErrorCodeAccrualReversalNotAllowed       ErrorCode = "ACCRUAL_REVERSAL_NOT_ALLOWED"
 	ErrorCodeApprovalNotRequired             ErrorCode = "APPROVAL_NOT_REQUIRED"
 	ErrorCodeApprovalOwnSubmission           ErrorCode = "APPROVAL_OWN_SUBMISSION"
 	ErrorCodeApprovalRequired                ErrorCode = "APPROVAL_REQUIRED"
@@ -469,6 +472,12 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountMappingMissing:
 		return true
 	case ErrorCodeAccountNotPostable:
+		return true
+	case ErrorCodeAccrualReversalExists:
+		return true
+	case ErrorCodeAccrualReversalMismatch:
+		return true
+	case ErrorCodeAccrualReversalNotAllowed:
 		return true
 	case ErrorCodeApprovalNotRequired:
 		return true
@@ -2029,6 +2038,19 @@ type AccountTreeNode struct {
 
 // AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
 type AccountType string
+
+// AccrualReversalRef defines model for AccrualReversalRef.
+type AccrualReversalRef struct {
+	// Code Nomornya, atau kode DRAFT-xxxx selama belum diposting
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+}
+
+// AccrualReversalRequest defines model for AccrualReversalRequest.
+type AccrualReversalRequest struct {
+	// JournalDate Tanggal pembalikan, sesudah tanggal jurnal asal
+	JournalDate openapi_types.Date `json:"journal_date"`
+}
 
 // AgingAmounts defines model for AgingAmounts.
 type AgingAmounts struct {
@@ -4633,6 +4655,12 @@ type ManualJournal struct {
 	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
 	Provisional bool `json:"provisional"`
 
+	// Reversals Pembalikan bulan berikutnya atas jurnal ini menurut urutan dibuat, termasuk yang sudah di-void; paling banyak satu yang belum. Tidak ada bila belum pernah dibalik
+	Reversals *[]ManualJournalLink `json:"reversals,omitempty"`
+
+	// Reverses Jurnal asal yang dibalik; hanya ada pada pembalikan bulan berikutnya
+	Reverses *ManualJournalLink `json:"reverses,omitempty"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -4704,6 +4732,19 @@ type ManualJournalLineInput struct {
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
 	Memo         *string             `json:"memo,omitempty"`
 	Side         JournalSide         `json:"side"`
+}
+
+// ManualJournalLink Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya
+type ManualJournalLink struct {
+	DraftCode   string             `json:"draft_code"`
+	Id          openapi_types.UUID `json:"id"`
+	JournalDate openapi_types.Date `json:"journal_date"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
 }
 
 // ManualJournalPage defines model for ManualJournalPage.
@@ -5337,6 +5378,9 @@ type PriceDifference struct {
 
 // Problem Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Problem struct {
+	// AccrualReversal Untuk `ACCRUAL_REVERSAL_EXISTS` pada 409, pembalikan yang sudah ada
+	AccrualReversal *AccrualReversalRef `json:"accrual_reversal,omitempty"`
+
 	// Code Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
 	Code   ErrorCode `json:"code"`
 	Detail *string   `json:"detail,omitempty"`
@@ -9562,6 +9606,9 @@ type PostManualJournalJSONRequestBody = DocumentTransitionRequest
 // ReturnManualJournalToDraftJSONRequestBody defines body for ReturnManualJournalToDraft for application/json ContentType.
 type ReturnManualJournalToDraftJSONRequestBody = DocumentReturnRequest
 
+// CreateAccrualReversalJSONRequestBody defines body for CreateAccrualReversal for application/json ContentType.
+type CreateAccrualReversalJSONRequestBody = AccrualReversalRequest
+
 // SubmitManualJournalJSONRequestBody defines body for SubmitManualJournal for application/json ContentType.
 type SubmitManualJournalJSONRequestBody = DocumentTransitionRequest
 
@@ -10263,6 +10310,9 @@ type ServerInterface interface {
 	// ReturnManualJournalToDraft Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
 	// (POST /api/v1/manual-journals/{manualJournalId}/return-to-draft)
 	ReturnManualJournalToDraft(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
+	// CreateAccrualReversal Membuat pembalikan bulan berikutnya dari Jurnal Umum POSTED
+	// (POST /api/v1/manual-journals/{manualJournalId}/reversal)
+	CreateAccrualReversal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// SubmitManualJournal Mengajukan Jurnal Umum DRAFT untuk diperiksa
 	// (POST /api/v1/manual-journals/{manualJournalId}/submit)
 	SubmitManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
@@ -11720,6 +11770,12 @@ func (_ Unimplemented) PostManualJournal(w http.ResponseWriter, r *http.Request,
 // ReturnManualJournalToDraft Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
 // (POST /api/v1/manual-journals/{manualJournalId}/return-to-draft)
 func (_ Unimplemented) ReturnManualJournalToDraft(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAccrualReversal Membuat pembalikan bulan berikutnya dari Jurnal Umum POSTED
+// (POST /api/v1/manual-journals/{manualJournalId}/reversal)
+func (_ Unimplemented) CreateAccrualReversal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19710,6 +19766,32 @@ func (siw *ServerInterfaceWrapper) ReturnManualJournalToDraft(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// CreateAccrualReversal operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccrualReversal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccrualReversal(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SubmitManualJournal operation middleware
 func (siw *ServerInterfaceWrapper) SubmitManualJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -26137,6 +26219,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}", wrapper.UpdateManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/reversal", wrapper.CreateAccrualReversal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/submit", wrapper.SubmitManualJournal)
@@ -43250,6 +43335,123 @@ func (response ReturnManualJournalToDraft422ApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type CreateAccrualReversalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+	Body            *CreateAccrualReversalJSONRequestBody
+}
+
+type CreateAccrualReversalResponseObject interface {
+	VisitCreateAccrualReversalResponse(w http.ResponseWriter) error
+}
+
+type CreateAccrualReversal201JSONResponse ManualJournal
+
+func (response CreateAccrualReversal201JSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccrualReversal400ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccrualReversal401ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccrualReversal403ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccrualReversal404ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAccrualReversal409ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccrualReversal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccrualReversal422ApplicationProblemPlusJSONResponse) VisitCreateAccrualReversalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SubmitManualJournalRequestObject struct {
 	ManualJournalId ManualJournalId `json:"manualJournalId"`
 	Body            *SubmitManualJournalJSONRequestBody
@@ -56260,6 +56462,9 @@ type StrictServerInterface interface {
 	// ReturnManualJournalToDraft Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
 	// (POST /api/v1/manual-journals/{manualJournalId}/return-to-draft)
 	ReturnManualJournalToDraft(ctx context.Context, request ReturnManualJournalToDraftRequestObject) (ReturnManualJournalToDraftResponseObject, error)
+	// CreateAccrualReversal Membuat pembalikan bulan berikutnya dari Jurnal Umum POSTED
+	// (POST /api/v1/manual-journals/{manualJournalId}/reversal)
+	CreateAccrualReversal(ctx context.Context, request CreateAccrualReversalRequestObject) (CreateAccrualReversalResponseObject, error)
 	// SubmitManualJournal Mengajukan Jurnal Umum DRAFT untuk diperiksa
 	// (POST /api/v1/manual-journals/{manualJournalId}/submit)
 	SubmitManualJournal(ctx context.Context, request SubmitManualJournalRequestObject) (SubmitManualJournalResponseObject, error)
@@ -61815,6 +62020,39 @@ func (sh *strictHandler) ReturnManualJournalToDraft(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReturnManualJournalToDraftResponseObject); ok {
 		if err := validResponse.VisitReturnManualJournalToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAccrualReversal operation middleware
+func (sh *strictHandler) CreateAccrualReversal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request CreateAccrualReversalRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	var body CreateAccrualReversalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAccrualReversal(ctx, request.(CreateAccrualReversalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAccrualReversal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAccrualReversalResponseObject); ok {
+		if err := validResponse.VisitCreateAccrualReversalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
