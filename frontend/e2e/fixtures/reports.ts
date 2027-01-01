@@ -126,6 +126,42 @@ export const wholeGeneralLedger: Schemas['GeneralLedger'] = {
   ...generalLedger,
   items: ledgerLines(120),
 };
+/** A Pelanggan's or Vendor's name of 31 letters, the length an ordinary one may have. */
+export const partyName = 'PT Graha Medika Sejahtera Utama';
+/** What the server writes on a journal of each kind that reaches a bank account, by its number. */
+export const journalsOfDocuments = (
+  [
+    ['PP/MANDIRIGIRO1/2026/12/0001', (n: string) => `Penerimaan Pelanggan ${n} dari ${partyName}`],
+    [
+      'PDP/MANDIRIGIRO1/2026/12/0001',
+      (n: string) => `Pengembalian Dana Pelanggan ${n} kepada ${partyName}`,
+    ],
+    ['PV/MANDIRIGIRO1/2026/12/0001', (n: string) => `Pembayaran Vendor ${n} kepada ${partyName}`],
+    ['BKK/MANDIRIGIRO1/2026/12/0001', (n: string) => `Kas Keluar ${n} kepada ${partyName}`],
+    ['INV/2026/12/0001', (n: string) => `Faktur Penjualan ${n} - ${partyName}`],
+    ['UMP/2026/12/0001', (n: string) => `Uang Muka Pelanggan ${n} - ${partyName}`],
+  ] as const
+).map(([number, say]) => ({ number, description: say(number) }));
+/** A Buku Besar of those, with the figures of an ordinary company. */
+export const namedLedger: Schemas['GeneralLedger'] = {
+  ...generalLedger,
+  opening_balance: { amount: '4269226500', side: 'DEBIT' },
+  closing_balance: { amount: '6062572125', side: 'DEBIT' },
+  total_debit: '2076407250',
+  total_credit: '283061625',
+  total: journalsOfDocuments.length,
+  items: journalsOfDocuments.map(({ number, description }, index) => ({
+    entry_date: '2026-04-10',
+    source_type: 'MANUAL_JOURNAL',
+    source_id: journal.id,
+    source_number: number,
+    entry_kind: 'ORIGINAL',
+    description,
+    side: index % 2 === 0 ? 'DEBIT' : 'CREDIT',
+    amount: '248501250',
+    balance: { amount: '4517727750', side: 'DEBIT' },
+  })),
+};
 export const buckets: Schemas['AgingAmounts'] = {
   current: big,
   days_1_30: big,

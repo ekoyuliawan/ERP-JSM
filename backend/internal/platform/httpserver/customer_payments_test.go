@@ -215,7 +215,7 @@ func TestACustomerPaymentSettlesPartAndManyInvoicesAndIsNumberedPerCashAccount(t
 	if entry == nil {
 		t.Fatalf("posted payment has no Journal Entry; body %+v", posted)
 	}
-	if entry.SourceType != "CUSTOMER_PAYMENT" || entry.EntryDate != "2026-03-31" || entry.Description != "Penerimaan Pelanggan PP/BCA/2026/03/0001 dari SINAR" {
+	if entry.SourceType != "CUSTOMER_PAYMENT" || entry.EntryDate != "2026-03-31" || entry.Description != "Penerimaan Pelanggan PP/BCA/2026/03/0001 dari PT Sinar Jaya" {
 		t.Errorf("entry = %s %s %q, want CUSTOMER_PAYMENT on 31 Mar 2026 described by its number and Customer", entry.SourceType, entry.EntryDate, entry.Description)
 	}
 	if got, want := entryLineSummary(entry.Lines), "1101 DEBIT IDR@1 6000000=6000000 - -; 1201 CREDIT IDR@1 6000000=6000000 - -; "; got != want {
@@ -312,11 +312,11 @@ func TestACustomerPaymentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *test
 		note   string
 	}{
 		{"no allocation", paymentBody(w.sinar, bank, "2026-03-31", "0"), []string{"allocations "}, "Uang Muka Pelanggan"},
-		{"more than the invoice owes", paymentBody(w.sinar, bank, "2026-03-31", "10000001", invoiceAllocation(invoice, "10000001")), []string{"allocations.0.cash "}, "sisa"},
+		{"more than the invoice owes", paymentBody(w.sinar, bank, "2026-03-31", "10000001", invoiceAllocation(invoice, "10000001")), []string{"allocations.0.cash "}, "Dilunasi 10.000.001,00 melebihi sisa"},
 		{"an invoice of another Customer", paymentBody(w.sinar, bank, "2026-03-31", "500000", invoiceAllocation(otherInvoice, "500000")), []string{"allocations.0.invoice_id "}, "Pelanggan"},
 		{"an invoice dated after the receipt", paymentBody(w.sinar, bank, "2026-03-31", "1000", invoiceAllocation(later, "1000")), []string{"allocations.0.invoice_id "}, "tanggal"},
 		{"an invoice not posted", paymentBody(w.sinar, bank, "2026-03-31", "1000", paymentAllocation("SALES_INVOICE", unposted.ID, "1000")), []string{"allocations.0.invoice_id "}, "belum diposting atau sudah dibatalkan"},
-		{"cash received that is not the cash allocated", paymentBody(w.sinar, bank, "2026-03-31", "900", invoiceAllocation(invoice, "1000")), []string{"cash_received "}, "Tunai"},
+		{"cash received that is not the cash allocated", paymentBody(w.sinar, bank, "2026-03-31", "900", invoiceAllocation(invoice, "1000")), []string{"cash_received "}, "Tunai diterima 900,00 kurang dari jumlah Tunai alokasi 1.000,00"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

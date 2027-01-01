@@ -566,6 +566,9 @@ export type ListColumnWidth = keyof ReturnType<typeof listWidthsAt>;
 /** What the window keeps for itself beside a list: the rail, and the bar a mouse scrolls it with. */
 export const besideList = shape.railWidth + 17;
 
+/** The margin at a page's sides, which the first cell of a list keeps too. */
+export const pagePadding = shape.pagePadding;
+
 /**
  * The widest a list's column of codes grows for what it holds: a code of 12 letters in a number,
  * the longest of a Rekening Kas/Bank, is whole in it, and a longer one is cut.

@@ -540,8 +540,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   ).toBeVisible();
 
   // Each Account of the Entri Jurnal opens its own Buku Besar on the invoice date, where the
-  // invoice moves it on the expected side. Columns: Tanggal, Nomor, Keterangan, Pusat Biaya,
-  // Debit, Kredit, Saldo.
+  // invoice moves it on the expected side. Columns: Tanggal, Nomor, Keterangan, Debit, Kredit,
+  // Saldo; no line names a Pusat Biaya, so it has no column (#775).
   const invoiceUrl = page.url();
   for (const account of posted) {
     const ref = messages.documentForm.refLabel(account.code, account.name);
@@ -555,8 +555,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
         .and(page.getByTitle(reports.refLabel(account.code, account.name), { exact: true })),
     ).toBeVisible();
     const cells = rowOf(page, invoiceNumber).getByRole('cell');
-    await expect(cells.nth(4)).toHaveText(account.side === 'debit' ? account.amount : '');
-    await expect(cells.nth(5)).toHaveText(account.side === 'credit' ? account.amount : '');
+    await expect(cells.nth(3)).toHaveText(account.side === 'debit' ? account.amount : '');
+    await expect(cells.nth(4)).toHaveText(account.side === 'credit' ? account.amount : '');
     await page.goto(invoiceUrl);
   }
 

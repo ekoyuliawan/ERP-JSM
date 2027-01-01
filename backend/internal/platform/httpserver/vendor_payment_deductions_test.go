@@ -168,7 +168,7 @@ func TestAVendorPaymentRefusesABiayaTransferOrPotonganItCannotHold(t *testing.T)
 	}
 
 	wantRefusal(t, p.refusedSubmit(t, body(alloc("999000", "1001"))),
-		"allocations.0.cash: Dilunasi 1000001 melebihi sisa tagihan "+valueOf(bill.Number)+", yaitu 1000000")
+		"allocations.0.cash: Dilunasi 1.000.001,00 melebihi sisa tagihan "+valueOf(bill.Number)+", yaitu 1.000.000,00")
 	wantRefusal(t, p.refusedSubmit(t, withBiayaTransfer(body(alloc("100", "0")), p.revenue, "6500")),
 		"fee_account_id: Akun 4101 bukan Akun Beban")
 	wantRefusal(t, p.refusedSubmit(t, withBiayaTransfer(body(alloc("100", "0")), p.rent, "6500")),

@@ -43,6 +43,7 @@ import {
 import { bankCharges, bpo, cash, openingEquity, ppnOut, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import { sheetArrived } from '../test/sheet';
 
 // What a Pemeriksa sees of a Diajukan document before Posting it (#275): what is odd about it,
 // and the confirmation that reads it back.
@@ -124,6 +125,7 @@ async function open(
     await waitFor(() => {
       expect(screen.queryByText(text.pending)).not.toBeInTheDocument();
     });
+    await sheetArrived();
   }
   return user;
 }

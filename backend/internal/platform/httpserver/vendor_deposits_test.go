@@ -226,7 +226,7 @@ func TestAVendorPaymentSettlesAVendorDepositAndAnAPBillTogether(t *testing.T) {
 		t.Fatalf("open bills = %+v, want the deposit without an early payment discount", open)
 	}
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", depositAllocation(deposit.ID, "1000001"))),
-		"allocations.0.cash: Dilunasi 1000001 melebihi sisa tagihan "+valueOf(deposit.Number)+", yaitu 1000000")
+		"allocations.0.cash: Dilunasi 1.000.001,00 melebihi sisa tagihan "+valueOf(deposit.Number)+", yaitu 1.000.000,00")
 	for _, wrong := range []map[string]any{vendorAllocation(deposit.ID, "1"), depositAllocation(bill.ID, "1")} {
 		res := vendorPayments.create(t, p.srv.URL, p.admin, vendorPaymentBody(p.v, p.bank, "2026-03-31", wrong))
 		if got := res.invalidFields(t); !slices.Equal(got, []string{"allocations.0.bill_id"}) {

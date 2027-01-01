@@ -6,6 +6,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { unfilledClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.withholdingCertificates;
@@ -15,7 +16,7 @@ type Row = UnreceivedWithholdingCertificates['rows'][number];
 
 const buckets = ['age_0_30', 'age_31_60', 'age_61_90', 'age_over_90'] as const;
 
-function columns(minorUnit: number): TableColumnsType<Row> {
+function columns(minorUnit: number, unfilled: boolean): TableColumnsType<Row> {
   const amount = (value: string) => formatAmount(value, minorUnit);
   return [
     {
@@ -35,12 +36,14 @@ function columns(minorUnit: number): TableColumnsType<Row> {
       title: text.reportBuckets[bucket],
       key: bucket,
       align: 'right' as const,
+      ...(unfilled && { className: unfilledClass }),
       render: (_: unknown, { aging }: Row) => amount(aging[bucket]),
     })),
     {
       title: text.reportTotal,
       key: 'total',
       align: 'right',
+      ...(unfilled && { className: unfilledClass }),
       render: (_, { aging }) => <strong>{amount(aging.total)}</strong>,
     },
   ];
@@ -94,7 +97,7 @@ export function UnreceivedWithholdingCertificatesTable({
       label={text.reportTitle}
       printed={printed}
       rowKey={(row) => row.customer.id}
-      columns={columns(minorUnit)}
+      columns={columns(minorUnit, data?.rows.length === 0)}
       dataSource={data?.rows}
       loading={loading}
       emptyText={text.reportEmpty}

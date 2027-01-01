@@ -12,7 +12,7 @@ import { chooseAction } from '../test/cycle';
 import { account } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { aside, figure, head } from '../test/sheet';
+import { aside, figure, head, sheetArrived } from '../test/sheet';
 
 const text = messages.apBills;
 const cycle = cycleText(apBills);
@@ -98,6 +98,7 @@ describe('Detail Tagihan Vendor', () => {
       }),
     );
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    await sheetArrived();
 
     const checks = screen.getByRole('region', { name: messages.documentChecks.title });
     for (const label of [

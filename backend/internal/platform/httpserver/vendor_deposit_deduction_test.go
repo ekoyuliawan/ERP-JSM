@@ -157,7 +157,7 @@ func TestThreePartialVendorDepositDeductionsLeaveNoRounding(t *testing.T) {
 		t.Errorf("balance = %+v, want nothing left of three uses", got)
 	}
 	wantRefusal(t, p.refusedAPBillSubmit(t, withDeposits(p.taxedBillOf("INV-4", "2026-03-20", "10000"), deduct(deposit, "1"))),
-		"deposits.0.amount: melebihi sisa uang muka "+valueOf(deposit.Number)+", yaitu 0")
+		"deposits.0.amount: melebihi sisa uang muka "+valueOf(deposit.Number)+", yaitu 0,00")
 }
 
 func TestAVendorDepositWithPPNNotCreditedIsDeductedWithItsPPN(t *testing.T) {
@@ -216,7 +216,7 @@ func TestAnAPBillCreditsNoPPNAlreadyPaidOnAnUncreditedVendorDeposit(t *testing.T
 	deposit := p.uncreditedDeposit(t, "DP-1", "30000000")
 
 	res := p.refusedAPBillSubmit(t, withDeposits(p.taxedBillOf("INV-1", "2026-03-20", "100000000"), deduct(deposit, "30000000")))
-	wantRefusal(t, res, uncreditedRefusal("3300000", "0"))
+	wantRefusal(t, res, uncreditedRefusal("3.300.000,00", "0,00"))
 
 	posted := p.postedAPBill(t, withDeposits(p.splitBill("INV-2", "2026-03-20", "30000000", "70000000"), deduct(deposit, "30000000")))
 
@@ -240,7 +240,7 @@ func TestAnAPBillSumsThePPNOfEveryUncreditedVendorDepositItDeducts(t *testing.T)
 
 	// 55.000 of half the first and 220.000 of the second; the line of 2.000.000 covers only the second.
 	res := p.refusedAPBillSubmit(t, withDeposits(p.splitBill("INV-1", "2026-03-20", "2000000", "1000000"), deductions...))
-	wantRefusal(t, res, uncreditedRefusal("275000", "220000"))
+	wantRefusal(t, res, uncreditedRefusal("275.000,00", "220.000,00"))
 
 	p.postedAPBill(t, withDeposits(p.splitBill("INV-2", "2026-03-20", "2500000", "500000"), deductions...))
 }
@@ -259,7 +259,7 @@ func TestPostingAnAPBillRechecksThePPNOfItsUncreditedVendorDeposit(t *testing.T)
 		apBills.mustSubmitAndPost(t, p.srv.URL, p.admin, draft.ID, draft.Version)
 	}
 
-	wantRefusal(t, apBills.transition(t, p.srv.URL, p.admin, "post", last.ID, last.Version), uncreditedRefusal("38", "37"))
+	wantRefusal(t, apBills.transition(t, p.srv.URL, p.admin, "post", last.ID, last.Version), uncreditedRefusal("38,00", "37,00"))
 
 	// The rupiah the rounding leaves is typed on the line, as the refusal says.
 	body := p.splitBill("INV-4", "2026-03-20", "338", "10000")
@@ -379,7 +379,7 @@ func TestPostingAnAPBillRechecksWhatItsVendorDepositStillHolds(t *testing.T) {
 
 	res := apBills.transition(t, p.srv.URL, p.admin, "post", submitted[1].ID, submitted[1].Version)
 
-	wantRefusal(t, res, "deposits.0.amount: melebihi sisa uang muka "+valueOf(deposit.Number)+", yaitu 0")
+	wantRefusal(t, res, "deposits.0.amount: melebihi sisa uang muka "+valueOf(deposit.Number)+", yaitu 0,00")
 }
 
 func TestVendorWithholdingsTakeTheNetPPh23OfAnAPBillAfterItsVendorDeposit(t *testing.T) {

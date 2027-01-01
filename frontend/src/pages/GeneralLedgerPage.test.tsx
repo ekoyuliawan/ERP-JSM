@@ -346,6 +346,26 @@ describe('Buku Besar', () => {
     );
     expect(screen.getByText('CE/2026/0001')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'CE/2026/0001' })).not.toBeInTheDocument();
+    // The number has its own column, so the description does not say it again.
+    expect(screen.getByText('Faktur Penjualan - PT Sinar Jaya')).toBeInTheDocument();
+  });
+
+  it('menampilkan kolom Pusat Biaya hanya bila ada baris yang memilikinya', async () => {
+    const plain = cashLedger.items.map((line) => {
+      const copy = { ...line };
+      delete copy.cost_center;
+      return copy;
+    });
+    const ledger = serveLedger({ ...cashLedger, items: plain });
+    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+
+    await screen.findByText(plain[0]?.source_number ?? '');
+    expect(
+      screen.queryByRole('columnheader', { name: text.costCenterLabel }),
+    ).not.toBeInTheDocument();
   });
 
   it('menulis nomor sumber tanpa tautan bagi User yang tidak boleh membuka dokumennya', async () => {

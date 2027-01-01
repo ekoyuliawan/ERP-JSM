@@ -202,6 +202,8 @@ func TestTheDifferenceFollowsEveryTickAndACompletedReconciliationNeedsItToBeZero
 	}
 	if res := reconciliationAction(t, w.served, w.admin, "complete", ticked); !slicesEqual(res.invalidFields(t), []string{"difference"}) {
 		t.Errorf("complete with difference -1000000: body %s, want 422 on difference", res.body)
+	} else if message := res.fieldMessage(t, "difference"); !strings.HasSuffix(message, "selisih saat ini -1.000.000,00") {
+		t.Errorf("message = %q, want the difference written as money", message)
 	}
 	if again := getReconciliation(t, w.served, w.admin, draft.ID); again.Status != "DRAFT" {
 		t.Errorf("status after the refused complete = %s, want DRAFT", again.Status)
