@@ -858,6 +858,31 @@ test('Role mencetak semua modul, bukan hanya yang sedang dibuka', async ({ page 
   await expect(open).toHaveAttribute('aria-selected', 'true');
 });
 
+// A date read in four pieces, and a year's rows spread over two sheets (#760).
+test('Tahun Fiskal mencetak tiap rentang tanggal satu baris', async ({ page }) => {
+  const visit = visits.find((each) => each.route === '/finance/fiscal-years');
+  await openAt(
+    page,
+    '/finance/fiscal-years',
+    page.getByRole('columnheader', { name: messages.fiscalPeriods.datesLabel }).first(),
+    visit?.instead,
+  );
+  await page.setViewportSize({ width: 718, height: 1000 });
+  await page.emulateMedia({ media: 'print' });
+
+  const dates = page.getByRole('main').locator('tbody tr[data-row-key] > td:nth-child(2) > span');
+  const heights = await dates.evaluateAll((cells) =>
+    cells.map((cell) => {
+      return cell.getClientRects().length;
+    }),
+  );
+  expect(heights.filter((lines) => lines !== 1)).toEqual([]);
+  await expect(page.getByRole('main').locator('section').first()).toHaveCSS(
+    'break-inside',
+    'avoid',
+  );
+});
+
 // The sheets after the first have lost the title, so each says which Role it is of (#760).
 test('Role mengulang nama Role di lembar kedua dan seterusnya', async ({ page }) => {
   await openAt(

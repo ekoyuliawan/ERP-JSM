@@ -103,6 +103,10 @@
   .rowActions {
     display: none !important;
   }
+
+  .keptOnSheet {
+    break-inside: avoid;
+  }
 }
 
 /* A date reads as one word. */

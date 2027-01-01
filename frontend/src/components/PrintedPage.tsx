@@ -45,7 +45,9 @@ function runningRules(words: string, fontFamily: string, inset: string) {
 /** The same for a page of the application printed as it stands, such as a Role's. */
 export function RunningHead({ words }: { words: string }) {
   const { token } = theme.useToken();
-  const { margin, first } = runningRules(words, token.fontFamily, '0');
+  // In line with what is on the sheet under it, which keeps the page's own padding.
+  const inset = `${String(token.paddingLG)}px`;
+  const { margin, first } = runningRules(words, token.fontFamily, inset);
   // Room for the words, which a sheet printed with no margin of its own has none of.
   return <style>{`@page { margin: 15mm 12mm; ${margin} } ${first}`}</style>;
 }

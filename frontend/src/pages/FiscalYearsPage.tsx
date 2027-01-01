@@ -35,6 +35,7 @@ import { PartHead } from '../components/PartHead';
 import { PastEndNotice } from '../components/PastEndNotice';
 import {
   actionsColumnClass,
+  keptOnSheetClass,
   pageTableLook,
   rowActionClass,
   wholeClass,
@@ -338,11 +339,15 @@ function FiscalYearSection({
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
   const columns: TableColumnsType<FiscalPeriod> = [
-    { title: text.periodLabel, key: 'period', render: (_, period) => periodName(period) },
+    {
+      title: text.periodLabel,
+      key: 'period',
+      render: (_, period) => <span className={wholeClass}>{periodName(period)}</span>,
+    },
     {
       title: text.datesLabel,
       key: 'dates',
-      render: (_, period) => formatDateRange(period),
+      render: (_, period) => <span className={wholeClass}>{formatDateRange(period)}</span>,
     },
     {
       title: text.statusLabel,
@@ -400,7 +405,7 @@ function FiscalYearSection({
     });
   }
   return (
-    <section>
+    <section className={keptOnSheetClass}>
       <PartHead title={year.name}>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
         {year.closing_entry_numbers.length > 0 && (
