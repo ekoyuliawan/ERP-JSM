@@ -109,14 +109,8 @@
   }
 }
 
-/* What is wrong with one of several pushes the next down: the panel floats, so it moves nothing of
-   the form, and lying over them it would hide their names. !important: a field of the head lays its
-   message over what follows (HeaderFields). */
-.panel[data-opens]:has([data-header-fields]) :global(.ant-form-item-explain) {
-  position: static !important;
-}
-
-/* Its message lies over what is under the panel, so one line of fields is no taller than the row. */
+/* With no room for a message under its isian, one line of fields is no taller than the row. A message
+   makes the panel taller, which floats, so it moves nothing of the form. */
 .panel[data-opens] :global(.ant-form-item) {
   margin-bottom: 0;
 }
