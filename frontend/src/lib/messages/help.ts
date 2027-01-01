@@ -112,6 +112,13 @@ export const help = {
       answer: 'Bisa, dengan tombol Ekspor Excel di atas laporan.',
     },
   ],
+  balanceSheet: [
+    {
+      question: 'Apa isi Kredit pelanggan?',
+      answer:
+        'Lebih bayar dan Nota Kredit yang menjadi hak Pelanggan. Saldo Piutang Usaha di Buku Besar sudah dikurangi jumlah ini.',
+    },
+  ],
   account: [
     {
       question: 'Akun ini tidak dipakai lagi?',
@@ -214,6 +221,7 @@ export const helpPages = [
   { page: 'Form Faktur Penjualan', asks: help.salesInvoiceForm },
   { page: 'Laporan', asks: help.report },
   { page: nav.home, asks: Object.values(help.home) },
+  { page: nav.balanceSheet, asks: help.balanceSheet },
   { page: nav.chartOfAccounts, asks: help.account },
   { page: nav.roles, asks: help.roles },
   { page: nav.roles, asks: help.role },

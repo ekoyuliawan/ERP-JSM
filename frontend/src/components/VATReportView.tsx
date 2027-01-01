@@ -8,7 +8,7 @@ import { documentPage, sourceDocuments } from '../lib/sourceDocuments';
 import { DocumentNumber } from './DocumentNumber';
 import { FigureList } from './FigureList';
 import { wholeClass } from './pageTable';
-import { growClass, resultClass, resultStrongClass } from './ReportSheet';
+import { growClass, heldClass, resultClass, resultStrongClass, unfilledClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 import { RowsTitle } from './RowsTitle';
 import { refLabel } from '../lib/messages/shared';
@@ -207,9 +207,19 @@ interface VATTableProps {
 
 function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: VATTableProps) {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
+  const unfilled = rows?.length === 0 && { className: unfilledClass };
+  // With no row, a number of each format holds its column, so the words after it stay put.
+  const headed = (title: string, sample: string) =>
+    rows?.length === 0 ? (
+      <span className={heldClass} data-held={sample}>
+        {title}
+      </span>
+    ) : (
+      title
+    );
   const columns: TableColumnsType<VATRow> = [
     {
-      title: text.taxInvoiceColumn,
+      title: headed(text.taxInvoiceColumn, '010.000-26.00000001'),
       key: 'tax-invoice',
       render: (_, row) => (
         <>
@@ -228,7 +238,7 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
       ),
     },
     {
-      title: text.documentColumn,
+      title: headed(text.documentColumn, 'INV/2026/04/0001'),
       key: 'document',
       render: (_, row) => (
         <>
@@ -267,12 +277,14 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
       title: text.dppColumn,
       key: 'dpp',
       align: 'right',
+      ...unfilled,
       render: (_, row) => money(row.dpp),
     },
     {
       title: text.ppnColumn,
       key: 'ppn',
       align: 'right',
+      ...unfilled,
       render: (_, row) => money(row.ppn),
     },
   ];

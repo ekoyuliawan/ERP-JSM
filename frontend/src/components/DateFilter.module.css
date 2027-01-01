@@ -36,6 +36,19 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
+/* As wide as its word in the heavier letters, which it wears once pressed. */
+.presetName {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.presetName::after {
+  content: attr(data-name);
+  height: 0;
+  font-weight: var(--ant-font-weight-strong);
+  visibility: hidden;
+}
+
 /* One edge around both inputs, which marks the range as hovered, focused or wrong. */
 .ends {
   box-sizing: border-box;

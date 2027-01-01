@@ -175,7 +175,8 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 		violations = append(violations, overdrawn...)
 	}
 
-	customerCode := header.CustomerCode
+	// By name, which is what a bank statement says (#775).
+	customerName := header.CustomerName
 	check := finance.DocumentCheck{
 		Journal: finance.JournalRequest{
 			Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
@@ -188,7 +189,7 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 			},
 		},
 		Violations: violations,
-		Describe:   func(number string) string { return "Pengembalian Dana Pelanggan " + number + " kepada " + customerCode },
+		Describe:   func(number string) string { return "Pengembalian Dana Pelanggan " + number + " kepada " + customerName },
 	}
 	if stage == finance.CheckPost {
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}

@@ -62,6 +62,38 @@
   margin-inline: var(--ant-page-padding);
 }
 
+/* A column head over no figures keeps the room of an amount of ten digits, as a total writes it,
+   so an empty report has the columns of a filled one (#775). */
+.box :global(.ant-table-wrapper) th.unfilled::after {
+  content: '9.999.999.999,00';
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: var(--ant-font-weight-strong);
+  visibility: hidden;
+  /* Against the fade a pinned column draws in its own pseudo-element. */
+  position: static;
+  width: auto;
+  animation: none;
+}
+
+/* As wide as the value itself, set as a cell of the rows sets it: a count of characters held
+   more, which the words beside it had no room for (#775). */
+.box .held {
+  display: block;
+}
+
+.box .held::after {
+  content: attr(data-held);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-size: var(--ant-font-size);
+  font-weight: initial;
+  visibility: hidden;
+  white-space: pre;
+}
+
 .bounded {
   max-width: var(--ant-list-text-width);
 }

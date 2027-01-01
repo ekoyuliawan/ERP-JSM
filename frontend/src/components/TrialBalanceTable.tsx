@@ -5,7 +5,7 @@ import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
 import { CutText } from './CutText';
-import { growClass } from './ReportSheet';
+import { growClass, unfilledClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
@@ -37,7 +37,9 @@ export interface TrialBalanceLedger {
 function columns(
   minorUnit: number,
   ledger: TrialBalanceLedger | undefined,
+  unfilled: boolean,
 ): TableColumnsType<TrialBalanceRow> {
+  const figure = { align: 'right' as const, ...(unfilled && { className: unfilledClass }) };
   // A zero sits blank, so each balance stands out in the column of its side.
   const amount = (key: AmountKey) => (_: unknown, row: TrialBalanceRow) =>
     isPositive(row[key]) ? formatAmount(row[key], minorUnit) : '';
@@ -69,8 +71,8 @@ function columns(
       title,
       key: title,
       children: [
-        { title: text.debit, key: debit, align: 'right' as const, render: amount(debit) },
-        { title: text.credit, key: credit, align: 'right' as const, render: amount(credit) },
+        { title: text.debit, key: debit, ...figure, render: amount(debit) },
+        { title: text.credit, key: credit, ...figure, render: amount(credit) },
       ],
     })),
   ];
@@ -94,7 +96,7 @@ export function TrialBalanceTable({ data, loading, printed, ledger }: TrialBalan
       printed={printed}
       rowKey={(row) => row.account.id}
       paper={{ bordered: true }}
-      columns={columns(minorUnit, ledger)}
+      columns={columns(minorUnit, ledger, data?.rows.length === 0)}
       dataSource={data?.rows}
       loading={loading}
       emptyText={text.trialBalanceEmpty}
