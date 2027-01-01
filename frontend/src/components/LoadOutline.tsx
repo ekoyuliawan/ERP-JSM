@@ -11,11 +11,14 @@ export function ContentOutline() {
   );
 }
 
+/** How many rows stand for a table's before they arrive. */
+const outlineRows = 12;
+
 /** Bars where a table's rows are about to be, as far apart as they are. */
 export function OutlineRows() {
   return (
     <div aria-busy="true">
-      {Array.from({ length: 12 }, (_, row) => (
+      {Array.from({ length: outlineRows }, (_, row) => (
         <div key={row} className={styles.outline}>
           <Skeleton.Input active block size="small" />
           <Skeleton.Input active block size="small" />

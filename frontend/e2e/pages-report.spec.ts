@@ -641,14 +641,22 @@ test.describe('laporan', () => {
     const bars = table.locator('tbody [aria-busy] > div');
     await expect(bars).toHaveCount(12);
     const [first, second] = await bars.evaluateAll((rows) =>
-      rows.slice(0, 2).map((row) => ({
-        top: row.getBoundingClientRect().top,
-        rule: getComputedStyle(row).borderBottomWidth,
-        bar: row.querySelector('.ant-skeleton-input')?.getBoundingClientRect().height,
-      })),
+      rows.slice(0, 2).map((row) => {
+        const { top, height } = row.getBoundingClientRect();
+        const bar = row.querySelector('.ant-skeleton-input')?.getBoundingClientRect();
+        return {
+          top,
+          rule: getComputedStyle(row).borderBottomWidth,
+          bar: bar?.height,
+          // How much more room there is under the bar than over it, its rule counted out.
+          lean: bar && top + height - 1 - bar.bottom - (bar.top - top),
+        };
+      }),
     );
     expect(first).toMatchObject({ rule: '1px', bar: 8 });
-    expect(second.top - first.top).toBeLessThanOrEqual(36);
+    expect(Math.abs(first.lean ?? Infinity)).toBeLessThanOrEqual(1);
+    // As high as the rows are in a window this low.
+    expect(second.top - first.top).toBe(30);
 
     answered.resolve();
 

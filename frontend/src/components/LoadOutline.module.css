@@ -3,8 +3,22 @@
   grid-template-columns: 1fr 2fr 1fr;
   align-items: center;
   gap: var(--ant-margin-xl);
-  height: calc(var(--ant-control-height) - var(--ant-line-width));
+  /* As high as a row of the table it stands in, which a low window makes lower. */
+  height: calc(
+    var(--ant-line-height) * var(--ant-font-size) + 2 * var(--ant-table-cell-padding-block) +
+      var(--ant-line-width)
+  );
   border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+/* The row after the last is the table's own rule. */
+.outline:last-child {
+  border-bottom: 0;
+}
+
+/* No room of a line of text under the bar, which would lift it off the middle. */
+.outline :global(.ant-skeleton) {
+  display: flex;
 }
 
 /* As thin as a line of text, and no two rows alike, which is how names look. */
