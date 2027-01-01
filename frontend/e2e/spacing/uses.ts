@@ -103,7 +103,7 @@ export function installUses() {
     return moved.flatMap(({ node, from, to }): StateFinding[] => {
       const element = node instanceof Element ? node : node.parentElement;
       // The rows that take the place of their outline are the loading itself.
-      if (element === null || element.closest('tbody, .ant-skeleton') !== null) {
+      if (element?.closest('tbody, .ant-skeleton') !== null) {
         return [];
       }
       const [x, y] = [to.x - from.x, to.y - from.y];

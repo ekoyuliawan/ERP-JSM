@@ -305,7 +305,7 @@ export function installFaults() {
   /** Whether a button is drawn as one, not as a word of the page. */
   const drawn = (element: Element) => {
     const { borderTopWidth, borderTopColor, backgroundColor } = styleOf(element);
-    const clear = (color: string) => color === 'transparent' || /, 0\)$/.test(color);
+    const clear = (color: string) => color === 'transparent' || color.endsWith(', 0)');
     return (parseFloat(borderTopWidth) > 0 && !clear(borderTopColor)) || !clear(backgroundColor);
   };
   const paper = () => {
