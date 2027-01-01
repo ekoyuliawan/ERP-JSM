@@ -20,6 +20,11 @@ export interface ListColumn<Row> {
   align?: 'right';
   /** What a row is known by, which cannot be hidden: its party and its Total. */
   always?: true;
+  /**
+   * A party whose name of 25 letters the columns that yield give way for, below 1366px. From
+   * there the list has room for it without hiding any (#765).
+   */
+  keepsName?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
   /**
@@ -46,7 +51,7 @@ export function columnWidth(
 
 type ColumnOptions = Pick<
   ListColumn<never>,
-  'always' | 'least' | 'yields' | 'sortKey' | 'sortsDownFirst'
+  'always' | 'keepsName' | 'least' | 'yields' | 'sortKey' | 'sortsDownFirst'
 >;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
