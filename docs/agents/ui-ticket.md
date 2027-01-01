@@ -1,6 +1,6 @@
 # A ticket that changes what a screen looks like
 
-`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024), which every page has since #540. A screen is done when it looks like its 4B picture, not only when its tests pass (#307: nobody had opened the picture). The look as a whole is finished under **When the look is finished** below. Where a page differs from its board on purpose, the PR that built it says why under "Selisih dari 4B".
+`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024), which every page has since #540. A screen is done when it looks like its 4B picture, not only when its tests pass (#307). The look as a whole is finished under **When the look is finished** below. Where a page differs from its board on purpose, the PR that built it says why under "Selisih dari 4B".
 
 ## 4B
 
@@ -63,11 +63,11 @@ A report to the user says "selesai" or "sudah rapi" only beside the states that 
 3. **Three checks more**, for every ticket that changes a look, also a small one:
    - **Use it**: `npm run sweep -- <part of the route>` in `frontend/` (faster with `E2E_BASE_URL` at a `vite preview`) points at, Tabs through and presses every kind of control, and saves an empty form; a changed shared component takes one page of each kind that holds it. The changed pages are enough: CI sweeps them all. Still pictures cannot show this. **Done when each finding of `.scratch/sweep/laporan.md` was looked at in its picture and is fixed, or named in the PR with why it stands.**
    - **Worst-case data**, on the pages the ticket changes (`npm run shoot -- <route> --keadaan terburuk`), with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle. **The picture holds what changed**, or it tests nothing: a changed message needs the state after a refused save, from `npm run sweep` (from `--keadaan ditolak` once #741 adds it). Every record of a fixture is one the server could return: a list holds a row of each status, a posted one has its number in the server's format, and a code is as long as the company's own (12 letters for a Rekening Kas/Bank, invented: this repo is public). Then: a 100-character name without spaces, 13-digit amounts, 60 lines, nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type.
-   - **A Tampilan review**, with the prompt below, by the PR's one reviewer (**Code review** in `docs/agents/implement.md`), in one prompt with the review of behaviour when the change needs both. The hand that built a page does not review its look (#518 shipped cramped). One round: a fresh reviewer always finds something else.
+   - **A Tampilan review**, with the prompt below, by the PR's one reviewer (**Code review** in `docs/agents/implement.md`), in one prompt with the review of behaviour when the change needs both. The builder does not review their own look (#518). One round: a fresh reviewer always finds something else.
 
-   **Done when the PR body has a section "## Uji tampilan" with `sweep`, `break-ui` and `Tinjauan Tampilan`, each at the start of a line and followed by what it found and what became of it** (or "tidak ada temuan"), who reviewed, and which pictures were opened. `tests-gate` checks that it is written (`scripts/check-ui-evidence.mjs`). "Tidak dijalankan: <alasan>" passes only when no reference image changed, and never for "hanya teks": a longer text is what made #724.
+   **Done when the PR body has a section "## Uji tampilan" with `sweep`, `break-ui` and `Tinjauan Tampilan`, each at the start of a line and followed by what it found and what became of it** (or "tidak ada temuan"), who reviewed, and which pictures were opened. `tests-gate` checks that it is written (`scripts/check-ui-evidence.mjs`). "Tidak dijalankan: <alasan>" passes only when no reference image changed, and never for "hanya teks" (#724).
 
-4. **Reference images**, below, before the PR.
+4. **Reference images**, below.
 
 ### Prompt of the Tampilan reviewer
 
@@ -81,9 +81,11 @@ P0 and P1 are fixed on the branch; P2 follows **Findings** in `docs/agents/imple
 
 CI compares each page type with `frontend/e2e/reference-images/`, and only its runner draws those images: fonts render differently elsewhere.
 
+Draw them before the PR is opened. A later push that changes the look draws them at once, without waiting for `e2e` to fail. A wide change's draft PR (**Full suite** in `docs/agents/implement.md`) draws them before it is marked ready.
+
 1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`, beside `scripts/verify.sh static`.
 2. `gh run list --workflow reference-images.yml --branch <branch> --limit 1` gives the run. Its step "Images that differ from the branch" names what changed; nothing there means nothing to commit.
 3. Otherwise empty the snapshots folder (`gh run download` does not overwrite), then `gh run download <run-id> -n reference-images -D frontend/e2e/reference-images`, and look at each changed image, beside the 4B board too. In a cloud container the download needs `*.blob.core.windows.net` among the environment's allowed domains; without it, ask the user to add it.
 4. Commit them once `scripts/verify.sh static` has finished, and give the reason in the PR. No stage of it reads the images, so a commit of images alone needs no second run.
 
-When the `e2e` job still fails on an image, the same four steps redraw it.
+An `e2e` job that still fails on an image is redrawn the same way.

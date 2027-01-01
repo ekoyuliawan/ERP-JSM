@@ -12,6 +12,8 @@ Two tickets run side by side only when they edit no common hand-written file; ge
 
 A collision is named in the recommendation with the shared files, and the second ticket waits for the first PR to merge. Two PRs that still conflict are merged one at a time: squash-merge the first, let the second's session merge `origin/main`, then merge it once its checks are green again.
 
+One CI run takes 16 jobs and GitHub Free runs 20 at once, so at most three PRs wait on CI together: other tickets go on, and their push waits its turn. A ticket whose blocker has merged starts at once.
+
 ## Merging `origin/main`
 
 A PR conflicts when a parallel ticket merged first; tickets of one Slice share `api/openapi.yaml`, `messages/index.ts`, `queryKeys.ts`, `router.tsx`, `navigation.ts`, `permissionTable.ts`, `GLOSSARY.md` and the migration folder.
