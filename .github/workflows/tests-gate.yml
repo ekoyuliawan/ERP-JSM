@@ -1,10 +1,11 @@
 name: Tests gate
 
-# Separate from ci.yml so adding or removing the `tests-reviewed` label reruns only this.
-# It also holds the migration number check: both compare the branch with its base.
+# Separate from ci.yml so adding or removing the `tests-reviewed` label, or editing the PR body,
+# reruns only this. It also holds the migration number and UI evidence checks: all three compare
+# the branch with its base.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 permissions:
   contents: read
@@ -26,3 +27,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           TESTS_REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'tests-reviewed') && '1' || '' }}
+      # The body is the author's text: it reaches the script as a variable, never in the command.
+      - run: node scripts/check-ui-evidence.mjs "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
