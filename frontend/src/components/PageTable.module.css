@@ -98,12 +98,7 @@
   color: var(--ant-color-link);
 }
 
-/* A column of buttons has nothing to say on paper, where none can be pressed (#760). */
 @media print {
-  .rowActions {
-    display: none !important;
-  }
-
   .keptOnSheet {
     break-inside: avoid;
   }

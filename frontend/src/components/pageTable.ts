@@ -35,7 +35,7 @@ export const totalRowClass = styles.total ?? '';
 export const rowActionClass = styles.action ?? '';
 
 /** The column of a row's buttons and links, head and cells, which paper leaves out. */
-export const actionsColumnClass = styles.rowActions ?? '';
+export const actionsColumnClass = 'row-actions';
 
 /** A short part of a page, which paper keeps on one sheet under its name. */
 export const keptOnSheetClass = styles.keptOnSheet ?? '';
