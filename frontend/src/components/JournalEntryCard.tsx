@@ -10,6 +10,7 @@ import { isForeignEntry } from '../lib/journal';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { Amount } from './Amount';
+import { CutText } from './CutText';
 import styles from './JournalEntryCard.module.css';
 import { SheetLines } from './SheetLines';
 
@@ -178,12 +179,18 @@ function columns(
           <div className={styles.account}>
             {reads ? (
               <Link {...ledgerOf(account, entry.entry_date)} className={styles.name}>
-                {name}
+                <CutText whole={name} />
               </Link>
             ) : (
-              <span className={styles.name}>{name}</span>
+              <span className={styles.name}>
+                <CutText whole={name} focusable />
+              </span>
             )}
-            {memo !== undefined && <span className={styles.memo}>{memo}</span>}
+            {memo !== undefined && (
+              <span className={styles.memo}>
+                <CutText whole={memo} focusable />
+              </span>
+            )}
           </div>
         );
       },
@@ -194,14 +201,14 @@ function columns(
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
       // A share of the card while a line names one: a wide card then has room for the name on one line.
       width: entry.lines.some(({ cost_center }) => cost_center !== undefined)
-        ? '22%'
+        ? '28%'
         : 'var(--ant-short-name-width)',
       // Where the share is too narrow for it, the name turns to a next line: none of it is hidden.
       render: (_, { cost_center: center }) =>
         center === undefined ? (
           '–'
         ) : (
-          <span className={styles.name}>{text.refLabel(center.code, center.name)}</span>
+          <span className={styles.wrapped}>{text.refLabel(center.code, center.name)}</span>
         ),
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({

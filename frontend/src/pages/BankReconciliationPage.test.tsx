@@ -269,6 +269,23 @@ describe('Rekonsiliasi Bank', () => {
     expect(await screen.findByRole('button', { name: text.save })).toBeDisabled();
   });
 
+  it('tidak mengulang nomor dokumen di Keterangannya', async () => {
+    const lines = [
+      line('0190f1d2-0000-7000-8000-000000c00900', {
+        entry_date: '2026-03-02',
+        source_number: 'PV/BCA/2026/03/0001',
+        side: 'CREDIT',
+        amount: '1000',
+      }),
+    ].map((each) => ({
+      ...each,
+      description: 'Pembayaran Vendor PV/BCA/2026/03/0001 kepada PT Gudang Aman',
+    }));
+    await openReconciliationAs(admin, { ...draft, lines });
+
+    expect(screen.getByText('Pembayaran Vendor kepada PT Gudang Aman')).toBeInTheDocument();
+  });
+
   // Ticking against a bank statement needs every line, however many: nothing is held back.
   it('menampilkan semua baris untuk dicentang, juga lebih dari 12', async () => {
     const lines = Array.from({ length: 13 }, (_, index) =>
@@ -694,7 +711,7 @@ describe('Rekonsiliasi Bank', () => {
     await user.click(screen.getByRole('button', { name: text.complete }));
 
     expect(
-      await screen.findByText('harus 0 sebelum rekonsiliasi diselesaikan'),
+      await screen.findByText('Harus 0 sebelum rekonsiliasi diselesaikan'),
     ).toBeInTheDocument();
 
     server.use(

@@ -31,7 +31,7 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
-import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import { namedReconciliationAnswers, reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { sheetsOf } from './pdf.ts';
 import { fiscalYears } from './fixtures/ownPages.ts';
 import { measureRoom } from './spacing/measure.ts';
@@ -279,11 +279,12 @@ test.describe('laporan', () => {
 
       // A box that scrolls is one piece on paper: what passes its first sheet is lost.
       await expect(page.locator(workScrollerSelector)).toHaveCSS('overflow', 'visible');
-      // Nor is a table's foot made a plain row group: Chrome then drops the last rows on paper.
+      // A foot that repeats would say the Total on every sheet (#775); that none of the rows is lost
+      // for it is read on the paper itself, below.
       const feet = await page
         .locator('tfoot')
         .evaluateAll((all) => all.map((foot) => getComputedStyle(foot).display));
-      expect(feet.filter((display) => display !== 'table-footer-group')).toEqual([]);
+      expect(feet.filter((display) => display !== 'table-row-group')).toEqual([]);
     });
   }
 
@@ -1302,4 +1303,282 @@ test.describe('isi kertas Rekonsiliasi Bank dan Umur Piutang', () => {
       expect(orphaned).toEqual([]);
     });
   }
+});
+
+// What an accountant looks for is read at once on a laptop (#775).
+test.describe('halaman kerja akuntan', () => {
+  const { answers, journalsOfDocuments, namedLedger, partyName, receivablesAging, trialBalance } =
+    reportData;
+  const text = messages.reports;
+
+  const laptop = { width: 1366, height: 650 };
+  const visit = async (page: Page, path: string, instead: Record<string, unknown>) => {
+    await page.setViewportSize(laptop);
+    await openAt(page, path, page.locator('main table').first(), instead);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator(busy)).toHaveCount(0);
+  };
+  /** The rows of the table that do not show the party's whole name in their words. */
+  const namesCut = (page: Page) =>
+    page.locator('main tbody tr').evaluateAll(
+      (rows, name) =>
+        rows.flatMap((row) => {
+          const words = [...row.querySelectorAll('td')].find((cell) =>
+            cell.textContent.includes(name),
+          );
+          if (words === undefined) {
+            return [];
+          }
+          const cut = [...words.querySelectorAll<HTMLElement>('*')].some(
+            (each) =>
+              getComputedStyle(each).overflowX !== 'visible' && each.scrollWidth > each.clientWidth,
+          );
+          return cut ? [words.textContent] : [];
+        }),
+      partyName,
+    );
+
+  for (const [name, path, instead] of [
+    [
+      'Buku Besar',
+      `/finance/general-ledger?account_id=${namedLedger.account.id}`,
+      { ...answers, '/api/v1/reports/general-ledger': namedLedger },
+    ],
+    [
+      'Rekonsiliasi Bank',
+      `/cash-bank/reconciliations/${reconciliation.id}`,
+      namedReconciliationAnswers,
+    ],
+  ] as const) {
+    test(`${name} memperlihatkan nama pihak 31 huruf utuh, tanpa mengulang nomornya`, async ({
+      page,
+    }) => {
+      await visit(page, path, instead);
+      const rows = page.locator('main tbody tr').filter({ hasText: partyName });
+      await expect(rows).toHaveCount(journalsOfDocuments.length);
+
+      expect(await namesCut(page)).toEqual([]);
+      // The number stands in its own column only.
+      for (const { number } of journalsOfDocuments) {
+        const row = rows.filter({ hasText: number });
+        expect((await row.innerText()).split(number)).toHaveLength(2);
+      }
+    });
+  }
+
+  test('tautan bulan tidak bergeser saat dipilih', async ({ page }) => {
+    await visit(page, '/finance/trial-balance', answers);
+    const presets = page.getByRole('group', { name: text.periodLabel }).getByRole('button');
+    const places = () =>
+      presets.evaluateAll((all) =>
+        all.map((each) => {
+          const { left, width } = each.getBoundingClientRect();
+          return [Math.round(left), Math.round(width)];
+        }),
+      );
+    const before = await places();
+
+    for (const name of [messages.documentForm.lastMonth, messages.documentForm.thisMonth]) {
+      const preset = page.getByRole('button', { name });
+      await preset.click();
+      await expect(preset).toHaveAttribute('aria-pressed', 'true');
+      expect(await places()).toEqual(before);
+    }
+  });
+
+  test('tombol Tutup terlihat saat Tahun Fiskal dibuka, dengan tiga tahun', async ({ page }) => {
+    const [year] = fiscalYears.items;
+    const open = (number: number): Schemas['FiscalYear'] => ({
+      id: `0190f1d2-0000-7000-8000-00000000${String(number)}`,
+      name: `TF ${String(number)}`,
+      start_date: `${String(number)}-01-01`,
+      end_date: `${String(number)}-12-31`,
+      closing_entry_numbers: [],
+      periods: year.periods.map((period, index) => ({
+        id: `0190f1d2-0000-7000-8000-0000${String(number)}00${String(index + 10)}`,
+        status: 'OPEN',
+        start_date: period.start_date.replace('2026', String(number)),
+        end_date: period.end_date.replace('2026', String(number)),
+        version: period.version,
+      })),
+    });
+    // TF 2026 is closed through October, so its November is the one to close; newest comes first.
+    const current = open(2026);
+    current.periods = current.periods.map((period, index) =>
+      index < 10 ? { ...period, status: 'CLOSED' as const } : period,
+    );
+    const closable = current.periods[10]?.id;
+    await visit(page, '/finance/fiscal-years', {
+      '/api/v1/me': { ...me, permissions: ['fiscal_period.read', 'fiscal_period.update'] },
+      '/api/v1/fiscal-years': {
+        ...fiscalYears,
+        items: [open(2028), open(2027), current],
+        total: 3,
+        closable_period_id: closable,
+        reopenable_period_id: current.periods[9]?.id,
+      },
+    });
+
+    await expect(page.getByRole('button', { name: messages.fiscalPeriods.close })).toBeInViewport({
+      ratio: 1,
+    });
+  });
+
+  // A Faktur Pajak credited late says so under its number, which widens its column.
+  const vatWithoutLateCredit: unknown = JSON.parse(
+    JSON.stringify(reportData.ordinary['/api/v1/reports/vat']).replaceAll(
+      '"late_credit":true',
+      '"late_credit":false',
+    ),
+  );
+
+  const emptyReports = [
+    {
+      name: 'Neraca Saldo',
+      path: '/finance/trial-balance',
+      api: '/api/v1/reports/trial-balance',
+      empty: {
+        ...trialBalance,
+        rows: [],
+        totals: Object.fromEntries(Object.keys(trialBalance.totals).map((key) => [key, '0'])),
+      },
+      heads: [text.debit, text.credit],
+    },
+    {
+      name: 'Laporan PPN',
+      path: '/finance/vat-report',
+      api: '/api/v1/reports/vat',
+      empty: {
+        ...reportData.vatReport,
+        output: { ...reportData.vatReport.output, rows: [] },
+        credit_notes: { ...reportData.vatReport.credit_notes, rows: [] },
+        input: { ...reportData.vatReport.input, rows: [] },
+        input_without_tax_invoice: { ...reportData.vatReport.input_without_tax_invoice, rows: [] },
+        input_not_creditable: { ...reportData.vatReport.input_not_creditable, rows: [] },
+        output_collected: { ...reportData.vatReport.output_collected, rows: [] },
+        output_not_received: { ...reportData.vatReport.output_not_received, rows: [] },
+        voided_later: [],
+      },
+      filled: vatWithoutLateCredit,
+      heads: [
+        messages.vatReport.taxInvoiceColumn,
+        messages.vatReport.documentColumn,
+        messages.vatReport.customerColumn,
+        messages.vatReport.dppColumn,
+        messages.vatReport.ppnColumn,
+      ],
+    },
+    {
+      name: 'Umur Piutang',
+      path: '/sales/receivables-aging',
+      api: '/api/v1/reports/receivables-aging',
+      empty: { ...receivablesAging, customers: [] },
+      // Not Jumlah, which a Kredit Pelanggan in parentheses widens.
+      heads: ['1–30 hari', '> 90 hari'],
+    },
+  ] as const;
+
+  for (const report of emptyReports) {
+    test(`${report.name} tanpa isi memakai lebar kolom yang sama dengan yang berisi`, async ({
+      page,
+    }) => {
+      const widthsOfHeads = () =>
+        page
+          .locator('main table')
+          .first()
+          .locator('thead th')
+          .evaluateAll(
+            (heads, named) =>
+              heads
+                .filter((head) => named.includes(head.textContent))
+                .map((head) => Math.round(head.getBoundingClientRect().width)),
+            report.heads as readonly string[] as string[],
+          );
+      await visit(page, report.path, {
+        ...reportData.ordinary,
+        ...('filled' in report && { [report.api]: report.filled }),
+      });
+      const filled = await widthsOfHeads();
+      await visit(page, report.path, { ...reportData.ordinary, [report.api]: report.empty });
+
+      expect(await widthsOfHeads()).toEqual(filled);
+    });
+  }
+
+  test('Belum diterima per Pelanggan tanpa isi memakai lebar kolom umur yang sama', async ({
+    page,
+  }) => {
+    const aged = Object.fromEntries(
+      Object.keys(unreceived.totals).map((key) => [key, key === 'count' ? 1 : '999999999']),
+    );
+    const [row] = unreceived.rows;
+    const api = '/api/v1/reports/unreceived-withholding-certificates';
+    const widthsOfHeads = async (report: unknown) => {
+      await page.setViewportSize(laptop);
+      await openAt(
+        page,
+        '/sales/withholding-certificates#belum-diterima',
+        page
+          .getByRole('region', { name: messages.withholdingCertificates.reportTitle })
+          .locator('table')
+          .first(),
+        { ...reportData.ordinary, '/api/v1/withholding-certificates': certificates, [api]: report },
+      );
+      await expect(page.locator(busy)).toHaveCount(0);
+      const { reportBuckets } = messages.withholdingCertificates;
+      return Promise.all(
+        Object.values(reportBuckets).map(async (name) => {
+          const head = page.getByRole('columnheader', { name, exact: true });
+          return Math.round((await head.boundingBox())?.width ?? 0);
+        }),
+      );
+    };
+    const filled = await widthsOfHeads({
+      ...unreceived,
+      rows: [{ ...row, aging: aged }],
+      totals: aged,
+    });
+
+    expect(await widthsOfHeads({ ...unreceived, rows: [] })).toEqual(filled);
+  });
+
+  test('Neraca Saldo tanpa isi menaruh Total di kaki jendela', async ({ page }) => {
+    await visit(page, '/finance/trial-balance', {
+      ...answers,
+      '/api/v1/reports/trial-balance': emptyReports[0].empty,
+    });
+    const box = await page.locator(workScrollerSelector).boundingBox();
+    const foot = await page.locator('main tfoot').boundingBox();
+
+    expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeCloseTo((box?.y ?? 0) + (box?.height ?? 0), 0);
+  });
+
+  // The Total closes the report: a sheet that breaks inside a Pelanggan does not carry it.
+  test('Ctrl P Umur Piutang dua lembar menulis Total akhir sekali, di lembar terakhir', async ({
+    page,
+  }) => {
+    const total = '7.777.777.777';
+    await visit(page, '/sales/receivables-aging', {
+      ...reportData.ordinary,
+      '/api/v1/reports/receivables-aging': {
+        ...receivablesAging,
+        customers: receivablesAging.customers,
+        totals: { ...receivablesAging.totals, balance: '7777777777' },
+      },
+    });
+    await printInArial(page);
+    const sheets = await sheetsOf(await page.pdf({ format: 'A4', preferCSSPageSize: true }));
+
+    expect(sheets.length).toBeGreaterThan(1);
+    expect(sheets.map((sheet) => sheet.split(total).length - 1)).toEqual(
+      sheets.map((_, index) => (index === sheets.length - 1 ? 1 : 0)),
+    );
+    // A row group foot is what Chrome once dropped the last rows beside: each is on paper, once.
+    const paper = sheets.join('\n');
+    for (const { invoices } of receivablesAging.customers) {
+      for (const { number } of invoices) {
+        expect(paper.split(number), number).toHaveLength(2);
+      }
+    }
+  });
 });

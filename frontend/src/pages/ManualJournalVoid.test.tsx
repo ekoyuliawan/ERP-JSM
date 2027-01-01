@@ -276,7 +276,7 @@ describe('Void Jurnal Umum', () => {
       expect(
         within(dialog).getByLabelText(messages.voidForm.dateLabel),
       ).toHaveAccessibleDescription(
-        'tanggal 2026-12-15 tidak berada di Periode Fiskal yang terbuka',
+        'Tanggal 2026-12-15 tidak berada di Periode Fiskal yang terbuka',
       );
     });
     expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
@@ -382,7 +382,7 @@ describe('Void Jurnal Umum', () => {
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
-    expect(within(dialog).getByText('entri jurnal ini sudah dibalik')).toBeInTheDocument();
+    expect(within(dialog).getByText('Entri jurnal ini sudah dibalik')).toBeInTheDocument();
     expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 
@@ -413,7 +413,7 @@ describe('Void Jurnal Umum', () => {
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
-    expect(within(dialog).getByText('alokasi melebihi sisa tagihan')).toBeInTheDocument();
+    expect(within(dialog).getByText('Alokasi melebihi sisa tagihan')).toBeInTheDocument();
     expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 

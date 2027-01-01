@@ -13,6 +13,7 @@ import {
 
 export const officialReceipt = {
   title: 'KUITANSI',
+  runningTitle: 'Kuitansi',
   print: 'Cetak Kuitansi',
   relatedTitle: 'Kuitansi',
   invoiceNumberLabel: 'No. Faktur',
@@ -64,6 +65,7 @@ export const officialReceipt = {
 
 export const salesInvoicePrint = {
   title: 'FAKTUR PENJUALAN',
+  runningTitle: 'Faktur Penjualan',
   numberLabel: 'Nomor',
   taxInvoiceLabel: 'Faktur Pajak',
   taxInvoice: (number: string, date: string) => `${number}, ${date}`,
@@ -77,7 +79,6 @@ export const salesInvoicePrint = {
   nitku: (nitku: string) => `NITKU ${nitku}`,
   lineNumberLabel: 'No',
   itemLabel: 'Barang/Jasa',
-  descriptionLabel: 'Deskripsi',
   quantityLabel: 'Kuantitas',
   unitLabel: 'Satuan',
   unitPriceLabel: 'Harga Satuan',

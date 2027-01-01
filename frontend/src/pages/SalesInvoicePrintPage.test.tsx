@@ -80,7 +80,7 @@ describe('Cetak Faktur Penjualan', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['No', 'Barang/Jasa', 'Deskripsi', 'Kuantitas', 'Satuan', 'Harga Satuan', 'Jumlah']);
+    ).toEqual(['No', 'Barang/Jasa', 'Kuantitas', 'Satuan', 'Harga Satuan', 'Jumlah']);
     const row = within(table).getByText('Jasa Outsourcing Maret').closest('tr');
     if (row === null) {
       throw new Error('no printed line');
@@ -91,8 +91,8 @@ describe('Cetak Faktur Penjualan', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       '1',
-      'JASA — Jasa Outsourcing',
-      'Jasa Outsourcing Maret',
+      // The Deskripsi under the name, as it says more than the name does.
+      'JASA — Jasa OutsourcingJasa Outsourcing Maret',
       '2,5',
       'Orang',
       '4.800.000,00',

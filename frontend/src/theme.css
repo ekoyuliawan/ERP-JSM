@@ -27,6 +27,23 @@ body {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
 }
 
+/* A message takes the focus so that it is read and Tab starts there (FailureMessage,
+   SuccessMessage, LoadFailed): a ring around its box made it look like an isian that was chosen.
+   What can be pressed in it keeps its own. Also in dialogs, which stand outside `.app-theme`. */
+[data-message]:focus-visible {
+  outline: none;
+}
+
+/* A plain button takes the browser's font, as the month and year over a calendar did. */
+.ant-picker-header-view button {
+  font-family: inherit;
+}
+
+/* The box of a value starts where its label does: AntD keeps room around a `code`. */
+output > .ant-typography > code {
+  margin-inline-start: 0;
+}
+
 /* A word with no end of it in a message, such as a number the server quotes, wraps under its own
    isian instead of running over the next one (#727). */
 .ant-form-item-explain {
@@ -119,5 +136,16 @@ body {
   [class*='ant-slide-'],
   [class*='ant-move-'] {
     transform: none !important;
+  }
+}
+
+/* On paper the Total closes its table once, not every sheet it breaks over (#775). */
+@media print {
+  main tfoot {
+    display: table-row-group;
+  }
+
+  main tfoot tr {
+    break-inside: avoid;
   }
 }

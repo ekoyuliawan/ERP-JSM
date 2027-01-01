@@ -1,6 +1,6 @@
 import { theme } from 'antd';
 
-import { listCodeMost } from '../theme';
+import { listCodeMost, pagePadding } from '../theme';
 import { useListCellPadding } from './useContentTheme';
 import { useTextWidth } from './useTextWidth';
 
@@ -16,5 +16,8 @@ export function useCodeRoom(codes: readonly string[]): number {
     codes,
     `${String(token.fontWeightStrong)} ${String(token.fontSize)}px ${token.fontFamily}`,
   );
-  return width === 0 ? 0 : Math.min(listCodeMost, width + 2 * cellPadding + 2);
+  // The first column of a list without checkboxes keeps the page's own room before it, and less
+  // after: more than a cell's two sides below 1366px.
+  const beside = Math.max(2 * cellPadding, pagePadding + token.paddingXXS);
+  return width === 0 ? 0 : Math.min(listCodeMost, width + beside + 2);
 }

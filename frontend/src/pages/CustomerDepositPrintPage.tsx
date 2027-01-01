@@ -59,6 +59,7 @@ function PrintedDeposit({
       bill={deposit}
       company={company}
       title={text.title}
+      runningTitle={text.runningTitle}
       voidedLabel={text.voided}
       totalsTitle={text.totalsTitle}
       totals={[
@@ -66,10 +67,10 @@ function PrintedDeposit({
         { label: text.amountLabel, amount: deposit.amount ?? '0' },
         { label: shared.totalDppLabel, amount: deposit.dpp_amount ?? '0' },
         { label: shared.totalPpnLabel, amount: deposit.ppn_amount ?? '0' },
-        { label: shared.totalLabel, amount: deposit.total },
+        { label: shared.totalLabel, amount: deposit.total, due: collected.length === 0 },
         ...(collected.length === 0
           ? []
-          : [...collected, { label: shared.netTotalLabel, amount: deposit.net_total }]),
+          : [...collected, { label: shared.netTotalLabel, amount: deposit.net_total, due: true }]),
       ]}
       amountDue={deposit.net_total}
     >

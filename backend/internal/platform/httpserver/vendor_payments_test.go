@@ -236,7 +236,7 @@ func TestAVendorPaymentRefusesWhatAnAPBillDoesNotOwe(t *testing.T) {
 	number := valueOf(bill.Number)
 
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(bill.ID, "1000001"))),
-		"allocations.0.cash: Dilunasi 1000001 melebihi sisa tagihan "+number+", yaitu 1000000")
+		"allocations.0.cash: Dilunasi 1.000.001,00 melebihi sisa tagihan "+number+", yaitu 1.000.000,00")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(theirs.ID, "1"))),
 		"allocations.0.bill_id: tagihan "+valueOf(theirs.Number)+" milik Vendor lain")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-09", vendorAllocation(bill.ID, "1"))),
@@ -275,7 +275,7 @@ func TestPostingAVendorPaymentRechecksWhatTheAPBillStillOwes(t *testing.T) {
 
 	res := vendorPayments.transition(t, p.srv.URL, p.admin, "post", waiting.ID, waiting.Version)
 
-	wantRefusal(t, res, "allocations.0.cash: Dilunasi 600000 melebihi sisa tagihan "+valueOf(bill.Number)+", yaitu 500000")
+	wantRefusal(t, res, "allocations.0.cash: Dilunasi 600.000,00 melebihi sisa tagihan "+valueOf(bill.Number)+", yaitu 500.000,00")
 }
 
 func TestPostingAVendorPaymentThatTakesTheCashAccountBelowZeroIsRefused(t *testing.T) {

@@ -47,6 +47,7 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
       refColumn('customer', text.customerLabel, ({ customer }) => customer, {
         always: true,
         sortKey: 'customer',
+        keepsName: true,
       }),
       dateColumn('date', text.dateColumnLabel, (payment) => payment.document_date, {
         sortKey: 'date',

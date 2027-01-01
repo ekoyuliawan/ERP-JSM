@@ -218,7 +218,7 @@ describe('Umur Piutang', () => {
     );
     renderApp('/sales/receivables-aging?as_of=2027-03-31');
 
-    expect(await screen.findByText('wajib diisi')).toBeInTheDocument();
+    expect(await screen.findByText('Wajib diisi')).toBeInTheDocument();
     expect(screen.getByLabelText(messages.reports.asOfLabel)).toHaveAttribute(
       'aria-invalid',
       'true',

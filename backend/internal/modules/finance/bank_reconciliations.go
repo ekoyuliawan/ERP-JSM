@@ -230,7 +230,7 @@ func (s *service) UpdateBankReconciliation(ctx context.Context, by uuid.UUID, id
 	if len(fields) > 0 {
 		return BankReconciliation{}, &core.ValidationError{Fields: fields}
 	}
-	err = s.withReconciliation(ctx, id, func(q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error {
+	err = s.withReconciliation(ctx, id, func(_ pgx.Tx, q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error {
 		if err := draftOnly(current, change.Version); err != nil {
 			return err
 		}
@@ -273,7 +273,7 @@ func (s *service) UpdateBankReconciliation(ctx context.Context, by uuid.UUID, id
 // the lines still in transit as the report of that date.
 func (s *service) CompleteBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (BankReconciliation, error) {
 	now := s.now()
-	err := s.withReconciliation(ctx, id, func(q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error {
+	err := s.withReconciliation(ctx, id, func(tx pgx.Tx, q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error {
 		if err := draftOnly(current, version); err != nil {
 			return err
 		}
@@ -290,8 +290,12 @@ func (s *service) CompleteBankReconciliation(ctx context.Context, by uuid.UUID, 
 			return err
 		}
 		if !figures.difference.IsZero() {
+			currency, err := s.DocumentCurrency(ctx, tx)
+			if err != nil {
+				return err
+			}
 			return &core.ValidationError{Fields: []core.FieldError{{
-				Field: "difference", Message: "harus 0 sebelum rekonsiliasi diselesaikan; selisih saat ini " + figures.difference.String(),
+				Field: "difference", Message: "harus 0 sebelum rekonsiliasi diselesaikan; selisih saat ini " + currency.Format(figures.difference),
 			}}}
 		}
 		var inTransit []uuid.UUID
@@ -332,7 +336,7 @@ func (s *service) CompleteBankReconciliation(ctx context.Context, by uuid.UUID, 
 // its Draft, which is only possible while the Cash Account has no other Draft.
 func (s *service) ReopenBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (BankReconciliation, error) {
 	now := s.now()
-	err := s.withReconciliation(ctx, id, func(q *store.Queries, current store.LockBankReconciliationRow, _ uuid.UUID) error {
+	err := s.withReconciliation(ctx, id, func(_ pgx.Tx, q *store.Queries, current store.LockBankReconciliationRow, _ uuid.UUID) error {
 		if BankReconciliationStatus(current.Status) != BankReconciliationCompleted {
 			return reconciliationRefusal("status", "hanya rekonsiliasi Selesai yang dapat dibuka kembali")
 		}
@@ -374,7 +378,7 @@ func (s *service) ReopenBankReconciliation(ctx context.Context, by uuid.UUID, id
 // withReconciliation runs fn in a transaction that holds the Cash Account of reconciliation id
 // and then the reconciliation itself, in that order, so the rules that look across a Cash
 // Account's reconciliations (one Draft, dates in order, a line matched once) cannot be raced.
-func (s *service) withReconciliation(ctx context.Context, id uuid.UUID, fn func(q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error) error {
+func (s *service) withReconciliation(ctx context.Context, id uuid.UUID, fn func(tx pgx.Tx, q *store.Queries, current store.LockBankReconciliationRow, accountID uuid.UUID) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		header, err := q.GetBankReconciliation(ctx, id)
@@ -392,7 +396,7 @@ func (s *service) withReconciliation(ctx context.Context, id uuid.UUID, fn func(
 		if err != nil {
 			return fmt.Errorf("lock bank reconciliation: %w", err)
 		}
-		return fn(q, current, cash.AccountID)
+		return fn(tx, q, current, cash.AccountID)
 	})
 }
 

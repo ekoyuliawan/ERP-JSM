@@ -620,7 +620,7 @@ describe('Form Tagihan Vendor', () => {
     await user.clear(numberInput());
     await user.clear(dateInput(text.taxInvoiceDateLabel));
     await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
-    await screen.findByText('sudah dipakai');
+    await screen.findByText('Sudah dipakai');
 
     await user.type(numberInput(), '04012600000012345');
 

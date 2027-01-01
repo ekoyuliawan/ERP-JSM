@@ -155,7 +155,8 @@ interface PrintedTotalsProps {
   /** Names the block for assistive technology; it is not drawn. */
   id: string;
   title: string;
-  rows: readonly { label: string; amount: string }[];
+  /** The row marked `due` is the amount the document is about, and stands out among the others. */
+  rows: readonly { label: string; amount: string; due?: boolean }[];
   minorUnit: number;
 }
 
@@ -164,27 +165,49 @@ export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps
   const { token } = theme.useToken();
   // Several documents on one page each name their own block.
   const headingId = `${id}-${useId()}`;
+  const dueLook = useDueLook();
   return (
     <Flex justify="end">
-      <section aria-labelledby={headingId} style={{ marginTop: token.marginSM }}>
+      {/* Never parted by a page break: a sheet that ended on Total would read as the amount due. */}
+      <section
+        aria-labelledby={headingId}
+        style={{ marginTop: token.marginSM, breakInside: 'avoid' }}
+      >
         <h2 id={headingId} style={{ position: 'absolute', left: -10000 }}>
           {title}
         </h2>
         <table style={{ borderCollapse: 'collapse' }}>
           <tbody>
-            {rows.map(({ label, amount }) => (
-              <tr key={label}>
-                <th scope="row" style={{ textAlign: 'left', paddingRight: token.paddingLG }}>
-                  {label}
-                </th>
-                <td style={{ textAlign: 'right' }}>{formatAmount(amount, minorUnit)}</td>
-              </tr>
-            ))}
+            {rows.map(({ label, amount, due = false }) => {
+              const look = due ? dueLook : { fontWeight: 'normal' };
+              return (
+                <tr key={label}>
+                  <th
+                    scope="row"
+                    style={{ ...look, textAlign: 'left', paddingRight: token.paddingLG }}
+                  >
+                    {label}
+                  </th>
+                  <td style={{ ...look, textAlign: 'right' }}>{formatAmount(amount, minorUnit)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </section>
     </Flex>
   );
+}
+
+/** The total closing a printed table, which stands out as the amount the document is about. */
+export function DueFigure({ children }: { children: ReactNode }) {
+  return <span style={useDueLook()}>{children}</span>;
+}
+
+/** Heavier, and one size up from whatever stands around it. */
+function useDueLook() {
+  const { token } = theme.useToken();
+  return { fontWeight: token.fontWeightStrong, fontSize: 'larger' };
 }
 
 /** The mark across a printed document that has been voided. */

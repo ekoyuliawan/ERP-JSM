@@ -565,3 +565,25 @@ for (const window of windows) {
     });
   });
 }
+
+// The box of the Password stood 3px right of its own name: AntD keeps that much around a `code`.
+test('kotak Password sementara sejajar dengan labelnya', async ({ page }) => {
+  await answerHealth(page);
+  await open(page, '/settings/users', {
+    '/api/v1/me': userData.manager,
+    '/api/v1/users': userData.list,
+  });
+  await page.route('**/api/v1/users/*/reset-password', async (route) => {
+    await route.fulfill({ json: userData.added });
+  });
+  const name = userData.list.items[1].name;
+  await page.getByRole('button', { name: messages.users.resetRow(name) }).click();
+  await page.getByRole('button', { name: messages.users.resetConfirm, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: messages.temporaryPassword.title });
+  await settled(dialog);
+
+  const leftOf = (part: Locator) => part.evaluate((box) => box.getBoundingClientRect().left);
+  const label = dialog.locator('label[for="temporary-password"]');
+
+  expect(await leftOf(dialog.locator('#temporary-password code'))).toBe(await leftOf(label));
+});

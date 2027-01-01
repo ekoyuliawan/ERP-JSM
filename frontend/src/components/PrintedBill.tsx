@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { CustomerDeposit, Me, SalesInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { runningWords } from '../lib/printRunning';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 import { CompanySignature } from './CompanySignature';
@@ -16,6 +17,8 @@ interface PrintedBillProps {
   bill: SalesInvoice | CustomerDeposit;
   company: Me['company'];
   title: string;
+  /** The title as a sentence says it, for the head of a later sheet. */
+  runningTitle: string;
   /** What the bill is about, under whom it bills and before its lines, such as Hal and Periode. */
   about?: readonly { label: string; value: string }[];
   voidedLabel: string;
@@ -24,7 +27,7 @@ interface PrintedBillProps {
   /** What is billed: a table of its lines. */
   children: ReactNode;
   totalsTitle: string;
-  totals: readonly { label: string; amount: string }[];
+  totals: readonly { label: string; amount: string; due?: boolean }[];
   /** The amount the Terbilang spells; only an IDR bill has one. */
   amountDue: string;
 }
@@ -54,7 +57,15 @@ export function PrintedBill(props: PrintedBillProps) {
         ]),
   ];
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(
+        `${props.runningTitle} ${bill.number ?? bill.draft_code}`,
+        billed?.name,
+        bill.status === 'VOIDED' && props.voidedLabel,
+      )}
+    >
       {/* Whom it bills stands beside its facts, not under them: a short bill then fits one page. */}
       <Flex justify="space-between" align="start" gap={token.marginLG}>
         <div style={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}>

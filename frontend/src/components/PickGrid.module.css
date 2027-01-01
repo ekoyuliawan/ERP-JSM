@@ -118,6 +118,13 @@
   color: var(--ant-color-text-secondary);
 }
 
+/* What is said under a row stays under its document while the columns are scrolled sideways. */
+.note {
+  position: sticky;
+  left: calc(var(--ant-line-number-width) + var(--ant-grid-cell-padding));
+  width: fit-content;
+}
+
 /* What takes the focus is brought out from under the frozen columns and the sums. */
 .grid tbody td :is(input) {
   scroll-margin-inline-start: calc(

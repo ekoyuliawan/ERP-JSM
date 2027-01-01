@@ -47,6 +47,8 @@ type reportSheet struct {
 	row    int
 	// Style ids.
 	money, date, bold int
+	// currency is the Base Currency the amounts are in.
+	currency finance.Currency
 }
 
 // reportHeader is what heads every exported report, the kop in spec Ekspor Excel.
@@ -115,7 +117,11 @@ func newReportSheet(sheetName string, header reportHeader, columns []column, lay
 	if err != nil {
 		return nil, fmt.Errorf("start sheet: %w", err)
 	}
-	s := &reportSheet{file: f, stream: stream}
+	currency, err := finance.CurrencyOf(header.company.BaseCurrencyCode)
+	if err != nil {
+		return nil, err
+	}
+	s := &reportSheet{file: f, stream: stream, currency: currency}
 	moneyFmt, dateFmt := moneyFormat, dateFormat
 	styles := []struct {
 		id    *int
@@ -183,7 +189,7 @@ func (s *reportSheet) moneyCell(d decimal.Decimal) (excelize.Cell, error) {
 	f, _ := d.Float64()
 	if significantDigits(d) > excelDigits || !decimal.NewFromFloat(f).Equal(d) {
 		return excelize.Cell{}, &core.ValidationError{Fields: []core.FieldError{{
-			Message: fmt.Sprintf("nilai %s melebihi %d digit yang dapat ditampung Excel", d, excelDigits),
+			Message: fmt.Sprintf("nilai %s melebihi %d digit yang dapat ditampung Excel", s.currency.Format(d), excelDigits),
 		}}}
 	}
 	return excelize.Cell{StyleID: s.money, Value: f}, nil

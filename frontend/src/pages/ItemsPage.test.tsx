@@ -250,7 +250,7 @@ describe('Barang & Jasa', () => {
       expect(
         within(dialog).getByRole('combobox', { name: text.revenueAccountLabel }),
       ).toHaveAccessibleDescription(
-        '4102 — Pendapatan Fee harus Akun Detail aktif bertipe Pendapatan',
+        '4102 — Pendapatan Fee Harus Akun Detail aktif bertipe Pendapatan',
       );
     });
   });
@@ -380,7 +380,7 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
 
     const input = within(dialog).getByRole('combobox', { name: refusal.label });
     await waitFor(() => {
-      expect(input).toHaveAccessibleDescription(`${refusal.chosen} sudah dinonaktifkan`);
+      expect(input).toHaveAccessibleDescription(`${refusal.chosen} Sudah dinonaktifkan`);
     });
     expect(input).toHaveFocus();
   });

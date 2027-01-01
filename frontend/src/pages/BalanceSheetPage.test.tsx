@@ -181,9 +181,11 @@ describe('Neraca', () => {
       .getAllByRole('row')
       .map((tr) => within(tr).queryAllByRole('cell')[0]?.textContent);
     const heading = labels.indexOf('Liabilitas Jangka Pendek');
-    expect(labels.slice(heading, heading + 3)).toEqual([
+    // What the line holds is said under it, as Piutang Usaha here is more than the Buku Besar says.
+    expect(labels.slice(heading, heading + 4)).toEqual([
       'Liabilitas Jangka Pendek',
       'Kredit pelanggan',
+      messages.reports.customerCreditNote,
       'Jumlah Liabilitas Jangka Pendek',
     ]);
     // A system row has no Akun Detail to open.
@@ -194,6 +196,35 @@ describe('Neraca', () => {
       '200.000,00',
       '150.000,00',
     ]);
+  });
+
+  it('tidak menerangkan Kredit pelanggan yang tidak bernilai', async () => {
+    const zero: BalanceSheet = {
+      ...march,
+      rows: [
+        row('CUSTOMER_CREDIT', 'CUSTOMER_CREDIT', 'Kredit pelanggan', '0', '0'),
+        ...march.rows,
+      ],
+    };
+    await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31&compare=true',
+      zero,
+    );
+
+    expect(screen.getByText('Kredit pelanggan')).toBeInTheDocument();
+    expect(screen.queryByText(messages.reports.customerCreditNote)).not.toBeInTheDocument();
+  });
+
+  it('menerangkan Kredit pelanggan di Bantuan dengan kalimat yang sama', async () => {
+    const { user } = await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31',
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+
+    expect(await screen.findByText(messages.reports.customerCreditNote)).toBeInTheDocument();
   });
 
   it('menautkan Akun ke Buku Besar dari awal Tahun Fiskal sampai tanggal Neraca', async () => {
@@ -308,7 +339,7 @@ describe('Neraca', () => {
     );
     renderApp('/finance/balance-sheet?as_of=2024-12-31');
 
-    expect(await screen.findByText('tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
+    expect(await screen.findByText('Tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
     expect(screen.getByLabelText(text.asOfLabel)).toHaveAttribute('aria-invalid', 'true');
   });
 

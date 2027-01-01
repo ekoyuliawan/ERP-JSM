@@ -68,6 +68,7 @@ import { formatDateTime } from '../lib/dates';
 import {
   type NewFiscalYearValues,
   formatDateRange,
+  inOrderOfWork,
   newFiscalYearSchema,
   periodName,
 } from '../lib/fiscalPeriods';
@@ -205,7 +206,7 @@ function FiscalYearsContent() {
           return (
             <>
               <ReportSheet label={text.title}>
-                {years.items.map((year) => (
+                {inOrderOfWork(years.items).map((year) => (
                   <FiscalYearSection
                     key={year.id}
                     year={year}

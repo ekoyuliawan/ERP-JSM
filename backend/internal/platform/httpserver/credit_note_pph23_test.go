@@ -599,10 +599,10 @@ func overTotal(correction, total string) string {
 // Refused at Ajukan, where the database would refuse the split at Posting.
 func TestACreditNoteSmallerThanItsPPh23CorrectionIsRefusedAtSubmit(t *testing.T) {
 	for name, c := range map[string]struct{ cash, pph23, cancelled, correction, total string }{
-		"PPh 23 withheld of the value with PPN":                 {"10878000", "222000", "10000", "22200", "11100"},
-		"an invoice still partly unpaid":                        {"5000000", "222000", "10000", "22200", "11100"},
-		"a PPh 23 recorded wrong":                               {"10600000", "500000", "100000", "302000", "111000"},
-		"a correction one rupiah above the Total of the credit": {"10790999", "309001", "100000", "111001", "111000"},
+		"PPh 23 withheld of the value with PPN":                 {"10878000", "222000", "10000", "22.200,00", "11.100,00"},
+		"an invoice still partly unpaid":                        {"5000000", "222000", "10000", "22.200,00", "11.100,00"},
+		"a PPh 23 recorded wrong":                               {"10600000", "500000", "100000", "302.000,00", "111.000,00"},
+		"a correction one rupiah above the Total of the credit": {"10790999", "309001", "100000", "111.001,00", "111.000,00"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
@@ -643,7 +643,7 @@ func TestACreditNoteOverAVATCollectorsInvoiceIsMeasuredWithoutThePPNAgainstItsPP
 	draft := w.draftCollectedNote(t, invoice, "2026-03-20", "21000")
 
 	wantCorrectionRefused(t, creditNotes.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version),
-		"Koreksi PPh 23 22420 lebih besar dari nilai ke piutang 21000. PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu")
+		"Koreksi PPh 23 22.420,00 lebih besar dari nilai ke piutang 21.000,00. PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu")
 }
 
 // A payment posted while the Nota Kredit waits can withhold too much, so the journal preview and Posting look again.
@@ -655,7 +655,7 @@ func TestACreditNoteIsRefusedAtPostingWhenAReceiptWithheldTooMuchAfterItWasSubmi
 	draft := w.creditNoteDraftOf(t, invoice, "10000")
 	submitted := decodeInto[creditNote](t, creditNotes.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
 	w.postedPayment(t, bank, invoice, "2026-03-15", "10878000", "222000")
-	want := overTotal("22200", "11100")
+	want := overTotal("22.200,00", "11.100,00")
 
 	wantCorrectionRefused(t, creditNotes.preview(t, w.srv.URL, w.admin, submitted.ID), want)
 	wantCorrectionRefused(t, creditNotes.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version), want)

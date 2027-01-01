@@ -64,10 +64,14 @@ func (s *service) cashBalanceViolations(ctx context.Context, tx pgx.Tx, cash Cas
 			running = running.Add(effect.Change)
 		}
 		if running.IsNegative() {
+			currency, err := s.DocumentCurrency(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
 			return []PostingViolation{{
 				Code: PostingCashBalanceNegative, Field: "cash_account_id",
 				Message: fmt.Sprintf("saldo Rekening Kas/Bank %s menjadi negatif mulai tanggal %s, kurang %s",
-					cash.Code, core.FormatDate(m.EntryDate), running.Neg().String()),
+					cash.Code, core.FormatDate(m.EntryDate), currency.Format(running.Neg())),
 			}}, nil
 		}
 	}

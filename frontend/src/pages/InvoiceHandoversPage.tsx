@@ -65,6 +65,7 @@ const columns = (codeRoom: number): readonly ListColumn<InvoiceHandoverSummary>[
   refColumn('customer', text.customerLabel, ({ customer }) => customer, {
     always: true,
     sortKey: 'customer',
+    keepsName: true,
   }),
   dateColumn('handover-date', text.handoverDateLabel, ({ handover_date }) => handover_date, {
     sortKey: 'date',

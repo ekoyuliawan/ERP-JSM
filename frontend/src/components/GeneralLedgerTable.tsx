@@ -3,6 +3,7 @@ import { Table, theme, Typography, type TableColumnsType } from 'antd';
 
 import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import { withoutNumber } from '../lib/journalWords';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
@@ -39,9 +40,10 @@ interface LedgerTotals {
 
 const openingId = 'general-ledger-opening';
 const closingId = 'general-ledger-closing';
-const columnCount = 7;
-/** Where the words of the closing balance end: the Debit and Kredit stand under their columns. */
-const closingSpan = columnCount - 3;
+/** The columns of a ledger that names a Pusat Biaya. */
+const everyColumn = 7;
+/** The Debit, Kredit and Saldo, before which the words of the closing balance end. */
+const figureColumns = 3;
 
 /** The words and the figure of the closing balance, the same in the foot and in a row. */
 const closingLabel = <span id={closingId}>{text.closingBalance}</span>;
@@ -54,7 +56,9 @@ function lineColumns(
   minorUnit: number,
   gap: number,
   printed: boolean,
+  columnCount: number,
 ): TableColumnsType<LedgerRow> {
+  const closingSpan = columnCount - figureColumns;
   const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) => {
     if (row.kind === 'closing') {
       return <strong>{side === 'DEBIT' ? row.totals.debit : row.totals.credit}</strong>;
@@ -68,7 +72,7 @@ function lineColumns(
   const spanned = (row: LedgerRow) => row.kind === 'empty' || row.kind === 'closing';
   const cell = (row: LedgerRow) => ({ colSpan: spanned(row) ? 0 : 1 });
   const amountCell = (row: LedgerRow) => ({ colSpan: row.kind === 'empty' ? 0 : 1 });
-  return [
+  const columns: TableColumnsType<LedgerRow> = [
     {
       title: text.dateLabel,
       key: 'date',
@@ -118,7 +122,9 @@ function lineColumns(
         if (row.kind !== 'line') {
           return '';
         }
-        const { description, memo, entry_kind } = row.line;
+        const { memo, entry_kind, source_number } = row.line;
+        // Its number has its own column.
+        const description = withoutNumber(row.line.description, source_number);
         const reversal = entry_kind === 'REVERSAL';
         const whole = [reversal ? text.reversal : undefined, description, memo]
           .filter((part) => part !== undefined)
@@ -149,7 +155,7 @@ function lineColumns(
     },
     {
       title: text.costCenterLabel,
-      key: 'cost-center',
+      key: costCenterKey,
       onCell: cell,
       render: (_, row) => {
         if (row.kind !== 'line' || row.line.cost_center === undefined) {
@@ -201,7 +207,13 @@ function lineColumns(
       },
     },
   ];
+  // A column with nothing in it gives its room to the words beside it (#775).
+  return columnCount === everyColumn
+    ? columns
+    : columns.filter((each) => each.key !== costCenterKey);
 }
+
+const costCenterKey = 'cost-center';
 
 interface GeneralLedgerTableProps {
   /** Undefined while there is no ledger to show. */
@@ -224,13 +236,17 @@ export function GeneralLedgerTable({
 }: GeneralLedgerTableProps) {
   const { token } = theme.useToken();
   const minorUnit = ledger?.currency.minor_unit ?? 0;
+  // Paper keeps its columns, which take two lines where they must.
+  const costed = printed || (ledger?.items.some((line) => line.cost_center !== undefined) ?? true);
+  const columnCount = costed ? everyColumn : everyColumn - 1;
+  const closingSpan = columnCount - figureColumns;
   return (
     <ReportTable<LedgerRow>
       label={text.generalLedgerTitle}
       printed={printed}
       rowKey="key"
       paper={{ bordered: true }}
-      columns={lineColumns(minorUnit, token.marginXS, printed)}
+      columns={lineColumns(minorUnit, token.marginXS, printed, columnCount)}
       dataSource={
         ledger === undefined ? undefined : ledgerRows(ledger, before, closing === 'row', minorUnit)
       }

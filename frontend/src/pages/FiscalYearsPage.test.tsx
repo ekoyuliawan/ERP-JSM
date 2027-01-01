@@ -148,6 +148,24 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
   });
 
+  it('menaruh tahun dengan periode terbuka paling awal di atas, dan yang sudah tertutup di bawah', async () => {
+    const years = [
+      calendarYear(2028, 0),
+      calendarYear(2027, 0),
+      tf2026,
+      tf2025,
+      calendarYear(2024, 12),
+    ];
+    await openFiscalYearsAs(admin, '/finance/fiscal-years', {
+      ...bothYears,
+      items: years,
+      total: years.length,
+    });
+
+    const shown = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(shown).toEqual(['TF 2026', 'TF 2027', 'TF 2028', 'TF 2025', 'TF 2024']);
+  });
+
   it('tetap berjudul saat gagal dimuat, dan Coba lagi memuat Tahun Fiskalnya', async () => {
     let requests = 0;
     server.use(
@@ -686,7 +704,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveAccessibleDescription(
-        'harus 2027 agar menyambung TF 2026',
+        'Harus 2027 agar menyambung TF 2026',
       );
     });
     expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveFocus();

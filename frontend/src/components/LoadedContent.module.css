@@ -4,3 +4,8 @@
   flex-direction: column;
   min-height: 0;
 }
+
+/* On a sheet that reaches the page's edges, the outline of what is loading keeps clear of them. */
+.fill > :global([data-outline]) {
+  padding: var(--ant-padding);
+}

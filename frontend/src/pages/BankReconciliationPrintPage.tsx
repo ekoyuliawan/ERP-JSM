@@ -12,6 +12,7 @@ import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/
 import { formatDate, formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/print/cash-bank/reconciliations/$bankReconciliationId');
@@ -62,7 +63,16 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
     ),
   );
   return (
-    <PrintedPage orientation="portrait">
+    <PrintedPage
+      orientation="portrait"
+      running={runningWords(
+        text.printTitle,
+        company.legal_name,
+        text.printAccount(reconciliation.cash_account.code, reconciliation.cash_account.name),
+        // A later sheet of one still in Draf must not read as final.
+        `${messages.reports.printAsOf(formatLongDate(reconciliation.statement_date))} (${text.status[reconciliation.status]})`,
+      )}
+    >
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {company.legal_name}

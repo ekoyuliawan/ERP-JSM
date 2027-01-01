@@ -385,6 +385,11 @@ type Currency struct {
 	MinorUnit int
 }
 
+// Format is amount in the currency as a message to a User writes it (core.FormatAmount).
+func (c Currency) Format(amount decimal.Decimal) string {
+	return core.FormatAmount(amount, c.MinorUnit)
+}
+
 // TaxDecimals is how many decimals a document's DPP Nilai Lain, PPN and PPh 23 hold: none in rupiah, which
 // Faktur Pajak and Bukti Potong round to whole rupiah, half up (PER-11/PJ/2025 Pasal 129), and the minor unit
 // in any other currency (ADR 0022).

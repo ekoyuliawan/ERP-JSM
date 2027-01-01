@@ -51,7 +51,7 @@ describe('Detail Penerimaan Pelanggan', () => {
       `/sales/invoices/${customerPayment.draft().allocations[0]?.invoice.id ?? ''}`,
     );
     expect(sales.getByText(text.invoiceKind.SALES_INVOICE)).toBeInTheDocument();
-    expect(sales.getByText('1 Des 2026')).toBeInTheDocument();
+    expect(sales.getByText(`${text.invoiceDateLabel}: 1 Des 2026`)).toBeInTheDocument();
     expect(sales.getByText('31 Des 2026')).toBeInTheDocument();
     expect(sales.getAllByText(amountText('600.000,00'))).toHaveLength(2);
     const old = within(allocationRow('INV-2025/0412'));
@@ -255,7 +255,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(
-      await within(dialog).findByText(/saldo Rekening Kas\/Bank BCA akan menjadi negatif/),
+      await within(dialog).findByText(/Saldo Rekening Kas\/Bank BCA akan menjadi negatif/),
     ).toBeInTheDocument();
   });
 

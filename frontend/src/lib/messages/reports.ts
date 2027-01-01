@@ -56,6 +56,8 @@ export const reports = {
     `Baris ${count(first)}–${count(last)} dari ${count(total)}`,
   unmappedWarning:
     'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
+  customerCreditNote:
+    'Lebih bayar dan Nota Kredit yang menjadi hak Pelanggan. Saldo Piutang Usaha di Buku Besar sudah dikurangi jumlah ini.',
   balanceSheetUnmappedWarning:
     'Sebagian Akun Aset, Liabilitas, atau Ekuitas belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
   unmappedLink: 'Petakan di Bagan Akun',

@@ -45,7 +45,7 @@ func TestPostingAKasKeluarThatTakesTheBalanceBelowZeroIsRefusedNamingTheCashAcco
 		t.Fatalf("fields = %v, want %v; body %s", problem.fields, want, res.body)
 	}
 	message := res.postingMessage(t, "cash_account_id")
-	for _, part := range []string{"BCA", "15 Mar 2026", "500000"} {
+	for _, part := range []string{"BCA", "15 Mar 2026", "500.000,00"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message = %q, want it to name %q", message, part)
 		}
@@ -91,7 +91,7 @@ func TestPostingABackdatedKasKeluarIsRefusedForTheFirstLaterDateItTakesBelowZero
 		t.Fatalf("fields = %v, want %v; body %s", got, want, res.body)
 	}
 	message := res.postingMessage(t, "cash_account_id")
-	for _, part := range []string{"BCA", "20 Mar 2026", "500000"} {
+	for _, part := range []string{"BCA", "20 Mar 2026", "500.000,00"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message = %q, want it to name %q", message, part)
 		}
@@ -113,7 +113,7 @@ func TestVoidingAKasMasukThatTakesTheBalanceBelowZeroIsRefusedNamingTheFirstDate
 		t.Fatalf("fields = %v, want %v; body %s", got, want, res.body)
 	}
 	message := res.postingMessage(t, "cash_account_id")
-	for _, part := range []string{"BCA", "12 Mar 2026", "600000"} {
+	for _, part := range []string{"BCA", "12 Mar 2026", "600.000,00"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message = %q, want it to name %q", message, part)
 		}

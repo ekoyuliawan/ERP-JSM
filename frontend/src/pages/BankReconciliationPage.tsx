@@ -27,7 +27,7 @@ import { RequiredMark } from '../components/RequiredMark';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
-import { ReportSheet } from '../components/ReportSheet';
+import { heldClass, ReportSheet } from '../components/ReportSheet';
 import { SheetFigure } from '../components/SheetFigure';
 import { FigureGroup, stripFieldClass, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
@@ -262,26 +262,29 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   ];
   // Each column is held at what its longest value in any line needs, so none moves as the tab or
   // the search changes which lines are shown. A minimum only: a longer value still widens it.
-  const longest = (values: string[]) => Math.max(0, ...values.map((value) => value.length));
+  // Every value, one a line: the widest in letters is not always the longest in characters.
+  const each = (values: string[]) => [...new Set(values)].join('\n');
   const amountOn = (side: BankReconciliationLine['side']) =>
-    longest(
+    each(
       reconciliation.lines.filter((line) => line.side === side).map((line) => format(line.amount)),
     );
-  const heldCharacters: Record<string, number> = {
-    date: longest(reconciliation.lines.map((line) => formatDate(line.entry_date))),
-    number: longest(reconciliation.lines.map((line) => line.source_number)),
+  const heldValues: Record<string, string> = {
+    date: each(reconciliation.lines.map((line) => formatDate(line.entry_date))),
+    number: each(reconciliation.lines.map((line) => line.source_number)),
     receipt: amountOn('DEBIT'),
     payment: amountOn('CREDIT'),
   };
   const heldColumns = columns.map((column) => {
-    const characters = heldCharacters[String(column.key)];
+    const held = heldValues[String(column.key)];
     const { title } = column;
-    return characters === undefined || typeof title !== 'string'
+    return held === undefined || typeof title !== 'string'
       ? column
       : {
           ...column,
           title: (
-            <span style={{ display: 'block', minWidth: `${String(characters)}ch` }}>{title}</span>
+            <span className={heldClass} data-held={held}>
+              {title}
+            </span>
           ),
         };
   });

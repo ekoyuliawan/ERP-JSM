@@ -36,6 +36,8 @@ export const rowActionClass = styles.action ?? '';
 
 /** The column of a row's buttons and links, head and cells, which paper leaves out. */
 export const actionsColumnClass = 'row-actions';
+/** What heads the rows under it in a printed report, which a sheet does not end on. */
+export const groupHeadClass = 'group-head';
 
 /** A short part of a page, which paper keeps on one sheet under its name. */
 export const keptOnSheetClass = styles.keptOnSheet ?? '';
