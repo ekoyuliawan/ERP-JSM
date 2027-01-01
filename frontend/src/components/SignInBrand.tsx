@@ -34,14 +34,18 @@ function Logo({ version }: { version: string }) {
  * way, and when there is none.
  */
 export function SignInBrand() {
-  const brand = useSignInBrand().data;
+  const { data: brand, isPending, failureCount } = useSignInBrand();
+  // Under a company's name it would move as that arrives, so it waits for the answer (#750).
+  const awaited = isPending && failureCount === 0;
   return (
     <div className={styles.brand}>
       {brand?.logo_version !== undefined && (
         <Logo key={brand.logo_version} version={brand.logo_version} />
       )}
       {brand !== undefined && <p className={styles.company}>{brand.legal_name}</p>}
-      <p className={styles.application}>{messages.appName}</p>
+      <p className={styles.application} style={awaited ? { visibility: 'hidden' } : undefined}>
+        {messages.appName}
+      </p>
     </div>
   );
 }

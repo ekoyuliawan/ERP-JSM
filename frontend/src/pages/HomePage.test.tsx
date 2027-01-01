@@ -8,6 +8,7 @@ import { addDays, formatDate, formatDayMonth, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting } from '../test/cycle';
+import { deferred } from '../test/deferred';
 import { cashReceipt } from '../test/documents';
 import { account, idr, noListSummary, sinar, sumber } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -776,6 +777,42 @@ const serverError = () =>
   );
 
 describe('Beranda saat sebagian gagal dimuat', () => {
+  it('menampilkan seluruh isi bersama sesudah tiap bagian dijawab atau gagal', async () => {
+    const answer = deferred();
+    server.use(
+      signedInAs(holding('cash_account.read', 'financial_report.read')),
+      serveCash([cashAccount({ code: '01', name: 'BCA Operasional', balance: '1000' })]),
+      anyRequest.get('*/api/v1/reports/receivables-aging', serverError),
+      anyRequest.get('*/api/v1/reports/payables-aging', async () => {
+        await answer.promise;
+        return HttpResponse.json({
+          as_of: '2026-04-15',
+          currency: idr,
+          vendors: [],
+          totals: agingAmounts('0', ['0', '0', '0', '0'], '0'),
+        });
+      }),
+    );
+    renderApp('/');
+
+    // The cash is answered and one side has failed, while the other side is still on its way.
+    const account = await screen.findByText('BCA Operasional');
+    const failure = await screen.findByText(text.agingLoadFailed);
+    expect(account).not.toBeVisible();
+    expect(failure).not.toBeVisible();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: text.cash })).not.toBeInTheDocument();
+
+    answer.resolve();
+
+    await waitFor(() => {
+      expect(account).toBeVisible();
+    });
+    expect(screen.getByText(text.agingLoadFailed)).toBeVisible();
+    // The parts that still say nothing are gone with the outline.
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it('menawarkan Coba lagi pada bagian yang gagal saja', async () => {
     let failing = true;
     server.use(

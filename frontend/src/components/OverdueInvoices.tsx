@@ -15,11 +15,11 @@ import { LoadedData } from './LoadedContent';
 const text = messages.home;
 
 /** How many Beranda names; the rest are a click away, in the queue. */
-const shown = 5;
+export const overdueShown = 5;
 
 /** The Faktur Penjualan longest past their due date, each with what is left of it. */
 export function OverdueInvoices() {
-  const query = useOverdueSalesInvoices(shown);
+  const query = useOverdueSalesInvoices(overdueShown);
   const total = query.data?.total ?? 0;
   return (
     <HomeSection

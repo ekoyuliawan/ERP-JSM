@@ -211,8 +211,9 @@ async function fetchPayablesAging(query: PayablesAgingQuery): Promise<PayablesAg
   );
 }
 
-export function usePayablesAging(query: PayablesAgingQuery) {
+export function usePayablesAging(query: PayablesAgingQuery, { enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.payablesAging.list(query),
     queryFn: () => fetchPayablesAging(query),
     placeholderData: keepPreviousData,
@@ -220,8 +221,9 @@ export function usePayablesAging(query: PayablesAgingQuery) {
   });
 }
 
-export function useReceivablesAging(query: ReceivablesAgingQuery) {
+export function useReceivablesAging(query: ReceivablesAgingQuery, { enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.receivablesAging.list(query),
     queryFn: () => fetchReceivablesAging(query),
     placeholderData: keepPreviousData,

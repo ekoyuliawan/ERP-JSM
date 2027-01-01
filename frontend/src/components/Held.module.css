@@ -1,0 +1,11 @@
+/* The outline lies over what is held, in the same place, and neither moves the other. */
+.held {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.held > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}

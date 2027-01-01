@@ -4,6 +4,7 @@ import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { Button, Checkbox, ConfigProvider, Form, Radio } from 'antd';
 import type { ReactNode } from 'react';
 
+import { useHasArrived } from '../hooks/useHasArrived';
 import type { ListViewControl } from '../hooks/useListView';
 import { formatDateRange } from '../lib/dates';
 import { rowHeights } from '../lib/listView';
@@ -133,10 +134,16 @@ export function ListBar({
 
 /** The few views of a list, such as its queues, named over a line as tabs are. */
 export function QueueTabs({ label, value, options, onChange, failed = false }: QueueTabsProps) {
+  // A count of three digits or more widens its tab, and moves those after it: the first time, the
+  // tabs are shown once their counts are known (#750).
+  const counted = useHasArrived(
+    failed || options.every((queue) => !('count' in queue) || queue.count !== undefined),
+  );
   return (
     <Radio.Group
       aria-label={label}
       className={styles.queues ?? ''}
+      {...(!counted && { style: { visibility: 'hidden' } })}
       value={value}
       onChange={({ target }) => {
         onChange(String(target.value));

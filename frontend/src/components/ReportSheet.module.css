@@ -403,3 +403,22 @@
     display: none;
   }
 }
+
+/* While the rows are in outline the columns do not have their widths yet, so their names would move
+   when the figures arrive: the band of heads stands alone, as high as it will be (#750). */
+@media screen {
+  .box:has(tbody [aria-busy]) thead th {
+    visibility: hidden;
+  }
+
+  /* A hidden cell paints nothing, nor does its row: the table paints the band, as high as the heads
+     are, and its rows paint over the rest of it. */
+  .box:has(tbody [aria-busy]) :global(.ant-table-wrapper) table {
+    height: auto;
+    background: var(--ant-table-header-bg);
+  }
+
+  .box:has(tbody [aria-busy]) :global(.ant-table-wrapper) tbody td {
+    background: var(--ant-color-bg-container);
+  }
+}
