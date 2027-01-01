@@ -1,7 +1,7 @@
 // Where each Permission of the contract sits in the table of a Role (spec #390): one row per page,
 // grouped as the menu groups them. A Permission with no place fails `tsc` (permissionTable.typetest.ts).
-import type { Permission } from './api/client.ts';
-import { messages } from './messages/index.ts';
+import type { Permission } from './api/client';
+import { messages } from './messages';
 
 const nav = messages.nav;
 const text = messages.roles;

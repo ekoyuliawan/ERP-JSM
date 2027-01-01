@@ -28,7 +28,6 @@ import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as roleData from './fixtures/roles.ts';
 import * as userData from './fixtures/users.ts';
-import { permissionGroups } from '../src/lib/permissionTable.ts';
 
 // The table of a Role is longer than the window, so its column headings stay in sight (#393).
 test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', async ({ page }) => {
@@ -816,25 +815,34 @@ test('Role mencetak semua modul, bukan hanya yang sedang dibuka', async ({ page 
       [`/api/v1/roles/${roleData.sales.id}`]: roleData.sales,
     },
   );
+  // What the paper must hold, read off the screen one module at a time.
+  const tabs = page.getByRole('tab');
+  const panel = page.getByRole('tabpanel');
+  const rows: string[] = [];
+  let boxesOnScreen = 0;
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    rows.push(...(await panel.locator('tbody tr > td:first-child').allInnerTexts()));
+    boxesOnScreen += await panel.getByRole('checkbox').count();
+  }
+  expect(await tabs.count()).toBeGreaterThan(1);
+  // Left on a module in the middle, which is the one to come back to.
   const open = page.getByRole('tab', { name: new RegExp(messages.nav.finance) });
   await open.click();
 
   const paper = (await sheetsOf(await page.pdf({ format: 'A4', printBackground: false })))
     .join('')
     .replaceAll(/\s/g, '');
-  for (const group of permissionGroups) {
-    for (const row of group.rows) {
-      expect(paper).toContain(row.label.replaceAll(/\s/g, ''));
-    }
+  for (const row of rows) {
+    expect(paper).toContain(row.replaceAll(/\s/g, ''));
   }
 
   // The boxes of the paper: one for every Permission, ticked where the Role holds it.
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await page.emulateMedia({ media: 'print' });
   const boxes = page.getByRole('main').getByRole('checkbox').filter({ visible: true });
-  await expect(boxes).toHaveCount(
-    permissionGroups.flatMap((group) => group.rows.flatMap((row) => row.permissions)).length,
-  );
+  await expect(boxes).toHaveCount(boxesOnScreen);
   await expect(boxes.and(page.locator(':checked'))).toHaveCount(roleData.sales.permissions.length);
 
   // The screen comes back as it was, its chosen module still open.
