@@ -1453,6 +1453,14 @@ test.describe('halaman kerja akuntan', () => {
       },
       heads: [messages.vatReport.dppColumn, messages.vatReport.ppnColumn],
     },
+    {
+      name: 'Umur Piutang',
+      path: '/sales/receivables-aging',
+      api: '/api/v1/reports/receivables-aging',
+      empty: { ...receivablesAging, customers: [] },
+      // Not Jumlah, which a Kredit Pelanggan in parentheses widens.
+      heads: ['1–30 hari', '> 90 hari'],
+    },
   ] as const;
 
   for (const report of emptyReports) {

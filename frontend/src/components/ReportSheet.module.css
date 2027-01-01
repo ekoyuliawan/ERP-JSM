@@ -71,6 +71,10 @@
   overflow: hidden;
   font-weight: var(--ant-font-weight-strong);
   visibility: hidden;
+  /* Against the fade a pinned column draws in its own pseudo-element. */
+  position: static;
+  width: auto;
+  animation: none;
 }
 
 /* As wide as the value itself, set as a cell of the rows sets it: a count of characters held
