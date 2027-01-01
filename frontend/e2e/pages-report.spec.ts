@@ -637,6 +637,18 @@ test.describe('laporan', () => {
     // The band of heads is drawn all the same.
     const band = await table.evaluate((each) => getComputedStyle(each).backgroundColor);
     const height = (await head.boundingBox())?.height;
+    // The rows in outline are a list's: a thin bar to a line of text, ruled apart (#757).
+    const bars = table.locator('tbody [aria-busy] > div');
+    await expect(bars).toHaveCount(12);
+    const [first, second] = await bars.evaluateAll((rows) =>
+      rows.slice(0, 2).map((row) => ({
+        top: row.getBoundingClientRect().top,
+        rule: getComputedStyle(row).borderBottomWidth,
+        bar: row.querySelector('.ant-skeleton-input')?.getBoundingClientRect().height,
+      })),
+    );
+    expect(first).toMatchObject({ rule: '1px', bar: 8 });
+    expect(second.top - first.top).toBeLessThanOrEqual(36);
 
     answered.resolve();
 

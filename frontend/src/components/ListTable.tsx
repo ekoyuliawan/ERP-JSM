@@ -2,7 +2,7 @@ import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColumnType } from 'antd';
+import { ConfigProvider, Table, type TableColumnsType, type TableColumnType } from 'antd';
 import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 'react';
 
 import { useListThemes, useListWidths } from '../hooks/useContentTheme';
@@ -19,6 +19,7 @@ import type { Destination } from '../lib/sourceDocuments';
 import styles from './ListTable.module.css';
 import { CutText } from './CutText';
 import { columnWidth, type ListColumn } from './documentColumns';
+import { OutlineRows } from './LoadOutline';
 import { codeClass, mutedRowClass } from './pageTable';
 
 interface ListTableProps<Row extends { id: string }> {
@@ -363,21 +364,6 @@ function WorkScroller({
       {...stops}
     >
       {children}
-    </div>
-  );
-}
-
-/** Bars where the rows are about to be, as far apart as they are. */
-function OutlineRows() {
-  return (
-    <div aria-busy="true">
-      {Array.from({ length: 12 }, (_, row) => (
-        <div key={row} className={styles.outline}>
-          <Skeleton.Input active block size="small" />
-          <Skeleton.Input active block size="small" />
-          <Skeleton.Input active block size="small" />
-        </div>
-      ))}
     </div>
   );
 }
