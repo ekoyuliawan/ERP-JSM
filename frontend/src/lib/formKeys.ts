@@ -129,7 +129,7 @@ function tabOn(event: KeyboardEvent, form: Element, from: HTMLElement): void {
 /** Focuses `next` with what it holds selected, as the browser's own Tab does: typing replaces it. */
 function arriveAt(next: HTMLElement): void {
   next.focus();
-  if (next instanceof HTMLInputElement) {
+  if (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement) {
     next.select();
   }
 }

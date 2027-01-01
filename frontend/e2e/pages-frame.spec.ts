@@ -696,16 +696,66 @@ test.describe('pencarian dan daftar pintasan', () => {
       );
       expect(cut).toEqual([]);
 
-      // Nama yang terpotong utuh pada baris yang dipilih.
+      // Nama yang terpotong utuh di kaki jendela bagi baris yang dipilih.
       const party = dialog.getByRole('option', { name: new RegExp(unbroken) }).first();
       await expect(party).toHaveAttribute('aria-selected', 'true');
-      expect(
-        await party.evaluate((option) =>
-          [...option.querySelectorAll('span')].every(
-            (part) => part.scrollWidth <= part.clientWidth + 1,
-          ),
-        ),
-      ).toBe(true);
+      const whole = dialog.locator('[data-whole-words]');
+      await expect(whole).toContainText(unbroken);
+      expect(await whole.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
+      // A Faktur says its kind before the name, which then has less of the two lines.
+      await search(page).press('ArrowDown');
+      await expect(whole).toContainText(unbroken);
+      expect(await whole.evaluate((each) => each.scrollHeight - each.clientHeight)).toBe(0);
+    });
+  }
+
+  // Baris yang dipilih dulu melipat teksnya, dan semua di bawahnya turun 31px (#709).
+  for (const width of [1280, 1366, 1440]) {
+    test(`memilih hasil cari yang namanya terpotong tidak menggeser daftar pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 650 });
+      const name = 'PT Graha Properti Utama Mandiri Sejahtera';
+      await openAt(
+        page,
+        '/sales/customers',
+        page.getByRole('link', { name: messages.masterRecords.editRow('SINAR') }),
+        {
+          '/api/v1/search': {
+            ...searchData.found,
+            documents: searchData.found.documents.map((each) => ({
+              ...each,
+              subject: name,
+              total: '332445000',
+            })),
+          },
+        },
+      );
+      await page.keyboard.press('Control+k');
+      await search(page).fill('cakra');
+      const dialog = page.getByRole('dialog', { name: messages.search.title });
+      const options = dialog.getByRole('option');
+      await expect(dialog.getByRole('option', { name: /INV\/2026/ })).toHaveCount(3);
+      const places = () =>
+        options.evaluateAll((all) =>
+          all.map((each) => {
+            const { top, height } = each.getBoundingClientRect();
+            return [Math.round(top + (each.closest('[role="listbox"]')?.scrollTop ?? 0)), height];
+          }),
+        );
+      const before = await places();
+      expect(new Set(before.map(([, height]) => height))).toEqual(new Set([36]));
+      const foot = dialog.locator('[data-whole-words]');
+      const footTop = (await foot.boundingBox())?.y;
+
+      // The second and third rows are Faktur, whose words are longer than their row.
+      for (let pressed = 1; pressed <= 3; pressed += 1) {
+        await search(page).press('ArrowDown');
+        await expect(options.nth(pressed)).toHaveAttribute('aria-selected', 'true');
+        expect(await places()).toEqual(before);
+        expect((await foot.boundingBox())?.y).toBe(footTop);
+      }
+      await expect(foot).toContainText(name);
     });
   }
 

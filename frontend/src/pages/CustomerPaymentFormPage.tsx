@@ -257,6 +257,7 @@ function DocumentHeader(props: PartProps) {
             required
             width="100%"
             offered={options.cash_accounts}
+            cashAccountChoices
           />
         </HeaderField>
         <MoneyHeaderFields

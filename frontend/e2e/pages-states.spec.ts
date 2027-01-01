@@ -6,6 +6,8 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { answerHealth, busy, open, refuseSaves } from './browser.ts';
+import { idr } from './fixtures.ts';
+import { bankAccount } from './fixtures/records.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { installProbe } from './spacing/states.ts';
@@ -102,6 +104,214 @@ for (const width of [1440, 1366]) {
     const above = await message.boundingBox();
     const title = await page.getByRole('heading', { level: 2, name: feeTitle }).boundingBox();
     expect((title?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(4);
+  });
+}
+
+/** The visit of a new document's form, answered with `instead` over what it has. */
+const newForm = (route: string, instead: Record<string, unknown> = {}): Visit => {
+  const visit = visits.find((each) => each.route === route);
+  if (visit === undefined) {
+    throw new Error(`tidak ada kunjungan ${route}`);
+  }
+  return { ...visit, instead: { ...visit.instead, ...instead } };
+};
+
+/** What the widths of #709 are measured in: the usual windows of a laptop. */
+const laptops = [1280, 1366, 1440];
+
+// The frame of a focused cell was one line tall while the text typed in it opened to three (#709).
+test('isian Deskripsi yang terbuka dibingkai satu kali mengelilingi seluruh kotaknya', async ({
+  page,
+}) => {
+  await openForm(page, newForm('/sales/invoices/new'));
+  const description = page.getByRole('textbox', {
+    name: text.inLine(messages.salesInvoices.descriptionLabel, 1),
+  });
+  const frames = () =>
+    description.evaluate((textarea) => {
+      const cell = textarea.closest('td') ?? textarea;
+      const own = getComputedStyle(textarea);
+      return {
+        cell: getComputedStyle(cell, '::before').content,
+        outline: own.outlineStyle === 'none' ? 0 : parseFloat(own.outlineWidth),
+        height: textarea.getBoundingClientRect().height,
+      };
+    });
+  await description.fill('Jasa Pengemudi Operasional direksi dan staf kantor pusat '.repeat(2));
+  await description.focus();
+
+  const typed = await frames();
+  expect(typed.height).toBeGreaterThan(36);
+  expect(typed.cell).toBe('none');
+  expect(typed.outline).toBeGreaterThanOrEqual(2);
+
+  // One longer than the server takes is wrong, and framed once all the same.
+  await description.fill('Jasa Pengemudi Operasional '.repeat(80));
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await description.focus();
+  await expect(description).toHaveAttribute('aria-invalid', 'true');
+  const wrong = await frames();
+  expect(wrong.cell).toBe('none');
+  expect(wrong.outline).toBeGreaterThanOrEqual(2);
+
+  // The frame of a wrong cell whose isian stays in it is red, with the focus and without.
+  const quantity = page.getByRole('textbox', {
+    name: text.inLine(messages.salesInvoices.quantityLabel, 1),
+  });
+  await quantity.fill('abc');
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+  const edge = () =>
+    quantity.evaluate(
+      (input) => getComputedStyle(input.closest('td') ?? input, '::before').borderTopColor,
+    );
+  expect(await edge()).toBe('rgb(179, 38, 30)');
+  await quantity.focus();
+  expect(await edge()).toBe('rgb(179, 38, 30)');
+});
+
+for (const [route, button] of [
+  ['/purchasing/bills/new', messages.apBills.termTitle],
+  ['/sales/invoices/new', messages.salesInvoices.termTitle],
+] as const) {
+  test(`pesan di kepala ${route} berjarak 4px dari Termin, dan barisnya tidak berkurang`, async ({
+    page,
+  }) => {
+    await openForm(page, newForm(route));
+    for (const width of laptops) {
+      await page.setViewportSize({ width, height: 650 });
+      await page.reload();
+      await expect(page.getByRole('group', { name: text.barLabel })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
+      const message = page.locator('.ant-form-item-explain-error').first();
+      await expect(message).toBeVisible();
+      await expect(
+        page.locator(
+          '[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]',
+        ),
+      ).toHaveCount(0);
+
+      const gap = await message.evaluate((said, title) => {
+        const next = [...document.querySelectorAll('h2')].find((h) => h.textContent === title);
+        return (next?.getBoundingClientRect().top ?? 0) - said.getBoundingClientRect().bottom;
+      }, button);
+      expect(gap, `jarak pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
+      // The Termin stays 4px clear of the column names below it too.
+      const under = await page
+        .locator('main thead th')
+        .first()
+        .evaluate((head, title) => {
+          const above = [...document.querySelectorAll('h2')].find((h) => h.textContent === title);
+          return head.getBoundingClientRect().top - (above?.getBoundingClientRect().bottom ?? 0);
+        }, button);
+      expect(under, `jarak bawah pada ${String(width)}px`).toBeGreaterThanOrEqual(4);
+      // The column names stand where they stood before the room was made, so as many lines show.
+      const names = await page.locator('main thead th').first().boundingBox();
+      expect(names?.y, `kepala tabel pada ${String(width)}px`).toBeLessThanOrEqual(196);
+    }
+  });
+}
+
+test('pesan tanggal yang tidak terbaca satu baris dan tidak menutup label di bawahnya', async ({
+  page,
+}) => {
+  await openForm(page, newForm('/purchasing/payments/new'));
+  for (const width of laptops) {
+    await page.setViewportSize({ width, height: 650 });
+    const date = page.getByLabel(messages.vendorPayments.dateLabel);
+    await date.fill('32/13');
+    await date.press('Tab');
+    const message = page.getByText(messages.date.unreadable, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(
+      page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
+
+    const covered = await message.evaluate((said) => {
+      const box = said.getBoundingClientRect();
+      const labels = [...document.querySelectorAll('main label')].filter((label) => {
+        const other = label.getBoundingClientRect();
+        return (
+          other.left < box.right &&
+          other.right > box.left &&
+          other.top < box.bottom &&
+          other.bottom > box.top
+        );
+      });
+      return { height: box.height, labels: labels.map((label) => label.textContent) };
+    });
+    expect(covered.height, `tinggi pada ${String(width)}px`).toBeLessThanOrEqual(20);
+    expect(covered.labels, `label pada ${String(width)}px`).toEqual([]);
+  }
+  // Away from its field, the list of mistakes still says what is wrong.
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await page.getByRole('button', { name: text.allErrors }).click();
+  await expect(
+    page.getByText(text.errorInHeader(messages.date.unreadableApart)).first(),
+  ).toBeVisible();
+});
+
+// A name of 30 letters, under a code as long as the company's own.
+const longAccountName = {
+  ...bankAccount,
+  code: 'MANDIRIGIRO1',
+  name: 'Bank Mandiri Giro Operasional',
+};
+
+for (const [route, api, labels] of [
+  [
+    '/cash-bank/disbursements/new',
+    'cash-disbursements',
+    [messages.cashDisbursements.cashAccountLabel],
+  ],
+  ['/cash-bank/receipts/new', 'cash-receipts', [messages.cashReceipts.cashAccountLabel]],
+  [
+    '/cash-bank/transfers/new',
+    'cash-transfers',
+    [messages.cashTransfers.sourceLabel, messages.cashTransfers.destinationLabel],
+  ],
+  [
+    '/sales/customer-payments/new',
+    'customer-payments',
+    [messages.customerPayments.cashAccountLabel],
+  ],
+  ['/purchasing/payments/new', 'vendor-payments', [messages.vendorPayments.cashAccountLabel]],
+  ['/sales/customer-refunds/new', 'customer-refunds', [messages.customerRefunds.cashAccountLabel]],
+] as const) {
+  test(`pilihan Rekening di ${route} memuat nama 30 huruf utuh`, async ({ page }) => {
+    await openForm(
+      page,
+      newForm(route, {
+        [`/api/v1/${api}/form-options`]: {
+          currency: idr,
+          customers: [],
+          vendors: [],
+          cash_accounts: [longAccountName],
+          accounts: [],
+          fee_accounts: [],
+          cost_centers: [],
+        },
+      }),
+    );
+    for (const width of laptops) {
+      await page.setViewportSize({ width, height: 650 });
+      for (const label of labels) {
+        const list = page.getByRole('combobox', { name: label });
+        await list.click();
+        // Its own panel: that of the list before may still be on screen.
+        const panel = await list.getAttribute('aria-controls');
+        const option = page
+          .locator('.ant-select-dropdown', { has: page.locator(`[id="${String(panel)}"]`) })
+          .locator('.ant-select-item-option-content', { hasText: longAccountName.name });
+        await expect(option).toBeVisible();
+        await expect
+          .poll(() => option.evaluate((each) => each.scrollWidth - each.clientWidth))
+          .toBeLessThanOrEqual(0);
+        await list.press('Escape');
+        await expect(option).toBeHidden();
+      }
+    }
   });
 }
 
