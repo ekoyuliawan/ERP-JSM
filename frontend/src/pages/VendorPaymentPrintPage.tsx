@@ -13,6 +13,7 @@ import type { Me, VendorPayment, VendorPaymentAllocation } from '../lib/api/clie
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 import { vendorPayments } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -66,7 +67,8 @@ function columns(
 function printedTotals(payment: VendorPayment) {
   const { total_cash: cash, total_discount: discount, fee_amount: fee } = payment;
   return [
-    { label: text.totalCashLabel, amount: cash },
+    // What the Terbilang spells, whatever the bank took on top.
+    { label: text.totalCashLabel, amount: cash, due: true },
     ...(isPositive(discount) ? [{ label: text.discountTotalLabel, amount: discount }] : []),
     ...(fee === undefined
       ? []
@@ -114,7 +116,15 @@ function Proof({ payment, company }: { payment: VendorPayment; company: Me['comp
   // The label spans every column ahead of the amounts.
   const amounts = discounted ? 2 : 1;
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(
+        `${text.runningTitle} ${payment.number ?? payment.draft_code}`,
+        payment.vendor.name,
+        payment.status === 'VOIDED' && text.voided,
+      )}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {payment.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />

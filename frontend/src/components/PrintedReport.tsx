@@ -6,6 +6,8 @@ import { usePageSubject } from '../hooks/usePageSubject';
 import type { AccountRef, CostCenterRef } from '../lib/api/client';
 import { formatPrintedAt } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { runningWords } from '../lib/printRunning';
+import { groupHeadClass } from './pageTable';
 import { PrintedPage, type PrintedPageProps } from './PrintedPage';
 
 const text = messages.reports;
@@ -51,19 +53,16 @@ export function PrintedReport({
       orientation={orientation}
       cannotPrint={cannotPrint}
       dense={dense}
-      // A ledger runs to many sheets, and each of them is read on its own.
-      running={
-        account === undefined
-          ? undefined
-          : [
-              text.printAccount(text.refLabel(account.code, account.name)),
-              period,
-              ...(costCenter == null
-                ? []
-                : [text.printCostCenter(costCenter.code, costCenter.name)]),
-            ].join(', ')
-      }
+      running={runningWords(
+        title,
+        me.data.company.legal_name,
+        account !== undefined && text.printAccount(text.refLabel(account.code, account.name)),
+        period,
+        costCenter != null && text.printCostCenter(costCenter.code, costCenter.name),
+      )}
     >
+      {/* A group's heading stays with its first row: a sheet does not end on it. */}
+      <style>{`@media print { .printed-report tr:has(.${groupHeadClass}) { break-after: avoid; } }`}</style>
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}

@@ -122,6 +122,7 @@ export const customerPayments = {
 
 export const customerPaymentPrint = {
   title: 'BUKTI PENERIMAAN PELANGGAN',
+  runningTitle: 'Bukti Penerimaan Pelanggan',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   customerLabel: 'Diterima dari',

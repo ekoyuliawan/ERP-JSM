@@ -16,6 +16,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { shownAmount } from '../lib/money';
 import { ppnCollectedRows } from '../lib/printedPpnCollected';
+import { runningWords } from '../lib/printRunning';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { creditNotes } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
@@ -74,13 +75,21 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
     { label: text.subtotalLabel, amount: note.subtotal },
     { label: text.dppLabel, amount: note.total_dpp },
     { label: text.ppnLabel, amount: note.total_ppn },
-    { label: text.totalLabel, amount: note.total },
+    { label: text.totalLabel, amount: note.total, due: collected.length === 0 },
     ...(collected.length === 0
       ? []
-      : [...collected, { label: text.netTotalLabel, amount: note.net_total }]),
+      : [...collected, { label: text.netTotalLabel, amount: note.net_total, due: true }]),
   ];
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(
+        `${text.runningTitle} ${note.number ?? note.draft_code}`,
+        note.customer.name,
+        note.status === 'VOIDED' && text.voided,
+      )}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {note.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />

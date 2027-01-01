@@ -28,10 +28,12 @@ import {
 } from './browser.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as searchData from './fixtures/search.ts';
-import { me, posted, submitted, unbroken, user } from './fixtures.ts';
+import { line, me, posted, submitted, unbroken, user } from './fixtures.ts';
 import { visits } from './visits.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as printedData from './fixtures/printed.ts';
+import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import * as recordData from './fixtures/records.ts';
 import { sheetsOf } from './pdf.ts';
 import * as reportData from './fixtures/reports.ts';
 import { cashAccounts, holding } from './fixtures/responses.ts';
@@ -1178,6 +1180,25 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  for (const { route, path, worst } of visits.filter((visit) =>
+    visit.route.startsWith('/print/'),
+  )) {
+    test(`${route} dengan data terburuk: lembar lanjutan menyebut cetakannya`, async ({ page }) => {
+      await page.setViewportSize({ width: paper.portrait, height: 800 });
+      await open(page, path, worst);
+      await expect(page.locator('td, dd').first()).toBeVisible();
+      await expect(page.locator(busy)).toHaveCount(0);
+      await printInArial(page);
+      const title = await page.locator('.printed-report h1').first().textContent();
+
+      const [, ...later] = await sheetsOf(await page.pdf({ preferCSSPageSize: true }));
+
+      const named = (title ?? '').toLowerCase();
+      expect(named).not.toBe('');
+      expect(later.filter((sheet) => !sheet.toLowerCase().includes(named))).toEqual([]);
+    });
+  }
+
   test('dua Faktur yang dicetak sekaligus masing-masing mulai di lembar baru', async ({ page }) => {
     const print = visits.find((visit) => visit.route === '/print/documents');
     expect(print).toBeDefined();
@@ -1580,5 +1601,238 @@ test.describe('posisi kas dan nama tombol', () => {
       .evaluateAll((keys) => keys.map((key) => parseFloat(getComputedStyle(key).fontSize)));
     expect(sizes.length).toBeGreaterThanOrEqual(3);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
+  });
+});
+
+test.describe('cetakan resmi di kertas (#776)', () => {
+  const { company, invoice } = printedData;
+  const paperName = 'Jasa Outsourcing';
+  /** Twenty lines of an ordinary Faktur: the Deskripsi is the name of the Jasa, but for the first. */
+  const twenty = {
+    ...invoice,
+    lines: Array.from({ length: 20 }, (_, index) => ({
+      ...line,
+      line_no: index + 1,
+      description: index === 0 ? 'Shift malam gudang Cakung' : paperName,
+    })),
+  };
+
+  /** Opens a print of the company that filled in everything, and waits for what Cetak waits for. */
+  const printed = async (page: Page, path: string, documents: Record<string, unknown>) => {
+    await still(page);
+    await answer(page, {
+      '/api/v1/me': { ...reportData.answers['/api/v1/me'], company },
+      ...documents,
+    });
+    // Asked for after the JSON answers, so it is this one that serves the image.
+    await page.route('**/api/v1/company-settings/logo*', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: printedData.logo }),
+    );
+    await page.setViewportSize({ width: 703, height: 800 });
+    await page.goto(path);
+    await expect(page.getByRole('button', { name: messages.reports.print })).not.toHaveClass(
+      /ant-btn-loading/,
+    );
+    await expect(page.locator('td, dd').first()).toBeVisible();
+    await expect(page.locator(busy)).toHaveCount(0);
+    await printInArial(page);
+  };
+
+  /** The sheets of the PDF, each on one line of words. */
+  const sheets = async (page: Page) =>
+    (await sheetsOf(await page.pdf({ preferCSSPageSize: true }))).map((sheet) =>
+      sheet.replaceAll(/\s+/g, ' '),
+    );
+
+  const times = (words: string, sheet: string) => sheet.split(words).length - 1;
+
+  test('Faktur dua lembar: nama barang sekali, dan lembar kedua menyebut fakturnya', async ({
+    page,
+  }) => {
+    await printed(page, `/print/sales/invoices/${twenty.id}`, {
+      [`/api/v1/sales-invoices/${twenty.id}`]: twenty,
+    });
+
+    const [first = '', second = '', ...rest] = await sheets(page);
+
+    expect(rest).toEqual([]);
+    expect(second).toContain(
+      `${messages.salesInvoicePrint.runningTitle} ${twenty.number ?? ''}, ${twenty.billed_customer?.name ?? ''}`,
+    );
+    // The first sheet has its kop and its title, and no line over them.
+    expect(first).not.toContain(`${twenty.number ?? ''}, `);
+    // Once a line: as its name, not again as its Deskripsi.
+    expect(times(paperName, first + second)).toBe(20);
+    expect(first + second).toContain('Shift malam gudang Cakung');
+    // The totals are read together: a sheet that ends on Total reads as what is to be paid.
+    expect([first, second].filter((sheet) => sheet.includes('Subtotal'))).toEqual(
+      [first, second].filter((sheet) => sheet.includes('Tagihan bersih')),
+    );
+  });
+
+  test('dua Faktur panjang sekaligus: tiap lembar menyebut fakturnya sendiri', async ({ page }) => {
+    const second = {
+      ...twenty,
+      id: '0190f1d2-0000-7000-8000-00000000f0aa',
+      number: 'INV/2026/03/0099',
+    };
+    const ids = [twenty.id, second.id];
+    await printed(page, `/print/documents?type=SALES_INVOICE&ids=${JSON.stringify(ids)}`, {
+      [`/api/v1/sales-invoices/${twenty.id}`]: twenty,
+      [`/api/v1/sales-invoices/${second.id}`]: second,
+    });
+
+    const named = (await sheets(page)).map((sheet) =>
+      [twenty.number, second.number].filter((number) => sheet.includes(number ?? '')),
+    );
+
+    expect(named).toEqual([[twenty.number], [twenty.number], [second.number], [second.number]]);
+  });
+
+  test('nama yang sangat panjang dipotong di kepala lembar lanjutan, utuh di fakturnya', async ({
+    page,
+  }) => {
+    const name = unbroken.slice(0, 200);
+    const document = { ...twenty, billed_customer: { ...invoice.billed_customer, name } };
+    await printed(page, `/print/sales/invoices/${document.id}`, {
+      [`/api/v1/sales-invoices/${document.id}`]: document,
+    });
+
+    const [first = '', second = ''] = await sheets(page);
+
+    // The margin of a sheet holds two lines, not four.
+    expect(second).toContain(`${name.slice(0, 69)}…`);
+    expect(second).not.toContain(name.slice(0, 80));
+    expect(first.replaceAll(' ', '')).toContain(name.replaceAll(' ', ''));
+  });
+
+  for (const { title, document, due, other } of [
+    { title: 'berpotongan uang muka', document: twenty, due: 'Tagihan bersih', other: 'Subtotal' },
+    {
+      title: 'tanpa potongan uang muka',
+      document: { ...twenty, deposits: [], net_total: twenty.total },
+      due: 'Total',
+      other: 'Subtotal',
+    },
+  ]) {
+    test(`Faktur ${title}: ${due} tebal dan lebih besar daripada ${other}`, async ({ page }) => {
+      await printed(page, `/print/sales/invoices/${document.id}`, {
+        [`/api/v1/sales-invoices/${document.id}`]: document,
+      });
+      const look = (label: string) =>
+        page.getByRole('rowheader', { name: label, exact: true }).evaluate((head) => {
+          const cells = [...(head.parentElement?.children ?? [])];
+          return cells.map((cell) => {
+            const { fontSize, fontWeight } = getComputedStyle(cell);
+            return { size: parseFloat(fontSize), weight: Number(fontWeight) };
+          });
+        });
+
+      const plain = await look(other);
+      for (const [index, cell] of (await look(due)).entries()) {
+        expect(cell.weight).toBeGreaterThanOrEqual(600);
+        expect(cell.size).toBeGreaterThan(plain[index]?.size ?? Infinity);
+      }
+    });
+  }
+
+  test('Rekonsiliasi tanpa mutasi: kalimatnya terbaca di kertas', async ({ page }) => {
+    const { reconciliation } = recordData;
+    await open(page, `/print/cash-bank/reconciliations/${reconciliation.id}`, {
+      ...reconciliationAnswers,
+      [`/api/v1/bank-reconciliations/${reconciliation.id}`]: {
+        ...reconciliation,
+        lines: reconciliation.lines.map((each) => ({ ...each, is_ticked: true })),
+      },
+    });
+    await expect(page.getByText(messages.bankReconciliations.noInTransit)).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page })
+      .include('.ant-table-placeholder')
+      .withRules(['color-contrast'])
+      .analyze();
+
+    expect(violations).toEqual([]);
+  });
+
+  test('kode Pusat Biaya bertanda hubung utuh pada Bukti Kas Keluar', async ({ page }) => {
+    const print = visits.find(
+      (visit) => visit.route === '/print/cash-bank/disbursements/$cashDisbursementId',
+    );
+    expect(print).toBeDefined();
+    await page.setViewportSize({ width: 703, height: 800 });
+    await open(page, print?.path ?? '', print?.instead ?? {});
+    const code = page.getByRole('cell', { name: 'OPS-JKT' });
+    await expect(code).toBeVisible();
+    await printInArial(page);
+
+    const lines = await code.evaluate((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
+    });
+
+    expect(lines).toBe(1);
+  });
+
+  // A heading falls at the foot of a sheet for some number of lines above it, so each is tried.
+  test('judul kelompok Neraca tidak tertinggal di dasar lembar', async ({ page }) => {
+    test.slow();
+    const figures = { amount: '1000', comparative_amount: '1000' };
+    const filler = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        kind: 'REPORT_LINE' as const,
+        code: `ISI_${String(index)}`,
+        label: `Pos pengisi ${String(index)}`,
+        ...figures,
+        accounts: [],
+      }));
+    const group = [
+      {
+        kind: 'HEADING' as const,
+        code: 'KELOMPOK',
+        label: 'Kelompok uji',
+        amount: null,
+        comparative_amount: null,
+        accounts: [],
+      },
+      {
+        kind: 'REPORT_LINE' as const,
+        code: 'POS_AKUN',
+        label: 'Pos berakun',
+        ...figures,
+        accounts: [
+          {
+            account: { id: '0190f1d2-0000-7000-8000-00000000aa01', code: '2101', name: 'Anak' },
+            ...figures,
+          },
+        ],
+      },
+    ];
+    const apart: string[] = [];
+    let turned = 0;
+    for (let above = 34; above <= 56; above += 1) {
+      await open(page, '/print/finance/balance-sheet?as_of=2026-04-15', {
+        ...reportData.answers,
+        '/api/v1/reports/balance-sheet': {
+          ...reportData.balanceSheet,
+          rows: [...filler(above), ...group, ...filler(3)],
+        },
+      });
+      await expect(page.getByRole('cell', { name: 'Pos berakun' })).toBeVisible();
+      await printInArial(page);
+      const paper = await sheets(page);
+      const headed = paper.find((sheet) => sheet.includes('Kelompok uji')) ?? '';
+      if (!headed.includes('Pos berakun') || !headed.includes('2101')) {
+        apart.push(`${String(above)} baris di atasnya`);
+      }
+      // The second sheet says what it is of.
+      if (paper.length > 1) {
+        turned += 1;
+        expect(paper[1]).toContain(messages.reports.balanceSheetTitle);
+      }
+    }
+    expect(turned).toBeGreaterThan(0);
+    expect(apart).toEqual([]);
   });
 });

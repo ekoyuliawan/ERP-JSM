@@ -17,6 +17,7 @@ import { formatDate } from '../lib/dates';
 import { handoverEnclosures } from '../lib/invoiceHandover';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 
 const text = messages.invoiceHandoverPrint;
 const page = messages.invoiceHandovers;
@@ -98,7 +99,15 @@ function PrintedHandover({
   const { token } = theme.useToken();
   const minorUnit = handover.currency.minor_unit;
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(
+        `${text.runningTitle} ${handover.number}`,
+        handover.customer.name,
+        handover.status === 'CANCELLED' && text.cancelled,
+      )}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {handover.status === 'CANCELLED' && <VoidedStamp>{text.cancelled}</VoidedStamp>}
       <VoucherHeading
@@ -120,7 +129,7 @@ function PrintedHandover({
       <PrintedTotals
         id="invoice-handover-print-total"
         title={text.totalsTitle}
-        rows={[{ label: page.totalLabel, amount: handover.total }]}
+        rows={[{ label: page.totalLabel, amount: handover.total, due: true }]}
         minorUnit={minorUnit}
       />
       <Enclosures handover={handover} />

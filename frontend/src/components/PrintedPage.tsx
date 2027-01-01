@@ -1,6 +1,6 @@
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Button, ConfigProvider, Flex, Spin, theme } from 'antd';
-import { type ReactNode, useContext, useState } from 'react';
+import { type ReactNode, useContext, useId, useState } from 'react';
 
 import { useContentTheme } from '../hooks/useContentTheme';
 import type { Me } from '../lib/api/client';
@@ -20,7 +20,7 @@ export interface PrintedPageProps {
   /** Sets the rows close, for a table that runs to many sheets. */
   dense?: boolean | undefined;
   /** Said at the top of every sheet after the first, which has lost the kop: what the sheets are of. */
-  running?: string | undefined;
+  running: string;
   children: ReactNode;
 }
 
@@ -78,19 +78,23 @@ export function PrintedPage({
   // The logo version that has finished loading, or failed to: printing sooner would miss it.
   const [settledLogo, setSettledLogo] = useState<string>();
   const awaitsLogo = company?.logo_version !== undefined && settledLogo !== company.logo_version;
-  // Among several documents each names its own sheet, so portrait and landscape keep theirs, and
-  // none is numbered: a browser counts the pages of the whole print, not of one document.
+  // Among several documents each names its own sheets, so each keeps its orientation and its words
+  // at the head of them, and none is numbered: a browser counts the pages of the whole print, not
+  // of one document.
   const batch = useContext(PrintBatchContext);
-  const sheet = `${orientation}Sheet`;
-  // The sheet keeps its own side padding on paper, and what the margin says lines up with it.
-  const inset = `${String(token.paddingLG + bodyMargin)}px`;
+  const sheet = `${orientation}Sheet${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`;
+  // The page's margin is most of what paper needs at its sides: the sheet adds less of its own
+  // there than on screen, so that a table has the room for its words. What the margin says lines
+  // up with it.
+  const paperSide = token.paddingXS;
+  const inset = `${String(paperSide + bodyMargin)}px`;
   const numbered = `@bottom-right {
         content: ${text.printPageNumber};
         padding-inline-end: ${inset};
         font-family: ${token.fontFamily};
         font-size: 9pt;
       }`;
-  const head = running === undefined ? undefined : runningRules(running, token.fontFamily, inset);
+  const head = runningRules(running, token.fontFamily, inset);
   const page = `
     /* Paper does not scroll, and a browser shrinks a page only so far before it cuts the columns
        at the right. So text turns to the next line wherever it must; figures, dates and numbers
@@ -102,10 +106,9 @@ export function PrintedPage({
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
       ${batch === undefined ? numbered : ''}
-      ${head?.margin ?? ''}
+      ${head.margin}
     }
-    ${head?.first ?? ''}
-    ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
+    ${batch === undefined ? head.first : `.${sheet} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}
     ${close ? closeLines : ''}
@@ -116,13 +119,20 @@ export function PrintedPage({
       .printed-report tr:has(> td[colspan]:first-child) { break-after: avoid; }
       .printed-report tfoot { display: table-row-group; }
       /* The paper has its own margin: padding under the last line would take one more sheet. */
-      .printed-report { padding-block: 0 !important; }
+      .printed-report { padding: 0 ${String(paperSide)}px !important; }
       /* A heading, with the note or warning under it, is never left alone at the foot of a page.
          Ant Design puts an empty box above a table, where a browser would still break. */
       .printed-report h2,
       .printed-report h2 + .ant-alert,
       .printed-report h2 + .ant-typography { break-after: avoid; }
       .printed-report .ant-table-wrapper::before { display: none; }
+      /* A table with no rules down its sides stands as wide as the text over and under it. */
+      .printed-report .ant-table:not(.ant-table-bordered) tr > :first-child {
+        padding-inline-start: 0 !important;
+      }
+      .printed-report .ant-table:not(.ant-table-bordered) tr > :last-child {
+        padding-inline-end: 0 !important;
+      }
       /* A table's left rule belongs to its cells: drawn by the box around them, it runs on to the
          foot of every sheet the table breaks over. */
       .printed-report .ant-table-bordered > .ant-table-container { border-inline-start: 0 !important; }
@@ -133,7 +143,7 @@ export function PrintedPage({
   `;
   return (
     <div
-      className={`printed-report printed-${orientation}`}
+      className={`printed-report printed-${orientation} ${sheet}`}
       style={{
         maxWidth: orientation === 'portrait' ? '210mm' : '297mm',
         margin: '0 auto',
@@ -168,7 +178,8 @@ export function PrintedPage({
       <ConfigProvider
         componentSize="small"
         theme={{
-          token: { fontSize: token.fontSizeSM },
+          // What a table with no rows says is read on paper, not greyed out as on a screen.
+          token: { fontSize: token.fontSizeSM, colorTextDisabled: token.colorTextSecondary },
           ...(close && {
             components: { Table: { cellPaddingBlockSM: token.paddingXXS } },
           }),
