@@ -278,6 +278,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
       {...(record !== undefined &&
         Actions !== undefined && { actions: <Actions record={record} /> })}
     >
+      <span data-no-buttons-on-paper hidden />
       <UnsavedChangesDialog changes={unsaved} title={messages.unsavedChanges.discardTitle(title)} />
       {saving.error instanceof VersionConflictError ? (
         <ReloadableConflict

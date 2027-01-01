@@ -36,6 +36,7 @@ import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { listRows } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
+import { filterPopupWidth } from '../theme';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations');
@@ -151,6 +152,7 @@ function BankReconciliationList() {
             <SelectInput
               id="bank-reconciliation-filter"
               aria-label={text.cashAccountLabel}
+              popupMatchSelectWidth={filterPopupWidth}
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
               placeholder={text.allCashAccounts}

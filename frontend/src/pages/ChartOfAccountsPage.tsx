@@ -17,7 +17,11 @@ import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { type Control, type FieldPath, type RefCallBack, useWatch } from 'react-hook-form';
 
-import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
+import {
+  AccountExpandIcon,
+  accountActionsClass,
+  accountTreeClass,
+} from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
 import { ListSearch } from '../components/ListSearch';
 import { Forbidden } from '../components/Forbidden';
@@ -227,6 +231,7 @@ function ChartOfAccountsContent() {
       title: text.actionsLabel,
       key: 'actions',
       fixed: 'end',
+      className: accountActionsClass,
       render: (_, { account }) => (
         <Button
           type="link"

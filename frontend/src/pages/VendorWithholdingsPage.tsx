@@ -49,6 +49,7 @@ import {
   vendorWithholdingStates,
 } from '../lib/vendorWithholdingSearch';
 import { DocumentNumber } from '../components/DocumentNumber';
+import { filterPopupWidth } from '../theme';
 
 const text = messages.vendorWithholdings;
 const { refLabel } = messages.documentForm;
@@ -289,6 +290,7 @@ function VendorWithholdings() {
               <SelectInput
                 id={`${idPrefix}-vendor-filter`}
                 aria-label={text.vendorLabel}
+                popupMatchSelectWidth={filterPopupWidth}
                 style={{ minWidth: 240 }}
                 showSearch={{ optionFilterProp: 'label' }}
                 value={search.vendor_id}
@@ -308,6 +310,7 @@ function VendorWithholdings() {
               <SelectInput
                 id={`${idPrefix}-state-filter`}
                 aria-label={text.stateLabel}
+                popupMatchSelectWidth={filterPopupWidth}
                 style={{ minWidth: 160 }}
                 value={search.state}
                 options={stateOptions}
