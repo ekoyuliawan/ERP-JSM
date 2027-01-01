@@ -735,6 +735,26 @@ test.describe('daftar dokumen', () => {
     await expect(whole).toBeHidden();
   });
 
+  // A Faktur's number is what the User knows it by: a Nota Kredit's row never cuts it (#741).
+  test('nomor Faktur Penjualan di daftar Nota Kredit terbaca utuh pada 1280 dan 1024', async ({
+    page,
+  }) => {
+    await openWorst(page, '/sales/credit-notes', 1280, 600);
+
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 650 });
+      const cut = await page
+        .locator('main tbody tr[data-row-key] td :is(a, span)')
+        .evaluateAll((all) =>
+          all
+            .filter((each) => each.textContent.startsWith('INV/'))
+            .filter((each) => each.scrollWidth > each.clientWidth)
+            .map((each) => each.textContent),
+        );
+      expect(cut, `${String(width)}px`).toEqual([]);
+    }
+  });
+
   const lists = [
     ['/finance/manual-journals', 'DRAFT-0101'],
     ['/sales/invoices', 'DRAFT-0002'],
@@ -1680,4 +1700,25 @@ test('nomor faktur di daftar Nota Kredit tercetak satu baris', async ({ page }) 
   const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin }))).join('\n');
 
   expect(paper).toContain(number);
+});
+
+// At 1024px a long title and its buttons take two lines: the buttons keep the edge they stand at
+// beside the title (#741).
+test('tombol kepala daftar yang turun baris tetap di tepi kanan pada 1024', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 650 });
+  const admin = {
+    ...me,
+    permissions: [...me.permissions, 'vendor_payment.create' as const],
+  };
+  await open(page, '/purchasing/payments', { '/api/v1/me': admin });
+  const create = page.getByRole('link', { name: messages.vendorPayments.create });
+  const title = page.getByRole('heading', { name: messages.vendorPayments.title });
+  await expect(create).toBeVisible();
+  await expect(page.locator(busy)).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+
+  const [button, heading] = [await create.boundingBox(), await title.boundingBox()];
+  expect(button?.y).toBeGreaterThan((heading?.y ?? 0) + (heading?.height ?? 0) - 1);
+  const edge = await page.getByRole('main').evaluate((main) => main.getBoundingClientRect().right);
+  expect(edge - ((button?.x ?? 0) + (button?.width ?? 0))).toBeLessThanOrEqual(32);
 });

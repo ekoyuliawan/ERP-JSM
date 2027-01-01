@@ -450,7 +450,17 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   // Saring shows what the User or the address chose there, also where it is read as a queue.
   const chosenInFilter = chosenStatus(addressed);
   const queue = search.queue === '' ? 'all' : (search.queue ?? 'all');
+  const queueOptions = listQueueOptions(
+    queueCounts,
+    awaitsTaxInvoice,
+    worklist.submittedOnly === true,
+    queue,
+    can(me.data, documentPermission(document, 'approve')),
+  );
   const summary = query.data?.summary;
+  // What the tab chosen is called, which an empty list names; none where all are shown.
+  const queueName =
+    queue === 'all' ? undefined : queueOptions.find(({ value }) => value === queue)?.label;
   const countOnly = unpostedCount(queue, search);
   // Only a list with rows has a foot, whose currency the sums are in.
   const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
@@ -525,11 +535,13 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   return (
     <ListPage<Summary>
       list={idPrefix}
-      text={
-        countOnly === undefined
-          ? list.text
-          : { ...list.text, total: (total: number) => countOnly(total, noun) }
-      }
+      text={{
+        ...list.text,
+        ...(countOnly !== undefined && { total: (total: number) => countOnly(total, noun) }),
+        ...(queueName !== undefined && {
+          emptyQueue: listText.emptyQueue(list.text.title, queueName),
+        }),
+      }}
       loadFailed={cycle.loadFailed}
       create={
         can(me.data, documentPermission(document, 'create')) ? document.routes.create : undefined
@@ -622,13 +634,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       muted={isVoided}
       queue={{
         value: queue,
-        options: listQueueOptions(
-          queueCounts,
-          awaitsTaxInvoice,
-          worklist.submittedOnly === true,
-          queue,
-          can(me.data, documentPermission(document, 'approve')),
-        ),
+        options: queueOptions,
         failed: query.isError,
         counting: query.isFetching,
         onChange: (chosen) => {
@@ -695,7 +701,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
         </>
       }
       activeFilters={activeFilters}
-      filtered={activeFilterCount(search, list.dateRanges) > 0}
+      filtered={activeFilterCount({ ...search, queue: '' }, list.dateRanges) > 0}
       onClear={() => {
         // Of the address itself, which may name a queue by a status.
         onSearch(clearedFilters(addressed));

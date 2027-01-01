@@ -1640,6 +1640,29 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     expect(await scrolledDown(page)).toBe(0);
   });
 
+  // Saved lines of 13 digits add up to more than a column holds, also where the invoices they paid
+  // are no longer open and the list sums to nothing (#741).
+  for (const route of [
+    '/sales/customer-payments/$customerPaymentId/edit',
+    '/purchasing/payments/$vendorPaymentId/edit',
+  ]) {
+    for (const width of [1366, 1024]) {
+      test(`jumlah di kaki tabel ${route} terbaca utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        const visit = visits.find((each) => each.route === route);
+        await page.setViewportSize({ width, height: 650 });
+        await openAt(page, visit?.path ?? '', page.getByText(shared.save, { exact: true }), {
+          ...instead,
+          ...visit?.worst,
+        });
+        await expect(rows(page)).toHaveCount(60);
+
+        await expect.poll(() => cutFigures(page)).toEqual([]);
+      });
+    }
+  }
+
   for (const [kind, path] of forms) {
     for (const width of widths) {
       test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({

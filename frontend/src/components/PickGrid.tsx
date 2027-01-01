@@ -96,6 +96,8 @@ interface PickGridProps<Shared, Row extends GridRow> {
   rows: readonly Row[];
   /** The largest figure a column of amounts can come to, as written, such as what the list sums to. */
   largest: string;
+  /** What the saved lines add up to, as written: more than the list where its rows are gone. */
+  saved?: string;
   /** Whether a row not picked is shown, such as one the search finds. Picked rows always are. */
   isFound: (row: Row) => boolean;
   /** Whether a row can be picked at all. */
@@ -143,6 +145,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   shared,
   rows,
   largest,
+  saved = '',
   isFound,
   canPick,
   pickLabel,
@@ -158,7 +161,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   const [RowView] = useState(() => memo(PickRowView<Row>, isSameRow<Row>));
   const body = useRef<HTMLTableSectionElement>(null);
   const unpicked = useContext(Unpicked);
-  const widths = columnWidths(largest);
+  const widths = columnWidths(saved.length > largest.length ? saved : largest);
   const pickable = rows.filter(canPick);
   const picked = rows.filter((row) => row.line !== undefined);
   const isAll = pickable.length > 0 && pickable.every((row) => row.line !== undefined);

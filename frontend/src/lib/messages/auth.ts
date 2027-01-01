@@ -4,6 +4,7 @@ export const auth = {
   passwordLabel: 'Password',
   submit: 'Masuk',
   logout: 'Keluar',
+  emailRequired: 'Email wajib diisi',
   emailInvalid: 'Masukkan alamat email yang valid',
   passwordRequired: 'Password wajib diisi',
   invalidCredentials: 'Email atau password salah',

@@ -271,6 +271,37 @@ describe('Form Kas Keluar', () => {
     ]);
   });
 
+  it('tetap menyebut baris yang belum lengkap selagi bilah menghitung isian yang salah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/cash-bank/disbursements/new');
+    await screen.findByRole('button', { name: shared.save });
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+    await user.clear(screen.getByLabelText(text.dateLabel));
+    await user.type(field(text.amountLabel, 1), '750000');
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(await within(bar).findByRole('alert')).toHaveTextContent(shared.errorCount(1));
+    expect(
+      within(bar).getByText(shared.lackingToSubmit(shared.incompleteLines([1]))),
+    ).toBeInTheDocument();
+  });
+
+  it('tidak menyebut form belum lengkap bila yang salah adalah isi sebuah isian', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/cash-bank/disbursements/new');
+    await screen.findByRole('button', { name: shared.save });
+    await user.type(field(text.amountLabel, 1), 'abc');
+    await user.tab();
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(await within(bar).findByText(shared.notSubmittable)).toBeInTheDocument();
+    expect(within(bar).queryByText(shared.incomplete)).not.toBeInTheDocument();
+  });
+
   it('menampilkan alasan penolakan Posting Engine pada baris yang dituju saat mengajukan', async () => {
     server.use(
       signedInAs(admin),

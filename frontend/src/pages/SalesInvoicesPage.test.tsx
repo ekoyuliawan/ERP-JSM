@@ -463,6 +463,26 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
     expect(said.parentElement?.parentElement).not.toHaveTextContent(list.totals);
   });
 
+  // A queue is a tab, not a filter: there is none to lift (#741).
+  it('mengatakan antrean yang kosong tanpa menyebut filter', async () => {
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', ({ response }) =>
+        response(200).json({ items: [], total: 0, summary: counted }),
+      ),
+    );
+    renderApp('/sales/invoices?queue=SUBMITTED');
+
+    expect(
+      await screen.findByText(list.emptyQueue(text.title, list.submittedQueue)),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(text.emptyFiltered)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: messages.documentForm.clearFilters }),
+    ).not.toBeInTheDocument();
+  });
+
   it('menulis tab seperti terakhir dilihat selagi daftarnya dimuat lagi', async () => {
     const held = deferred();
     server.use(

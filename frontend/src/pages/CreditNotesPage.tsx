@@ -42,7 +42,8 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
       sortsDownFirst: true,
     }),
     nameColumn('invoice', text.invoiceLabel, ({ sales_invoice }) => sales_invoice.number, {
-      width: 'reference',
+      // A Faktur's number is as long as a Kode, and is not to be cut.
+      width: 'code',
       isNumber: true,
     }),
   ],

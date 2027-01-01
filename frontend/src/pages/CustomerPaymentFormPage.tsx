@@ -652,6 +652,10 @@ function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
     picks,
   });
   const isListed = open.data !== undefined;
+  // Read once, as saved: no column moves while the User works.
+  const [saved] = useState(() =>
+    formatAmount(sumAmounts(getValues('lines').map(settledOf)), currency.minor_unit),
+  );
   const shared = useMemo(
     () => ({ form, currency, idPrefix, isListed, candidates, start }),
     [form, currency, idPrefix, isListed, candidates, start],
@@ -672,6 +676,7 @@ function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
       shared={shared}
       rows={rows}
       largest={formatAmount(outstandingTotal(candidates), currency.minor_unit)}
+      saved={saved}
       isFound={(row) =>
         row.candidate !== undefined &&
         isSought(
