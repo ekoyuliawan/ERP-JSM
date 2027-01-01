@@ -262,15 +262,15 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   ];
   // Each column is held at what its longest value in any line needs, so none moves as the tab or
   // the search changes which lines are shown. A minimum only: a longer value still widens it.
-  const longest = (values: string[]) =>
-    values.reduce((held, value) => (value.length > held.length ? value : held), '');
+  // Every value, one a line: the widest in letters is not always the longest in characters.
+  const each = (values: string[]) => [...new Set(values)].join('\n');
   const amountOn = (side: BankReconciliationLine['side']) =>
-    longest(
+    each(
       reconciliation.lines.filter((line) => line.side === side).map((line) => format(line.amount)),
     );
   const heldValues: Record<string, string> = {
-    date: longest(reconciliation.lines.map((line) => formatDate(line.entry_date))),
-    number: longest(reconciliation.lines.map((line) => line.source_number)),
+    date: each(reconciliation.lines.map((line) => formatDate(line.entry_date))),
+    number: each(reconciliation.lines.map((line) => line.source_number)),
     receipt: amountOn('DEBIT'),
     payment: amountOn('CREDIT'),
   };

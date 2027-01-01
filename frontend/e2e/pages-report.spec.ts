@@ -1424,6 +1424,14 @@ test.describe('halaman kerja akuntan', () => {
     });
   });
 
+  // A Faktur Pajak credited late says so under its number, which widens its column.
+  const vatWithoutLateCredit: unknown = JSON.parse(
+    JSON.stringify(reportData.ordinary['/api/v1/reports/vat']).replaceAll(
+      '"late_credit":true',
+      '"late_credit":false',
+    ),
+  );
+
   const emptyReports = [
     {
       name: 'Neraca Saldo',
@@ -1451,7 +1459,14 @@ test.describe('halaman kerja akuntan', () => {
         output_not_received: { ...reportData.vatReport.output_not_received, rows: [] },
         voided_later: [],
       },
-      heads: [messages.vatReport.dppColumn, messages.vatReport.ppnColumn],
+      filled: vatWithoutLateCredit,
+      heads: [
+        messages.vatReport.taxInvoiceColumn,
+        messages.vatReport.documentColumn,
+        messages.vatReport.customerColumn,
+        messages.vatReport.dppColumn,
+        messages.vatReport.ppnColumn,
+      ],
     },
     {
       name: 'Umur Piutang',
@@ -1479,13 +1494,53 @@ test.describe('halaman kerja akuntan', () => {
                 .map((head) => Math.round(head.getBoundingClientRect().width)),
             report.heads as readonly string[] as string[],
           );
-      await visit(page, report.path, reportData.ordinary);
+      await visit(page, report.path, {
+        ...reportData.ordinary,
+        ...('filled' in report && { [report.api]: report.filled }),
+      });
       const filled = await widthsOfHeads();
       await visit(page, report.path, { ...reportData.ordinary, [report.api]: report.empty });
 
       expect(await widthsOfHeads()).toEqual(filled);
     });
   }
+
+  test('Belum diterima per Pelanggan tanpa isi memakai lebar kolom umur yang sama', async ({
+    page,
+  }) => {
+    const aged = Object.fromEntries(
+      Object.keys(unreceived.totals).map((key) => [key, key === 'count' ? 1 : '999999999']),
+    );
+    const [row] = unreceived.rows;
+    const api = '/api/v1/reports/unreceived-withholding-certificates';
+    const widthsOfHeads = async (report: unknown) => {
+      await page.setViewportSize(laptop);
+      await openAt(
+        page,
+        '/sales/withholding-certificates#belum-diterima',
+        page
+          .getByRole('region', { name: messages.withholdingCertificates.reportTitle })
+          .locator('table')
+          .first(),
+        { ...reportData.ordinary, '/api/v1/withholding-certificates': certificates, [api]: report },
+      );
+      await expect(page.locator(busy)).toHaveCount(0);
+      const { reportBuckets } = messages.withholdingCertificates;
+      return Promise.all(
+        Object.values(reportBuckets).map(async (name) => {
+          const head = page.getByRole('columnheader', { name, exact: true });
+          return Math.round((await head.boundingBox())?.width ?? 0);
+        }),
+      );
+    };
+    const filled = await widthsOfHeads({
+      ...unreceived,
+      rows: [{ ...row, aging: aged }],
+      totals: aged,
+    });
+
+    expect(await widthsOfHeads({ ...unreceived, rows: [] })).toEqual(filled);
+  });
 
   test('Neraca Saldo tanpa isi menaruh Total di kaki jendela', async ({ page }) => {
     await visit(page, '/finance/trial-balance', {
@@ -1518,5 +1573,12 @@ test.describe('halaman kerja akuntan', () => {
     expect(sheets.map((sheet) => sheet.split(total).length - 1)).toEqual(
       sheets.map((_, index) => (index === sheets.length - 1 ? 1 : 0)),
     );
+    // A row group foot is what Chrome once dropped the last rows beside: each is on paper, once.
+    const paper = sheets.join('\n');
+    for (const { invoices } of receivablesAging.customers) {
+      for (const { number } of invoices) {
+        expect(paper.split(number), number).toHaveLength(2);
+      }
+    }
   });
 });

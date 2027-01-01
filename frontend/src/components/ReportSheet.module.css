@@ -91,6 +91,7 @@
   font-size: var(--ant-font-size);
   font-weight: initial;
   visibility: hidden;
+  white-space: pre;
 }
 
 .bounded {
