@@ -47,69 +47,6 @@ export const sisa: Sisa[] = [
   },
   // What #715 began to measure.
   {
-    kind: 'huruf kecil',
-    element: 'button.search.button>span.searchKeys.text>kbd',
-    alasan: '#711 baris 10: nama tombol 12,6px.',
-  },
-  {
-    kind: 'huruf kecil',
-    element: 'div.hints>span.text>kbd',
-    alasan: '#711 baris 10: nama tombol 12,6px.',
-  },
-  {
-    kind: 'huruf kecil',
-    element: 'span.ant-input-suffix>span.text>kbd',
-    alasan: '#711 baris 10: nama tombol 12,6px.',
-  },
-  {
-    kind: 'petunjuk tidak bekerja',
-    element: 'daftar',
-    alasan: '#711 baris 8: panah bawah tidak memilih baris pertama.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'td.ant-table-cell>span.status>span.name',
-    alasan: '#711 baris 2: "Menunggu diterima".',
-  },
-  {
-    kind: 'terpotong',
-    element: 'tr.ant-table-row>td.ant-table-cell>span.cut',
-    saat: 'PT Mitra Teknik Utama',
-    alasan: '#711 baris 3: nama Vendor 21 huruf di daftar.',
-  },
-  {
-    kind: 'terpotong',
-    element: 'div.bounded>a.whole>span.cut',
-    saat: 'TV/',
-    alasan: '#711 baris 4: nomor di Umur Utang.',
-  },
-  {
-    kind: 'tidak sebaris',
-    element: 'li.holding>a.account>span.accountName',
-    alasan: '#711 baris 5: rekening di Beranda.',
-  },
-  {
-    kind: 'tidak sebaris',
-    element: 'li.holding>a.account>span.accountBalance',
-    alasan: '#711 baris 5: rekening di Beranda.',
-  },
-  {
-    kind: 'tidak sebaris',
-    element: 'a.account>span.accountBalance>span.cents',
-    alasan: '#711 baris 5: rekening di Beranda.',
-  },
-  {
-    kind: 'kepala tabel tertutup',
-    element: 'div.ant-table-content>thead.ant-table-thead>th.headCell',
-    saat: 'Aksi',
-    alasan: '#711 baris 6: "Aksi" di Tahun Fiskal.',
-  },
-  {
-    kind: 'bergeser saat memuat',
-    element: 'div.queues>label.ant-radio-button-wrapper>span.ant-radio-button',
-    alasan: '#711 baris 1: tab dan angka daftar datang belakangan.',
-  },
-  {
     kind: 'kertas',
     element: 'nomor a.code>span.cut>bdi',
     alasan: '#712 baris 3: nomor dokumen patah.',
@@ -290,5 +227,10 @@ export const sisa: Sisa[] = [
     kind: 'bergeser saat memuat',
     element: 'ul.work>button.task.choice>span.count',
     alasan: '#730: isi bergeser saat data datang.',
+  },
+  {
+    kind: 'bergeser saat memuat',
+    element: 'div.queues>label.ant-radio-button-wrapper>span.ant-radio-button',
+    alasan: '#730: tab antrean masih bergeser bila hitungannya lebih dari dua angka.',
   },
 ];
