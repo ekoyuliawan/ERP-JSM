@@ -215,7 +215,7 @@ func TestACustomerPaymentSettlesPartAndManyInvoicesAndIsNumberedPerCashAccount(t
 	if entry == nil {
 		t.Fatalf("posted payment has no Journal Entry; body %+v", posted)
 	}
-	if entry.SourceType != "CUSTOMER_PAYMENT" || entry.EntryDate != "2026-03-31" || entry.Description != "Penerimaan Pelanggan PP/BCA/2026/03/0001 dari SINAR" {
+	if entry.SourceType != "CUSTOMER_PAYMENT" || entry.EntryDate != "2026-03-31" || entry.Description != "Penerimaan Pelanggan PP/BCA/2026/03/0001 dari PT Sinar Jaya" {
 		t.Errorf("entry = %s %s %q, want CUSTOMER_PAYMENT on 31 Mar 2026 described by its number and Customer", entry.SourceType, entry.EntryDate, entry.Description)
 	}
 	if got, want := entryLineSummary(entry.Lines), "1101 DEBIT IDR@1 6000000=6000000 - -; 1201 CREDIT IDR@1 6000000=6000000 - -; "; got != want {

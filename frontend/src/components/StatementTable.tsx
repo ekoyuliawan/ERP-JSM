@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Table, theme, type TableColumnsType } from 'antd';
+import { Alert, Button, Table, theme, Typography, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import type {
@@ -51,8 +51,11 @@ export interface LedgerScope {
 
 interface TableRow {
   key: string;
-  /** GROUP heads the Akun of an open Report Line, LINE_TOTAL closes them with its figures. */
-  kind: StatementRowKind | 'ACCOUNT' | 'GROUP' | 'LINE_TOTAL';
+  /**
+   * GROUP heads the Akun of an open Report Line, LINE_TOTAL closes them with its figures, and NOTE
+   * explains the line over it.
+   */
+  kind: StatementRowKind | 'ACCOUNT' | 'GROUP' | 'LINE_TOTAL' | 'NOTE';
   label: string;
   account?: AccountRef;
   amount: string | null;
@@ -84,6 +87,25 @@ function accountRows(row: StatementSourceRow): TableRow[] {
   }));
 }
 
+/** What is said under Kredit pelanggan, which the Piutang Usaha of the Buku Besar is less (#775). */
+function noteRows(row: StatementSourceRow): TableRow[] {
+  const held = [row.amount, row.comparative_amount].some(
+    (each) => each !== null && isPositive(each),
+  );
+  return row.kind === 'CUSTOMER_CREDIT' && held
+    ? [
+        {
+          key: `${row.code}/note`,
+          kind: 'NOTE',
+          label: text.customerCreditNote,
+          amount: null,
+          comparative: null,
+          openable: false,
+        },
+      ]
+    : [];
+}
+
 /**
  * The report's rows. On screen an open line heads its Accounts and is totalled under them; on paper
  * it keeps its figures above them.
@@ -96,7 +118,7 @@ function tableRows(
   return rows.flatMap((row) => {
     const reportRow = lineRow(row);
     if (!reportRow.openable || !isOpen(row.code)) {
-      return [reportRow];
+      return [reportRow, ...noteRows(row)];
     }
     if (printed) {
       return [reportRow, ...accountRows(row)];
@@ -271,6 +293,14 @@ export function StatementTable({
     );
   // Under sections, as in Neraca, a line and its total stand in from the heading.
   const inset = rows?.some((row) => row.kind === 'HEADING') === true ? token.marginMD : 0;
+  // Faint ink does not read on paper.
+  const noteName = (row: TableRow) =>
+    indented(
+      printed ? token.marginLG : inset,
+      <Typography.Text {...(!printed && { type: 'secondary' })} style={{ whiteSpace: 'normal' }}>
+        {row.label}
+      </Typography.Text>,
+    );
   const screenName = (row: TableRow) => {
     if (row.account !== undefined) {
       return indented(
@@ -333,12 +363,16 @@ export function StatementTable({
           title: firstTitle,
           key: 'label',
           className: comparativeTitle === undefined ? growClass : `${growClass} ${comparedClass}`,
-          render: (_, row) => (printed ? printedName(row) : screenName(row)),
+          // A note runs across the columns of figures, which it has none of.
+          onCell: (row) => ({ colSpan: row.kind === 'NOTE' ? columns.length + 1 : 1 }),
+          render: (_, row) =>
+            row.kind === 'NOTE' ? noteName(row) : printed ? printedName(row) : screenName(row),
         },
         ...columns.map(({ key, title: heading, value }): TableColumnsType<TableRow>[number] => ({
           title: printed ? <RangeHeading range={heading} /> : heading,
           key,
           align: 'right',
+          onCell: (row) => ({ colSpan: row.kind === 'NOTE' ? 0 : 1 }),
           render: (_, row) => strong(row, value(row)),
         })),
       ]}

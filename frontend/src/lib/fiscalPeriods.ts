@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CreateFiscalYearRequest, FiscalPeriod } from './api/client';
+import type { CreateFiscalYearRequest, FiscalPeriod, FiscalYear } from './api/client';
 import { dateParts, formatDate } from './dates';
 import { messages } from './messages';
 import { monthNames } from './months';
@@ -33,3 +33,21 @@ export const newFiscalYearSchema = z.object({
 }) satisfies z.ZodType<CreateFiscalYearRequest>;
 
 export type NewFiscalYearValues = z.infer<typeof newFiscalYearSchema>;
+
+/**
+ * The order the years are worked in: the year of the earliest open period first and those after it,
+ * then the years whose periods are all closed, newest first.
+ */
+export function inOrderOfWork<Year extends Pick<FiscalYear, 'start_date' | 'periods'>>(
+  years: readonly Year[],
+): Year[] {
+  const open = (year: Year) => year.periods.some(({ status }) => status === 'OPEN');
+  return years.toSorted((a, b) => {
+    if (open(a) !== open(b)) {
+      return open(a) ? -1 : 1;
+    }
+    // API dates compare as their text does.
+    const older = a.start_date.localeCompare(b.start_date);
+    return open(a) ? older : -older;
+  });
+}

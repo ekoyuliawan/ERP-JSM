@@ -12,7 +12,13 @@ import { CutText } from './CutText';
 import { DocumentNumber } from './DocumentNumber';
 import styles from './AgingTable.module.css';
 import { wholeClass } from './pageTable';
-import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
+import {
+  boundedClass,
+  foldingHeadClass,
+  growClass,
+  pinnedEndClass,
+  unfilledClass,
+} from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 /** One open invoice or bill. */
@@ -109,7 +115,9 @@ function columns(
   minorUnit: number,
   printed: boolean,
   shown: Facts,
+  unfilled: boolean,
 ): TableColumnsType<AgingRow> {
+  const empty = unfilled ? ` ${unfilledClass}` : '';
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   // A party's heading runs across the table; the other columns of its row give way.
   const cell = (row: AgingRow) => ({ colSpan: row.kind === 'party' ? 0 : 1 });
@@ -197,6 +205,7 @@ function columns(
       title,
       key,
       align: 'right' as const,
+      className: empty,
       onCell: cell,
       render: figure((row) => {
         if (row.kind === 'line') {
@@ -209,7 +218,7 @@ function columns(
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
-      className: pinnedEndClass,
+      className: `${pinnedEndClass}${empty}`,
       onCell: cell,
       render: (_, row) => {
         switch (row.kind) {
@@ -284,7 +293,7 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(text, minorUnit, printed, shown)}
+      columns={columns(text, minorUnit, printed, shown, figures?.parties.length === 0)}
       dataSource={figures === undefined ? undefined : rowsOf(figures.parties, text)}
       loading={loading}
       emptyText={text.empty}

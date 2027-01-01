@@ -5,6 +5,7 @@ import type { BankReconciliationLine, CashAccountRef } from './api/client';
 import { messages } from './messages';
 import { parseAmount, subtractAmounts, sumAmounts } from './money';
 import { refLabel } from './messages/shared';
+import { withoutNumber } from './journalWords';
 
 const text = messages.bankReconciliations;
 
@@ -62,15 +63,19 @@ export type LineView = (typeof lineViews)[number];
 
 /**
  * Whether a searched word is part of a line's number, Keterangan, or memo, or is its amount
- * exactly, as the lists of documents search.
+ * exactly, as the lists of documents search. The Keterangan counts both as it is kept and as the
+ * row reads it, without the number.
  */
 export function isLineFound(line: BankReconciliationLine, word: string): boolean {
   const sought = word.trim().toLowerCase();
   const amount = parseAmount(sought);
   return (
-    [line.source_number, line.description, line.memo ?? ''].some((words) =>
-      words.toLowerCase().includes(sought),
-    ) ||
+    [
+      line.source_number,
+      line.description,
+      withoutNumber(line.description, line.source_number),
+      line.memo ?? '',
+    ].some((words) => words.toLowerCase().includes(sought)) ||
     (amount !== null && subtractAmounts(line.amount, amount) === '0')
   );
 }

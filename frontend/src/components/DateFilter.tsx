@@ -157,8 +157,9 @@ function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
             size="small"
             className={styles.preset ?? ''}
             aria-pressed={pressed}
-            // A tick and heavier letters, so it does not rest on colour alone.
-            {...(pressed && { icon: <CheckIcon aria-hidden size="1em" /> })}
+            // A tick and heavier letters, so it does not rest on colour alone. Both have their room
+            // before the button is pressed, so neither preset moves when one is (#775).
+            icon={<CheckIcon aria-hidden size="1em" {...(!pressed && { visibility: 'hidden' })} />}
             onClick={() => {
               if (pressed) {
                 onChange('', '');
@@ -167,7 +168,9 @@ function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
               }
             }}
           >
-            {name}
+            <span className={styles.presetName} data-name={name}>
+              {name}
+            </span>
           </Button>
         );
       })}

@@ -292,10 +292,11 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled.Add(overpayment)})
 	}
-	customerCode := header.CustomerCode
+	// By name, which is what a bank statement says (#775).
+	customerName := header.CustomerName
 	check := finance.DocumentCheck{
 		Journal: request, Violations: violations, JournalIncomplete: incomplete,
-		Describe: func(number string) string { return "Penerimaan Pelanggan " + number + " dari " + customerCode },
+		Describe: func(number string) string { return "Penerimaan Pelanggan " + number + " dari " + customerName },
 	}
 	if stage == finance.CheckPost {
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}

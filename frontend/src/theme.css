@@ -121,3 +121,14 @@ body {
     transform: none !important;
   }
 }
+
+/* On paper the Total closes its table once, not every sheet it breaks over (#775). */
+@media print {
+  main tfoot {
+    display: table-row-group;
+  }
+
+  main tfoot tr {
+    break-inside: avoid;
+  }
+}

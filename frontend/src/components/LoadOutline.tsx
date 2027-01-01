@@ -5,7 +5,7 @@ import styles from './LoadOutline.module.css';
 /** What stands for a page's content, other than a table, while it first loads. */
 export function ContentOutline() {
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" data-outline="">
       <Skeleton active />
     </div>
   );
