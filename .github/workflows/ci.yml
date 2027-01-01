@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A push to a PR makes the run of its previous commit useless, and that run holds the jobs others
+# wait for. On main every commit has a group of its own, so none is ever cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Each side runs as several jobs at once; as one job each they took 5 to 6 minutes.
   backend-static:
