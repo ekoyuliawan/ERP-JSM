@@ -834,9 +834,7 @@ test.describe('cetak Ctrl P halaman master', () => {
     });
   }
 
-  test('Bagan Akun mencetak tanpa tombol buka-tutup, dengan jenjang yang tetap', async ({
-    page,
-  }) => {
+  test('Bagan Akun mencetak tanpa tombol, dengan jenjang yang tetap', async ({ page }) => {
     const visit = visits.find((each) => each.route === '/finance/accounts');
     await openAt(
       page,
@@ -853,7 +851,7 @@ test.describe('cetak Ctrl P halaman master', () => {
       );
     await page.emulateMedia({ media: 'print' });
 
-    await expect(page.locator('.ant-table-row-expand-icon').filter({ visible: true })).toHaveCount(
+    await expect(page.getByRole('main').getByRole('button').filter({ visible: true })).toHaveCount(
       0,
     );
     const [root = 0, header = 0, leaf = 0] = await lefts();
