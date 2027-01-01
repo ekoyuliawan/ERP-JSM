@@ -4,14 +4,17 @@ import type { CashMovementLine, Me } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, shownAmount } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 import { terbilangRupiah } from '../lib/terbilang';
 import type { CashMovement, Counterparty } from './CashMovementDetail';
+import { wholeClass } from './pageTable';
 import { PrintedName, PrintedPage } from './PrintedPage';
-import { SignatureRow, VoidedStamp, VoucherHeading } from './PrintedSourceDocument';
+import { DueFigure, SignatureRow, VoidedStamp, VoucherHeading } from './PrintedSourceDocument';
 
 /** The words of a printed voucher; each document's print messages hold them under these names. */
 export interface CashMovementVoucherText {
   title: string;
+  runningTitle: string;
   numberLabel: string;
   dateLabel: string;
   cashAccountLabel: string;
@@ -48,7 +51,8 @@ function lineColumns(
     {
       title: text.costCenterLabel,
       key: 'cost-center',
-      render: (_, { cost_center }) => cost_center?.code ?? '',
+      // A code with a dash in it, such as OPS-JKT, is read as one.
+      render: (_, { cost_center }) => <span className={wholeClass}>{cost_center?.code}</span>,
     },
     {
       title: text.descriptionLabel,
@@ -109,7 +113,15 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
     ...(movement.notes === undefined ? [] : [{ label: text.notesLabel, value: movement.notes }]),
   ];
   return (
-    <PrintedPage orientation="portrait" company={company}>
+    <PrintedPage
+      orientation="portrait"
+      company={company}
+      running={runningWords(
+        `${text.runningTitle} ${movement.number ?? movement.draft_code}`,
+        party,
+        movement.status === 'VOIDED' && text.voided,
+      )}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {movement.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />
@@ -121,10 +133,10 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
         summary={() => (
           <Table.Summary.Row>
             <Table.Summary.Cell index={0} colSpan={columns.length - 1}>
-              {text.netTotalLabel}
+              <DueFigure>{text.netTotalLabel}</DueFigure>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={columns.length - 1} align="right">
-              {formatAmount(movement.net_total, minorUnit)}
+              <DueFigure>{formatAmount(movement.net_total, minorUnit)}</DueFigure>
             </Table.Summary.Cell>
           </Table.Summary.Row>
         )}

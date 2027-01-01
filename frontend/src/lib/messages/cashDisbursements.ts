@@ -48,6 +48,7 @@ export const cashDisbursements = {
 
 export const cashDisbursementPrint = {
   title: 'BUKTI KAS KELUAR',
+  runningTitle: 'Bukti Kas Keluar',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   cashAccountLabel: 'Rekening Kas/Bank',

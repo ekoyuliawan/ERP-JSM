@@ -17,6 +17,7 @@ import {
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
+import { runningWords } from '../lib/printRunning';
 import { customerPayments } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -78,7 +79,15 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
   ];
   return (
     // Two deduction columns or more crowd A4 upright; all three run Dilunasi off the paper.
-    <PrintedPage orientation={deductions > 1 ? 'landscape' : 'portrait'} company={company}>
+    <PrintedPage
+      orientation={deductions > 1 ? 'landscape' : 'portrait'}
+      company={company}
+      running={runningWords(
+        `${text.runningTitle} ${payment.number ?? payment.draft_code}`,
+        payment.customer.name,
+        payment.status === 'VOIDED' && text.voided,
+      )}
+    >
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {payment.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />
@@ -107,7 +116,7 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
         id="printed-customer-payment-totals"
         title={text.totalsTitle}
         rows={[
-          { label: text.cashReceivedLabel, amount: payment.cash_received },
+          { label: text.cashReceivedLabel, amount: payment.cash_received, due: true },
           ...(isPositive(payment.overpayment)
             ? [{ label: text.overpaymentLabel, amount: payment.overpayment }]
             : []),

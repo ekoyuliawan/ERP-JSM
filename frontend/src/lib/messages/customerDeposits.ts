@@ -9,6 +9,7 @@ import {
 
 export const customerDepositPrint = {
   title: 'FAKTUR UANG MUKA',
+  runningTitle: 'Faktur Uang Muka',
   descriptionLabel: 'Keterangan',
   amountLabel: 'Nominal',
   totalsTitle: 'Total uang muka',

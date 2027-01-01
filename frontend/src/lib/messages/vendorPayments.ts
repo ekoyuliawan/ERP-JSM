@@ -106,6 +106,7 @@ export const vendorPayments = {
 
 export const vendorPaymentPrint = {
   title: 'BUKTI PEMBAYARAN VENDOR',
+  runningTitle: 'Bukti Pembayaran Vendor',
   numberLabel: 'Nomor',
   dateLabel: 'Tanggal',
   vendorLabel: 'Dibayarkan kepada',

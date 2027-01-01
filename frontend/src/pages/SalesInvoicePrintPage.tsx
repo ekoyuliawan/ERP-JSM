@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Table, type TableColumnsType, theme } from 'antd';
+import { ConfigProvider, Table, type TableColumnsType, theme } from 'antd';
 
 import { PrintedBill } from '../components/PrintedBill';
 import { PrintedName } from '../components/PrintedPage';
@@ -36,14 +36,17 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
     {
       title: text.itemLabel,
       key: 'item',
-      // Only a posted invoice is printed, whose lines are complete.
-      render: (_, { item }) =>
-        item !== undefined && <PrintedName>{text.itemRef(item.code, item.name)}</PrintedName>,
-    },
-    {
-      title: text.descriptionLabel,
-      key: 'description',
-      render: (_, { description }) => <PrintedName>{description}</PrintedName>,
+      // Takes what the figures leave, so that the name and the Deskripsi keep to a line each.
+      width: '100%',
+      // Only a posted invoice is printed, whose lines are complete. A Deskripsi that only says the
+      // name again is left out: twice over, it doubled the height of every row.
+      render: (_, { item, description }) =>
+        item !== undefined && (
+          <PrintedName>
+            <div>{text.itemRef(item.code, item.name)}</div>
+            {description.trim() !== item.name.trim() && <div>{description}</div>}
+          </PrintedName>
+        ),
     },
     {
       title: text.quantityLabel,
@@ -92,25 +95,26 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       : [{ label: text.subjectLabel, value: invoice.subject }]),
     ...(period === undefined ? [] : [{ label: text.periodLabel, value: period }]),
   ];
+  // Something is taken off the Total, so what is to be paid stands on its own row.
+  const reduced = invoice.deposits.length > 0 || collected.length > 0;
   const totals = [
     { label: text.subtotalLabel, amount: invoice.subtotal },
     { label: text.totalDppLabel, amount: invoice.total_dpp },
     { label: text.totalPpnLabel, amount: invoice.total_ppn },
-    { label: text.totalLabel, amount: invoice.total },
+    { label: text.totalLabel, amount: invoice.total, due: !reduced },
     ...invoice.deposits.flatMap((deposit) => [
       { label: text.depositDeducted(deposit.number), amount: deposit.amount },
       { label: text.depositPpnDeducted(deposit.number), amount: deposit.ppn_amount },
     ]),
     ...collected,
-    ...(invoice.deposits.length === 0 && collected.length === 0
-      ? []
-      : [{ label: text.netTotalLabel, amount: invoice.net_total }]),
+    ...(reduced ? [{ label: text.netTotalLabel, amount: invoice.net_total, due: true }] : []),
   ];
   return (
     <PrintedBill
       bill={invoice}
       company={company}
       title={text.title}
+      runningTitle={text.runningTitle}
       about={about}
       voidedLabel={text.voided}
       note={
@@ -120,13 +124,16 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       totals={totals}
       amountDue={invoice.net_total}
     >
-      <Table<SalesInvoiceLine>
-        rowKey="line_no"
-        columns={lineColumns(minorUnit)}
-        dataSource={invoice.lines}
-        pagination={false}
-        style={{ marginTop: token.margin }}
-      />
+      {/* Six columns on paper held upright: less beside each leaves the name its line. */}
+      <ConfigProvider theme={{ components: { Table: { cellPaddingInlineSM: token.paddingXXS } } }}>
+        <Table<SalesInvoiceLine>
+          rowKey="line_no"
+          columns={lineColumns(minorUnit)}
+          dataSource={invoice.lines}
+          pagination={false}
+          style={{ marginTop: token.margin }}
+        />
+      </ConfigProvider>
     </PrintedBill>
   );
 }
