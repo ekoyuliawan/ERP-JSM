@@ -9,7 +9,6 @@ import { type CreditNoteSearch, creditNoteDateRange } from '../lib/creditNoteSea
 import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { creditNotes } from '../lib/sourceDocuments';
-import { listNameLeast } from '../theme';
 
 const text = messages.creditNotes;
 const route = getRouteApi('/shell/sales/credit-notes');
@@ -37,7 +36,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
     refColumn('customer', text.customerLabel, ({ customer }) => customer, {
       always: true,
       sortKey: 'customer',
-      least: listNameLeast,
+      keepsName: true,
     }),
     dateColumn('date', text.dateLabel, (note) => note.document_date, {
       sortKey: 'date',

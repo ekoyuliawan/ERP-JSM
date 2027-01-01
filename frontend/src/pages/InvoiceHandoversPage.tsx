@@ -36,7 +36,6 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import type { Destination } from '../lib/sourceDocuments';
-import { listNameLeast } from '../theme';
 
 const text = messages.invoiceHandovers;
 const listText = messages.documentList;
@@ -66,7 +65,7 @@ const columns = (codeRoom: number): readonly ListColumn<InvoiceHandoverSummary>[
   refColumn('customer', text.customerLabel, ({ customer }) => customer, {
     always: true,
     sortKey: 'customer',
-    least: listNameLeast,
+    keepsName: true,
   }),
   dateColumn('handover-date', text.handoverDateLabel, ({ handover_date }) => handover_date, {
     sortKey: 'date',

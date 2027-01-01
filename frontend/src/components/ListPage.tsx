@@ -10,9 +10,10 @@ import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useListCellPadding, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
-import { listNameLeast } from '../theme';
+import { listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
@@ -169,12 +170,22 @@ export function ListPage<Row extends { id: string }>({
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
   const [rowsBox, scrollbar] = useScrollbarRoom();
+  const tight = useMediaQuery(windowQueries.below1366);
+  const roomed = useMemo(
+    () =>
+      columns.map((column) =>
+        tight && column.keepsName === true ? { ...column, least: listNameLeast } : column,
+      ),
+    [columns, tight],
+  );
   const sorted = sort?.value.replace(/^-/, '');
   const view = useListView(
     list,
-    sharingNameRoom(columns).map(({ yields, ...column }) => ({
+    sharingNameRoom(roomed).map(({ yields, ...column }) => ({
       ...column,
       width: columnWidth(widths, column),
+      // A date the rows can be put in order of is not hidden where the table scrolls anyway.
+      stays: column.sortKey !== undefined,
       // The column the rows stand in order of does not give way: the next one does (#765).
       ...(yields !== undefined &&
         (sorted === undefined || column.sortKey !== sorted) && { yields }),
@@ -186,10 +197,10 @@ export function ListPage<Row extends { id: string }>({
   // The same array until a column comes or goes, so the table is not drawn again for nothing. In a
   // cramped window the table scrolls sideways anyway, so its party keeps a name of 25 letters.
   const shownColumns = useMemo(() => {
-    const shown = columns.filter(({ key }) => shownKeys.split(' ').includes(key));
+    const shown = roomed.filter(({ key }) => shownKeys.split(' ').includes(key));
     const party = shown.some(({ width, always }) => width === 'name' && always === true);
     return sharingNameRoom(shown, cramped && party ? listNameLeast : 0);
-  }, [columns, shownKeys, cramped]);
+  }, [roomed, shownKeys, cramped]);
   const keepFocus = useKeepFocusInPage();
   // A button that clears the search leaves the page with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);

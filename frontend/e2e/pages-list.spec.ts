@@ -1745,7 +1745,15 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
       .locator('main tbody tr[data-row-key] td *')
       .evaluateAll((all) =>
         all
-          .filter((each) => each.scrollWidth > each.clientWidth && each.checkVisibility())
+          .filter((each) => {
+            if (!each.checkVisibility() || getComputedStyle(each).overflowX === 'visible') {
+              return false;
+            }
+            // By a part of a pixel too, which already draws the ellipsis.
+            const text = document.createRange();
+            text.selectNodeContents(each);
+            return text.getBoundingClientRect().width > each.getBoundingClientRect().width + 0.1;
+          })
           .map((each) => each.textContent),
       )
       .then((cut) => [...new Set(cut.filter(words))]);
@@ -1796,11 +1804,19 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     });
   }
 
-  for (const [route, column] of [
-    ['/sales/invoices', messages.salesInvoices.dateColumn],
-    ['/sales/deposits', messages.customerDeposits.invoiceDateLabel],
-    ['/purchasing/bills', messages.apBills.postingDateLabel],
-    ['/purchasing/deposits', messages.vendorDeposits.postingDateLabel],
+  for (const [route, column, due] of [
+    ['/sales/invoices', messages.salesInvoices.dateColumn, messages.salesInvoices.dueDateLabel],
+    [
+      '/sales/deposits',
+      messages.customerDeposits.invoiceDateLabel,
+      messages.customerDeposits.dueDateLabel,
+    ],
+    ['/purchasing/bills', messages.apBills.postingDateLabel, messages.apBills.dueDateLabel],
+    [
+      '/purchasing/deposits',
+      messages.vendorDeposits.postingDateLabel,
+      messages.vendorDeposits.dueDateLabel,
+    ],
   ] as const) {
     test(`kolom tanggal yang dipakai mengurutkan tetap ada di ${route}`, async ({ page }) => {
       await openList(page, route, 1200);
@@ -1810,6 +1826,8 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
           page.getByRole('columnheader', { name: new RegExp(`^${column}`) }),
         ).toHaveAttribute('aria-sort', 'descending');
       }
+      // At 1024px the table scrolls anyway, so the other date stays as well.
+      await expect(page.getByRole('columnheader', { name: new RegExp(`^${due}`) })).toBeVisible();
     });
   }
 });
