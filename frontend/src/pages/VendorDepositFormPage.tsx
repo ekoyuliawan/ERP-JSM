@@ -276,6 +276,11 @@ const vendorDepositForm: DocumentFormDeclaration<
   toInput: vendorDepositInput,
   held: (deposit) => [deposit.vendor, deposit.tax_code],
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date', 'description', 'amount'],
+  // Its one line: a Draf may leave them blank, Ajukan may not.
+  needsFilled: [
+    { field: 'description', message: text.descriptionRequired },
+    { field: 'amount', message: text.amountRequired },
+  ],
   useStanding: useDepositStanding,
   Header: DepositHeader,
   framed: { Aside: DepositAside, Total: DepositTotal },

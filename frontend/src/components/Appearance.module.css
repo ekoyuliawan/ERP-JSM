@@ -9,7 +9,9 @@
   font-weight: var(--ant-font-weight-medium);
 }
 
-/* A key's name stands clear of the edges of its key. */
+/* A key's name stands clear of the edges of its key, and is no smaller than other text: AntD makes
+   it 90% of the text around it. */
 .text :global(kbd) {
+  font-size: var(--ant-font-size-sm);
   padding-block: calc(var(--ant-padding-xxs) - var(--ant-line-width));
 }

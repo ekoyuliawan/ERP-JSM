@@ -4,7 +4,7 @@ import { type ReactNode, useId } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
-import { type Debt, usePartyDebt } from '../hooks/usePartyDebts';
+import { type Debt, useBillMinorUnit, usePartyDebt } from '../hooks/usePartyDebts';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
@@ -72,7 +72,11 @@ function Payable({ id }: { id: string }) {
   const unpaid = usePartyDebt('vendor', id, 'OPEN');
   const overdue = usePartyDebt('vendor', id, 'OVERDUE');
   const count = unpaid.data?.count ?? 0;
-  const unit = unitOf(unpaid.data, overdue.data);
+  const empty = unpaid.data?.count === 0 && overdue.data?.count === 0;
+  const anyBill = useBillMinorUnit(empty);
+  // No sum is written before it is known with how many decimals.
+  const waiting = empty && anyBill.isPending;
+  const unit = empty ? (anyBill.data ?? 0) : unitOf(unpaid.data, overdue.data);
   return (
     <DebtCard
       title={text.payable}
@@ -89,10 +93,14 @@ function Payable({ id }: { id: string }) {
         )
       }
     >
-      <Figure label={text.unpaid} value={unpaid.data?.outstanding} unit={unit} />
+      <Figure
+        label={text.unpaid}
+        value={waiting ? undefined : unpaid.data?.outstanding}
+        unit={unit}
+      />
       <Figure
         label={text.overdue}
-        value={overdue.data?.outstanding}
+        value={waiting ? undefined : overdue.data?.outstanding}
         unit={unit}
         to={
           (overdue.data?.count ?? 0) > 0

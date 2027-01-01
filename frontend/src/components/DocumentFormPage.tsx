@@ -45,7 +45,7 @@ import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { formatClock, today } from '../lib/dates';
 import {
   type Ref,
-  firstLinePath,
+  lineFieldPath,
   heldRefs,
   isBlankLine,
   lineCopy,
@@ -298,13 +298,19 @@ export interface DocumentFormDeclaration<
   dropsBlankLines?: boolean;
   /**
    * On a document the server submits only with a line: what Simpan & ajukan asked without one is
-   * refused with, before anything is sent. `field` is the first isian a line needs, marked on line
-   * 1, which is put back when every line was removed. Lines picked from a list have `after`.
+   * refused with, before anything is sent. `field` is the first isian a line needs, marked on the
+   * first blank line; lines removed below `least` (1) are put back. Lines picked from a list have
+   * `after`.
    */
   needsLine?:
-    | { message: string; field: string; after?: never }
+    | { message: string; field: string; least?: number; after?: never }
     // `after` is the choice that brings the rows: until it is made there is none to ask for.
-    | { message: string; field?: never; after: Path<Values> };
+    | { message: string; field?: never; least?: never; after: Path<Values> };
+  /**
+   * On a document without lines that a Draf may leave without its value: the header fields Simpan &
+   * ajukan is refused without, before anything is sent.
+   */
+  needsFilled?: readonly { field: Path<Values>; message: string }[];
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -507,7 +513,7 @@ function DocumentForm<
     defaultValues: declaration.defaults(current, today(), options),
   });
   useFocusFirstEmpty(form, declaration.focusFirstEmpty);
-  useDropNoLineMark(form, declaration.needsLine?.field);
+  useDropNoLineMark(form, declaration.needsLine?.field, declaration.needsLine?.least ?? 1);
   // Whether the last save was refused for what is in the form, which the bar then counts.
   const [refused, setRefused] = useState(false);
   // Whether the last save asked to submit, on a form whose lines are picked from a list.
@@ -595,6 +601,8 @@ function DocumentForm<
     pick === undefined
       ? undefined
       : (index: number) => pick.lineName(lineCopy(form.getValues(), 'lines', index));
+  // What each field wrong at the last refusal is called.
+  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
   const { needsLine } = declaration;
@@ -610,7 +618,7 @@ function DocumentForm<
         ...fields.flatMap((name) => {
           const wrong: unknown = get(form.formState.errors, `${name}.message`);
           return typeof wrong === 'string'
-            ? [{ name, said: whereWrong(name, wrong, more, lineNameOf) }]
+            ? [{ name, said: whereWrong(name, wrong, labels.get(name), more, lineNameOf) }]
             : [];
         }),
         ...(linesError === undefined
@@ -642,22 +650,47 @@ function DocumentForm<
   const persist = (way: SaveWay, onSaved: () => void) => {
     // Refused here, so no Draf is left behind by a Simpan & ajukan the server would not take.
     const needed = way === 'submit' ? declaration.needsLine : undefined;
+    const least = needed?.least ?? 1;
     const rows = () => linesOf(form.getValues());
-    const hasNoLine = () => needed !== undefined && rows().every(isBlankLine);
-    // Every line was removed: one is put back to be filled in, as a new form starts with it.
-    if (needed?.field !== undefined && emptyLine !== undefined && rows().length === 0) {
+    const tooFewLines = () =>
+      needed !== undefined && rows().filter((line) => !isBlankLine(line)).length < least;
+    // Lines were removed below what is needed: put back to be filled in, as a new form has them.
+    if (needed?.field !== undefined && emptyLine !== undefined && rows().length < least) {
+      const emptied = rows().length === 0;
       flushSync(() => {
-        edits.append(emptyLine(), { shouldFocus: false });
+        for (let count = rows().length; count < least; count += 1) {
+          edits.append(emptyLine(), { shouldFocus: false });
+        }
       });
-      // The removed line is not offered back beside the one just put in its place.
-      edits.forget();
+      // With every line removed, the last is not offered back beside the one put in its place.
+      if (emptied) {
+        edits.forget();
+      }
     }
-    const markNoLine = () => {
+    // The isian on the first blank line, which may not be among the fields of this render yet.
+    const blankLinePath = (field: string) =>
+      lineFieldPath<Values>(Math.max(rows().findIndex(isBlankLine), 0), field);
+    const unfilled = () =>
+      way === 'submit'
+        ? (declaration.needsFilled ?? []).filter(
+            ({ field }) => String(form.getValues(field)).trim() === '',
+          )
+        : [];
+    const isShort = () => tooFewLines() || unfilled().length > 0;
+    const markShort = () => {
+      for (const { field, message } of unfilled()) {
+        if (!form.getFieldState(field).invalid) {
+          form.setError(field, { message });
+        }
+      }
+      if (!tooFewLines()) {
+        return;
+      }
       if (needed?.field === undefined) {
         setAskedUnpicked(true);
         return;
       }
-      const name = firstLinePath<Values>(needed.field);
+      const name = blankLinePath(needed.field);
       if (!form.getFieldState(name).invalid) {
         form.setError(name, { type: noLineMark, message: needed.message });
       }
@@ -670,13 +703,12 @@ function DocumentForm<
       } else if (needed?.field === undefined) {
         focusFirstPick();
       } else {
-        // The line just put back is not among the fields of this render yet.
-        form.setFocus(firstLinePath<Values>(needed.field));
+        form.setFocus(blankLinePath(needed.field));
       }
     };
     const saveDraft = async (values: Values) => {
-      if (hasNoLine()) {
-        markNoLine();
+      if (isShort()) {
+        markShort();
         setRefused(true);
         focusWrong();
         return;
@@ -723,16 +755,18 @@ function DocumentForm<
           way === 'stay' && declaration.dropsBlankLines === true
             ? amongBlankLines(error, typed)
             : error;
+        setLabels(labelsOf(fieldsNow()));
         placeServerErrors(placed, fieldsNow(), form.setError);
         setRefused(error instanceof ServerValidationError);
       }
     };
     setAskedUnpicked(false);
     return form.handleSubmit(saveDraft, (errors) => {
+      setLabels(labelsOf(fieldsNow()));
       setRefused(true);
       let focused: boolean;
-      if (hasNoLine()) {
-        markNoLine();
+      if (isShort()) {
+        markShort();
         focusWrong();
         focused = true;
       } else {
@@ -1269,10 +1303,30 @@ const copyNothing = () => undefined;
 /** Stands for the rows as a whole among the mistakes, which no field is. */
 const wholeLines = 'lines';
 
-/** What is wrong with a field, after the row it stands in, if it stands in one. */
+/** What the fields of the form are called, as the label of each says it on the page. */
+function labelsOf(names: readonly string[]): ReadonlyMap<string, string> {
+  const labels = new Map<string, string>();
+  for (const name of names) {
+    const field = document.querySelector(`[data-field~="${name}"]`);
+    // An isian named by no label on the page, such as a tax of a Uang Muka, names itself.
+    const label =
+      field?.querySelector('label')?.textContent ??
+      field?.querySelector('[aria-label]')?.getAttribute('aria-label');
+    if (label !== null && label !== undefined) {
+      labels.set(name, label);
+    }
+  }
+  return labels;
+}
+
+/**
+ * What is wrong with a field, after the row it stands in, if it stands in one. Of one of the head,
+ * which `label` calls, a message that does not say which is said after its name (#729).
+ */
 function whereWrong(
   name: string,
   message: string,
+  label: string | undefined,
   more: { name: string; title: string } | undefined,
   lineName: ((index: number) => string) | undefined,
 ) {
@@ -1285,7 +1339,9 @@ function whereWrong(
       : text.errorOnNamedLine(lineName(row - 1), said);
   }
   if (rows === undefined) {
-    return text.errorInHeader(said);
+    return label === undefined || said.toLowerCase().includes(label.toLowerCase())
+      ? text.errorInHeader(said)
+      : text.errorInField(label, said);
   }
   // The rows of a `Section`, which have no number, say it all in their message.
   return rows === more?.name ? text.errorInRow(more.title, row, said) : said;

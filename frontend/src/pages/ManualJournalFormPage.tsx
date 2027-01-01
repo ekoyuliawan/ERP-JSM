@@ -176,7 +176,8 @@ const manualJournalForm: DocumentFormDeclaration<
   focusFirstEmpty: ['journal_date', 'description'],
   useStanding: ({ form }) => useWatch({ control: form.control, compute: journalStanding }),
   dropsBlankLines: true,
-  needsLine: { field: 'account_id', message: text.accountRequired },
+  // A journal balances only with two lines.
+  needsLine: { field: 'account_id', message: text.accountRequired, least: 2 },
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

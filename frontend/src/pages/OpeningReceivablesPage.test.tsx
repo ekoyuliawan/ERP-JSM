@@ -70,7 +70,8 @@ describe('Daftar Saldo Awal Piutang', () => {
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('SAP/2026/0001'));
     expect(done.getByRole('cell', { name: '100.000,00' })).toBeInTheDocument();
-    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
+    // Nothing posted in this answer, so the foot only counts (#711).
+    expect(screen.getByText(text.total(2), { selector: 'span' })).toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa opening_receivable.read, dan rutenya menampilkan 403', async () => {

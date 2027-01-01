@@ -170,10 +170,12 @@
   }
 }
 
-/* Below 1440px a long number of another company is cut sooner, and whole on hover and on focus. */
+/* Below 1440px a number typed by hand takes what its column has beside a final total, and is cut
+   only there: it asks for no more than a short name, so a long one never widens the table. */
 @media screen and (max-width: 1439.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) .bounded {
-    max-width: var(--ant-short-name-width);
+    width: var(--ant-short-name-width);
+    min-width: 100%;
   }
 }
 
@@ -234,6 +236,12 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 3;
+  }
+
+  /* A cell of the rows that stays at the end is over its neighbours, never over the heads, which
+     AntD's own would tie with (#711). */
+  .box :global(.ant-table-wrapper) tbody td:global(.ant-table-cell-fix) {
+    z-index: 1;
   }
 
   .box :global(.ant-table-wrapper) tfoot {

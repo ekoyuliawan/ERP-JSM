@@ -90,6 +90,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
         );
         return (
           <Form.Item
+            data-field={name}
             {...(label === undefined ? {} : { label })}
             required={required}
             {...(id === undefined ? {} : { htmlFor: id })}

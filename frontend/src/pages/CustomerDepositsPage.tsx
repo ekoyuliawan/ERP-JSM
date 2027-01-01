@@ -12,6 +12,7 @@ import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import type { SalesInvoiceSearch } from '../lib/salesInvoiceSearch';
 import { customerDeposits } from '../lib/sourceDocuments';
+import { listNameLeast } from '../theme';
 
 const text = messages.customerDeposits;
 const route = getRouteApi('/shell/sales/deposits');
@@ -37,7 +38,8 @@ const customerDepositList: DocumentListDeclaration<SalesInvoiceSummary, SalesInv
   idPrefix: 'customer-deposit',
   fetchList: fetchCustomerDeposits,
   useRefFilters,
-  ...invoiceListOf(text, text.invoiceDateLabel),
+  // Its date heading is long, so Faktur Pajak gives way before a Pelanggan's name is cut (#711).
+  ...invoiceListOf(text, text.invoiceDateLabel, listNameLeast),
 };
 
 export function CustomerDepositsPage() {

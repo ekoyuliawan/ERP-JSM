@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 
 import { messages } from '../lib/messages';
 import styles from './FoldedFields.module.css';
@@ -44,6 +44,27 @@ function sideOf(panel: HTMLElement): Side {
 }
 
 /**
+ * How far below the top of its button `panel` has to open to clear what is wrong on the row of that
+ * button, which it would otherwise lie over; undefined where nothing is.
+ */
+function clearOf(panel: HTMLElement): number | undefined {
+  const place = panel.parentElement;
+  const head = place?.closest('[data-header-fields]');
+  if (place === null || head === null || head === undefined) {
+    return undefined;
+  }
+  const { top, bottom } = place.getBoundingClientRect();
+  const ends = [...head.querySelectorAll('.ant-form-item-explain-error, [data-field-error]')]
+    // Not one on its way out, which is still there while it shrinks.
+    .filter((message) => !panel.contains(message) && message.closest('[class*="-leave"]') === null)
+    .map((message) => message.getBoundingClientRect())
+    // Those that start under an isian of that row, not of a row further down.
+    .filter((box) => box.top >= top && box.top <= bottom + box.height)
+    .map((box) => box.bottom);
+  return ends.length === 0 ? undefined : Math.max(...ends) - top;
+}
+
+/**
  * Fields of a form folded behind a button. They stay on the page while folded, and open by the
  * button once one has the focus: Enter and Tab reach them as any other, so does a refused save, and
  * nothing on the form moves.
@@ -51,6 +72,23 @@ function sideOf(panel: HTMLElement): Side {
 export function FoldedFields({ label, icon, isFilled, isInvalid, children }: FoldedFieldsProps) {
   // Which way it opens, so that it stays inside the window.
   const [opens, setOpens] = useState<Side | null>(null);
+  const [below, setBelow] = useState<number>();
+  // A message may come or go while the panel is open, as the one of the isian just left does.
+  const follow = useCallback((panel: HTMLDivElement) => {
+    const head = panel.closest('[data-header-fields]');
+    const observer = new MutationObserver(() => {
+      if (panel.hasAttribute('data-opens')) {
+        setBelow(clearOf(panel));
+      }
+    });
+    if (head !== null) {
+      // A class changes as the motion of a message ends.
+      observer.observe(head, { subtree: true, childList: true, attributeFilter: ['class'] });
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   const place = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -84,8 +122,15 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
         )}
       </Button>
       <div
+        ref={follow}
         className={styles.panel}
         data-opens={opens}
+        // Beside its button it is over no message of the row.
+        style={
+          opens === null || opens === 'beside' || below === undefined
+            ? undefined
+            : { top: `calc(${String(below)}px + var(--ant-margin-xxs))` }
+        }
         // A click on a name or on the room between two isian would take the focus out, and fold
         // them away under the pointer.
         onMouseDown={(event) => {
@@ -96,6 +141,7 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
         }}
         onFocus={(event) => {
           setOpens(sideOf(event.currentTarget));
+          setBelow(clearOf(event.currentTarget));
         }}
         onBlur={(event) => {
           // From one of its isian to the next it stays open.

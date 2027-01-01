@@ -36,9 +36,10 @@
   min-width: 0;
 }
 
+/* A key stands a little over its line of text, so its line is a pixel further from the one above. */
 .standing > div {
   display: grid;
-  gap: var(--ant-margin-xxs);
+  gap: calc(var(--ant-margin-xxs) + var(--ant-line-width));
 }
 
 .mark {

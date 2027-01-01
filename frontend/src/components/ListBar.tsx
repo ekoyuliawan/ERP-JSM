@@ -20,6 +20,7 @@ const text = messages.documentList;
 export interface ListQueueOption {
   value: string;
   label: string;
+  /** Present, though undefined while loading, in a list that counts its queues. */
   count?: number | undefined;
   /** Its count is one to act on, such as the overdue. */
   alert?: boolean;
@@ -30,6 +31,8 @@ export interface ListQueue {
   value: string;
   options: ListQueueOption[];
   onChange: (value: string) => void;
+  /** The list failed to load: a count not known stays away rather than seem on its way. */
+  failed?: boolean;
 }
 
 interface QueueTabsProps extends ListQueue {
@@ -129,7 +132,7 @@ export function ListBar({
 }
 
 /** The few views of a list, such as its queues, named over a line as tabs are. */
-export function QueueTabs({ label, value, options, onChange }: QueueTabsProps) {
+export function QueueTabs({ label, value, options, onChange, failed = false }: QueueTabsProps) {
   return (
     <Radio.Group
       aria-label={label}
@@ -139,21 +142,27 @@ export function QueueTabs({ label, value, options, onChange }: QueueTabsProps) {
         onChange(String(target.value));
       }}
     >
-      {options.map(({ value: option, label: named, count, alert = false }) => (
-        <Radio.Button key={option} value={option}>
-          {named}
-          {count !== undefined && (
-            <>
-              {' '}
-              <span
-                className={`${styles.count ?? ''} ${alert && count > 0 ? (styles.alert ?? '') : ''}`}
-              >
-                {text.count(count)}
-              </span>
-            </>
-          )}
-        </Radio.Button>
-      ))}
+      {options.map((queue) => {
+        const { value: option, label: named, count, alert = false } = queue;
+        const late = alert && count !== undefined && count > 0;
+        return (
+          <Radio.Button key={option} value={option}>
+            {named}
+            {/* Its room is kept before it is known, so no tab moves when it arrives (#711). */}
+            {'count' in queue && !(failed && count === undefined) && (
+              <>
+                {' '}
+                <span
+                  className={`${styles.count ?? ''} ${late ? (styles.alert ?? '') : ''}`}
+                  {...(count === undefined && { 'aria-hidden': true })}
+                >
+                  {count === undefined ? '\u00a0' : text.count(count)}
+                </span>
+              </>
+            )}
+          </Radio.Button>
+        );
+      })}
     </Radio.Group>
   );
 }
