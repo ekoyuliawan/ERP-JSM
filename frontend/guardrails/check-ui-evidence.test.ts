@@ -87,6 +87,7 @@ it.each([
   ['hanya daftar alamat', '- **break-ui** (`sales/invoices`):'],
   ['hanya komentar templat', '- **break-ui**: <!-- isi di sini -->'],
   ['tidak dijalankan tanpa alasan', '- **break-ui**: Tidak dijalankan.'],
+  ['dilewati karena hanya teks', '- **break-ui**: Tidak dijalankan: hanya teks yang berubah.'],
 ])('menolak judul langkah %s', (_, line) => {
   const result = gate(branchChanging(page), section(filled.sweep, line, filled.review));
   expect(result.status).toBe(1);
@@ -107,7 +108,7 @@ it('meloloskan bagian yang lengkap, juga dengan akhir baris dari GitHub', () => 
 it('menerima "Tidak dijalankan" beralasan hanya bila gambar acuan tidak berubah', () => {
   const skipped = section(
     filled.sweep,
-    '- **break-ui**: Tidak dijalankan: hanya teks yang berubah.',
+    '- **break-ui**: Tidak dijalankan: tidak ada yang berubah rupa.',
     filled.review,
   );
   expect(gate(branchChanging(page), skipped).status).toBe(0);

@@ -4,7 +4,8 @@
 // frontend/src/components/ or pages/, frontend/src/theme.ts, or the reference image of a page
 // type) fails unless the body has a section "## Uji tampilan" naming `sweep`, `break-ui` and
 // `Tinjauan Tampilan`, each at the start of its line and followed by what it found.
-// "Tidak dijalankan: <alasan>" counts, except when a reference image changed.
+// "Tidak dijalankan: <alasan>" counts, except when a reference image changed or the reason is that
+// only text did.
 // Limit: this holds that each step is WRITTEN, not that it was done, or done well; what forces
 // the doing is the sweep CI runs. A change of text only, in frontend/src/lib/, is not seen.
 // Proven by frontend/guardrails/check-ui-evidence.test.ts.
@@ -88,6 +89,8 @@ for (const step of steps) {
   else if (skip && images.length > 0)
     problems.push(`"${step}" tidak boleh dilewati: PR ini mengubah gambar acuan.`);
   else if (skip && !words(skip[1])) problems.push(`"${step}" dilewati tanpa alasan.`);
+  else if (skip && /\bhanya teks\b/i.test(skip[1]))
+    problems.push(`"${step}" dilewati karena "hanya teks": teks yang lebih panjang pun merusak.`);
 }
 
 if (problems.length === 0) {
