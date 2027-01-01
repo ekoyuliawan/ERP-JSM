@@ -972,6 +972,8 @@ describe('Simpan & ajukan Jurnal Umum tanpa baris', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('button', { name: shared.save });
+    // Added before the save: adding a line afterwards would clear the mark by itself.
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
     await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
     const account = screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) });
     await waitFor(() => {
@@ -982,7 +984,6 @@ describe('Simpan & ajukan Jurnal Umum tanpa baris', () => {
     await user.type(field(text.amountLabel, 2), '5');
     expect(account).toHaveAttribute('aria-invalid', 'true');
 
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
     await user.type(field(text.amountLabel, 3), '5');
 
     await waitFor(() => {
