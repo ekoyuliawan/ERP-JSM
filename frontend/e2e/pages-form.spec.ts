@@ -2956,10 +2956,12 @@ test.describe('isian baris', () => {
 });
 
 test.describe('isian kepala dengan data sepanjang data JSM', () => {
-  // A Rekening Kas/Bank of 12 letters, PPN12-PPH23 and a Pusat Biaya of 19 letters (#720). Once
-  // chosen, a Rekening and a Pusat Biaya show their name, and their list the code before it.
-  const chosenText = /^(BCA Operasional|Operasional Jakarta|PPN12-PPH23 — PPN 12%)$/;
-  const optionText = /MANDIRIGIRO1|PPN12-PPH23|OPS-JKT/;
+  // A Rekening Kas/Bank of 12 letters, PPN12-PPH23, a Pusat Biaya of 19 letters and a Pelanggan
+  // of 25 (#720, #735). Once chosen, all but the Kode Pajak show their name, and their list the
+  // code before it.
+  const chosenText =
+    /^(BCA Operasional|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
+  const optionText = /MANDIRIGIRO1|PPN12-PPH23|OPS-JKT|SINAR —|MT-01 —/;
   const cut = (parts: Locator) =>
     parts.evaluateAll((all) =>
       all
@@ -2968,14 +2970,16 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
     );
 
   for (const [route, choices] of [
+    ['/sales/invoices/$salesInvoiceId/edit', 1],
+    ['/purchasing/bills/$apBillId/edit', 1],
     ['/cash-bank/transfers/$cashTransferId/edit', 3],
     ['/cash-bank/receipts/$cashReceiptId/edit', 1],
     ['/cash-bank/disbursements/$cashDisbursementId/edit', 1],
-    ['/sales/customer-payments/$customerPaymentId/edit', 1],
-    ['/sales/customer-refunds/$customerRefundId/edit', 1],
-    ['/purchasing/payments/$vendorPaymentId/edit', 1],
-    ['/sales/deposits/$customerDepositId/edit', 1],
-    ['/purchasing/deposits/$vendorDepositId/edit', 1],
+    ['/sales/customer-payments/$customerPaymentId/edit', 2],
+    ['/sales/customer-refunds/$customerRefundId/edit', 2],
+    ['/purchasing/payments/$vendorPaymentId/edit', 2],
+    ['/sales/deposits/$customerDepositId/edit', 2],
+    ['/purchasing/deposits/$vendorDepositId/edit', 2],
   ] as const) {
     test(`pilihan terbaca utuh di ${route}`, async ({ page }) => {
       const visit = visits.find((each) => each.route === route);

@@ -149,6 +149,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           id="sales-invoice-customer"
           required
           width="100%"
+          nameOnceChosen
           offered={options.customers}
           onChosen={() => {
             // The deposits chosen are the old Pelanggan's, and so is the choice of who collects the PPN.

@@ -160,6 +160,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           control={control}
           idPrefix={idPrefix}
           name="vendor_id"
+          nameOnceChosen
           label={text.vendorLabel}
           id={`${idPrefix}-vendor`}
           required

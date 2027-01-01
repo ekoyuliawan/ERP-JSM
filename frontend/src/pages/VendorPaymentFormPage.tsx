@@ -158,6 +158,7 @@ function DocumentHeader(props: PartProps) {
             control={control}
             idPrefix={idPrefix}
             name="vendor_id"
+            nameOnceChosen
             label={text.vendorLabel}
             id="vendor-payment-vendor"
             required

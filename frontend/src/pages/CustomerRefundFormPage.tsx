@@ -52,6 +52,7 @@ function RefundHeader({ form, options, currency }: PartProps) {
             control={control}
             idPrefix={idPrefix}
             name="customer_id"
+            nameOnceChosen
             label={text.customerLabel}
             id={`${idPrefix}-customer`}
             required

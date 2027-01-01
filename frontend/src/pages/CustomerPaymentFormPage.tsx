@@ -235,6 +235,7 @@ function DocumentHeader(props: PartProps) {
             control={control}
             idPrefix={idPrefix}
             name="customer_id"
+            nameOnceChosen
             label={text.customerLabel}
             id="customer-payment-customer"
             required

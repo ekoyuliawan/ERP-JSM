@@ -194,7 +194,7 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
     // A Pelanggan beside many fields; from 1366px its name of 24 letters is whole. Below 1240px the
     // fields take two lines whatever it has, so it is wide enough that the second is not Catatan alone.
-    fieldPartyWidth: below1240 ? 340 : below1366 ? 180 : 280,
+    fieldPartyWidth: below1240 ? 340 : below1366 ? 214 : 280,
     fieldSubjectWidth: 104,
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
@@ -205,8 +205,8 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // A Kode Pajak of 11 letters and its name, such as PPN12-PPH23 — PPN 12%, whole from 1240px;
     // below it the fields of a Uang Muka have no room left to give (#720).
     fieldCodeWidth: below1240 ? 160 : 216,
-    fieldDateWidth: below1240 ? 132 : 148,
-    fieldReadWidth: below1240 ? 88 : 104,
+    fieldDateWidth: below1366 ? 132 : 148,
+    fieldReadWidth: below1366 ? 88 : 104,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
     stripHeight: short ? 36 : 44,
