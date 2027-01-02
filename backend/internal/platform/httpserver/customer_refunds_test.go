@@ -34,8 +34,36 @@ type customerRefund struct {
 		Number     string `json:"number"`
 		Amount     string `json:"amount"`
 	} `json:"credit_sources"`
-	Version int           `json:"version"`
-	Trail   documentTrail `json:"trail"`
+	// AvailableCredit and PendingRefunds are told only while the refund is not posted.
+	AvailableCredit *string         `json:"available_credit"`
+	PendingRefunds  []pendingRefund `json:"pending_refunds"`
+	Version         int             `json:"version"`
+	Trail           documentTrail   `json:"trail"`
+}
+
+// pendingRefund is another Diajukan Pengembalian Dana Pelanggan of the same Customer.
+type pendingRefund struct {
+	CustomerRefundID string `json:"customer_refund_id"`
+	DraftCode        string `json:"draft_code"`
+	Approved         bool   `json:"approved"`
+	Amount           string `json:"amount"`
+}
+
+// refunds renders pending refunds as "draft code:amount,..." so it compares at once; "absent"
+// where the list is missing.
+func refunds(pending []pendingRefund) string {
+	if pending == nil {
+		return "absent"
+	}
+	parts := make([]string, 0, len(pending))
+	for _, p := range pending {
+		part := p.DraftCode + ":" + p.Amount
+		if p.Approved {
+			part += " approved"
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, ",")
 }
 
 // refundBody is a Pengembalian Dana Pelanggan of amount to c from bank on date.
@@ -357,5 +385,51 @@ func TestACustomerRefundIsStillRefusedForADeactivatedCustomer(t *testing.T) {
 	}
 	if got, want := saved.invalidFields(t), []string{"customer_id"}; !slices.Equal(got, want) {
 		t.Errorf("fields of a new draft = %v, want %v", got, want)
+	}
+}
+
+func (w world) refundStanding(t *testing.T, id string) string {
+	t.Helper()
+	refund := decodeInto[customerRefund](t, customerRefunds.mustGet(t, w.srv.URL, w.admin, id))
+	available := "-"
+	if refund.AvailableCredit != nil {
+		available = *refund.AvailableCredit
+	}
+	return available + " [" + refunds(refund.PendingRefunds) + "]"
+}
+
+func TestACustomerRefundIsToldOfTheOtherDiajukanRefundsOfItsCustomer(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	create := func(amount string) customerRefund {
+		return decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-04-05", amount)))
+	}
+	create("50000")
+	first, second := create("300000"), create("250000")
+	if got, want := w.refundStanding(t, first.ID), "400000 []"; got != want {
+		t.Errorf("standing with only Drafs = %q, want %q", got, want)
+	}
+	first = decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, w.admin, "submit", first.ID, first.Version))
+	told := first.DraftCode + ":300000"
+	if got := refunds(w.customerCredit(t, w.sinar).PendingRefunds); got != told {
+		t.Errorf("pending of the credit = %q, want %q", got, told)
+	}
+	// Together they are more than the credit: told, never refused.
+	second = decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, w.admin, "submit", second.ID, second.Version))
+	if got, want := w.refundStanding(t, second.ID), "400000 ["+told+"]"; got != want {
+		t.Errorf("standing of the second = %q, want %q", got, want)
+	}
+	if got, want := w.refundStanding(t, first.ID), "400000 ["+second.DraftCode+":250000]"; got != want {
+		t.Errorf("standing of the first = %q, want %q (itself is not told)", got, want)
+	}
+
+	customerRefunds.mustTransition(t, w.srv.URL, w.admin, "post", first.ID, first.Version)
+	if got, want := w.refundStanding(t, first.ID), "- []"; got != want {
+		t.Errorf("standing of a POSTED refund = %q, want %q", got, want)
+	}
+	if got, want := w.refundStanding(t, second.ID), "100000 []"; got != want {
+		t.Errorf("standing after the first posted = %q, want %q", got, want)
 	}
 }

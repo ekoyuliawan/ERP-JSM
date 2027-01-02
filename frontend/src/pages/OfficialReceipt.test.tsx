@@ -21,6 +21,7 @@ const unpaid: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 const posted = salesInvoice.posted({
   total_after_credit_notes: '13320000',

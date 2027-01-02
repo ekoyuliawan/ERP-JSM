@@ -33,6 +33,7 @@ const unpaid: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 
 function serveInvoice(invoice: SalesInvoice) {
@@ -101,6 +102,7 @@ const source: OpenInvoice = {
   outstanding: '13320000',
   estimated_pph23: '240000',
   discount: '100000',
+  pending_payments: [],
 };
 const other: OpenInvoice = {
   kind: 'OPENING_RECEIVABLE',
@@ -112,6 +114,7 @@ const other: OpenInvoice = {
   outstanding: '400000',
   estimated_pph23: '0',
   discount: '0',
+  pending_payments: [],
 };
 
 function serveReceiptForm(
@@ -127,7 +130,7 @@ function serveReceiptForm(
       return response(200).json({ items: customerId === payer.id ? [...open] : [] });
     }),
     http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
-      response(200).json({ currency: idr, available: '0', sources: [] }),
+      response(200).json({ currency: idr, available: '0', sources: [], pending_refunds: [] }),
     ),
   ];
 }

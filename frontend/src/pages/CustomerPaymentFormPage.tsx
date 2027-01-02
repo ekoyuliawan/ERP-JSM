@@ -20,6 +20,7 @@ import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LineWarnings } from '../components/LineWarnings';
+import { BillBeside } from '../components/BillBeside';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
@@ -87,6 +88,7 @@ import {
   sumAmounts,
 } from '../lib/money';
 import { openStanding } from '../lib/openStanding';
+import { pendingMark, pendingWarning } from '../lib/pendingPayments';
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   customerDeposits,
@@ -342,17 +344,21 @@ function InvoiceNameOf({
   dueDate,
   control,
   name,
+  invoice,
 }: {
   no: number;
   idPrefix: string;
   number: string;
   kind: Line['invoice_kind'];
   dueDate: string;
+  /** The open invoice of the row; absent where it is no longer open. */
+  invoice: OpenInvoice | undefined;
   control: Control<CustomerPaymentValues>;
   name: `lines.${number}.invoice_id` | undefined;
 }) {
   const details = invoiceDetails(kind, dueDate);
   const due = details.slice(text.invoiceKind[kind].length);
+  const mark = pendingMark(invoice?.pending_payments ?? [], text.claims.alsoInMany);
   return (
     <LineDocumentCell
       control={control}
@@ -362,12 +368,16 @@ function InvoiceNameOf({
       line={no}
       shown={number}
       title={`${number} (${text.invoiceKind[kind]})${due}`}
-      details={{ id: `${idPrefix}-invoice-${String(no)}-details`, text: details }}
+      details={{
+        id: `${idPrefix}-invoice-${String(no)}-details`,
+        text: mark === undefined ? details : `${details}, ${mark}`,
+      }}
+      beside={mark === undefined ? undefined : <BillBeside vendorNumber={undefined} mark={mark} />}
     />
   );
 }
 
-function PickedInvoiceName({ form, idPrefix, no, index }: CellProps & { index: number }) {
+function PickedInvoiceName({ form, idPrefix, row, no, index }: CellProps & { index: number }) {
   const line = useLine(form.control, index);
   return (
     <InvoiceNameOf
@@ -378,6 +388,7 @@ function PickedInvoiceName({ form, idPrefix, no, index }: CellProps & { index: n
       dueDate={line.due_date}
       control={form.control}
       name={linePath(index, 'invoice_id')}
+      invoice={row.candidate?.invoice}
     />
   );
 }
@@ -397,6 +408,7 @@ function InvoiceNameCell(props: CellProps) {
       dueDate={invoice.due_date}
       control={form.control}
       name={undefined}
+      invoice={invoice}
     />
   );
 }
@@ -523,6 +535,17 @@ function CustomerLineWarnings({
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   // The invoice's term discount on this date, once the line's amounts pay it off.
   const termDiscount = invoice && expectedDiscount(invoice, line);
+  // Another Diajukan receipt of the invoice: receiving it here too may settle it twice.
+  const receivedElsewhere =
+    invoice === undefined
+      ? null
+      : pendingWarning(
+          invoice.pending_payments,
+          invoice.outstanding,
+          settledOf(line),
+          currency.minor_unit,
+          text.claims,
+        );
   return (
     <LineWarnings
       refusal={isListed && invoice === undefined ? messages.documentForm.notOpen : null}
@@ -533,6 +556,7 @@ function CustomerLineWarnings({
         invoice === undefined || compareAmounts(withheldOf(line), invoice.estimated_pph23) === 0
           ? null
           : text.pph23Differs(format(invoice.estimated_pph23)),
+        receivedElsewhere,
       ]}
     />
   );

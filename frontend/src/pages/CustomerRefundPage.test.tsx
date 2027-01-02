@@ -16,6 +16,7 @@ import { aside, figure } from '../test/sheet';
 const text = messages.customerRefunds;
 const shared = messages.documentForm;
 const cycle = cycleText(customerRefunds);
+const checks = messages.documentChecks;
 const documentId = customerRefund.draft().id;
 
 /** Posted, so it names what it drew: 400.000 of the older receipt, 100.000 of the newer source, a Nota Kredit. */
@@ -41,6 +42,38 @@ function serving(current: ReturnType<typeof customerRefund.draft>) {
 }
 
 describe('Detail Pengembalian Dana Pelanggan', () => {
+  it('mencatat pengembalian lain yang memakai kredit yang sama di Perlu diperiksa', async () => {
+    const other = '0190f1d2-0000-7000-8000-00000000f305';
+    server.use(
+      signedInAs(admin),
+      serving(
+        customerRefund.submitted({
+          available_credit: '600000',
+          pending_refunds: [
+            {
+              customer_refund_id: other,
+              draft_code: 'DRAFT-0005',
+              approved: true,
+              amount: '200000',
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp(`/sales/customer-refunds/${documentId}`);
+
+    const card = await screen.findByRole('region', { name: checks.title });
+    expect(card).toHaveTextContent(text.claims.over('SINAR'));
+    expect(card).toHaveTextContent(text.claims.overOutstandingOf('600.000,00'));
+    expect(card).toHaveTextContent(
+      `DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '200.000,00')}`,
+    );
+    expect(within(card).getByRole('link', { name: 'DRAFT-0005' })).toHaveAttribute(
+      'href',
+      `/sales/customer-refunds/${other}`,
+    );
+  });
+
   it('menampilkan Pelanggan, rekening, tanggal, nominal, referensi, dan catatan', async () => {
     server.use(signedInAs(admin), serving(customerRefund.draft({ notes: 'Atas permintaan' })));
     renderApp(`/sales/customer-refunds/${documentId}`);

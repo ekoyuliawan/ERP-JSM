@@ -96,6 +96,7 @@ export const collectedInvoice: Schemas['SalesInvoice'] = {
     status: 'UNPAID',
     payments: [],
     credit_notes: [],
+    pending_payments: [],
   },
 };
 

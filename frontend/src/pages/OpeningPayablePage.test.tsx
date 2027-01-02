@@ -53,11 +53,13 @@ function paid(): OpeningPayable {
           ? {
               outstanding: '3320000',
               status: 'PARTIAL',
+              pending_payments: [],
               payments: [{ ...payment, settled: '10000000' }],
             }
           : {
               outstanding: '0',
               status: 'PAID',
+              pending_payments: [],
               payments: [{ ...payment, settled: '5000000.5' }],
             },
     })),

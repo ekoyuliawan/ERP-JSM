@@ -51,6 +51,13 @@
   color: var(--ant-color-text-secondary);
 }
 
+/* A rule parts them from what counts. */
+.waiting {
+  margin-top: var(--ant-margin-xs);
+  padding-top: var(--ant-padding-xs);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
 .secondary {
   color: var(--ant-color-text-secondary);
 }

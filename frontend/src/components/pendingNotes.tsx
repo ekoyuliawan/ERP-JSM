@@ -10,7 +10,7 @@ import { DocumentNumber } from './DocumentNumber';
 
 const text = messages.documentChecks;
 
-/** A bill a payment names, and the other Diajukan payments that name it too. */
+/** What a document claims (a bill, an invoice, a credit), and the other Diajukan ones that do too. */
 export interface ClaimedBill {
   key: string;
   /** How the bill is named on its line. */
@@ -45,7 +45,7 @@ export function pendingNotes(
           <>
             {over ? words.over(name) : words.alsoElsewhere(name)}
             <span className={styles.detail}>
-              {text.alsoInLead}{' '}
+              {words.lead ?? text.alsoInLead}{' '}
               {pending.map((claim, index) => (
                 <Fragment key={claim.draft_code}>
                   {index > 0 && ` ${text.and} `}

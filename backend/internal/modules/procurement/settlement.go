@@ -70,6 +70,8 @@ type Settlement struct {
 	Outstanding decimal.Decimal
 	Status      finance.SettlementStatus
 	Payments    []SettlementPayment
+	// PendingPayments are the SUBMITTED payments already naming the bill; they take nothing off it.
+	PendingPayments []PendingPayment
 }
 
 // SettlementPayment is one POSTED Vendor Payment's part in settling a bill.

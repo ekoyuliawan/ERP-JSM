@@ -21,6 +21,19 @@ export const invoiceId = (index: number) =>
 // Amounts of 13 digits, and a deduction of the most its narrower column holds.
 export const big = '9999999999999';
 export const deduction = '999999999';
+/** Two other Diajukan documents that name the same one and are not posted yet (#821, #825). */
+export const receiptClaims: Schemas['PendingCustomerPayment'][] = [5, 6].map((no) => ({
+  customer_payment_id: `0190f1d2-0000-7000-8000-00000000a11${String(no)}`,
+  draft_code: `DRAFT-000${String(no)}`,
+  approved: no === 5,
+  settled: big,
+}));
+export const refundClaims: Schemas['PendingCustomerRefund'][] = [5, 6].map((no) => ({
+  customer_refund_id: `0190f1d2-0000-7000-8000-00000000a41${String(no)}`,
+  draft_code: `DRAFT-000${String(no)}`,
+  approved: no === 5,
+  amount: big,
+}));
 export const open: Schemas['OpenInvoice'][] = Array.from({ length: 60 }, (_, index) => ({
   kind: index % 2 === 0 ? 'SALES_INVOICE' : 'OPENING_RECEIVABLE',
   id: invoiceId(index),
@@ -31,6 +44,8 @@ export const open: Schemas['OpenInvoice'][] = Array.from({ length: 60 }, (_, ind
   outstanding: big,
   estimated_pph23: '0',
   discount: '0',
+  // The first Faktur is claimed by two other Diajukan receipts, and the third row by one.
+  pending_payments: receiptClaims.slice(0, [2, 0, 1][index] ?? 0),
 }));
 export const worstPayment: Schemas['CustomerPayment'] = {
   ...payment,
@@ -53,6 +68,8 @@ export const worstPayment: Schemas['CustomerPayment'] = {
     pph23_withheld: deduction,
     credit_used: deduction,
     settled: big,
+    outstanding: invoice.outstanding,
+    pending_payments: invoice.pending_payments,
   })),
   total_settled: big,
   overpayment: '0',
@@ -100,7 +117,7 @@ export const worstNote: Schemas['CreditNote'] = {
     revenue_account: each.revenue_account,
   })),
 };
-const otherClaims: Schemas['PendingVendorPayment'][] = [5, 6].map((no) => ({
+export const vendorClaims: Schemas['PendingVendorPayment'][] = [5, 6].map((no) => ({
   vendor_payment_id: `0190f1d2-0000-7000-8000-00000000a31${String(no)}`,
   draft_code: `DRAFT-000${String(no)}`,
   approved: no === 5,
@@ -118,7 +135,7 @@ export const openBills: Schemas['OpenBill'][] = Array.from({ length: 60 }, (_, i
   outstanding: big,
   discount: '0',
   // The first two are claimed by two and by one other Diajukan payment (#821).
-  pending_payments: otherClaims.slice(0, Math.max(0, 2 - index)),
+  pending_payments: vendorClaims.slice(0, Math.max(0, 2 - index)),
 }));
 export const worstVendorPayment: Schemas['VendorPayment'] = {
   ...vendorPayment,
@@ -155,7 +172,12 @@ export const instead = {
   },
   '/api/v1/customer-payments/open-invoices': { items: open },
   [`/api/v1/customer-payments/${worstPayment.id}`]: worstPayment,
-  [`/api/v1/customers/${customer.id}/credit`]: { currency: idr, available: big, sources: [] },
+  [`/api/v1/customers/${customer.id}/credit`]: {
+    currency: idr,
+    available: big,
+    sources: [],
+    pending_refunds: [],
+  },
   '/api/v1/credit-notes/form-options': {
     currency: idr,
     invoices: [

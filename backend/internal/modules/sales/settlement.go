@@ -27,6 +27,36 @@ type Settlement struct {
 	// CreditNotes are the POSTED Credit Notes that cancelled part of the invoice, in the order they were
 	// posted; none for an old invoice.
 	CreditNotes []SettlementCreditNote
+	// PendingPayments are the SUBMITTED payments already naming the invoice; they take nothing off it.
+	PendingPayments []PendingPayment
+}
+
+// PendingPayment is a SUBMITTED Customer Payment's claim on an invoice: nothing is settled until it is
+// posted, but receiving the invoice again meanwhile would settle it twice.
+type PendingPayment struct {
+	CustomerPaymentID uuid.UUID
+	DraftCode         string
+	Approved          bool
+	// Settled is its Dilunasi of the invoice.
+	Settled decimal.Decimal
+}
+
+// pendingPayments is what every SUBMITTED payment other than excludedID is about to settle of each
+// of the invoices ids, in the order of their draft codes.
+func pendingPayments(
+	ctx context.Context, q *store.Queries, excludedID uuid.UUID, ids ...uuid.UUID,
+) (map[uuid.UUID][]PendingPayment, error) {
+	rows, err := q.PendingPaymentsOfInvoices(ctx, store.PendingPaymentsOfInvoicesParams{ExcludedDocumentID: excludedID, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("read the payments waiting on the invoices: %w", err)
+	}
+	pending := map[uuid.UUID][]PendingPayment{}
+	for _, r := range rows {
+		pending[r.InvoiceID] = append(pending[r.InvoiceID], PendingPayment{
+			CustomerPaymentID: r.CustomerPaymentID, DraftCode: r.DraftCode, Approved: r.Approved, Settled: r.Settled,
+		})
+	}
+	return pending, nil
 }
 
 // SettlementCreditNote is one POSTED Credit Note's part in reducing an invoice.

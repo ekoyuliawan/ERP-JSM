@@ -537,7 +537,13 @@ test.describe('detail dokumen', () => {
   }) => {
     const unpaid: Schemas['SalesInvoice'] = {
       ...worstOf(posted),
-      settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+      settlement: {
+        outstanding: '13320000',
+        status: 'UNPAID',
+        payments: [],
+        credit_notes: [],
+        pending_payments: [],
+      },
     };
     const path = `/api/v1/sales-invoices/${posted.id}`;
     await page.setViewportSize({ width: 1024, height: 800 });

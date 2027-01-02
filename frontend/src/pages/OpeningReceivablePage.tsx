@@ -46,6 +46,10 @@ function Receipts({ document }: { document: OpeningReceivable }) {
           ...payment,
           id: payment.customer_payment_id,
         })),
+        waiting: (line.settlement?.pending_payments ?? []).map((pending) => ({
+          ...pending,
+          id: pending.customer_payment_id,
+        })),
       }))}
     />
   );

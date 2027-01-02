@@ -13744,7 +13744,7 @@ components:
       description: Sisa Tagihan Vendor POSTED dan Pembayaran Vendor POSTED yang melunasinya
       type: object
       additionalProperties: false
-      required: [outstanding, status, payments]
+      required: [outstanding, status, payments, pending_payments]
       properties:
         outstanding:
           description: Sisa = Utang ke Vendor dikurangi Σ Dilunasi
@@ -13757,6 +13757,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/APBillPayment"
+        pending_payments:
+          description: Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini; tidak mengurangi `outstanding`
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingVendorPayment"
     APBill:
       type: object
       additionalProperties: false
@@ -15340,6 +15345,40 @@ components:
           description: Dilunasi alokasi penerimaan itu pada faktur ini
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+    PendingCustomerPayment:
+      description: Penerimaan Pelanggan lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat faktur itu. Belum melunasi apa pun; diberitahukan agar faktur tidak diterima dua kali
+      type: object
+      additionalProperties: false
+      required: [customer_payment_id, draft_code, approved, settled]
+      properties:
+        customer_payment_id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        approved:
+          description: Sudah mendapat Persetujuan
+          type: boolean
+        settled:
+          description: Dilunasi alokasi penerimaan itu pada faktur ini, bila kelak diposting
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    PendingCustomerRefund:
+      description: Pengembalian Dana Pelanggan lain milik Pelanggan itu yang berstatus SUBMITTED, disetujui maupun belum. Belum memakai Kredit Pelanggan; diberitahukan agar kredit yang sama tidak dikembalikan dua kali
+      type: object
+      additionalProperties: false
+      required: [customer_refund_id, draft_code, approved, amount]
+      properties:
+        customer_refund_id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        approved:
+          description: Sudah mendapat Persetujuan
+          type: boolean
+        amount:
+          $ref: "#/components/schemas/Decimal4"
     SettlementCreditNote:
       description: Satu Nota Kredit POSTED yang membatalkan sebagian faktur
       type: object
@@ -15366,7 +15405,7 @@ components:
       description: Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya
       type: object
       additionalProperties: false
-      required: [outstanding, status, payments, credit_notes]
+      required: [outstanding, status, payments, credit_notes, pending_payments]
       properties:
         outstanding:
           description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ pengurang Nota Kredit
@@ -15384,6 +15423,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SettlementCreditNote"
+        pending_payments:
+          description: Penerimaan SUBMITTED yang sudah memuat faktur ini; tidak mengurangi `outstanding`
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingCustomerPayment"
     InvoiceKind:
       description: Jenis faktur terbuka yang dilunasi sebuah alokasi
       type: string
@@ -15393,7 +15437,7 @@ components:
       description: Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
       type: object
       additionalProperties: false
-      required: [kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, discount]
+      required: [kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, discount, pending_payments]
       properties:
         kind:
           $ref: "#/components/schemas/InvoiceKind"
@@ -15432,6 +15476,11 @@ components:
             itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        pending_payments:
+          description: Penerimaan Pelanggan SUBMITTED yang sudah memuat faktur ini
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingCustomerPayment"
     OpenInvoicePage:
       type: object
       additionalProperties: false
@@ -15536,7 +15585,7 @@ components:
     CustomerPaymentAllocation:
       type: object
       additionalProperties: false
-      required: [line_no, invoice, cash, discount, pph23_withheld, credit_used, settled]
+      required: [line_no, invoice, cash, discount, pph23_withheld, credit_used, settled, pending_payments]
       properties:
         line_no:
           type: integer
@@ -15554,6 +15603,15 @@ components:
           description: Dilunasi = Tunai + Diskon pelunasan + PPh 23 dipotong + Kredit dipakai
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa faktur sekarang, setelah semua penerimaan dan Nota Kredit POSTED; hanya selama penerimaan ini DRAFT atau SUBMITTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pending_payments:
+          description: Penerimaan SUBMITTED lain yang memuat faktur ini; kosong setelah penerimaan ini POSTED atau VOIDED
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingCustomerPayment"
     CustomerPaymentFormOptions:
       type: object
       additionalProperties: false
@@ -15825,7 +15883,7 @@ components:
     CustomerRefund:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, cash_account, document_date, amount, currency, exchange_rate, credit_sources, version, trail]
+      required: [id, draft_code, status, customer, cash_account, document_date, amount, currency, exchange_rate, credit_sources, pending_refunds, version, trail]
       properties:
         id:
           type: string
@@ -15864,6 +15922,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RefundCreditSource"
+        available_credit:
+          description: Kredit Pelanggan yang tersedia pada tanggal dokumen; hanya selama pengembalian ini DRAFT atau SUBMITTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pending_refunds:
+          description: Pengembalian Dana SUBMITTED lain milik Pelanggan itu; kosong setelah pengembalian ini POSTED atau VOIDED
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingCustomerRefund"
         version:
           type: integer
         trail:
@@ -16286,7 +16353,7 @@ components:
       description: Kredit Pelanggan seorang Pelanggan, dari sumber tertua
       type: object
       additionalProperties: false
-      required: [currency, available, sources]
+      required: [currency, available, sources, pending_refunds]
       properties:
         currency:
           $ref: "#/components/schemas/Currency"
@@ -16298,6 +16365,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CreditSource"
+        pending_refunds:
+          description: Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingCustomerRefund"
     CashMovementCashAccount:
       description: >
         Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk

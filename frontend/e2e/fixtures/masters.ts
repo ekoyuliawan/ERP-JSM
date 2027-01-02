@@ -141,6 +141,7 @@ export const accounts = (balance: string, name?: string): Schemas['CashAccountPa
 export const credit: Schemas['CustomerCredit'] = {
   currency: idr,
   available: '9998715459998.5',
+  pending_refunds: [],
   sources: [
     {
       kind: 'CREDIT_NOTE',

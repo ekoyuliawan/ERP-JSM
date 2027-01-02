@@ -34,6 +34,7 @@ import {
 const text = messages.customerPayments;
 const shared = messages.documentForm;
 const cycle = cycleText(customerPayments);
+const checks = messages.documentChecks;
 
 const formOptions: CustomerPaymentFormOptions = {
   currency: idr,
@@ -53,6 +54,7 @@ const oldInvoice: OpenInvoice = {
   outstanding: '400000',
   estimated_pph23: '0',
   discount: '0',
+  pending_payments: [],
 };
 const salesInvoice: OpenInvoice = {
   kind: 'SALES_INVOICE',
@@ -64,6 +66,7 @@ const salesInvoice: OpenInvoice = {
   outstanding: '1000000',
   estimated_pph23: '0',
   discount: '0',
+  pending_payments: [],
 };
 
 /** What the server was asked for the open invoices, newest last. */
@@ -116,6 +119,7 @@ function creditOf(line: number): HTMLElement {
 const sinarCredit: CustomerCredit = {
   currency: idr,
   available: '400000',
+  pending_refunds: [],
   sources: [
     {
       kind: 'CUSTOMER_PAYMENT',
@@ -143,7 +147,12 @@ function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = [])
     const date = new URL(request.url).searchParams.get('date');
     asked.push(date ?? '');
     if (params.customerId !== sinar.id) {
-      return response(200).json({ currency: idr, available: '0', sources: [] });
+      return response(200).json({
+        currency: idr,
+        available: '0',
+        sources: [],
+        pending_refunds: [],
+      });
     }
     const sources = credit.sources.filter(
       (source) => date === null || source.document_date <= date,
@@ -237,6 +246,59 @@ async function startPayment(user: User) {
 }
 
 describe('Form Penerimaan Pelanggan', () => {
+  it('memberi tahu di baris bila faktur sudah ada di Penerimaan Pelanggan lain yang diajukan', async () => {
+    const claim = {
+      customer_payment_id: '0190f1d2-0000-7000-8000-00000000f105',
+      draft_code: 'DRAFT-0005',
+      approved: true,
+      settled: '1000000',
+    };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [oldInvoice, { ...salesInvoice, pending_payments: [claim] }]),
+      serveCredit(),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await listed();
+
+    const row = checkOf(salesInvoice.number).closest('tr');
+    expect(row).toHaveTextContent(checks.alsoInOne('DRAFT-0005'));
+    expect(checkOf(oldInvoice.number).closest('tr')).not.toHaveTextContent('DRAFT-0005');
+
+    await user.click(checkOf(salesInvoice.number));
+
+    const known = `${checks.alsoInLead} DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '1.000.000,00')}.`;
+    expect(await screen.findByText(`${known} ${text.claims.overOutstanding}`)).toBeInTheDocument();
+    expect(invoiceOf(2)).toHaveAccessibleDescription(new RegExp(checks.alsoInOne('DRAFT-0005')));
+
+    // Nothing of its own: the two together no longer exceed what is left.
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '0');
+    expect(await screen.findByText(known)).toBeInTheDocument();
+  });
+
+  it('menyebut jumlah penerimaan lain di baris bila lebih dari satu', async () => {
+    const claim = (no: number) => ({
+      customer_payment_id: `0190f1d2-0000-7000-8000-00000000f10${String(no)}`,
+      draft_code: `DRAFT-000${String(no)}`,
+      approved: false,
+      settled: '100000',
+    });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [{ ...salesInvoice, pending_payments: [claim(5), claim(6)] }]),
+      serveCredit(),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await listed();
+
+    expect(checkOf(salesInvoice.number).closest('tr')).toHaveTextContent(text.claims.alsoInMany(2));
+  });
+
   // A short window leaves the keys of the lines out of the form: Bantuan names each of them.
   it('menyebut Spasi untuk mencentang baris di panel Bantuan', async () => {
     server.use(signedInAs(admin), serveOptions);

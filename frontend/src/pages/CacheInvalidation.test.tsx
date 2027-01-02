@@ -325,6 +325,7 @@ describe('Invalidasi lintas entitas', () => {
       status: 'UNPAID',
       payments: [],
       credit_notes: [],
+      pending_payments: [],
     };
     const partlyPaid: Settlement = {
       outstanding: '277502.79',
@@ -338,6 +339,7 @@ describe('Invalidasi lintas entitas', () => {
         },
       ],
       credit_notes: [],
+      pending_payments: [],
     };
     const open = (outstanding: string): OpenInvoice => ({
       kind: 'SALES_INVOICE',
@@ -347,6 +349,7 @@ describe('Invalidasi lintas entitas', () => {
       due_date: '2026-04-09',
       estimated_pph23: '0',
       discount: '0',
+      pending_payments: [],
       total: '377502.79',
       outstanding,
     });

@@ -6583,6 +6583,8 @@ export interface components {
       status: components['schemas']['SettlementStatus'];
       /** @description Pembayaran yang melunasinya, menurut urutan posting */
       payments: components['schemas']['APBillPayment'][];
+      /** @description Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini; tidak mengurangi `outstanding` */
+      pending_payments: components['schemas']['PendingVendorPayment'][];
     };
     APBill: {
       /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
@@ -7408,6 +7410,25 @@ export interface components {
       /** @description Dilunasi alokasi penerimaan itu pada faktur ini */
       settled: components['schemas']['Decimal4'];
     };
+    /** @description Penerimaan Pelanggan lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat faktur itu. Belum melunasi apa pun; diberitahukan agar faktur tidak diterima dua kali */
+    PendingCustomerPayment: {
+      /** Format: uuid */
+      customer_payment_id: string;
+      draft_code: string;
+      /** @description Sudah mendapat Persetujuan */
+      approved: boolean;
+      /** @description Dilunasi alokasi penerimaan itu pada faktur ini, bila kelak diposting */
+      settled: components['schemas']['Decimal4'];
+    };
+    /** @description Pengembalian Dana Pelanggan lain milik Pelanggan itu yang berstatus SUBMITTED, disetujui maupun belum. Belum memakai Kredit Pelanggan; diberitahukan agar kredit yang sama tidak dikembalikan dua kali */
+    PendingCustomerRefund: {
+      /** Format: uuid */
+      customer_refund_id: string;
+      draft_code: string;
+      /** @description Sudah mendapat Persetujuan */
+      approved: boolean;
+      amount: components['schemas']['Decimal4'];
+    };
     /** @description Satu Nota Kredit POSTED yang membatalkan sebagian faktur */
     SettlementCreditNote: {
       /** Format: uuid */
@@ -7429,6 +7450,8 @@ export interface components {
       payments: components['schemas']['SettlementPayment'][];
       /** @description Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang */
       credit_notes: components['schemas']['SettlementCreditNote'][];
+      /** @description Penerimaan SUBMITTED yang sudah memuat faktur ini; tidak mengurangi `outstanding` */
+      pending_payments: components['schemas']['PendingCustomerPayment'][];
     };
     /**
      * @description Jenis faktur terbuka yang dilunasi sebuah alokasi
@@ -7457,6 +7480,8 @@ export interface components {
       estimated_pph23: components['schemas']['Decimal4'];
       /** @description Diskon pelunasan yang berlaku pada tanggal yang diminta: persen diskon termin yang dibekukan faktur dikali sisa faktur, dibulatkan ke satuan terkecil mata uang, selama tanggal itu tidak melewati tanggal faktur ditambah batas hari diskon. 0 di luar batas itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang. */
       discount: components['schemas']['Decimal4'];
+      /** @description Penerimaan Pelanggan SUBMITTED yang sudah memuat faktur ini */
+      pending_payments: components['schemas']['PendingCustomerPayment'][];
     };
     OpenInvoicePage: {
       /** @description Jatuh tempo terlama lebih dulu */
@@ -7520,6 +7545,10 @@ export interface components {
       credit_used: components['schemas']['Decimal4'];
       /** @description Dilunasi = Tunai + Diskon pelunasan + PPh 23 dipotong + Kredit dipakai */
       settled: components['schemas']['Decimal4'];
+      /** @description Sisa faktur sekarang, setelah semua penerimaan dan Nota Kredit POSTED; hanya selama penerimaan ini DRAFT atau SUBMITTED */
+      outstanding?: components['schemas']['Decimal4'];
+      /** @description Penerimaan SUBMITTED lain yang memuat faktur ini; kosong setelah penerimaan ini POSTED atau VOIDED */
+      pending_payments: components['schemas']['PendingCustomerPayment'][];
     };
     CustomerPaymentFormOptions: {
       currency: components['schemas']['Currency'];
@@ -7680,6 +7709,10 @@ export interface components {
       exchange_rate: components['schemas']['Decimal6'];
       /** @description Sumber Kredit Pelanggan yang dipakai pengembalian POSTED ini, dari yang tertua; kosong selama belum POSTED atau sesudah VOIDED */
       credit_sources: components['schemas']['RefundCreditSource'][];
+      /** @description Kredit Pelanggan yang tersedia pada tanggal dokumen; hanya selama pengembalian ini DRAFT atau SUBMITTED */
+      available_credit?: components['schemas']['Decimal4'];
+      /** @description Pengembalian Dana SUBMITTED lain milik Pelanggan itu; kosong setelah pengembalian ini POSTED atau VOIDED */
+      pending_refunds: components['schemas']['PendingCustomerRefund'][];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -7907,6 +7940,8 @@ export interface components {
       /** @description Σ tersedia semua sumber */
       available: components['schemas']['Decimal4'];
       sources: components['schemas']['CreditSource'][];
+      /** @description Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting */
+      pending_refunds: components['schemas']['PendingCustomerRefund'][];
     };
     /** @description Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi. */
     CashMovementCashAccount: {

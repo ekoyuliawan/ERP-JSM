@@ -500,6 +500,52 @@ func (q *Queries) NextCustomerRefundDraftNumber(ctx context.Context) (int64, err
 	return column_1, err
 }
 
+const pendingRefundsOfCustomer = `-- name: PendingRefundsOfCustomer :many
+SELECT id AS customer_refund_id, draft_code, (approved_at IS NOT NULL)::boolean AS approved, amount
+FROM sls_customer_refunds
+WHERE customer_id = $1 AND status = 'SUBMITTED' AND id <> $2
+ORDER BY draft_code, id
+`
+
+type PendingRefundsOfCustomerParams struct {
+	CustomerID         uuid.UUID
+	ExcludedDocumentID uuid.UUID
+}
+
+type PendingRefundsOfCustomerRow struct {
+	CustomerRefundID uuid.UUID
+	DraftCode        string
+	Approved         bool
+	Amount           decimal.Decimal
+}
+
+// The SUBMITTED Customer Refunds of a Customer other than excluded_document_id, approved or not. They
+// draw no credit until posted, and are told so a credit is not paid back twice.
+func (q *Queries) PendingRefundsOfCustomer(ctx context.Context, arg PendingRefundsOfCustomerParams) ([]PendingRefundsOfCustomerRow, error) {
+	rows, err := q.db.Query(ctx, pendingRefundsOfCustomer, arg.CustomerID, arg.ExcludedDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingRefundsOfCustomerRow
+	for rows.Next() {
+		var i PendingRefundsOfCustomerRow
+		if err := rows.Scan(
+			&i.CustomerRefundID,
+			&i.DraftCode,
+			&i.Approved,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const postCustomerRefund = `-- name: PostCustomerRefund :execrows
 UPDATE sls_customer_refunds SET
     status             = 'POSTED',

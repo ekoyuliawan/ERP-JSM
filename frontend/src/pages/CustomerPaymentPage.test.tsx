@@ -16,6 +16,7 @@ import { aside, figure, head } from '../test/sheet';
 const text = messages.customerPayments;
 const shared = messages.documentForm;
 const cycle = cycleText(customerPayments);
+const checks = messages.documentChecks;
 const documentId = customerPayment.draft().id;
 
 function allocationRow(invoiceNumber: string): HTMLElement {
@@ -33,6 +34,54 @@ function serve(current: ReturnType<typeof customerPayment.draft>) {
 }
 
 describe('Detail Penerimaan Pelanggan', () => {
+  it('mencatat faktur yang juga diterima penerimaan lain di Perlu diperiksa', async () => {
+    const [first, second] = customerPayment.draft().allocations;
+    if (first === undefined || second === undefined) {
+      throw new Error('the fixture settles two invoices');
+    }
+    const other = '0190f1d2-0000-7000-8000-00000000f105';
+    const claim = {
+      customer_payment_id: other,
+      draft_code: 'DRAFT-0005',
+      approved: true,
+      settled: '600000',
+    };
+    server.use(
+      signedInAs(admin),
+      serve(
+        customerPayment.submitted({
+          allocations: [
+            { ...first, outstanding: '600000', pending_payments: [claim] },
+            {
+              ...second,
+              outstanding: '900000',
+              pending_payments: [{ ...claim, approved: false, settled: '100000' }],
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp(`/sales/customer-payments/${documentId}`);
+
+    const card = await screen.findByRole('region', { name: checks.title });
+    const items = within(card).getAllByRole('listitem');
+    const urgent = items.find((item) =>
+      item.textContent.includes(text.claims.over('INV/2026/12/0001')),
+    );
+    expect(urgent).toHaveTextContent(text.claims.overOutstandingOf('600.000,00'));
+    expect(urgent).toHaveTextContent(
+      `DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '600.000,00')}`,
+    );
+    const minor = items.find((item) =>
+      item.textContent.includes(text.claims.alsoElsewhere('INV-2025/0412')),
+    );
+    expect(minor).not.toHaveTextContent(text.claims.overOutstandingOf('900.000,00'));
+    expect(within(card).getAllByRole('link', { name: 'DRAFT-0005' })[0]).toHaveAttribute(
+      'href',
+      `/sales/customer-payments/${other}`,
+    );
+  });
+
   it('menampilkan Pelanggan, rekening, Tunai diterima, dan setiap faktur yang dilunasi', async () => {
     server.use(signedInAs(admin), serve(customerPayment.draft({ notes: 'Pelunasan Desember' })));
     renderApp(`/sales/customer-payments/${documentId}`);

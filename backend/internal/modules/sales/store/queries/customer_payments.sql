@@ -37,6 +37,7 @@ SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.di
        COALESCE(i.number, l.invoice_number, '')::text AS invoice_number,
        COALESCE(i.invoice_date, l.invoice_date)::date AS invoice_date,
        COALESCE(i.due_date, l.due_date)::date AS due_date,
+       COALESCE(i.net_total, l.outstanding_amount)::numeric AS invoice_total,
        COALESCE(i.kind, 'OPENING_RECEIVABLE')::text AS invoice_kind
 FROM sls_customer_payment_allocations a
 LEFT JOIN sls_sales_invoices i ON i.id = a.sales_invoice_id
@@ -255,6 +256,19 @@ SELECT invoice_id, kind, document_id, number, document_date, void_date, amount
 FROM sls_invoice_reductions
 WHERE invoice_id = ANY(@ids::uuid[]) AND document_id <> @excluded_document_id
 ORDER BY posted_at, document_id;
+
+-- name: PendingPaymentsOfInvoices :many
+-- What each SUBMITTED Customer Payment other than excluded_document_id is about to take off each
+-- invoice, approved or not. It reduces nothing until posted, and is told so an invoice is not
+-- received twice.
+SELECT COALESCE(a.sales_invoice_id, a.opening_receivable_line_id)::uuid AS invoice_id, p.id AS customer_payment_id,
+       p.draft_code, (p.approved_at IS NOT NULL)::boolean AS approved,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'SUBMITTED' AND p.id <> @excluded_document_id
+  AND (a.sales_invoice_id = ANY(@ids::uuid[]) OR a.opening_receivable_line_id = ANY(@ids::uuid[]))
+ORDER BY p.draft_code, p.id;
 
 -- name: ListReceivableCustomerRefs :many
 -- The Customers a new payment may choose: the active ones, and a deactivated one that still owes

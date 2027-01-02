@@ -21,6 +21,15 @@ function customerReceiptSource(label: string, itsNoun: string) {
 }
 
 export const customerPayments = {
+  /** Of an invoice another Diajukan receipt already names; each kind of payment words its own. */
+  claims: {
+    overOutstanding: 'Bersama penerimaan ini melebihi sisa faktur.',
+    overOutstandingOf: (outstanding: string) =>
+      `Bersama penerimaan ini melebihi sisa faktur ${outstanding}.`,
+    over: (invoice: string) => `Faktur ${invoice} bisa diterima melebihi sisa`,
+    alsoElsewhere: (invoice: string) => `Faktur ${invoice} juga di penerimaan lain`,
+    alsoInMany: (count: number) => `Juga di ${String(count)} penerimaan`,
+  },
   title: 'Penerimaan Pelanggan',
   /** One of its documents, after a count, such as "4 penerimaan dipilih". */
   noun: 'penerimaan',

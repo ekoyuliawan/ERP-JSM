@@ -40,6 +40,7 @@ const partly = (settled: string, outstanding: string): Settlement => ({
     },
   ],
   credit_notes: [],
+  pending_payments: [],
 });
 
 /** One card, or one row of a card, named by its heading. */
@@ -154,6 +155,7 @@ describe('Aksi detail Faktur Penjualan', () => {
     status: 'UNPAID',
     payments: [],
     credit_notes: [],
+    pending_payments: [],
   };
 
   it.each([
@@ -320,6 +322,7 @@ describe('Susunan detail 4B', () => {
     status: 'UNPAID',
     payments: [],
     credit_notes: [],
+    pending_payments: [],
   };
   const journal = () => screen.getByRole('region', { name: cycle.journalEntryTitle });
 

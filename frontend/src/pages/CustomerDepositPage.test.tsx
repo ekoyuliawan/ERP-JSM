@@ -32,6 +32,7 @@ const unpaid: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 
 const received: Settlement = {
@@ -46,6 +47,7 @@ const received: Settlement = {
     },
   ],
   credit_notes: [],
+  pending_payments: [],
 };
 
 describe('Detail Uang Muka Pelanggan', () => {
