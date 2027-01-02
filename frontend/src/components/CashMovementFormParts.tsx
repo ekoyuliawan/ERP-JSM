@@ -62,7 +62,7 @@ export function CashMovementHeader<Values extends CashMovementFormValues>({
   return (
     <>
       <HeaderFields>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}

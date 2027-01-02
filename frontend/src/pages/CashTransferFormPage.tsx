@@ -50,7 +50,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
   return (
     <>
       <HeaderFields>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -63,7 +63,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             nameOnceChosen
           />
         </HeaderField>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}

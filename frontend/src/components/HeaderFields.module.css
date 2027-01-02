@@ -111,6 +111,10 @@
   flex: 0 1 var(--ant-field-name-width);
 }
 
+.field[data-holds='cashAccount'] {
+  flex: 0 1 var(--ant-field-cash-account-width);
+}
+
 .field[data-holds='number'] {
   flex-basis: var(--ant-field-number-width);
 }

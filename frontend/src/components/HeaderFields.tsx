@@ -41,6 +41,7 @@ export function HeaderField({
   holds?:
     | 'name'
     | 'account'
+    | 'cashAccount'
     | 'number'
     | 'billNumber'
     | 'amount'

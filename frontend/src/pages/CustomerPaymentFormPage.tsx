@@ -248,7 +248,7 @@ function DocumentHeader(props: PartProps) {
             }}
           />
         </HeaderField>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}

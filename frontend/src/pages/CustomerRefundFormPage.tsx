@@ -59,7 +59,7 @@ function RefundHeader({ form, options, currency }: PartProps) {
             offered={options.customers}
           />
         </HeaderField>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
