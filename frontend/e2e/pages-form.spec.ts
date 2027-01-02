@@ -528,8 +528,6 @@ test.describe('form dokumen', () => {
       page,
     }) => {
       await openForm(page, width, longDraft.id, height);
-      // The form takes its first focus through a timer, which the held clock keeps.
-      await page.clock.runFor(1_000);
       const quantity = page.getByRole('textbox', {
         name: shared.inLine(text.quantityLabel, 40),
         exact: true,
@@ -706,7 +704,7 @@ test.describe('form dokumen', () => {
         }
         await expect(notes).toHaveCount(1);
         const beside = page.locator('form button[aria-expanded] + div [data-holds]');
-        // The form takes the focus through a timer as it opens, which would take it back.
+        // The form takes the focus as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
 
@@ -902,7 +900,7 @@ test.describe('form dokumen', () => {
         },
       },
     );
-    // The form takes the focus through a timer once it is on screen.
+    // The form takes the focus once it is on screen.
     await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
     const cell = rows(page).nth(1).getByRole('cell').nth(1);
     await page
@@ -1118,7 +1116,7 @@ test.describe('form dokumen', () => {
       page.getByText(shared.save, { exact: true }),
       { ...asWriter, '/api/v1/sales-invoices/last-prices': invoices.widestLastPrices },
     );
-    // The form takes the focus through a timer once it is on screen.
+    // The form takes the focus once it is on screen.
     await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
     const price = page.getByRole('textbox', {
       name: shared.inLine(text.unitPriceLabel, 1),
@@ -1514,7 +1512,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
     const notes = page.getByLabel(text.notesLabel);
     const before = await notes.inputValue();
-    // The form takes the focus through a timer once it is on screen; ahead of it, that would
+    // The form takes the focus once it is on screen; ahead of it, that would
     // take the focus back from Catatan.
     await expect(page.getByRole('combobox', { name: text.cashAccountLabel })).toBeFocused();
     await page.getByLabel(text.referenceLabel).focus();
@@ -1974,9 +1972,6 @@ test.describe('form Tagihan Vendor', () => {
       page.getByText(shared.save, { exact: true }),
       billForms.instead,
     );
-    // The form puts the cursor in Vendor on opening, through timers the fixed clock holds back:
-    // run them now, so that none takes the focus from a check half way.
-    await page.clock.runFor(1_000);
   };
 
   // A Faktur Pajak Pengganti adds an isian with the longest name of the header (#543).

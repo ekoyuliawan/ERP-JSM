@@ -1499,18 +1499,15 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
     await followCreateLink(user);
     const { setTimeout: start } = window;
     const waiting: (() => void)[] = [];
-    const held = vi.spyOn(window, 'setTimeout').mockImplementation(((
-      run: () => void,
-      wait?: number,
-    ) => {
+    vi.stubGlobal('setTimeout', (run: () => void, wait?: number) => {
       if (wait === undefined) {
         waiting.push(run);
         return 0;
       }
       return start(run, wait);
-    }) as typeof window.setTimeout);
+    });
     onTestFinished(() => {
-      held.mockRestore();
+      vi.unstubAllGlobals();
     });
 
     await arrive(choices);
@@ -1564,6 +1561,24 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
     await screen.findByRole('heading', { name: journal.newTitle });
 
     await arrive(choices);
+
+    expect(firstEmpty()).toHaveFocus();
+  });
+
+  it('memulai di isian kosong pertama juga bila pilihannya sudah dimuat saat dibuka lewat Cari', async () => {
+    serveHeld().resolve();
+    const user = userEvent.setup();
+    const { router } = renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: text.save });
+    await act(() => router.navigate({ to: '/finance/manual-journals' }));
+    await screen.findByRole('link', { name: journal.create });
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(
+      screen.getByRole('combobox', { name: messages.search.title }),
+      `${journal.create}{Enter}`,
+    );
+    await screen.findByRole('heading', { name: journal.newTitle });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
 
     expect(firstEmpty()).toHaveFocus();
   });

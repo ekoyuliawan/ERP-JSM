@@ -18,6 +18,7 @@ import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { useSignOut } from '../hooks/useSignOut';
 import { useStartOver, useStartOverKey } from '../hooks/useStartOver';
 import { UnauthenticatedError } from '../lib/api/client';
+import { enabledInputs } from '../lib/formKeys';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
 import { OpenHelpContext, PageHelpContext } from '../lib/pageHelp';
@@ -144,7 +145,11 @@ function Shell() {
       // Told to stay, the router resolves this only at a later navigation, such as a filter or
       // the one after a save: the focus is moved only for the page chosen.
       const to = router.state.location.pathname;
-      if (to !== from && to === chosenPath) {
+      // A form at hand has its first isian in focus by now, and keeps it.
+      const started =
+        document.activeElement?.matches(enabledInputs) === true &&
+        content.current?.contains(document.activeElement) === true;
+      if (to !== from && to === chosenPath && !started) {
         focusContent();
       }
     });
