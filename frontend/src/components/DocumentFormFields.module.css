@@ -3,6 +3,13 @@
   padding-top: 0;
 }
 
+/* A name longer than the list of a line is wide turns to a second line, not cut short (#822). */
+.lineChoices :global(.ant-select-item-option-content),
+.lineChoices .choice > :first-child {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* A choice drawn as a table: its names, its choices and its column heads share one set of tracks. */
 .choice,
 .choiceHead {
@@ -21,6 +28,8 @@
 .choice > [data-align='end'],
 .choiceHead > [data-align='end'] {
   text-align: end;
+  /* A figure stands 16px from the words of the next column. */
+  padding-inline-end: var(--ant-margin-xs);
 }
 
 .choiceHead {

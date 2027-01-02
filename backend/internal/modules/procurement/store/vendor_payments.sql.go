@@ -316,7 +316,8 @@ SELECT a.line_no, a.ap_bill_id, a.opening_payable_line_id, a.cash, a.discount, (
        COALESCE(b.number, b.draft_code, o.number, o.draft_code)::text AS bill_number,
        COALESCE(b.vendor_bill_number, l.vendor_bill_number)::text AS vendor_bill_number,
        COALESCE(b.posting_date, o.document_date)::date AS posting_date,
-       COALESCE(b.due_date, l.due_date)::date AS due_date
+       COALESCE(b.due_date, l.due_date)::date AS due_date,
+       COALESCE(b.net_payable, l.outstanding_amount)::numeric AS bill_total
 FROM prc_vendor_payment_allocations a
 LEFT JOIN prc_ap_bills b ON b.id = a.ap_bill_id
 LEFT JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
@@ -338,6 +339,7 @@ type ListVendorPaymentAllocationsRow struct {
 	VendorBillNumber     string
 	PostingDate          time.Time
 	DueDate              time.Time
+	BillTotal            decimal.Decimal
 }
 
 // Each allocation with the bill it settles, as the bill names itself: a Tagihan Vendor, or a row of a
@@ -364,6 +366,7 @@ func (q *Queries) ListVendorPaymentAllocations(ctx context.Context, vendorPaymen
 			&i.VendorBillNumber,
 			&i.PostingDate,
 			&i.DueDate,
+			&i.BillTotal,
 		); err != nil {
 			return nil, err
 		}

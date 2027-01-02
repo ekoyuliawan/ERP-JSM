@@ -2,6 +2,7 @@ import { type GetRef, Select } from 'antd';
 import { type ComponentProps, type Ref, useId, useImperativeHandle, useRef } from 'react';
 
 import { messages } from '../lib/messages';
+import { byWordStart } from '../lib/searchOrder';
 import { PaperValue } from './PaperValue';
 
 export interface SelectChoice<Value> {
@@ -50,12 +51,15 @@ interface SelectInputProps<Value> extends Omit<
  *
  * A value that is not among the options, such as an id from the URL that names nothing, is written as
  * unknown, or as still loading while the options are: AntD would write the value itself.
+ *
+ * What a search finds stands in the order of byWordStart, so that Enter takes the choice meant.
  */
 export function SelectInput<Value extends string | number = string>({
   'aria-describedby': describedBy,
   labelRender,
   ref,
   isWrong = false,
+  showSearch,
   ...props
 }: SelectInputProps<Value>) {
   const { value, options, placeholder } = props;
@@ -86,6 +90,12 @@ export function SelectInput<Value extends string | number = string>({
     <>
       <Select<Value>
         {...props}
+        {...(showSearch !== undefined && {
+          showSearch:
+            typeof showSearch === 'object'
+              ? { filterSort: byWordStart, ...showSearch }
+              : showSearch,
+        })}
         {...(isWrong && { placeholder: messages.documentForm.wrongUnchosen })}
         ref={select}
         // Null, not undefined, which would leave AntD to hold the choice itself.

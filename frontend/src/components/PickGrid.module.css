@@ -123,6 +123,8 @@
   position: sticky;
   left: calc(var(--ant-line-number-width) + var(--ant-grid-cell-padding));
   width: fit-content;
+  /* A long one wraps rather than be wider than the window, where it could not stay in sight. */
+  max-width: calc(2 * var(--ant-notes-width));
 }
 
 /* What takes the focus is brought out from under the frozen columns and the sums. */
