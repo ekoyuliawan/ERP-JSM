@@ -132,13 +132,15 @@ function lineColumns(
           .filter((part) => part !== undefined)
           .join(' · ');
         const shown = narrow ? partyFirst(row.line.description, source_number) : description;
+        // The label's words would leave a narrow Keterangan no room for the reason (#810).
+        const iconOnly = reversal && narrow;
         return (
-          <ReportName whole={whole} more={shown !== description}>
+          <ReportName whole={whole} more={iconOnly || shown !== description}>
             {reversal && (
               <>
                 {/* As far from the words after it as a label from its value. */}
                 <span style={{ marginInlineEnd: gap }}>
-                  <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention">
+                  <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention" iconOnly={iconOnly}>
                     {text.reversal}
                   </StatusLabel>
                 </span>{' '}

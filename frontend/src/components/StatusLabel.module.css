@@ -21,6 +21,14 @@
   flex: none;
 }
 
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+}
+
 /* Only the icon is coloured (ADR 0024). */
 .draft {
   color: var(--ant-color-status-draft);
