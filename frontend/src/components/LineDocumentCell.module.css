@@ -18,7 +18,7 @@
   flex: 1 1 0;
   min-width: 0;
   color: var(--ant-color-text-secondary);
-  font-weight: normal;
+  font-weight: var(--ant-font-weight);
 }
 
 .row .mark {
@@ -27,6 +27,6 @@
   gap: var(--ant-margin-xxs);
   align-items: center;
   font-size: var(--ant-font-size-sm);
-  font-weight: normal;
+  font-weight: var(--ant-font-weight);
   white-space: nowrap;
 }
