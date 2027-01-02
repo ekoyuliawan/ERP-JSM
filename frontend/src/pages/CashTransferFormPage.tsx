@@ -76,6 +76,10 @@ function TransferHeader({ form, options, currency }: PartProps) {
             nameOnceChosen
           />
         </HeaderField>
+      </HeaderFields>
+      {/* The two Rekening have a line of their own: wide enough for their names, they left Catatan
+          alone on a second one (#806). */}
+      <HeaderFields>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
