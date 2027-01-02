@@ -60,8 +60,8 @@ function tableProps({ width, columns, cells, footer }: ChoiceTable) {
   );
   return {
     popupMatchSelectWidth: width,
-    // With its column names and foot it still stands inside a window 650px high.
-    listHeight: 224,
+    // With its column names and foot it still stands inside a window 640px high.
+    listHeight: 216,
     optionRender: (option: { value?: string | number; label?: ReactNode }) =>
       row(cells(String(option.value), option.label), styles.choice),
     popupRender: (menu: ReactNode) => (

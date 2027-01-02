@@ -3927,12 +3927,15 @@ test.describe('daftar pilihan di baris form', () => {
     [`/sales/invoices/${draft.id}/edit`, ['Barang/Jasa']],
   ] as const;
 
-  for (const width of [1024, 1366]) {
+  for (const [width, height] of [
+    [1024, 640],
+    [1366, 650],
+  ] as const) {
     for (const [path, fields] of forms) {
       test(`pilihan utuh dan di dalam jendela: ${path} pada ${String(width)}px`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width, height: 650 });
+        await page.setViewportSize({ width, height });
         await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
         await page.clock.runFor(1_000);
 

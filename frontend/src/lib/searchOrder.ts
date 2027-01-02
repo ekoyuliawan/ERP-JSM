@@ -20,6 +20,10 @@ export function byWordStart(
   b: { label?: unknown },
   { searchValue }: { searchValue: string },
 ): number {
+  // A Select sorts at every render, also closed: with nothing typed a long form pays for no words.
+  if (searchValue === '') {
+    return 0;
+  }
   const typed = searchValue.toLowerCase();
   const rank = ({ label }: { label?: unknown }) =>
     typeof label === 'string' && startsAWord(label.toLowerCase(), typed) ? 0 : 1;

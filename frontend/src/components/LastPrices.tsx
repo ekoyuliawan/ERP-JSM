@@ -51,8 +51,8 @@ export function itemChoiceTable({
         ? columns
         : [
             ...columns,
-            { title: text.priceColumn, track: '150px', align: 'end' },
-            { title: text.invoiceColumn, track: '232px' },
+            { title: text.priceColumn, track: '158px', align: 'end' },
+            { title: text.invoiceColumn, track: '224px' },
           ],
     cells: (itemId, label) => {
       const unit = unitOf(itemId) ?? '';

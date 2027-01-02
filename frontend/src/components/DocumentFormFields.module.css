@@ -28,6 +28,8 @@
 .choice > [data-align='end'],
 .choiceHead > [data-align='end'] {
   text-align: end;
+  /* A figure stands 16px from the words of the next column. */
+  padding-inline-end: var(--ant-margin-xs);
 }
 
 .choiceHead {
