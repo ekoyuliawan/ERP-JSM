@@ -255,7 +255,8 @@ test.describe('laporan', () => {
   // A Vendor's number of 21 letters beside 13 digits left "> 90 hari" under the Jumlah (#804).
   for (const name of ['Umur Piutang', 'Umur Utang'] as const) {
     for (const width of [1280, 1366, 1440, 1680]) {
-      test(`${name} memuat semua kolom umur dengan nomor Vendor panjang pada ${String(width)}px`, async ({
+      // Umur Piutang has no Vendor's number: its own figures of 13 digits are what it is tried with.
+      test(`${name} memuat semua kolom umur dengan isian terpanjang pada ${String(width)}px`, async ({
         page,
       }) => {
         const visit = visits.find(({ path }) => path === reportNamed(name).path);

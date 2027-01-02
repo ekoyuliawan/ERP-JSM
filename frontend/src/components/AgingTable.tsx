@@ -281,6 +281,8 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
   const longest = Math.max(
     0,
     ...Object.values(figures?.totals.buckets ?? {}).map((amount) => money(amount).length),
+    // The Jumlah of all ages can be a digit longer than any one of them.
+    money(figures?.totals.balance ?? '0').length,
   );
   // An age is told by the due date, so a narrow window gives up the documents' own dates first,
   // and a narrower one the due date and the days past it too: the age groups still say how late.
