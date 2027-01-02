@@ -159,7 +159,7 @@ export function TaxInvoiceRow({
       )}
       {warning !== null && (
         <Typography.Text type="warning">
-          <div>{warning}</div>
+          <div className={styles.recorded}>{warning}</div>
         </Typography.Text>
       )}
     </SideSection>

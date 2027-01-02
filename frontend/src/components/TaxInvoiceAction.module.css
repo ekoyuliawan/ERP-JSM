@@ -1,4 +1,11 @@
-/* Room before the buttons, only once there are words: an empty warning takes none. */
+/* Room above and before the buttons, only once there are words: an empty warning takes none.
+   Apart from the hint of the field over it, it does not read as part of it. */
 .lateness:has(> :not(:empty)) {
-  margin-block-end: var(--ant-margin);
+  margin-block: var(--ant-margin-xs) var(--ant-margin);
+}
+
+/* In Dokumen terkait: a paragraph apart from the record above it, read from the left. */
+.recorded {
+  margin-block-start: var(--ant-margin-xxs);
+  text-align: start;
 }
