@@ -310,7 +310,7 @@ describe('Form Kas Masuk', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(cycle.changedByOther)).toBeInTheDocument();
     expect(screen.getByLabelText(text.payerLabel)).toHaveValue('Bank BCA Baru');
   });
 });

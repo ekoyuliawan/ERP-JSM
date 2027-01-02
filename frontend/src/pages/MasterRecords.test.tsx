@@ -83,7 +83,10 @@ describe('Master record', () => {
     );
     let dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    // The list loads the newer version, which the dialog says and offers.
+    expect(
+      await within(dialog).findByRole('button', { name: messages.openLatest }),
+    ).toBeInTheDocument();
     expect(sent[0]).toEqual({ name: 'PPN 12% DPP 11/12', is_active: true, version: 3 });
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
 
@@ -98,7 +101,9 @@ describe('Master record', () => {
     dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('PPN 12% baru');
     expect(within(dialog).getByRole('checkbox', { name: 'Aktif' })).not.toBeChecked();
-    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: messages.openLatest }),
+    ).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
@@ -384,7 +389,10 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
 
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByText(text.conflict)).toBeInTheDocument();
+    // Nothing newer could be loaded, so the dialog says how to get it.
+    expect(
+      within(dialog).getByText(`${text.conflict} ${messages.reopenForLatest}`),
+    ).toBeInTheDocument();
   });
 });
 
