@@ -4,6 +4,7 @@ import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { messages } from '../lib/messages';
 import { ConfirmButton } from './ConfirmButton';
 import { FailureMessage } from './FailureMessage';
+import styles from './ReloadableConflict.module.css';
 
 interface ReloadableConflictProps {
   /** The refused save; the focus moves here once per new one. */
@@ -34,6 +35,7 @@ export function ReloadableConflict({
     <div ref={keepFocus}>
       <FailureMessage failure={failure}>
         <Alert
+          className={styles.conflict ?? ''}
           type="warning"
           showIcon
           style={{ marginBottom: token.marginMD }}

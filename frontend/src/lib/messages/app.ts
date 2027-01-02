@@ -21,7 +21,7 @@ export const losesInput = 'Isian yang belum tersimpan akan hilang.';
 export const reopenForLatest = 'Tutup lalu buka kembali untuk melihat versi terbaru.';
 /** A conflict message, naming who made the change where the latest version says so. */
 export const changedBy = (message: string, name: string | undefined) =>
-  name === undefined ? message : message.replace('orang lain', () => name);
+  name === undefined ? message : message.replace('orang lain', () => `oleh ${name}`);
 
 export const unsavedChanges = {
   /** Names the page or dialog the input is on. */
