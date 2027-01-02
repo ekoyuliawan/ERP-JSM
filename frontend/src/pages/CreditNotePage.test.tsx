@@ -98,7 +98,9 @@ describe('Detail Nota Kredit', () => {
     expect(
       entry.getByRole('link', { name: shared.refLabel(receivables.code, receivables.name) }),
     ).toBeInTheDocument();
-    expect(entry.getByText(shared.refLabel(bpo.code, bpo.name))).toBeInTheDocument();
+    // The Pusat Biaya as its code, with its name read out beside it.
+    expect(entry.getByText(bpo.code)).toBeInTheDocument();
+    expect(entry.getByText(bpo.name)).toBeInTheDocument();
     expect(entry.getAllByText(amountText('5.550.000,00')).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
       'href',
