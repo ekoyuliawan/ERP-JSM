@@ -32,7 +32,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
        returned_at, returned_by_user_id, return_reason,
-       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month
+       approved_at, approved_by_user_id, reverses_manual_journal_id, reverse_next_month,
+       reversal_mark_removed_at, reversal_mark_removed_by_user_id
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -124,6 +125,15 @@ UPDATE fin_manual_journals SET
     updated_by_user_id = @by,
     version            = version + 1
 WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: RemoveManualJournalReversalMark :exec
+-- Outside the version and updated_at: the mark only reminds, so removing it is no change of the
+-- journal. The caller has locked the row and found it Belum dibalik.
+UPDATE fin_manual_journals SET
+    reverse_next_month               = false,
+    reversal_mark_removed_at         = sqlc.arg(now)::timestamptz,
+    reversal_mark_removed_by_user_id = sqlc.arg(by)::uuid
+WHERE id = @id;
 
 -- name: DeleteManualJournalLines :exec
 -- Lines may only be deleted while their journal is a DRAFT (ADR 0003).

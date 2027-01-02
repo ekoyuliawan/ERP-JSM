@@ -8,6 +8,7 @@ import { DocumentStatusLabel } from '../components/DocumentStatusLabel';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { RelatedDocuments } from '../components/RelatedDocuments';
+import { RemoveReversalMarkDialog } from '../components/RemoveReversalMarkDialog';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineAccount,
@@ -20,11 +21,12 @@ import { SheetParty } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import { useMe } from '../hooks/useAuth';
+import { useRemoveReversalMark } from '../hooks/useManualJournals';
 import type { ManualJournal, ManualJournalLine, ManualJournalLink } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { compareAmounts, shownAmount, subtractAmounts } from '../lib/money';
+import { compareAmounts, formatAmount, shownAmount, subtractAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { documentPage, manualJournals } from '../lib/sourceDocuments';
 
@@ -48,6 +50,7 @@ export function ManualJournalPage() {
         entryRepeatsSheet: true,
         sheet: (journal) => <JournalSheet journal={journal} />,
         related: (journal) => <ReversalLinks journal={journal} />,
+        trailMore: markRemovalSteps,
         useActions: useJournalActions,
       }}
     />
@@ -56,26 +59,38 @@ export function ManualJournalPage() {
 
 /**
  * Salin jurnal, whatever its status, and Buat pembalikan of a posted one that has none, both to a
- * User who may create them; and why Void is refused while its reversal stands.
+ * User who may create them; Hapus tanda of one Belum dibalik to a User who may post; and why Void
+ * is refused while its reversal stands.
  */
 function useJournalActions(journal: ManualJournal): DocumentActions {
   const me = useMe();
   const [reversing, setReversing] = useState(false);
+  const [unmarking, setUnmarking] = useState(false);
+  const removeMark = useRemoveReversalMark(journal.id);
   const live = journal.reversals?.find((reversal) => reversal.status !== 'VOIDED');
   const voidBlock = live && reversedVoidBlock(live);
-  if (me.data === undefined || !can(me.data, 'manual_journal.create')) {
+  if (me.data === undefined) {
     return { more: [], voidBlock };
   }
+  const creates = can(me.data, 'manual_journal.create');
   const reversible =
     journal.status === 'POSTED' && journal.reverses === undefined && live === undefined;
+  const unmarkable = can(me.data, 'manual_journal.post') && isUnreversed(journal);
   return {
     more: [
-      {
-        key: 'copy',
-        label: text.copy,
-        link: linkOptions({ to: '/finance/manual-journals/new', search: { copy_of: journal.id } }),
-      },
-      ...(reversible
+      ...(creates
+        ? [
+            {
+              key: 'copy',
+              label: text.copy,
+              link: linkOptions({
+                to: '/finance/manual-journals/new',
+                search: { copy_of: journal.id },
+              }),
+            },
+          ]
+        : []),
+      ...(creates && reversible
         ? [
             {
               key: 'reverse',
@@ -86,18 +101,72 @@ function useJournalActions(journal: ManualJournal): DocumentActions {
             },
           ]
         : []),
+      ...(unmarkable
+        ? [
+            {
+              key: 'remove-mark',
+              label: text.removeMark,
+              danger: true,
+              onSelect: () => {
+                removeMark.reset();
+                setUnmarking(true);
+              },
+            },
+          ]
+        : []),
     ],
-    // Stays while open whatever the journal reloads as, to say why it was refused.
-    dialogs: reversing && (
-      <AccrualReversalDialog
-        journal={journal}
-        onClose={() => {
-          setReversing(false);
-        }}
-      />
+    // Each stays while open whatever the journal reloads as, to say why it was refused.
+    dialogs: (
+      <>
+        {reversing && (
+          <AccrualReversalDialog
+            journal={journal}
+            onClose={() => {
+              setReversing(false);
+            }}
+          />
+        )}
+        {unmarking && (
+          <RemoveReversalMarkDialog
+            number={codeOf(journal)}
+            rows={[
+              { label: text.dateLabel, value: formatDate(journal.journal_date) },
+              { label: text.descriptionLabel, value: journal.description },
+              {
+                label: text.totalDebitLabel,
+                value: formatAmount(journal.total_debit, journal.currency.minor_unit),
+              },
+            ]}
+            onRemove={() => removeMark.mutateAsync()}
+            pending={removeMark.isPending}
+            error={removeMark.error}
+            onClose={() => {
+              setUnmarking(false);
+            }}
+          />
+        )}
+      </>
     ),
+    outcome: { mutation: removeMark, done: unmarking ? undefined : text.markRemovedDone },
     voidBlock,
   };
+}
+
+/** The step of Jejak Dokumen that says who removed the mark. */
+function markRemovalSteps({
+  reversal_mark_removed_at: at,
+  reversal_mark_removed_by: by,
+}: ManualJournal) {
+  return at === undefined || by === undefined ? [] : [{ label: text.markRemovedStep, at, by }];
+}
+
+/** Belum dibalik, as the queue and Beranda count it: marked, posted, and no posted reversal. */
+function isUnreversed({ reverse_next_month, status, reversals }: ManualJournal): boolean {
+  return (
+    reverse_next_month &&
+    status === 'POSTED' &&
+    reversals?.some((reversal) => reversal.status === 'POSTED') !== true
+  );
 }
 
 /** Why a journal with a reversal that is not voided cannot be voided yet. */
@@ -183,17 +252,25 @@ function journalFacts(journal: ManualJournal): DocumentFacts {
   ];
 }
 
-/** Of a marked journal: that it is to be reversed, and once posted whether it has been. */
-function reversalFact({ reverse_next_month, reversals, status }: ManualJournal) {
-  if (!reverse_next_month || status === 'VOIDED') {
+/**
+ * Of a marked journal: that it is to be reversed, and once posted whether it has been. Of one whose
+ * mark was removed, that.
+ */
+function reversalFact(journal: ManualJournal) {
+  const { reverse_next_month, reversals, status } = journal;
+  const removed = journal.reversal_mark_removed_at !== undefined;
+  if ((!reverse_next_month && !removed) || status === 'VOIDED') {
     return undefined;
   }
   const posted = reversals?.some((reversal) => reversal.status === 'POSTED') === true;
-  // Posted without a posted reversal is Belum dibalik, as the queue and Beranda count it.
-  const standing = status === 'POSTED' ? text.reverseNextMonthWaiting : text.reverseNextMonthLabel;
+  const standing = isUnreversed(journal)
+    ? text.reverseNextMonthWaiting
+    : posted
+      ? text.reverseNextMonthDone
+      : text.reverseNextMonthLabel;
   return {
     label: text.reverseNextMonthHeading,
-    value: posted ? text.reverseNextMonthDone : standing,
+    value: removed ? text.markRemoved : standing,
   };
 }
 

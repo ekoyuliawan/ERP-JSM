@@ -407,6 +407,14 @@ export const reversedJournal: Schemas['ManualJournal'] = {
     },
   ],
 };
+/** A Jurnal Umum whose mark Perlu dibalik was removed once posted (#795). */
+export const unmarkedJournal: Schemas['ManualJournal'] = {
+  ...journal,
+  id: '0190f1d2-0000-7000-8000-00000000a804',
+  reversal_mark_removed_at: '2026-04-02T02:00:00Z',
+  ...(postedTrail.posted_by !== undefined && { reversal_mark_removed_by: postedTrail.posted_by }),
+};
+
 export const journalReversal: Schemas['ManualJournal'] = {
   ...journal,
   id: reversalId,

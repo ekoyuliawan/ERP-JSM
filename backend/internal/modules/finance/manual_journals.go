@@ -37,6 +37,11 @@ type ManualJournals interface {
 	// *AccrualReversalExistsError while one not VOIDED exists, and a *core.ValidationError when
 	// date is not after id's date.
 	CreateAccrualReversal(ctx context.Context, by uuid.UUID, id uuid.UUID, date time.Time) (ManualJournal, error)
+	// RemoveReversalMark takes the mark Perlu dibalik bulan berikutnya off the journal id for
+	// good, and records who did and when. The ledger, the version and the trail stay as they are.
+	// It is ErrVersionConflict when id is not Belum dibalik: POSTED, marked, and with no POSTED
+	// reversal.
+	RemoveReversalMark(ctx context.Context, by uuid.UUID, id uuid.UUID) (ManualJournal, error)
 }
 
 type manualJournals struct {
@@ -179,6 +184,42 @@ func (s manualJournals) CreateAccrualReversal(ctx context.Context, by uuid.UUID,
 		return ManualJournal{}, fmt.Errorf("create accrual reversal: %w", err)
 	}
 	return s.Get(ctx, reversalID)
+}
+
+// RemoveReversalMark locks the journal id, so a Void of it and the making of a reversal wait. A
+// reversal posted meanwhile needs no wait: removing the mark first and posting it then is allowed
+// too.
+func (s manualJournals) RemoveReversalMark(ctx context.Context, by uuid.UUID, id uuid.UUID) (ManualJournal, error) {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if _, err := q.LockManualJournal(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return ErrManualJournalNotFound
+		} else if err != nil {
+			return fmt.Errorf("lock manual journal: %w", err)
+		}
+		journal, err := q.GetManualJournal(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read manual journal: %w", err)
+		}
+		if DocumentStatus(journal.Status) != DocumentPosted || !journal.ReverseNextMonth {
+			return ErrVersionConflict
+		}
+		reversals, err := q.ListAccrualReversals(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read accrual reversals: %w", err)
+		}
+		if slices.ContainsFunc(reversals, func(r store.ListAccrualReversalsRow) bool { return DocumentStatus(r.Status) == DocumentPosted }) {
+			return ErrVersionConflict
+		}
+		if err := q.RemoveManualJournalReversalMark(ctx, store.RemoveManualJournalReversalMarkParams{Now: s.now(), By: by, ID: id}); err != nil {
+			return fmt.Errorf("remove the reversal mark: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return ManualJournal{}, fmt.Errorf("remove the reversal mark of manual journal: %w", err)
+	}
+	return s.Get(ctx, id)
 }
 
 // mayBeReversed is why the POSTED journal original takes no accrual reversal dated date, reading
@@ -741,6 +782,13 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		journal.Lines = append(journal.Lines, line)
 	}
 	journal.Provisional = isProvisionalJournal(journal)
+	if row.ReversalMarkRemovedByUserID != nil && row.ReversalMarkRemovedAt != nil {
+		users, err := s.core.UserRefsIn(ctx, tx, []uuid.UUID{*row.ReversalMarkRemovedByUserID})
+		if err != nil {
+			return ManualJournal{}, fmt.Errorf("resolve who removed the mark of manual journal %s: %w", row.ID, err)
+		}
+		journal.ReversalMarkRemoved = &ReversalMarkRemoval{At: *row.ReversalMarkRemovedAt, By: users[*row.ReversalMarkRemovedByUserID]}
+	}
 	q := s.q.WithTx(tx)
 	if row.ReversesManualJournalID != nil {
 		original, err := q.GetManualJournal(ctx, *row.ReversesManualJournalID)

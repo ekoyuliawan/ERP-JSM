@@ -26,6 +26,7 @@ import {
   disbursement,
   journal,
   journalReversal,
+  unmarkedJournal,
   reversedJournal,
   longAccount,
   note,
@@ -1185,7 +1186,23 @@ function reversalVisits(): Visit[] {
     // With the actions of who makes and submits journals.
     instead: { '/api/v1/me': everything, [`/api/v1/manual-journals/${journal.id}`]: journal },
   });
-  return [visit(reversedJournal, 'dibalik'), visit(journalReversal, 'pembalikan')];
+  const removedBy = unmarkedJournal.reversal_mark_removed_by;
+  return [
+    visit(reversedJournal, 'dibalik'),
+    visit(journalReversal, 'pembalikan'),
+    {
+      ...visit(unmarkedJournal, 'tanda dihapus'),
+      worst: {
+        '/api/v1/me': everything,
+        [`/api/v1/manual-journals/${unmarkedJournal.id}`]: {
+          ...unmarkedJournal,
+          ...(removedBy !== undefined && {
+            reversal_mark_removed_by: { ...removedBy, name: unbroken },
+          }),
+        },
+      },
+    },
+  ];
 }
 
 export const visits: Visit[] = [
