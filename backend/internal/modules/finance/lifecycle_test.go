@@ -33,7 +33,7 @@ type fakeDocument struct {
 	journal *finance.JournalRequest
 	// controls are the control accounts the document registers.
 	controls []finance.AccountMappingCode
-	// submitted is how many documents of its kind CountSubmitted finds in any range.
+	// submitted is how many documents of its kind CountDated finds in any range.
 	submitted int64
 	// entryID is the Journal Entry it posted, once POSTED.
 	entryID uuid.UUID
@@ -139,10 +139,12 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			f.status, f.version, f.reversalID = finance.DocumentVoided, f.version+1, w.ReversalID
 			return 1, nil
 		},
-		Delete:         func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
-		MarkApproved:   func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
-		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return f.submitted, nil },
-		CheckVoid:      f.checkVoid(),
+		Delete:       func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
+		MarkApproved: func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
+		CountDated: func(context.Context, pgx.Tx, finance.DocumentStatus, time.Time, time.Time) (int64, error) {
+			return f.submitted, nil
+		},
+		CheckVoid: f.checkVoid(),
 	}
 }
 

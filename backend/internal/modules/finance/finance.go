@@ -224,8 +224,9 @@ type Service interface {
 	// CloseFiscalPeriod closes the earliest OPEN Fiscal Period, provided version is still
 	// its current version.
 	CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
-	// FiscalPeriodCloseWarnings is what is worth knowing before closing the Fiscal Period id; none of
-	// it holds the close back. ErrFiscalPeriodNotFound if none.
+	// FiscalPeriodCloseWarnings is what is worth knowing before closing the Fiscal Period id. Only
+	// the Diajukan documents it counts hold the close back, which CloseFiscalPeriod itself refuses.
+	// ErrFiscalPeriodNotFound if none.
 	FiscalPeriodCloseWarnings(ctx context.Context, id uuid.UUID) ([]CloseWarning, error)
 	// ReopenFiscalPeriod reopens the latest CLOSED Fiscal Period, provided version is still
 	// its current version.
@@ -349,13 +350,25 @@ type FiscalYear struct {
 // CloseWarningKind is what a warning of closing a Fiscal Period is about.
 type CloseWarningKind string
 
-// CloseWarningUnreversedJournals counts the Manual Journals Belum dibalik dated before the period.
-const CloseWarningUnreversedJournals CloseWarningKind = "UNREVERSED_JOURNALS"
+const (
+	// CloseWarningSubmittedDocuments counts the Diajukan documents of one kind dated in the period,
+	// which the close refuses over.
+	CloseWarningSubmittedDocuments CloseWarningKind = "SUBMITTED_DOCUMENTS"
+	// CloseWarningDraftDocuments counts the Draf of one kind dated in the period.
+	CloseWarningDraftDocuments CloseWarningKind = "DRAFT_DOCUMENTS"
+	// CloseWarningMissingTaxInvoices counts the posted documents of one kind dated in the period
+	// whose Faktur Pajak is not recorded.
+	CloseWarningMissingTaxInvoices CloseWarningKind = "MISSING_TAX_INVOICES"
+	// CloseWarningUnreversedJournals counts the Manual Journals Belum dibalik dated before the period.
+	CloseWarningUnreversedJournals CloseWarningKind = "UNREVERSED_JOURNALS"
+)
 
 // CloseWarning is one kind of warning and how many it is about, never 0.
 type CloseWarning struct {
-	Kind  CloseWarningKind
-	Count int64
+	Kind CloseWarningKind
+	// DocumentType is the kind of Source Document counted; empty for the unreversed journals.
+	DocumentType JournalSourceType
+	Count        int64
 }
 
 type FiscalPeriod struct {

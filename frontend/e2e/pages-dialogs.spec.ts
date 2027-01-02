@@ -233,7 +233,7 @@ const kinds: Kind[] = [
         name: messages.fiscalPeriods.closeConfirm('Maret 2026'),
       });
       await settled(question);
-      await expect(question.getByRole('link')).toBeVisible();
+      await expect(question.getByRole('link').first()).toBeVisible();
       return {
         box: dialogBox(page),
         primary: question.getByRole('button', { name: messages.fiscalPeriods.confirmClose }),

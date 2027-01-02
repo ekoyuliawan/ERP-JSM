@@ -98,19 +98,20 @@ func (q *Queries) ChangeCashTransferStatus(ctx context.Context, arg ChangeCashTr
 	return result.RowsAffected(), nil
 }
 
-const countPendingCashTransfers = `-- name: CountPendingCashTransfers :one
+const countCashTransfersDated = `-- name: CountCashTransfersDated :one
 SELECT count(*)
 FROM fin_cash_transfers
-WHERE status = 'SUBMITTED' AND document_date BETWEEN $1 AND $2
+WHERE status = $1 AND document_date BETWEEN $2 AND $3
 `
 
-type CountPendingCashTransfersParams struct {
+type CountCashTransfersDatedParams struct {
+	Status   string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
-func (q *Queries) CountPendingCashTransfers(ctx context.Context, arg CountPendingCashTransfersParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countPendingCashTransfers, arg.FromDate, arg.ToDate)
+func (q *Queries) CountCashTransfersDated(ctx context.Context, arg CountCashTransfersDatedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCashTransfersDated, arg.Status, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

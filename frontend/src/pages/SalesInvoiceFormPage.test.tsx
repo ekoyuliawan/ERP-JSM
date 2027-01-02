@@ -1949,7 +1949,9 @@ describe('Draf Faktur Penjualan yang belum lengkap', () => {
     expect(screen.queryByLabelText(text.totalLabel)).not.toBeInTheDocument();
     expect(screen.getByLabelText(shared.inLine(text.amountLabel, 1))).toHaveTextContent(/^–$/);
     expect(within(bar()).getByText(shared.incompleteLines([1]))).toBeInTheDocument();
-    expect(within(bar()).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    // What the form points out stands where "Draf tetap bisa disimpan" would (#773).
+    expect(within(bar()).getByText(shared.untaxedLines([1, 3]))).toBeInTheDocument();
+    expect(within(bar()).queryByText(shared.draftStillSaves)).not.toBeInTheDocument();
     expect(submitButton()).not.toHaveClass('ant-btn-primary');
 
     await user.click(screen.getByRole('button', { name: shared.save }));

@@ -214,10 +214,10 @@ WHERE d.kind = @kind
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
--- name: CountPendingCashMovements :one
+-- name: CountCashMovementsDated :one
 SELECT count(*)
 FROM fin_cash_movements
-WHERE kind = @kind AND status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE kind = @kind AND status = @status AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: CashAccountHasCashMovements :one
 -- Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account, or the Account

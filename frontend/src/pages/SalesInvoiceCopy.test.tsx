@@ -98,6 +98,11 @@ const description = (line: number) =>
   screen.getByRole('textbox', { name: shared.inLine(text.descriptionLabel, line) });
 const notice = () => screen.getByRole('region', { name: text.copiedFrom(december.number ?? '') });
 
+/** Opens what the one line of the notice leaves out. */
+async function openDetails(region: HTMLElement) {
+  await userEvent.click(within(region).getByRole('button', { name: shared.copyDetails }));
+}
+
 // Today is in the January after the invoices copied here were made.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -141,6 +146,7 @@ describe('Salin faktur', () => {
     expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
     expect(description(2)).toHaveValue('LEMBUR BULAN JANUARI');
     expect(description(3)).toHaveValue('Kekurangan Desember 2025');
+    await openDetails(notice());
     const said = within(notice());
     for (const change of [
       text.copiedDate('5 Jan 2027'),
@@ -148,7 +154,10 @@ describe('Salin faktur', () => {
       text.copiedReferenceCleared('PO-NLP/2026/1204'),
       text.copiedMonth('1, 2', [['Desember 2026', 'Januari 2027']]),
     ]) {
-      expect(said.getByText(change)).toBeVisible();
+      // The panel may still be coming in.
+      await waitFor(() => {
+        expect(said.getByText(change)).toBeVisible();
+      });
     }
     expect(said.queryByText(text.copiedEmptied)).not.toBeInTheDocument();
     expect(bodies).toEqual([]);
@@ -477,7 +486,9 @@ describe('Salin faktur dengan Periode jasa', () => {
     expect(screen.getByRole('textbox', { name: text.servicePeriodToLabel })).toHaveValue(
       'Jan 2027',
     );
-    const said = within(screen.getByRole('region', { name: text.copiedFrom(billed.number ?? '') }));
+    const region = screen.getByRole('region', { name: text.copiedFrom(billed.number ?? '') });
+    await openDetails(region);
+    const said = within(region);
     for (const change of [
       text.copiedPeriod('Oktober sampai November 2026', 'Desember 2026 sampai Januari 2027'),
       text.copiedMonth('1', [
@@ -486,7 +497,10 @@ describe('Salin faktur dengan Periode jasa', () => {
       ]),
       text.copiedSubjectMonth([['Oktober 2026', 'Desember 2026']]),
     ]) {
-      expect(said.getByText(change)).toBeVisible();
+      // The panel may still be coming in.
+      await waitFor(() => {
+        expect(said.getByText(change)).toBeVisible();
+      });
     }
 
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -535,18 +549,20 @@ describe('Salin faktur dengan Periode jasa', () => {
       'Jasa keamanan November, Desember, Januari 2027',
     );
     expect(description(1)).toHaveValue('Lembur DESEMBER 2026, sisa November 2025');
-    const said = within(
-      screen.getByRole('region', { name: text.copiedFrom(quarter.number ?? '') }),
-    );
-    expect(
-      said.getByText(
-        text.copiedSubjectMonth([
-          ['Oktober 2026', 'November 2026'],
-          ['November 2026', 'Desember 2026'],
-          ['Desember 2026', 'Januari 2027'],
-        ]),
-      ),
-    ).toBeVisible();
+    const region = screen.getByRole('region', { name: text.copiedFrom(quarter.number ?? '') });
+    await openDetails(region);
+    const said = within(region);
+    await waitFor(() => {
+      expect(
+        said.getByText(
+          text.copiedSubjectMonth([
+            ['Oktober 2026', 'November 2026'],
+            ['November 2026', 'Desember 2026'],
+            ['Desember 2026', 'Januari 2027'],
+          ]),
+        ),
+      ).toBeVisible();
+    });
   });
 
   it('tanpa Periode jasa membiarkan Hal apa adanya', async () => {
@@ -561,6 +577,7 @@ describe('Salin faktur dengan Periode jasa', () => {
       'Jasa bulan Desember',
     );
     expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue('');
+    await openDetails(notice());
     expect(
       within(notice()).queryByText(text.copiedSubjectMonth([['Desember 2026', 'Januari 2027']])),
     ).not.toBeInTheDocument();

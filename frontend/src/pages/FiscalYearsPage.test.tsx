@@ -1,8 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client';
+import type {
+  FiscalPeriod,
+  FiscalPeriodCloseWarning,
+  FiscalYear,
+  FiscalYearPage,
+} from '../lib/api/client';
 import { messages } from '../lib/messages';
 import {
   admin,
@@ -97,10 +102,15 @@ function serveYears(page: FiscalYearPage) {
   return { handler, queries };
 }
 
-const serveWarnings = (...warnings: { kind: 'UNREVERSED_JOURNALS'; count: number }[]) =>
+const serveWarnings = (...warnings: FiscalPeriodCloseWarning[]) =>
   http.get('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', ({ response }) =>
     response(200).json({ warnings }),
   );
+
+// The page asks ahead what closing would warn of; a test that cares says its own.
+beforeEach(() => {
+  server.use(serveWarnings());
+});
 
 async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', page = bothYears) {
   const list = serveYears(page);
@@ -748,10 +758,65 @@ describe('Peringatan saat menutup Periode Fiskal', () => {
     return screen.findByRole('dialog', { name: text.closeConfirm('Maret 2026') });
   };
 
-  it('menyebut jurnal yang belum dibalik, menautkan daftarnya, dan tetap bisa ditutup', async () => {
+  const warned: FiscalPeriodCloseWarning[] = [
+    { kind: 'SUBMITTED_DOCUMENTS', document_type: 'MANUAL_JOURNAL', count: 1 },
+    { kind: 'DRAFT_DOCUMENTS', document_type: 'SALES_INVOICE', count: 2 },
+    { kind: 'DRAFT_DOCUMENTS', document_type: 'AP_BILL', count: 3 },
+    { kind: 'MISSING_TAX_INVOICES', document_type: 'SALES_INVOICE', count: 4 },
+    { kind: 'MISSING_TAX_INVOICES', document_type: 'CUSTOMER_DEPOSIT', count: 5 },
+    { kind: 'UNREVERSED_JOURNALS', count: 6 },
+  ];
+  const march = 'date_from=2026-03-01&date_to=2026-03-31';
+  const invoiced = 'invoice_date_from=2026-03-01&invoice_date_to=2026-03-31';
+
+  it('menyebut setiap hitungan dengan tautan ke daftarnya yang tersaring', async () => {
+    server.use(serveWarnings(...warned));
+    const { user } = await openFiscalYearsAs();
+
+    const dialog = await ask(user);
+
+    const links = await within(dialog).findAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [
+        text.submittedCounted(1, 'Jurnal Umum'),
+        `/finance/manual-journals?status=SUBMITTED&${march}`,
+      ],
+      [text.draftCounted(2, 'Faktur Penjualan'), `/sales/invoices?status=DRAFT&${invoiced}`],
+      [
+        text.draftCounted(3, 'Tagihan Vendor'),
+        '/purchasing/bills?status=DRAFT&posting_date_from=2026-03-01&posting_date_to=2026-03-31',
+      ],
+      [
+        text.taxInvoiceCounted(4, 'Faktur Penjualan'),
+        `/sales/invoices?${invoiced}&tax_invoice_recorded=missing`,
+      ],
+      [
+        text.taxInvoiceCounted(5, 'Uang Muka Pelanggan'),
+        `/sales/deposits?${invoiced}&tax_invoice_recorded=missing`,
+      ],
+      [
+        text.unreversed(6, '1 Mar 2026'),
+        '/finance/manual-journals?queue=UNREVERSED&date_to=2026-02-28',
+      ],
+    ]);
+  });
+
+  it('memisahkan yang menahan penutupan dari yang hanya perlu diperiksa', async () => {
+    server.use(serveWarnings(...warned));
+    const { user } = await openFiscalYearsAs();
+
+    const dialog = await ask(user);
+
+    const holds = await within(dialog).findByRole('list', { name: text.holdsClose });
+    expect(within(holds).getAllByRole('listitem')).toHaveLength(1);
+    const check = within(dialog).getByRole('list', { name: text.checkFirst });
+    expect(within(check).getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  it('tidak menyebut yang menahan bila tidak ada yang Diajukan, dan tetap bisa ditutup', async () => {
     let closed = false;
     server.use(
-      serveWarnings({ kind: 'UNREVERSED_JOURNALS', count: 2 }),
+      serveWarnings({ kind: 'DRAFT_DOCUMENTS', document_type: 'CASH_RECEIPT', count: 1 }),
       http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) => {
         closed = true;
         return response(200).json({ ...periodIn(tf2026, 3), status: 'CLOSED', version: 2 });
@@ -760,14 +825,10 @@ describe('Peringatan saat menutup Periode Fiskal', () => {
     const { user } = await openFiscalYearsAs();
 
     const dialog = await ask(user);
-
     expect(
-      await within(dialog).findByText(text.unreversed(2, '1 Mar 2026'), { exact: false }),
+      await within(dialog).findByRole('link', { name: text.draftCounted(1, 'Kas Masuk') }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: text.seeUnreversed })).toHaveAttribute(
-      'href',
-      '/finance/manual-journals?queue=UNREVERSED&date_to=2026-02-28',
-    );
+    expect(within(dialog).queryByText(text.holdsClose)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: text.confirmClose }));
 
@@ -775,25 +836,74 @@ describe('Peringatan saat menutup Periode Fiskal', () => {
     expect(closed).toBe(true);
   });
 
-  it('tidak menautkan daftar yang tidak boleh dibaca', async () => {
-    server.use(serveWarnings({ kind: 'UNREVERSED_JOURNALS', count: 2 }));
-    const { user } = await openFiscalYearsAs(without(admin, 'manual_journal.read'));
+  it('menyebut tanpa tautan daftar yang tidak boleh dibaca', async () => {
+    server.use(serveWarnings(...warned));
+    const { user } = await openFiscalYearsAs(
+      without(admin, 'manual_journal.read', 'sales_invoice.read'),
+    );
 
     const dialog = await ask(user);
 
+    expect(await within(dialog).findByText(text.unreversed(6, '1 Mar 2026'))).toBeInTheDocument();
+    expect(within(dialog).getByText(text.draftCounted(2, 'Faktur Penjualan'))).toBeInTheDocument();
     expect(
-      await within(dialog).findByText(text.unreversed(2, '1 Mar 2026'), { exact: false }),
-    ).toBeInTheDocument();
-    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+      within(dialog)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      text.draftCounted(3, 'Tagihan Vendor'),
+      text.taxInvoiceCounted(5, 'Uang Muka Pelanggan'),
+    ]);
   });
 
-  it('menyebut bila tidak ada yang belum dibalik', async () => {
+  it('sudah lengkap saat dialognya dibuka, sehingga tombolnya tidak bergeser', async () => {
+    let asked = 0;
+    const answered = deferred();
+    server.use(
+      http.get('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', async ({ response }) => {
+        asked += 1;
+        // The question asks again, and holds what the page already had meanwhile.
+        if (asked > 1) {
+          await answered.promise;
+        }
+        return response(200).json({ warnings: [{ kind: 'UNREVERSED_JOURNALS', count: 2 }] });
+      }),
+    );
+    const { user } = await openFiscalYearsAs();
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+
+    const dialog = await ask(user);
+
+    expect(within(dialog).getByText(text.unreversed(2, '1 Mar 2026'))).toBeInTheDocument();
+    await waitFor(() => {
+      expect(asked).toBe(2);
+    });
+    answered.resolve();
+  });
+
+  it('tidak memeriksa apa pun bagi yang tidak boleh menutup', async () => {
+    let asked = 0;
+    server.use(
+      http.get('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', ({ response }) => {
+        asked += 1;
+        return response(200).json({ warnings: [] });
+      }),
+    );
+    await openFiscalYearsAs(without(admin, 'fiscal_period.update'));
+
+    expect(screen.queryByRole('button', { name: text.close })).not.toBeInTheDocument();
+    expect(asked).toBe(0);
+  });
+
+  it('menyebut bila tidak ada yang perlu diperiksa', async () => {
     server.use(serveWarnings());
     const { user } = await openFiscalYearsAs();
 
     const dialog = await ask(user);
 
-    expect(await within(dialog).findByText(text.noUnreversed)).toBeInTheDocument();
+    expect(await within(dialog).findByText(text.nothingToCheck)).toBeInTheDocument();
   });
 
   it('mengatakan bila gagal diperiksa, dan penutupan tetap bisa dilakukan', async () => {
@@ -808,7 +918,7 @@ describe('Peringatan saat menutup Periode Fiskal', () => {
     const { user } = await openFiscalYearsAs();
 
     const dialog = await ask(user);
-    expect(await within(dialog).findByText(text.unreversedFailed)).toBeInTheDocument();
+    expect(await within(dialog).findByText(text.checkFailed)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: text.retry })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: text.confirmClose }));
 

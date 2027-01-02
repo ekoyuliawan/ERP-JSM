@@ -202,6 +202,9 @@
 
   .content {
     overflow: auto;
+    /* What takes the focus from above is not flush with the top, where its ring would be cut. A
+       head that stays there asks for more (useStickyHead). */
+    scroll-padding-top: var(--ant-padding-xxs);
   }
 
   /* As tall as the window, but never so low that no row is left: then the page scrolls after all. */

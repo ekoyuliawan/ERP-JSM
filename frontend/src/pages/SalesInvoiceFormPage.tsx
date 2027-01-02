@@ -351,7 +351,11 @@ function UnitCell({ form, options, saved, index }: LineCellProps) {
   const catalog = useCatalog(options, saved);
   const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
   const unit = useLastFound(itemId, catalog.items.get(itemId)?.unit);
-  return <ReadValue aria-label={inLine(text.unitLabel, index + 1)}>{unit ?? ''}</ReadValue>;
+  return (
+    <ReadValue aria-label={inLine(text.unitLabel, index + 1)} title={unit}>
+      {unit ?? ''}
+    </ReadValue>
+  );
 }
 
 /** Jumlah of one line, recomputed as the User types. */
@@ -638,10 +642,11 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
       values={(invoice, options) => salesInvoiceCopy(invoice, options, day).values}
       filled
       notice={(invoice, options) => {
-        const { changes, emptied, untaxed } = salesInvoiceCopy(invoice, options, day);
+        const { summary, changes, emptied, untaxed } = salesInvoiceCopy(invoice, options, day);
         return (
           <CopyNotice
             title={text.copiedFrom(invoice.number ?? invoice.draft_code)}
+            summary={summary}
             changes={changes}
             emptiedTitle={text.copiedEmptied}
             emptied={emptied}

@@ -118,8 +118,10 @@ export const vendorBillText = {
   ppnNotCredited: 'PPN tidak dikreditkan',
   restorePpn: 'Kembalikan PPN ke hitungan',
   restorePph23: 'Kembalikan PPh 23 ke hitungan',
-  ppnDiffers: (computed: string) => `PPN berbeda dari hitungan ${computed}`,
-  pph23Differs: (computed: string) => `PPh 23 berbeda dari hitungan ${computed}`,
+  /** What the link under a tax shows; its name says which tax of which line. */
+  restore: 'Kembalikan',
+  ppnDiffers: (computed: string) => `PPN hitungan ${computed}`,
+  pph23Differs: (computed: string) => `PPh 23 hitungan ${computed}`,
   pph23Individual: 'Jasa perorangan umumnya dipotong PPh 21, bukan PPh 23',
   taxInvalid: 'Tulis angka seperti 1.100.000',
   taxWholeUnit: 'Tulis rupiah penuh, tanpa sen',

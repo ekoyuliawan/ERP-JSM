@@ -188,23 +188,30 @@
 
 /* A laptop's browser is short: what the lines can do without gives them its room (#569). */
 @media screen and (min-width: 1024px) and (max-height: 760px) {
-  .head {
-    padding-top: var(--ant-padding-xxs);
-  }
-
-  /* As beside a Termin (below): the room above the isian goes under the sentence (HeaderNote). */
-  .head:has(> :global([data-header-note])) {
-    padding-top: 0;
-  }
-
   /* Bantuan names these keys too, and one press opens it. */
   .lineHints {
     display: none;
   }
 
-  /* The strip is as high as its buttons: its own room goes to the lines. */
+  /* A notice stands close under the title, and 8px under a banner that stands there. */
+  .messages:has(:global(.ant-alert)) {
+    padding-top: var(--ant-padding-xxs);
+  }
+
+  :global(.ant-alert) ~ .messages:has(:global(.ant-alert)) {
+    padding-top: var(--ant-padding-xs);
+  }
+
+  /* The strip is as high as its buttons, which are a step lower here: its own room goes to the
+     lines, as half of the 8px the head takes over its first isian does; the bar gives the other
+     half (FormBar). */
   .strip {
     padding-block: 0;
+  }
+
+  .strip > :global(.ant-btn),
+  .stripEnd > :global(.ant-btn) {
+    height: var(--ant-strip-height);
   }
 
   /* A box of its own, so the line it would stand on adds no room under it. */
@@ -212,22 +219,12 @@
     display: flex;
   }
 
-  /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). The
-     title's row keeps room of its own under it, so the head's goes under the Termin. */
+  /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). */
   .head[data-aside] {
-    padding-top: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     column-gap: var(--ant-margin-sm);
-  }
-
-  /* A banner or a message above the form has no such room of its own. */
-  :global(.ant-alert) ~ .sheet .head:is([data-aside], :has(> :global([data-header-note]))),
-  .messages:has(:global(.ant-alert))
-    ~ .sheet
-    .head:is([data-aside], :has(> :global([data-header-note]))) {
-    padding-top: var(--ant-padding-xxs);
   }
 
   /* What else stands there, such as the taxes of a Uang Muka or a choice about the PPN, keeps a

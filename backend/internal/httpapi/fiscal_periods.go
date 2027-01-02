@@ -67,7 +67,12 @@ func (s *Server) GetFiscalPeriodCloseWarnings(ctx context.Context, request gen.G
 		return nil, err
 	}
 	return gen.GetFiscalPeriodCloseWarnings200JSONResponse{Warnings: mapSlice(warnings, func(w finance.CloseWarning) gen.FiscalPeriodCloseWarning {
-		return gen.FiscalPeriodCloseWarning{Kind: gen.FiscalPeriodCloseWarningKind(w.Kind), Count: int(w.Count)}
+		warning := gen.FiscalPeriodCloseWarning{Kind: gen.FiscalPeriodCloseWarningKind(w.Kind), Count: int(w.Count)}
+		if w.DocumentType != "" {
+			documentType := gen.SourceDocumentType(w.DocumentType)
+			warning.DocumentType = &documentType
+		}
+		return warning
 	})}, nil
 }
 

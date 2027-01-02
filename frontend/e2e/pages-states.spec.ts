@@ -12,7 +12,7 @@ import { installFaults } from './spacing/faults.ts';
 import { type Finding, measureRoom } from './spacing/measure.ts';
 import { pageOf } from './spacing/rows.ts';
 import { installProbe } from './spacing/states.ts';
-import { arrowFaults, choiceFaults, focusFaults, installUses } from './spacing/uses.ts';
+import { arrowFaults, choiceFaults, focusFaults, footFaults, installUses } from './spacing/uses.ts';
 import { type Visit, visits } from './visits.ts';
 
 const size = { width: 1440, height: 900 };
@@ -274,10 +274,12 @@ test('isian Deskripsi yang terbuka dibingkai satu kali mengelilingi seluruh kota
   expect(await edge()).toBe('rgb(179, 38, 30)');
 });
 
+// Where the column names stand at most: 8px lower than the fields alone need, for the room over
+// their first names, which the strip gives back to the lines (#773).
 for (const [route, button, lowest] of [
-  ['/purchasing/bills/new', messages.apBills.termTitle, 196],
+  ['/purchasing/bills/new', messages.apBills.termTitle, 204],
   // The Hal of a Faktur is a row of its own above the column names (#748).
-  ['/sales/invoices/new', messages.salesInvoices.termTitle, 260],
+  ['/sales/invoices/new', messages.salesInvoices.termTitle, 265],
 ] as const) {
   test(`pesan di kepala ${route} berjarak 4px dari Termin, dan barisnya tidak berkurang`, async ({
     page,
@@ -374,8 +376,9 @@ for (const route of [
     await settled(page);
     const names = page.locator('main thead th').first();
     const before = (await names.boundingBox())?.y;
-    // Where the column names stood before the head made its room, so as many lines show.
-    expect(before).toBeLessThanOrEqual(197);
+    // Where the column names stood before the head made its room, and 8px for the room over its
+    // first names, which the strip gives back to the lines (#773).
+    expect(before).toBeLessThanOrEqual(205);
 
     await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
     await expect(page.locator('.ant-form-item-explain-error').first()).toBeVisible();
@@ -770,6 +773,39 @@ test.describe('alat keadaan', () => {
   test('sel kepala yang tetap di atas barisnya tidak dilaporkan', async ({ page }) => {
     await draw(page, stuck('z-index: 2'));
     expect(await headsScrolled(page)).toEqual([]);
+  });
+
+  const lane = (height: number) =>
+    `<div data-lane-box style="height: 40px; overflow-y: auto">
+       <div style="height: ${String(height)}px">PPN baris</div></div>`;
+
+  test('lajur yang isinya lebih tinggi dari kotaknya dilaporkan', async ({ page }) => {
+    await draw(page, lane(59));
+    expect(await page.evaluate(() => window.faults.lanes())).toMatchObject([
+      { kind: 'lajur terpotong', detail: 'isinya 59px, kotaknya 40px' },
+    ]);
+    await draw(page, lane(40));
+    expect(await page.evaluate(() => window.faults.lanes())).toEqual([]);
+  });
+
+  // A form at the foot of the window, whose bar takes a second line, or not, as its amount changes.
+  const footed = (grows: boolean) =>
+    `<main><form style="display: flex; flex-direction: column; height: 400px">
+       <div style="flex: 1"><input inputmode="decimal" aria-label="Jumlah" value="5"
+         oninput="${grows ? "document.querySelector('[data-note]').textContent = 'PPN berbeda'" : ''}"></div>
+       <div data-form-bar><button type="button">Simpan</button><div data-note></div></div>
+     </form></main>`;
+
+  test('kaki form yang bergeser saat angka diketik dilaporkan', async ({ page }) => {
+    await draw(page, footed(true));
+    expect(await footFaults(page)).toMatchObject([
+      { kind: 'kaki form bergeser', element: 'Jumlah' },
+    ]);
+  });
+
+  test('kaki form yang diam saat angka diketik tidak dilaporkan', async ({ page }) => {
+    await draw(page, footed(false));
+    expect(await footFaults(page)).toEqual([]);
   });
 
   const wrongField = (room: number, inCell = false) => {

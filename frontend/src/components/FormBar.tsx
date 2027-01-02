@@ -1,9 +1,10 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
-import { Typography } from 'antd';
-import type { ReactNode } from 'react';
+import { Button, Tooltip, Typography } from 'antd';
+import { type ReactNode, useId } from 'react';
 
+import { useCutText } from '../hooks/useCutText';
 import { useSettled } from '../hooks/useSettled';
 import { useStickyFoot } from '../hooks/useStickyHead';
 import { messages } from '../lib/messages';
@@ -11,8 +12,58 @@ import styles from './FormBar.module.css';
 
 const text = messages.documentForm;
 
-/** The longest thing said at the start of the bar that may turn to more lines for the figures. */
-const briefLength = 40;
+/**
+ * One line of how a form stands. What the room cuts short, and the `rest` that stands on no line,
+ * is whole on hover and focus, and is read with the way to it.
+ */
+function Line({
+  shown,
+  rest = [],
+  className,
+}: {
+  shown: readonly string[];
+  rest?: readonly string[];
+  className: string | undefined;
+}) {
+  const { ref, cut } = useCutText(shown.join(' '));
+  const shownId = useId();
+  const restId = useId();
+  const opens = rest.length > 0 || cut;
+  return (
+    <Tooltip
+      trigger={['hover', 'focus']}
+      title={opens ? [...shown, ...rest].map((each) => <div key={each}>{each}</div>) : null}
+    >
+      <div className={className}>
+        <span ref={ref} id={shownId} className={styles.lineText}>
+          {shown.map((each) => (
+            <span key={each}>{each}</span>
+          ))}
+        </span>
+        {opens && (
+          <Button
+            type="link"
+            size="small"
+            className={styles.others ?? ''}
+            aria-describedby={rest.length > 0 ? restId : shownId}
+          >
+            {rest.length === 0
+              ? text.wholeNote
+              : shown.length > 0
+                ? text.moreNotes(rest.length)
+                : text.warningCount(rest.length)}
+          </Button>
+        )}
+        {/* What is on the line is there to be read; the others only for who asks for them. */}
+        {rest.length > 0 && (
+          <span id={restId} hidden>
+            {rest.join('. ')}
+          </span>
+        )}
+      </div>
+    </Tooltip>
+  );
+}
 
 const marks = {
   ready: CheckCircleIcon,
@@ -23,9 +74,9 @@ const marks = {
 /** How a document's form stands, while a save has nothing against it. */
 export interface FormStanding {
   isReady: boolean;
-  /** Each said apart, such as "Seimbang" and "Siap diajukan". */
+  /** The first line, what is still to be filled in, or that the document is ready, first. */
   said: readonly string[];
-  /** Each on a line of its own under them, such as a tax that differs from what is worked out. */
+  /** Under it, the first of them and how many more, such as a tax that differs. */
   notes?: readonly string[] | undefined;
   /** Stays under the count of wrong isian, which hides the rest of what is said. */
   besideCount?: string | undefined;
@@ -74,11 +125,7 @@ export function FormBar({
   const Mark = marks[mark];
   const besideCount =
     counted === null || standing?.besideCount === undefined ? undefined : [standing.besideCount];
-  const isBrief =
-    standing !== undefined &&
-    [...standing.said, ...(standing.notes ?? []), ...(besideCount ?? [])].every(
-      (part) => part.length <= briefLength,
-    );
+  const [first, ...rest] = (counted === null ? standing?.notes : besideCount) ?? [];
   return (
     <div ref={bar} data-form-bar="" role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
@@ -98,11 +145,7 @@ export function FormBar({
           </span>
         </div>
       ) : (
-        <div
-          className={styles.standing}
-          data-brief={isBrief || undefined}
-          data-saved={saved !== undefined || undefined}
-        >
+        <div className={styles.standing}>
           <Mark
             aria-hidden
             weight={mark === 'open' ? 'regular' : 'fill'}
@@ -112,20 +155,28 @@ export function FormBar({
           <div>
             <div className={styles.said}>
               {count}
-              {counted === null && standing.said.map((part) => <span key={part}>{part}</span>)}
+              {counted === null && <Line shown={standing.said} className={styles.line} />}
+            </div>
+            {/* Always here, so the bar is as high with a warning as without one. */}
+            <div className={styles.under}>
               {/* Always here: a region that arrives with its words is not read out. */}
-              <span role="status" className={styles.saved}>
+              <span role="status" className={styles.saved} title={saved}>
                 {counted === null ? saved : undefined}
               </span>
+              {first !== undefined ? (
+                // Beside what is said of a save there is no room for its words, only their count.
+                <Line
+                  shown={counted === null && saved !== undefined ? [] : [first]}
+                  rest={counted === null && saved !== undefined ? [first, ...rest] : rest}
+                  className={styles.note}
+                />
+              ) : (
+                // While something is wrong that is all there is to say: beside it the keys that
+                // save would read as part of it.
+                counted === null &&
+                saved === undefined && <div className={styles.keys}>{hints}</div>
+              )}
             </div>
-            {(counted === null ? standing.notes : besideCount)?.map((note) => (
-              <div key={note} className={styles.note}>
-                {note}
-              </div>
-            ))}
-            {/* While something is wrong that is all there is to say: beside it the keys that
-                save would read as part of it. */}
-            {counted === null && <div className={styles.keys}>{hints}</div>}
           </div>
         </div>
       )}

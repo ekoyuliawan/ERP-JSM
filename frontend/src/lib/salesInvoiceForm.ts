@@ -372,6 +372,7 @@ export function salesInvoiceCopy(
   day: string,
 ): {
   values: SalesInvoiceValues;
+  summary: string;
   changes: string[];
   emptied: string[];
   untaxed: string | undefined;
@@ -433,6 +434,17 @@ export function salesInvoiceCopy(
     ...lost.emptied(text.copiedEmptiedLines),
   ];
   const untaxed = lost.linesLosing(text.taxCodeLabel);
+  const { documentForm } = messages;
+  const moved =
+    (period !== undefined && period.before !== period.after) ||
+    renamed.length > 0 ||
+    subject.moved.length > 0;
+  const summary = documentForm.copiedSummary([
+    customer === undefined ? documentForm.copiedNewDate : text.copiedNewDates,
+    ...(source.customer_reference === undefined ? [] : [text.copiedReferenceShort]),
+    ...(moved ? [documentForm.copiedMonthsShort] : []),
+    ...(emptied.length > 0 ? [documentForm.copiedEmptiedShort] : []),
+  ]);
   return {
     values: {
       ...values,
@@ -448,6 +460,7 @@ export function salesInvoiceCopy(
       deposits: [],
       ppn_collected_by_customer: null,
     },
+    summary,
     changes,
     emptied,
     untaxed: untaxed.length === 0 ? undefined : text.copiedUntaxed(untaxed.join(', ')),

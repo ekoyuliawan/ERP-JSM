@@ -504,7 +504,13 @@ const Row = memo(function Row({
       <tr className={styles.note} role="none" data-note={index}>
         <td role="none" />
         <td role="none" colSpan={noteSpan}>
-          {lane ? <div className={styles.lane}>{note(index)}</div> : note(index)}
+          {lane ? (
+            <div className={styles.lane} data-lane-box>
+              {note(index)}
+            </div>
+          ) : (
+            note(index)
+          )}
         </td>
       </tr>
     </>

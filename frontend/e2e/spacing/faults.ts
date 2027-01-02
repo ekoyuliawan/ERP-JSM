@@ -21,6 +21,8 @@ export interface Faults {
   heads: () => StateFinding[];
   /** Messages of wrong fields hard on a text or a field. */
   crowded: () => StateFinding[];
+  /** A lane under a line grid whose content is taller than its box, which only a scroll shows. */
+  lanes: () => StateFinding[];
   /** To be asked with the page in print. */
   paper: () => StateFinding[];
 }
@@ -330,6 +332,14 @@ export function installFaults() {
     const clear = (color: string) => color === 'transparent' || color.endsWith(', 0)');
     return (parseFloat(borderTopWidth) > 0 && !clear(borderTopColor)) || !clear(backgroundColor);
   };
+  const lanes = (): StateFinding[] =>
+    [...document.querySelectorAll('[data-lane-box]')]
+      .filter((lane) => shown(lane) && lane.scrollHeight > lane.clientHeight + 1)
+      .map((lane) => ({
+        kind: 'lajur terpotong',
+        element: name(lane),
+        detail: `isinya ${px(lane.scrollHeight)}, kotaknya ${px(lane.clientHeight)}`,
+      }));
   const paper = () => {
     const found: StateFinding[] = [];
     const say = (element: string, detail: string) => {
@@ -363,5 +373,5 @@ export function installFaults() {
     return found;
   };
 
-  window.faults = { name, shown, folded, cut, small, fonts, uneven, heads, crowded, paper };
+  window.faults = { name, shown, folded, cut, small, fonts, uneven, heads, crowded, lanes, paper };
 }

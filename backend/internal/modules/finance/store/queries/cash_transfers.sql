@@ -197,10 +197,10 @@ WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
                   AND (NOT sqlc.arg(only_returned)::boolean
                        OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
--- name: CountPendingCashTransfers :one
+-- name: CountCashTransfersDated :one
 SELECT count(*)
 FROM fin_cash_transfers
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: ListFeeAccountRefs :many
 -- The Accounts a transfer fee may be booked to: active Akun Detail Beban that no Cash Account owns.

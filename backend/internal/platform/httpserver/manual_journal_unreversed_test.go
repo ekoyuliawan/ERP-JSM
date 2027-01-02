@@ -98,8 +98,9 @@ func TestTheQueueBelumDibalikHoldsMarkedPostedJournalsWithoutAPostedReversal(t *
 
 type closeWarnings struct {
 	Warnings []struct {
-		Kind  string `json:"kind"`
-		Count int    `json:"count"`
+		Kind         string `json:"kind"`
+		DocumentType string `json:"document_type"`
+		Count        int    `json:"count"`
 	} `json:"warnings"`
 }
 

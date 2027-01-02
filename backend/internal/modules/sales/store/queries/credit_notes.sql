@@ -238,11 +238,11 @@ UPDATE sls_credit_notes SET
     version                   = version + 1
 WHERE id = @id AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedCreditNotes :one
--- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountCreditNotesDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM sls_credit_notes
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: ListInvoiceLinesToCancel :many
 -- The lines of a Sales Invoice with what POSTED Credit Notes other than excluded_credit_note_id already

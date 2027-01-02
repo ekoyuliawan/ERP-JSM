@@ -4184,7 +4184,7 @@ export interface paths {
     };
     /**
      * Yang perlu diketahui sebelum menutup Periode Fiskal
-     * @description Peringatan saja: tidak ada yang menahan penutupan. Jenis yang tidak ada hitungannya tidak ikut.
+     * @description Dari yang dihitung di sini hanya `SUBMITTED_DOCUMENTS` yang menahan penutupan, dan penutupan itu sendiri yang menolaknya. Jenis yang tidak ada hitungannya tidak ikut.
      */
     get: operations['getFiscalPeriodCloseWarnings'];
     put?: never;
@@ -8403,24 +8403,28 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    /**
+     * @description Jenis Dokumen Sumber
+     * @enum {string}
+     */
+    SourceDocumentType:
+      | 'MANUAL_JOURNAL'
+      | 'SALES_INVOICE'
+      | 'OPENING_RECEIVABLE'
+      | 'CASH_DISBURSEMENT'
+      | 'CASH_RECEIPT'
+      | 'CASH_TRANSFER'
+      | 'CUSTOMER_PAYMENT'
+      | 'CREDIT_NOTE'
+      | 'CUSTOMER_REFUND'
+      | 'AP_BILL'
+      | 'VENDOR_PAYMENT'
+      | 'OPENING_PAYABLE'
+      | 'VENDOR_DEPOSIT'
+      | 'CUSTOMER_DEPOSIT';
     /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
     PendingDocument: {
-      /** @enum {string} */
-      document_type:
-        | 'MANUAL_JOURNAL'
-        | 'SALES_INVOICE'
-        | 'OPENING_RECEIVABLE'
-        | 'CASH_DISBURSEMENT'
-        | 'CASH_RECEIPT'
-        | 'CASH_TRANSFER'
-        | 'CUSTOMER_PAYMENT'
-        | 'CREDIT_NOTE'
-        | 'CUSTOMER_REFUND'
-        | 'AP_BILL'
-        | 'VENDOR_PAYMENT'
-        | 'OPENING_PAYABLE'
-        | 'VENDOR_DEPOSIT'
-        | 'CUSTOMER_DEPOSIT';
+      document_type: components['schemas']['SourceDocumentType'];
       /** Format: int64 */
       count: number;
     };
@@ -8794,10 +8798,13 @@ export interface components {
     };
     FiscalPeriodCloseWarning: {
       /**
-       * @description `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+       * @description `SUBMITTED_DOCUMENTS` dan `DRAFT_DOCUMENTS` dokumen Diajukan dan Draf bertanggal di periode itu; `MISSING_TAX_INVOICES` dokumen diposting bertanggal di periode itu yang Faktur Pajaknya belum dicatat; `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
        * @enum {string}
        */
-      kind: 'UNREVERSED_JOURNALS';
+      kind:
+        'SUBMITTED_DOCUMENTS' | 'DRAFT_DOCUMENTS' | 'MISSING_TAX_INVOICES' | 'UNREVERSED_JOURNALS';
+      /** @description Jenis dokumen yang dihitung; tidak ada pada `UNREVERSED_JOURNALS` */
+      document_type?: components['schemas']['SourceDocumentType'];
       count: number;
     };
     /** @description Jurnal Umum lain yang tertaut lewat pembalikan bulan berikutnya */

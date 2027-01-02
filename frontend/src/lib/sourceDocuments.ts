@@ -55,8 +55,10 @@ export interface SourceDocumentAdapter<Document = DocumentAt<SourceDocumentPath>
     create: Destination;
     detail: (id: string) => Destination;
     edit: (id: string) => Destination;
-    /** Its list filtered to Diajukan documents dated in a range, e.g. a Fiscal Period. */
-    submittedBetween: (from: string, to: string) => Destination;
+    /** Its list filtered to the documents in one status dated in a range, e.g. a Fiscal Period. */
+    datedBetween: (status: 'DRAFT' | 'SUBMITTED', from: string, to: string) => Destination;
+    /** Its list filtered to those in a range whose Faktur Pajak is due; only the kinds with one. */
+    awaitingTaxInvoiceBetween?: (from: string, to: string) => Destination;
   };
 }
 
@@ -87,10 +89,10 @@ export const manualJournals = adapter('/api/v1/manual-journals', {
         to: '/finance/manual-journals/$manualJournalId/edit',
         params: { manualJournalId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/finance/manual-journals',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -109,10 +111,21 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
       linkOptions({ to: '/sales/invoices/$salesInvoiceId', params: { salesInvoiceId: id } }),
     edit: (id) =>
       linkOptions({ to: '/sales/invoices/$salesInvoiceId/edit', params: { salesInvoiceId: id } }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/invoices',
-        search: { page: 1, status: 'SUBMITTED', invoice_date_from: from, invoice_date_to: to },
+        search: { page: 1, status, invoice_date_from: from, invoice_date_to: to },
+      }),
+    awaitingTaxInvoiceBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/invoices',
+        search: {
+          page: 1,
+          status: 'all',
+          invoice_date_from: from,
+          invoice_date_to: to,
+          tax_invoice_recorded: 'missing',
+        },
       }),
   },
 });
@@ -134,10 +147,21 @@ export const customerDeposits = adapter('/api/v1/customer-deposits', {
         to: '/sales/deposits/$customerDepositId/edit',
         params: { customerDepositId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/deposits',
-        search: { page: 1, status: 'SUBMITTED', invoice_date_from: from, invoice_date_to: to },
+        search: { page: 1, status, invoice_date_from: from, invoice_date_to: to },
+      }),
+    awaitingTaxInvoiceBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/deposits',
+        search: {
+          page: 1,
+          status: 'all',
+          invoice_date_from: from,
+          invoice_date_to: to,
+          tax_invoice_recorded: 'missing',
+        },
       }),
   },
 });
@@ -156,10 +180,10 @@ export const apBills = adapter('/api/v1/ap-bills', {
     create: linkOptions({ to: '/purchasing/bills/new' }),
     detail: (id) => linkOptions({ to: '/purchasing/bills/$apBillId', params: { apBillId: id } }),
     edit: (id) => linkOptions({ to: '/purchasing/bills/$apBillId/edit', params: { apBillId: id } }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/purchasing/bills',
-        search: { page: 1, status: 'SUBMITTED', posting_date_from: from, posting_date_to: to },
+        search: { page: 1, status, posting_date_from: from, posting_date_to: to },
       }),
   },
 });
@@ -181,10 +205,10 @@ export const vendorDeposits = adapter('/api/v1/vendor-deposits', {
         to: '/purchasing/deposits/$vendorDepositId/edit',
         params: { vendorDepositId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/purchasing/deposits',
-        search: { page: 1, status: 'SUBMITTED', posting_date_from: from, posting_date_to: to },
+        search: { page: 1, status, posting_date_from: from, posting_date_to: to },
       }),
   },
 });
@@ -210,10 +234,10 @@ export const vendorPayments = adapter('/api/v1/vendor-payments', {
         to: '/purchasing/payments/$vendorPaymentId/edit',
         params: { vendorPaymentId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/purchasing/payments',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -238,10 +262,10 @@ export const openingPayables = adapter('/api/v1/opening-payables', {
         to: '/purchasing/opening-payables/$openingPayableId/edit',
         params: { openingPayableId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/purchasing/opening-payables',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -266,10 +290,10 @@ export const openingReceivables = adapter('/api/v1/opening-receivables', {
         to: '/sales/opening-receivables/$openingReceivableId/edit',
         params: { openingReceivableId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/opening-receivables',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -294,10 +318,10 @@ export const cashDisbursements = adapter('/api/v1/cash-disbursements', {
         to: '/cash-bank/disbursements/$cashDisbursementId/edit',
         params: { cashDisbursementId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/cash-bank/disbursements',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -319,10 +343,10 @@ export const cashReceipts = adapter('/api/v1/cash-receipts', {
         to: '/cash-bank/receipts/$cashReceiptId/edit',
         params: { cashReceiptId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/cash-bank/receipts',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -344,10 +368,10 @@ export const cashTransfers = adapter('/api/v1/cash-transfers', {
         to: '/cash-bank/transfers/$cashTransferId/edit',
         params: { cashTransferId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/cash-bank/transfers',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -373,10 +397,10 @@ export const customerPayments = adapter('/api/v1/customer-payments', {
         to: '/sales/customer-payments/$customerPaymentId/edit',
         params: { customerPaymentId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/customer-payments',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -397,10 +421,10 @@ export const creditNotes = adapter('/api/v1/credit-notes', {
       linkOptions({ to: '/sales/credit-notes/$creditNoteId', params: { creditNoteId: id } }),
     edit: (id) =>
       linkOptions({ to: '/sales/credit-notes/$creditNoteId/edit', params: { creditNoteId: id } }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/credit-notes',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });
@@ -425,10 +449,10 @@ export const customerRefunds = adapter('/api/v1/customer-refunds', {
         to: '/sales/customer-refunds/$customerRefundId/edit',
         params: { customerRefundId: id },
       }),
-    submittedBetween: (from, to) =>
+    datedBetween: (status, from, to) =>
       linkOptions({
         to: '/sales/customer-refunds',
-        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+        search: { page: 1, status, date_from: from, date_to: to },
       }),
   },
 });

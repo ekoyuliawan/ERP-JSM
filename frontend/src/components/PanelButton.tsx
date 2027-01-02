@@ -6,7 +6,7 @@ import styles from './PanelButton.module.css';
 
 interface PanelButtonProps extends Pick<
   ButtonProps,
-  'icon' | 'type' | 'children' | 'id' | 'className'
+  'icon' | 'type' | 'size' | 'children' | 'id' | 'className'
 > {
   /** Names the panel, and the button when it shows no words or needs more of them. */
   label: string;

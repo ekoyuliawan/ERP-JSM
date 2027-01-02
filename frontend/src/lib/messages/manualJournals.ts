@@ -13,6 +13,7 @@ export const manualJournals = {
   copy: 'Salin jurnal',
   copiedFrom: (number: string) => `Disalin dari Jurnal Umum ${number}`,
   copiedDate: (date: string) => `Tanggal jurnal menjadi hari ini, ${date}.`,
+  copiedReferenceShort: 'Referensi eksternal dikosongkan',
   copiedReferenceCleared: (reference: string) => `Referensi eksternal ${reference} dikosongkan.`,
   copiedDescriptionMonth: (from: string, to: string) => `Deskripsi: ${from} menjadi ${to}.`,
   copiedMemoMonth: (lines: string, from: string, to: string) =>

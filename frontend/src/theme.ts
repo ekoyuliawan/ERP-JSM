@@ -186,9 +186,10 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
 function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
   return {
-    // The lane under a line grid: a line of isian with the same room above and under it; where the
-    // window is too narrow for both taxes beside each other, a second one under it.
-    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (below1240 ? 26 : 0),
+    // The lane under a line grid: a line of isian with the same room above and under it, and below
+    // 1680px a second one under it for what is said of the taxes, there also while nothing is (#773).
+    // Beside the isian, two amounts of some hundred million do not fit a window of 1536px.
+    laneHeight: gridRowHeight(short) + (short ? 14 : 20) + (from1680 ? 0 : 26),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
     fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
@@ -211,9 +212,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     fieldReadWidth: below1366 ? 88 : 104,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
-    stripHeight: short ? 36 : 44,
+    stripHeight: short ? 32 : 44,
     gridRowHeight: gridRowHeight(short),
-    footHeight: short ? 52 : 60,
+    footHeight: short ? 48 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1440 ? 304 : from1680 ? 400 : 336,
     listTextWidth: below1240 ? 240 : 320,
@@ -242,7 +243,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
     // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
     markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
-    unitColumnWidth: below1366 ? 58 : 64,
+    // A unit of 11 letters whole, such as Orang/Bulan, with the room its column starts at (#773).
+    // Near 1024px the names beside it have no room to give, so it gets the room as the window does.
+    unitColumnWidth: below1240 ? 'clamp(58px, 100vw - 966px, 96px)' : below1366 ? 96 : 104,
   };
 }
 
