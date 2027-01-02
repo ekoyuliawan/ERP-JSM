@@ -1338,7 +1338,7 @@ test.describe('halaman kerja akuntan', () => {
       partyName,
     );
 
-  for (const [name, path, instead] of [
+  const partyPages = [
     [
       'Buku Besar',
       `/finance/general-ledger?account_id=${namedLedger.account.id}`,
@@ -1349,7 +1349,8 @@ test.describe('halaman kerja akuntan', () => {
       `/cash-bank/reconciliations/${reconciliation.id}`,
       namedReconciliationAnswers,
     ],
-  ] as const) {
+  ] as const;
+  for (const [name, path, instead] of partyPages) {
     test(`${name} memperlihatkan nama pihak 31 huruf utuh, tanpa mengulang nomornya`, async ({
       page,
     }) => {
@@ -1362,6 +1363,29 @@ test.describe('halaman kerja akuntan', () => {
       for (const { number } of journalsOfDocuments) {
         const row = rows.filter({ hasText: number });
         expect((await row.innerText()).split(number)).toHaveLength(2);
+      }
+    });
+  }
+
+  // In a narrow window the name comes first, without the words a journal opens with (#791).
+  for (const [name, path, instead] of partyPages) {
+    test(`${name} di 1024px menaruh nama pihak di depan Keterangan`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 650 });
+      await openAt(page, path, page.locator('main table').first(), instead);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator(busy)).toHaveCount(0);
+
+      const rows = page.locator('main tbody tr').filter({ hasText: partyName });
+      await expect(rows).toHaveCount(journalsOfDocuments.length);
+      for (const [index, { description, number }] of journalsOfDocuments.entries()) {
+        const words = rows.nth(index).locator('[aria-hidden="true"]', { hasText: partyName });
+        await expect(words).toHaveText(partyName);
+        // Most of the name is in view.
+        expect(await words.evaluate((each) => each.clientWidth)).toBeGreaterThanOrEqual(150);
+        await words.hover();
+        await expect(page.getByRole('tooltip')).toHaveText(description.replace(`${number} `, ''));
+        await page.mouse.move(0, 0);
+        await expect(page.getByRole('tooltip')).toBeHidden();
       }
     });
   }
