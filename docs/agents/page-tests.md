@@ -16,6 +16,7 @@
 
 - The clock stands still. The router's scroll waits on a timer: `page.clock.runFor(1_000)` before you test it. The first focus of a form does not (#839).
 - A click on a dialog or menu that just opened can miss, because the box is still growing (#723). Wait for the animation. For a click that got lost in CI, read its `box` in `trace.zip` of the artifact `playwright-report-<n>` before you run anything again.
+- "Clicking the checkbox did not change its state" in a panel that just opened is no lost click: AntD's `CSSMotion` holds the old content for some milliseconds between two steps of its animation (#836). Use `click()`, then `toBeChecked`, which waits; `check()` and `uncheck()` ask at once.
 - A tooltip on its way out still counts as visible, so `toBeVisible` passes just before it is gone (red once in CI on #817). That it stays open is asked of its trigger: `toHaveAccessibleDescription`.
 - A list loading again refuses clicks under its spinner: wait until `.ant-spin-spinning` is gone.
 - A new visit of a route that has one goes last in `e2e/visits.ts`: many tests take the first. A new state has an address of its own.

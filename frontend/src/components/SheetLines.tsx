@@ -34,8 +34,8 @@ export function LineText({
   also?: readonly string[] | undefined;
   /** `number`: an old document's, which keeps its own width instead of taking a name's. */
   row?: 'first' | 'second' | 'number';
-  /** `text` says more than the row does, such as the label of an Akun. */
-  more?: boolean;
+  /** `text` says more than the row does, such as the label of an Akun (CutText's `more`). */
+  more?: boolean | 'stop';
   /** What stands in the row, when it is more than the text or shorter. */
   children?: React.ReactNode;
 }) {
