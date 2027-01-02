@@ -160,6 +160,7 @@ export const windowQueries = {
   below1240: '(max-width: 1239.98px)',
   below1366: '(max-width: 1365.98px)',
   below1440: '(max-width: 1439.98px)',
+  below1600: '(max-width: 1599.98px)',
   from1680: '(min-width: 1680px)',
 } as const;
 

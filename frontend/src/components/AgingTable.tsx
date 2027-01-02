@@ -101,6 +101,9 @@ function rowsOf(parties: AgingParty[], text: AgingText): AgingRow[] {
 /** The longest amount, in letters, that ten columns on A4 hold in any typeface: 9.999.999.999,00. */
 const longestOnPaper = 16;
 
+/** The longest that a window under 1366px holds beside the due date: 999.999.999.999,00. */
+const longestBesideDueDate = 18;
+
 /** Which facts of a document stand before the ages; where room is short, fewer of them. */
 interface Facts {
   date: boolean;
@@ -281,18 +284,20 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
   );
   // An age is told by the due date, so a narrow window gives up the documents' own dates first,
   // and a narrower one the due date and the days past it too: the age groups still say how late.
-  // Columns of long amounts give up the first sooner. Paper and the Excel file always have all.
+  // Columns of long amounts give up the first sooner, where ten do not fit (#804), and amounts of
+  // 13 digits the other two as well. Paper and the Excel file always have all.
   const below1240 = useMediaQuery(windowQueries.below1240);
   const below1366 = useMediaQuery(windowQueries.below1366);
-  const below1440 = useMediaQuery(windowQueries.below1440);
+  const below1600 = useMediaQuery(windowQueries.below1600);
   const long = longest > longestOnPaper;
   // Ctrl P draws the page on screen too, and its paper has what the window gave up (#814).
   const printing = usePrinting();
   const all = printed || printing;
+  const noDueDate = below1240 || (below1366 && longest > longestBesideDueDate);
   const shown = {
-    date: all || !(below1366 || (long && below1440)),
-    dueDate: all || !below1240,
-    daysOverdue: all || !below1240,
+    date: all || !(below1366 || (long && below1600)),
+    dueDate: all || !noDueDate,
+    daysOverdue: all || !noDueDate,
   };
   const facts = factCount(shown);
   // Paper does not scroll: ten columns of the longest amounts are set small enough to be whole.

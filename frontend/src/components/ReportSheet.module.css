@@ -202,9 +202,10 @@
   }
 }
 
-/* Below 1440px a number typed by hand takes what its column has beside a final total, and is cut
-   only there: it asks for no more than a short name, so a long one never widens the table. */
-@media screen and (max-width: 1439.98px) {
+/* A number typed by hand takes what its column has beside a final total, and is cut only where
+   that is not enough: it asks for no more than a short name, so a long one never widens the table,
+   also where 13 digits leave a wide window little (#804). */
+@media screen {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) .bounded {
     width: var(--ant-short-name-width);
     min-width: 100%;
