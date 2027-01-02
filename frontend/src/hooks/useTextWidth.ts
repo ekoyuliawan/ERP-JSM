@@ -22,12 +22,18 @@ function spacingProbe() {
   return probe;
 }
 
-function subscribe(changed: () => void) {
+const listeners = new Set<() => void>();
+let stopWatching: (() => void) | undefined;
+
+/** One watch for every word measured on the page. */
+function watch() {
   // jsdom has no fonts to wait for.
   const fonts = 'fonts' in document ? document.fonts : undefined;
   const arrived = () => {
     faces += 1;
-    changed();
+    listeners.forEach((changed) => {
+      changed();
+    });
   };
   fonts?.addEventListener('loadingdone', arrived);
   const probe = spacingProbe();
@@ -45,6 +51,18 @@ function subscribe(changed: () => void) {
     fonts?.removeEventListener('loadingdone', arrived);
     spacing.disconnect();
     probe.remove();
+  };
+}
+
+function subscribe(changed: () => void) {
+  listeners.add(changed);
+  stopWatching ??= watch();
+  return () => {
+    listeners.delete(changed);
+    if (listeners.size === 0) {
+      stopWatching?.();
+      stopWatching = undefined;
+    }
   };
 }
 

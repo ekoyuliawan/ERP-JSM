@@ -13,7 +13,7 @@ import { useListView } from '../hooks/useListView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useFittedColumns } from '../hooks/useFittedColumns';
 import { formatDateRange } from '../lib/dates';
-import { listNameLeast, windowQueries } from '../theme';
+import { below1200Query, listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
@@ -190,7 +190,7 @@ export function ListPage<Row extends { id: string }>({
       ...column,
       width: columnWidth(widths, column),
       // A date the rows can be put in order of is not hidden where the table scrolls anyway.
-      stays: column.sortKey !== undefined,
+      stays: column.stays === true || column.sortKey !== undefined,
       // The column the rows stand in order of does not give way: the next one does (#765).
       ...(yields !== undefined &&
         (sorted === undefined || column.sortKey !== sorted) && { yields }),
@@ -223,7 +223,7 @@ export function ListPage<Row extends { id: string }>({
   // (#780). Below 1200px the title has no room for them either.
   const six = (queue?.options.length ?? 0) >= 6;
   const crowded = useMediaQuery(windowQueries.below1440) && six;
-  const small = useMediaQuery('(max-width: 1199.98px)');
+  const small = useMediaQuery(below1200Query);
   const titled = six && tight && !small;
   const choosing = selection !== undefined && selection.keys.length > 0;
   const word = search?.word.trim() ?? '';

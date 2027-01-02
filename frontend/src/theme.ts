@@ -163,6 +163,9 @@ export const windowQueries = {
 
 export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 
+/** A window too narrow for a page's usual arrangement, as the style sheets write it. */
+export const below1200Query = '(max-width: 1199.98px)';
+
 /** A short window, such as a laptop's browser, from the width where a form is as tall as it. */
 export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
 

@@ -459,13 +459,23 @@ describe('Bukti Potong', () => {
     expect(screen.queryByText(messages.documentList.chosen(2, text.noun))).not.toBeInTheDocument();
   });
 
-  it('menampilkan alasan server di dialog bila Bukti Potong terpilih milik beberapa Pelanggan', async () => {
+  it('tidak menawarkan penerimaan untuk Bukti Potong beberapa Pelanggan', async () => {
+    const { user } = await openAs();
+    await screen.findByText(text.total(4));
+
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('FP/2025/0117')).getByRole('checkbox'));
+
+    expect(screen.getByText(text.oneCustomer)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alasan server di dialog bila penerimaan ditolak', async () => {
     const { user } = await openAs();
     server.use(refusal('receive', 'semua Bukti Potong harus dipotong oleh satu Pelanggan'));
     await screen.findByText(text.total(4));
 
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
-    await user.click(within(row('FP/2025/0117')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.receive }));
     const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
     await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');

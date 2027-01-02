@@ -99,6 +99,7 @@ const columns = (
     refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, {
       always: true,
       keepsName: true,
+      readsCode: true,
     }),
     {
       key: 'npwp',
@@ -245,12 +246,18 @@ function VendorWithholdings() {
         ]),
   ];
   const narrowed = isVendorWithholdingFiltered(search);
+  // A queue with nothing waiting was not emptied by a filter.
+  const onlyQueue =
+    search.state !== 'all' && !isVendorWithholdingFiltered({ ...search, state: 'all' });
 
   return (
     <>
       <ListPage<VendorWithholdingRow>
         list="vendor-withholding"
-        text={text}
+        text={{
+          ...text,
+          emptyQueue: onlyQueue ? text.emptyQueue(stateLabels[search.state]) : undefined,
+        }}
         loadFailed={text.loadFailed}
         create={undefined}
         query={query}
@@ -294,6 +301,8 @@ function VendorWithholdings() {
             bar: (
               <SelectionBar
                 chosen={listText.chosen(chosen.length, text.noun)}
+                // Not the bills' Total: what was withheld from them.
+                totalLabel={text.pph23Label}
                 total={formatAmount(sumAmounts(chosen.map(({ pph23 }) => pph23)), minorUnit)}
                 focusTo={selectAllId}
                 onClear={() => {
@@ -372,7 +381,7 @@ function VendorWithholdings() {
           />
         }
         activeFilters={activeFilters}
-        filtered={narrowed}
+        filtered={narrowed && !onlyQueue}
         onClear={() => {
           filter(vendorWithholdingSearchDefaults);
         }}

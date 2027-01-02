@@ -4,6 +4,7 @@ export const vendorWithholdings = {
   title: 'Bukti Potong Vendor',
   empty: 'Belum ada PPh 23 yang dipotong pada rentang ini.',
   emptyFiltered: 'Tidak ada PPh 23 yang cocok dengan filter.',
+  emptyQueue: (queue: string) => `Tidak ada tagihan di antrean ${queue} pada rentang ini.`,
   total: (total: number) => `${count(total)} tagihan`,
   loadFailed: 'Daftar Bukti Potong Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
   invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',

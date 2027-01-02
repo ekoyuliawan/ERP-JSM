@@ -15,7 +15,13 @@ import {
 } from '../components/ChoiceFilter';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { CutText } from '../components/CutText';
-import { dateColumn, type ListColumn, nameColumn, refColumn } from '../components/documentColumns';
+import {
+  dateColumn,
+  type ListColumn,
+  nameColumn,
+  nothing,
+  refColumn,
+} from '../components/documentColumns';
 import type { ActiveFilter } from '../components/FilterChips';
 import { Forbidden } from '../components/Forbidden';
 import { QueueTabs } from '../components/ListBar';
@@ -62,7 +68,6 @@ import { listBarTheme } from '../theme';
 
 const text = messages.withholdingCertificates;
 const listText = messages.documentList;
-const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/sales/withholding-certificates');
 
 const statusOptions = withholdingCertificateStatusFilters.map((status) => ({
@@ -97,9 +102,10 @@ const columns = (
   {
     key: 'payment',
     title: text.paymentLabel,
-    // Room for its heading too, which is longer than a number.
-    width: 'longCode',
-    least: codeRoom,
+    // Room for its heading too, which is longer than a number. Not `longCode`: at 1366px the table
+    // then scrolled sideways by a few pixels.
+    width: 'code',
+    least: Math.max(codeRoom, 172),
     always: true,
     render: (row) =>
       opensPayments ? (
@@ -110,19 +116,29 @@ const columns = (
         <CutText whole={row.customer_payment.number} keepsEnd />
       ),
   },
+  refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+    always: true,
+    keepsName: true,
+    readsCode: true,
+  }),
+  dateColumn('withheld-date', text.withheldDateLabel, ({ withheld_date }) => withheld_date, {
+    // Its heading is longer than those `longDate` was measured for.
+    least: 178,
+  }),
   {
-    ...refColumn('customer', text.customerLabel, ({ customer }) => customer, {
-      always: true,
-      keepsName: true,
-    }),
-    // By its name, as in the lists of documents; the code is read out and printed with it (#751).
-    render: ({ customer }) => (
-      <CutText whole={refLabel(customer.code, customer.name)} more>
-        {customer.name}
-      </CutText>
+    key: 'status',
+    title: text.statusLabel,
+    width: 'status',
+    words: ({ status }) => text.statuses[status],
+    weight: 'medium',
+    mark: true,
+    lends: true,
+    render: ({ status }) => (
+      <StatusLabel {...statusLooks[status]} status={status}>
+        {text.statuses[status]}
+      </StatusLabel>
     ),
   },
-  dateColumn('withheld-date', text.dateRangeLabel, ({ withheld_date }) => withheld_date),
   {
     ...nameColumn('invoice', text.invoiceLabel, ({ invoice }) => invoice.number, {
       isNumber: true,
@@ -141,20 +157,6 @@ const columns = (
     render: ({ amount }) => <Amount shown={formatAmount(amount, minorUnit)} />,
   },
   {
-    key: 'status',
-    title: text.statusLabel,
-    width: 'status',
-    words: ({ status }) => text.statuses[status],
-    weight: 'medium',
-    mark: true,
-    lends: true,
-    render: ({ status }) => (
-      <StatusLabel {...statusLooks[status]} status={status}>
-        {text.statuses[status]}
-      </StatusLabel>
-    ),
-  },
-  {
     key: 'number',
     title: text.numberLabel,
     width: 'reference',
@@ -164,9 +166,12 @@ const columns = (
     // The numbers it had before stand beside the one it has, on one line.
     render: (row) => {
       const before = replaced(row);
+      if (row.number === null) {
+        return nothing;
+      }
       return (
-        <CutText whole={[row.number ?? '', ...before].join(' · ')} more={before.length > 0}>
-          <span>{row.number ?? ''}</span>
+        <CutText whole={[row.number, ...before].join(' · ')} more={before.length > 0}>
+          <span>{row.number}</span>
           {before.map((line) => (
             <Typography.Text key={line} type="secondary">
               {' '}
@@ -181,6 +186,8 @@ const columns = (
     'received-date',
     text.receivedDateLabel,
     ({ received_date }) => received_date ?? undefined,
+    // Gives way so that the table does not scroll sideways at 1366px.
+    { yields: 1, stays: true },
   ),
 ];
 
@@ -312,6 +319,9 @@ function WithholdingCertificates() {
   const allPending = chosen.every(({ status }) => status === 'PENDING');
   const allReceived = chosen.every(({ status }) => status === 'RECEIVED');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
+  // One number of a Bukti Potong is of one Pelanggan.
+  const oneCustomer = new Set(chosen.map(({ customer }) => customer.id)).size <= 1;
+  const receivable = allPending || allWaiting;
 
   const range: ListRange = {
     label: text.dateRangeLabel,
@@ -406,8 +416,11 @@ function WithholdingCertificates() {
                   selection.choose([]);
                 }}
               >
-                {!allPending && !allReceived && !allWaiting && (
+                {!allReceived && !receivable && (
                   <Typography.Text>{text.mixedState}</Typography.Text>
+                )}
+                {receivable && !oneCustomer && (
+                  <Typography.Text>{text.oneCustomer}</Typography.Text>
                 )}
                 {allReceived && (
                   <ConfirmButton
@@ -427,7 +440,7 @@ function WithholdingCertificates() {
                     {text.cancelReceipt}
                   </ConfirmButton>
                 )}
-                {allWaiting && (
+                {allWaiting && oneCustomer && (
                   <Button
                     type="primary"
                     onClick={() => {
@@ -438,7 +451,7 @@ function WithholdingCertificates() {
                     {text.receiveCorrection}
                   </Button>
                 )}
-                {allPending && (
+                {allPending && oneCustomer && (
                   <Button
                     type="primary"
                     onClick={() => {

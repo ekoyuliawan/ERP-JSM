@@ -2055,7 +2055,6 @@ test.describe('daftar di layar biasa dengan data sepanjang data perusahaan', () 
   });
 });
 
-// The six queues of a Faktur that needs an Approval (#678, #778).
 // Six queues, which only a Faktur that needs an Approval has, fill their line below 1366px: the
 // dates, Saring and Kolom took a line of their own under them (#780).
 test.describe('alat daftar enam antrean di jendela sempit', () => {
@@ -2096,6 +2095,7 @@ test.describe('alat daftar enam antrean di jendela sempit', () => {
   });
 });
 
+// The six queues of a Faktur that needs an Approval (#678, #778).
 test.describe('antrean daftar', () => {
   const text = messages.documentList;
   const openQueues = async (page: Page, width: number) => {

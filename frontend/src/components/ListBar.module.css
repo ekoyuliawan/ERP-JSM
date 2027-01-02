@@ -30,6 +30,17 @@
   gap: var(--ant-margin-xs);
 }
 
+/* Narrower still, they are held closer so the search's words stay whole (#780). */
+@media screen and (max-width: 1239.98px) {
+  .titled > span > :global(.ant-btn) {
+    padding-inline: var(--ant-padding-xs);
+  }
+
+  .titled .dates > :global(.ant-btn-icon) {
+    display: none;
+  }
+}
+
 /* The queues are named over a line that runs under the one chosen, as tabs are. */
 .bar .queues {
   display: flex;
@@ -141,6 +152,13 @@
   /* The dates say what their button is of without the calendar beside them. */
   .bar .controls .dates > :global(.ant-btn-icon) {
     display: none;
+  }
+}
+
+/* Without a count between them, names this near read as one phrase (#780). */
+@media screen and (max-width: 1239.98px) {
+  .bar:has(.dates) .queues:not(:has(.count)) {
+    column-gap: var(--ant-margin);
   }
 }
 

@@ -234,6 +234,18 @@ describe('Bukti Potong Vendor', () => {
     expect(screen.getByText(text.mixedState)).toBeInTheDocument();
   });
 
+  it('menyebut antrean yang kosong, bukan filter yang mengosongkannya', async () => {
+    const { user } = await openAs(admin, []);
+    await screen.findByText(text.empty);
+
+    await user.click(screen.getByText(text.pending));
+
+    expect(await screen.findByText(text.emptyQueue(text.pending))).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: messages.documentForm.clearFilters }),
+    ).not.toBeInTheDocument();
+  });
+
   it('membatalkan pencatatan sesudah konfirmasi', async () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));

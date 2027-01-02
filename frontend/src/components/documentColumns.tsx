@@ -27,6 +27,8 @@ export interface ListColumn<Row> {
   keepsName?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** Of a column that yields: not left out where the table scrolls sideways even without it. */
+  stays?: true;
   /**
    * Stays at the end of a table wider than its page. Only for what can be done to a row: paper
    * leaves such a column out.
@@ -69,14 +71,14 @@ export function columnWidth(
 
 type ColumnOptions = Pick<
   ListColumn<never>,
-  'always' | 'keepsName' | 'least' | 'yields' | 'sortKey' | 'sortsDownFirst'
+  'always' | 'keepsName' | 'least' | 'yields' | 'stays' | 'sortKey' | 'sortsDownFirst'
 >;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
 /** A number longer than this may break on paper, or it leaves the names no room. */
 const unbrokenMost = 35;
 
-const nothing = (
+export const nothing = (
   <Typography.Text type="secondary" aria-hidden>
     –
   </Typography.Text>
@@ -133,7 +135,7 @@ export function refColumn<Row>(
   key: string,
   title: string,
   of: (row: Row) => { code: string; name: string },
-  options: ColumnOptions = {},
+  { readsCode = false, ...options }: ColumnOptions & { readsCode?: boolean } = {},
 ): ListColumn<Row> {
   return {
     key,
@@ -143,7 +145,12 @@ export function refColumn<Row>(
     words: (row) => of(row).name,
     render: (row) => {
       const { code, name } = of(row);
-      return <CutText whole={messages.documentForm.refLabel(code, name)}>{name}</CutText>;
+      return (
+        // `readsCode`: the code is read out and printed with the name too (#751).
+        <CutText whole={messages.documentForm.refLabel(code, name)} more={readsCode}>
+          {name}
+        </CutText>
+      );
     },
   };
 }

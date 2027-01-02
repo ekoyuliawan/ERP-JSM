@@ -35,6 +35,7 @@ export const withholdingCertificates = {
   /** The noun the bar over the chosen rows counts. */
   noun: 'Bukti Potong',
   mixedState: 'Pilih yang statusnya sama.',
+  oneCustomer: 'Pilih Bukti Potong dari satu Pelanggan saja.',
   cancelReceiptTitle: (count: number) => `Batalkan penerimaan ${String(count)} Bukti Potong?`,
   cancelConfirm: (count: number) =>
     `Mengembalikan ${String(count)} Bukti Potong ke Belum diterima; nomor dan tanggalnya dihapus.`,
