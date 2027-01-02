@@ -6,7 +6,7 @@
 }
 
 .conflict :global(.ant-alert-section) {
-  flex: 1 1 20rem;
+  flex: 1 1 calc(var(--ant-control-height) * 10);
   min-width: 0;
   overflow-wrap: anywhere;
 }
