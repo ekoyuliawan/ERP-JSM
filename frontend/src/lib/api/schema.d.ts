@@ -8126,6 +8126,8 @@ export interface components {
       currency: components['schemas']['Currency'];
       /** @description Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
+      /** @description Jumlah PPh 23 dipotong seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini */
+      total_amount: components['schemas']['Decimal4'];
     };
     WithholdingCertificateList: {
       items: components['schemas']['WithholdingCertificate'][];

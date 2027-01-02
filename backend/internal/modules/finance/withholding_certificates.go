@@ -92,6 +92,8 @@ type WithholdingCertificateFilter struct {
 type WithholdingCertificatePage struct {
 	Items []WithholdingCertificate
 	Total int64
+	// TotalAmount is the PPh 23 of every match, as Total counts them.
+	TotalAmount decimal.Decimal
 	// Currency is the Base Currency, the unit of every amount.
 	Currency Currency
 }
@@ -284,8 +286,8 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 		status = &value
 	}
 	var (
-		rows  []store.ListWithholdingCertificatesRow
-		total int64
+		rows   []store.ListWithholdingCertificatesRow
+		totals store.TotalWithholdingCertificatesRow
 	)
 	pattern, amount := Search(filter.Search)
 	// One snapshot for both queries, so the total always describes the listed items.
@@ -301,11 +303,11 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 			return fmt.Errorf("list withholding certificates: %w", err)
 		}
 		rows = append(rows, listed...)
-		if total, err = q.CountWithholdingCertificates(ctx, store.CountWithholdingCertificatesParams{
+		if totals, err = q.TotalWithholdingCertificates(ctx, store.TotalWithholdingCertificatesParams{
 			Status: status, CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 			SearchPattern: pattern, SearchAmount: amount, SearchCustomerIds: filter.SearchCustomers,
 		}); err != nil {
-			return fmt.Errorf("count withholding certificates: %w", err)
+			return fmt.Errorf("total withholding certificates: %w", err)
 		}
 		return nil
 	})
@@ -323,7 +325,7 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 	if err != nil {
 		return WithholdingCertificatePage{}, err
 	}
-	return WithholdingCertificatePage{Items: items, Total: total, Currency: currency}, nil
+	return WithholdingCertificatePage{Items: items, Total: totals.Certificates, TotalAmount: totals.Amount, Currency: currency}, nil
 }
 
 func checkWithholdingFilter(filter WithholdingCertificateFilter) error {
