@@ -309,6 +309,12 @@ export const creditDialogWidth = 1240;
 export const filterPopupWidth = 320;
 
 /**
+ * For the choices of a line, whose names often differ only at their end: wide enough for most, and
+ * a longer one turns to a second line (#822).
+ */
+export const lineChoicesWidth = 480;
+
+/**
  * For the choices of a Rekening Kas/Bank, whose code of 12 letters stands before a name of 30, and
  * of an Akun or a Pusat Biaya above the lines.
  */

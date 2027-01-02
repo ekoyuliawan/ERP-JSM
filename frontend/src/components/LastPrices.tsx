@@ -27,6 +27,8 @@ interface ItemTableProps {
   prices: LastPricesAsked | undefined;
   minorUnit: number;
   footer: ChoiceTable['footer'];
+  /** A window below 1366px, where the list has less room beside its column. */
+  tight: boolean;
 }
 
 /** The Barang/Jasa choices with their unit, and what each was last billed to the Pelanggan at. */
@@ -35,13 +37,15 @@ export function itemChoiceTable({
   prices,
   minorUnit,
   footer,
+  tight,
 }: ItemTableProps): ChoiceTable {
   const columns = [
     { title: messages.salesInvoices.itemLabel, track: 'minmax(0, 1fr)' },
-    { title: text.unitColumn, track: '56px' },
+    { title: text.unitColumn, track: '92px' },
   ];
   return {
-    width: prices === undefined ? 420 : 760,
+    // With prices it ends inside a window of 1024px, and from 1366px the larger letters get more.
+    width: prices === undefined ? 500 : tight ? 870 : 900,
     columns:
       prices === undefined
         ? columns

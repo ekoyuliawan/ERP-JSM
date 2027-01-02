@@ -10,7 +10,7 @@ import { type Ref, refChoices } from '../lib/documentForm';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
-import { accountPopupWidth, filterPopupWidth } from '../theme';
+import { accountPopupWidth, lineChoicesWidth } from '../theme';
 import { DateInput } from './DateInput';
 import styles from './DocumentFormFields.module.css';
 import { FoldedTextArea } from './FoldedTextArea';
@@ -30,8 +30,9 @@ export const HeldRefs = createContext<Map<string, Ref>>(new Map());
  * the arrow says that the cell is one to choose in.
  */
 export const gridList = {
-  popupMatchSelectWidth: filterPopupWidth,
+  popupMatchSelectWidth: lineChoicesWidth,
   suffix: <CaretDownIcon size={12} aria-hidden />,
+  classNames: { popup: { root: styles.lineChoices ?? '' } },
 };
 
 /** A choice drawn as a table, such as Barang/Jasa with what each was last billed at. */
@@ -59,6 +60,8 @@ function tableProps({ width, columns, cells, footer }: ChoiceTable) {
   );
   return {
     popupMatchSelectWidth: width,
+    // With its column names and foot it still stands inside a window 650px high.
+    listHeight: 224,
     optionRender: (option: { value?: string | number; label?: ReactNode }) =>
       row(cells(String(option.value), option.label), styles.choice),
     popupRender: (menu: ReactNode) => (

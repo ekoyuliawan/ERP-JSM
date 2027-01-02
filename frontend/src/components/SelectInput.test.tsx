@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { type SelectHandle, SelectInput } from './SelectInput';
@@ -108,5 +109,28 @@ describe('SelectInput', () => {
 
     expect(() => handle?.focus()).not.toThrow();
     expect(() => handle?.blur()).not.toThrow();
+  });
+
+  it('memilih dengan Enter yang berawalan ketikan, bukan yang hanya memuatnya', async () => {
+    const chosen = vi.fn<(value: string) => void>();
+    const user = userEvent.setup();
+    render(
+      <SelectInput
+        aria-label="Akun"
+        value={null}
+        showSearch={{ optionFilterProp: 'label' }}
+        options={[
+          { value: 'akun-1113', label: '1113 — Bank BCA Tabungan Bisnis' },
+          { value: 'akun-7102', label: '7102 — Pendapatan Bunga Jasa Giro' },
+        ]}
+        onChange={chosen}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox'), 'bunga');
+    // rc-select reads the key code, which user-event leaves out.
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter', keyCode: 13, which: 13 });
+
+    expect(chosen).toHaveBeenCalledExactlyOnceWith('akun-7102', expect.anything());
   });
 });
