@@ -53,13 +53,20 @@
   color: var(--ant-color-text);
 }
 
-/* The line under the chosen one is as wide as its words. */
 .queues :global(.ant-radio-button-wrapper-checked),
 .queues :global(.ant-radio-button-wrapper-checked):hover {
-  background: linear-gradient(var(--ant-color-primary), var(--ant-color-primary)) content-box
-    bottom / 100% var(--ant-line-width-focus) no-repeat;
   color: var(--ant-color-text);
   font-weight: var(--ant-font-weight-strong);
+}
+
+/* The line under the chosen one is as wide as its words. */
+.queues :global(.ant-radio-button-wrapper-checked)::after {
+  position: absolute;
+  inset-inline: var(--ant-icon-gap);
+  inset-block-end: 0;
+  height: var(--ant-line-width-focus);
+  background: var(--ant-color-primary);
+  content: '';
 }
 
 /* Its inner edge is 2px within the box, which is 4px off the letters. */

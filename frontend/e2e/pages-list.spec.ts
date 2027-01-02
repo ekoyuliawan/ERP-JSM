@@ -1816,6 +1816,39 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     });
   }
 
+  // The hints take what the sums leave of the foot (#778).
+  for (const route of ['/purchasing/bills', '/sales/invoices', '/sales/customer-payments']) {
+    test(`petunjuk tombol di kaki ${route} utuh atau tidak tampil pada 1024px`, async ({
+      page,
+    }) => {
+      await openList(page, route, 1024);
+      // A hint is seen when any part of it shows inside the box that holds the hints, and then
+      // every part of it has to be inside.
+      const cut = await page
+        .locator('.ant-pagination')
+        .locator('..')
+        .evaluate((foot) => {
+          const held = foot.querySelector('kbd')?.closest('span:not(.ant-typography)');
+          const box = held?.parentElement?.parentElement?.getBoundingClientRect();
+          if (held?.parentElement === null || held === undefined || held === null) return ['?'];
+          if (box === undefined) return ['?'];
+          return [...held.parentElement.children].flatMap((hint) => {
+            const parts = [...hint.children].map((part) => part.getBoundingClientRect());
+            const shows = (part: DOMRect) =>
+              part.right > box.left + 0.5 &&
+              part.left < box.right - 0.5 &&
+              part.bottom > box.top + 0.5 &&
+              part.top < box.bottom - 0.5;
+            const inside = (part: DOMRect) =>
+              shows(part) && part.left >= box.left - 0.5 && part.right <= box.right + 0.5;
+            return parts.some(shows) && !parts.every(inside) ? [hint.textContent] : [];
+          });
+        });
+
+      expect(cut).toEqual([]);
+    });
+  }
+
   for (const [route, column, due] of [
     ['/sales/invoices', messages.salesInvoices.dateColumn, messages.salesInvoices.dueDateLabel],
     [

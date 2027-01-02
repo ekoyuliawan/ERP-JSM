@@ -53,6 +53,9 @@
 }
 
 .figure {
+  /* As wide as its column, and wider where its sum is drawn wider than measured, such as with the
+     letter spacing a reader set (WCAG 1.4.12). */
+  min-width: max-content;
   font-weight: var(--ant-font-weight-strong);
   text-align: right;
   white-space: nowrap;
@@ -118,6 +121,18 @@
 .summed .hints > * {
   row-gap: var(--ant-list-foot-height);
   line-height: var(--ant-control-height-sm);
+}
+
+/* A flex line always takes its first item, fit or not: one of no width goes first, so that the
+   first hint too leaves for the line out of sight where it does not fit. */
+.summed .hints > *::before {
+  content: '';
+  margin-inline-end: calc(-1 * var(--ant-margin));
+}
+
+.summed .hints > * > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* The page scrolls, and the foot stays at the end of the window over it. */
