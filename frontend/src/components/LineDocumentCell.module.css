@@ -15,8 +15,7 @@
 
 /* Beside the number the cell's own room at the end is the row's. */
 .row > output:first-child {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
   padding-inline-end: 0;
 }
 
@@ -24,7 +23,7 @@
    shows it whole to whom points at it. */
 .other {
   flex: 1 1 0;
-  min-width: 3ch;
+  min-width: 2ch;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);

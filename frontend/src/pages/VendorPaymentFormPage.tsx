@@ -518,7 +518,7 @@ function typedColumn(
 
 const billColumns: readonly PickColumn<CellShared, BillRow>[] = [
   ...openDocumentColumns<BillCandidate, CellShared, BillRow>({
-    name: { title: text.billLabel, Cell: BillNameCell, count: text.openCount },
+    name: { title: text.billLabel, Cell: BillNameCell, count: text.openCount, roomy: true },
     due: { title: text.dueDateLabel, Cell: DueDateCell },
     outstanding: {
       title: text.outstandingLabel,

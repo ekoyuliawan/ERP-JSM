@@ -16,7 +16,7 @@ export function LineWarnings({
 }) {
   const { token } = theme.useToken();
   return (
-    <Flex gap={token.marginMD} wrap>
+    <Flex wrap style={{ columnGap: token.marginMD, rowGap: token.marginXXS }}>
       {refusal !== undefined && <SettledWarning type="danger" message={refusal} />}
       {warnings.map((message, position) => (
         <SettledWarning key={position} type="warning" message={message} />
