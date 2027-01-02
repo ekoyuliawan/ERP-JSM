@@ -839,7 +839,10 @@ test.describe('daftar dokumen', () => {
     await openList(page, 1440, undefined, 900);
     const height = async () => (await box(page.locator('tbody tr[data-row-key]').first())).height;
     await page.getByRole('button', { name: text.view }).click();
-    await page.getByRole('radio', { name: text.rowHeights.compact }).check();
+    // Not check(), which asks at once: a panel that is opening shows the choice a moment late (#836).
+    const compact = page.getByRole('radio', { name: text.rowHeights.compact });
+    await compact.click();
+    await expect(compact).toBeChecked();
     await expect.poll(height).toBeLessThanOrEqual(31);
 
     await page.reload();
@@ -1913,7 +1916,10 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     const column = messages.apBills.billNumberLabel;
     await openList(page, '/purchasing/bills', 1280);
     await page.getByRole('button', { name: messages.documentList.view }).click();
-    await page.getByRole('checkbox', { name: column }).uncheck();
+    // Not uncheck(), which asks at once: a panel that is opening shows the choice a moment late (#836).
+    const shown = page.getByRole('checkbox', { name: column });
+    await shown.click();
+    await expect(shown).not.toBeChecked();
     await page.keyboard.press('Escape');
 
     const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
