@@ -54,6 +54,9 @@
 .reach > * {
   position: relative;
   z-index: 1;
+  /* As wide as its words, so nothing opens over the blank beside them. */
+  width: fit-content;
+  max-width: calc(100% + var(--ant-margin-xxl) * 3);
   margin-inline-end: calc(var(--ant-margin-xxl) * -3);
 }
 
@@ -235,7 +238,14 @@
   }
 
   .reach > * {
+    width: auto;
+    max-width: none;
     margin-inline-end: 0;
+  }
+
+  .itemCode {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .first,

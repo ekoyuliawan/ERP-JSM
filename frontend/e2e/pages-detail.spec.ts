@@ -1427,7 +1427,35 @@ test.describe('baris detail paling banyak dua baris teks', () => {
         return found !== null && found.closest('td')?.contains(el) === true;
       }),
     ).toBe(true);
+    await page.emulateMedia({ media: 'print' });
+    await expect(rows.nth(1).getByText('JSA-PAM-02', { exact: true })).toBeInViewport({ ratio: 1 });
   });
+
+  for (const width of [1200, 1366]) {
+    test(`Deskripsi panjang di baris kedua berhenti sebelum Kode Pajak pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const long = `${other}, ${other}, ${other}`;
+      await opened(
+        page,
+        {
+          ...faktur,
+          body: {
+            ...invoice,
+            lines: invoice.lines.map((each) => ({ ...each, description: long })),
+          },
+        },
+        { width, height: 650 },
+      );
+      const row = sheet(page).locator('tbody > tr[data-row-key]').first();
+
+      const text = row.getByText(long, { exact: true }).first();
+      const edge = await text.evaluate((el) => el.parentElement?.getBoundingClientRect().right);
+      // The Kode Pajak's words start 8px inside their cell, 16px from these at the least.
+      const beside = await row.getByRole('cell').nth(4).boundingBox();
+      expect((beside?.x ?? 0) - (edge ?? 0)).toBeGreaterThanOrEqual(8);
+    });
+  }
 
   test('Deskripsi yang sama dengan nama tidak ditulis dua kali, dan Akun tetap bisa dibaca', async ({
     page,

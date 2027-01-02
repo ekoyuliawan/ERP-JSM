@@ -342,6 +342,24 @@ export function measureRoom(): Finding[] {
           ...entry,
           content: shown(entry.cell) ? contentOf(entry.cell, fragments) : undefined,
         }));
+        // What reaches on keeps the room of two columns from the next words on its own line.
+        const inRow = fragments.filter(({ holder }) => row.contains(holder));
+        for (const reaching of inRow.filter(({ holder }) => holder.closest('[data-reaches]'))) {
+          const own = reaching.holder.closest('td');
+          for (const next of inRow) {
+            if (
+              own?.contains(next.holder) === true ||
+              next.left < reaching.left ||
+              Math.min(next.bottom, reaching.bottom) <= Math.max(next.top, reaching.top)
+            ) {
+              continue;
+            }
+            const gap = next.left - reaching.right;
+            if (gap < least.column - tolerance) {
+              report('kolom', `${signatureOf(table)}: ${signatureOf(reaching.holder)}`, gap, table);
+            }
+          }
+        }
         cells.forEach(({ content, at }, index) => {
           const next = cells.at(index + 1);
           if (content === undefined || !next?.content) {

@@ -15,13 +15,8 @@ interface CutTextProps {
   children?: ReactNode;
   /** For a row the keyboard cannot rest on: the text is a Tab stop while it is cut. */
   focusable?: boolean;
-  /**
-   * The whole says more than the row does, so the pointer is shown it also while nothing is cut,
-   * and it is what readers are given and paper prints. `stop`: what it says more is worth a Tab
-   * stop of a `focusable` text also while nothing is cut, and is shown for that stop alone, not for
-   * its row.
-   */
-  more?: boolean | 'stop';
+  /** The whole says more than the row does, so the pointer is shown it also while nothing is cut. */
+  more?: boolean;
   /** Cut at the start: of a document's number, the end is what tells it from the next. */
   keepsEnd?: boolean;
   /**
@@ -45,19 +40,15 @@ export function CutText({
 }: CutTextProps) {
   const rest = also ?? [];
   const beside = rest.length > 0;
-  const says = more !== undefined && more !== false;
   const { ref, cut, open, onOpenChange } = useCutText(
     focusable ? whole : undefined,
-    says || beside,
-    more === 'stop' && !beside,
+    more === true || beside,
   );
   // Readers are given the `.said` text instead of the row's. What is hidden from them cannot hold the
   // focus, so the stop then stands around both.
-  const hidden = says;
+  const hidden = more === true && !beside;
   const stop =
-    cut || (focusable && (beside || more === 'stop'))
-      ? { tabIndex: 0, 'data-own-words': true as const }
-      : undefined;
+    cut || (focusable && beside) ? { tabIndex: 0, 'data-own-words': true as const } : undefined;
   // A table on paper may then keep each word in one piece (ListTable).
   const words = {
     ...(wordsFit(whole) && { 'data-short-words': true as const }),
@@ -84,20 +75,29 @@ export function CutText({
       </span>
     </Tooltip>
   );
-  if (!beside && !hidden) {
+  if (beside) {
+    return (
+      <span className={styles.more}>
+        {shown}
+        <span className={styles.said}>
+          {rest.map((each, index) => (
+            <span key={index} className={styles.saidLine}>
+              {each}
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
+  if (!more) {
     return shown;
   }
   // What the row leaves out is still read out, and printed.
   return (
-    <span className={styles.more} {...(hidden && stop)}>
+    <span className={styles.more} {...stop}>
       {shown}
-      <span className={styles.said} {...(hidden && words)}>
-        {hidden && <span className={styles.saidLine}>{whole}</span>}
-        {rest.map((each, index) => (
-          <span key={index} className={styles.saidLine}>
-            {each}
-          </span>
-        ))}
+      <span className={styles.said} {...words}>
+        {whole}
       </span>
     </span>
   );
