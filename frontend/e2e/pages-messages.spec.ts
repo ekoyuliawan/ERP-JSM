@@ -451,6 +451,55 @@ test('pesan bentrok berfokus tanpa cincin, tombol di dalamnya tetap bercincin', 
   expect((await focused(page)).ring).toBe(true);
 });
 
+// A date is narrower than what is said of a closed period, which stays on one line all the same:
+// what is wrong under the isian beside it then comes below, not through it (#779).
+for (const size of windows) {
+  test(`tanggal di periode tertutup diberi tahu satu baris pada ${String(size.width)}x${String(size.height)}`, async ({
+    page,
+  }) => {
+    const visit = visitOf('/cash-bank/disbursements/new');
+    await page.setViewportSize(size);
+    await openForm(page, visit);
+    await reload(page, visit);
+    const date = page.getByLabel(messages.cashDisbursements.dateLabel);
+    await date.fill('5/1/2026');
+    await date.press('Tab');
+    const note = page.getByText(messages.date.periodClosed('Mar 2026'), { exact: true });
+    await expect(note).toBeVisible();
+    await page.getByRole('button', { name: text.saveAndSubmit, exact: true }).click();
+    await expect(page.locator('main .ant-form-item-explain-error:not(td *)').first()).toBeVisible();
+    await inPlace(page);
+
+    expect((await note.boundingBox())?.height).toBeLessThanOrEqual(24);
+    expect(await covered(page)).toEqual([]);
+    const beyond = await page
+      .locator('main')
+      .evaluate((main) => main.scrollWidth - main.clientWidth);
+    expect(beyond).toBeLessThanOrEqual(0);
+  });
+}
+
+test('pesan bentrok di form dokumen menawarkan versi terbaru dan bertanya dulu', async ({
+  page,
+}) => {
+  const visit = visitOf('/cash-bank/disbursements/$cashDisbursementId/edit');
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await openForm(page, visit);
+  await reload(page, visit);
+  await refuse(page, '**/api/v1/cash-disbursements/*', 'PUT', 409, 'VERSION_CONFLICT');
+  await page.getByLabel(messages.cashDisbursements.referenceLabel).fill('PO-777');
+  await page.getByRole('button', { name: text.save, exact: true }).click();
+  await bareMessage(page);
+  await expect(page.getByText(messages.losesInput, { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: messages.openLatest }).click();
+  const question = page.getByRole('dialog', { name: messages.openLatestQuestion });
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: messages.unsavedChanges.stay }).click();
+
+  await expect(page.getByLabel(messages.cashDisbursements.referenceLabel)).toHaveValue('PO-777');
+});
+
 test('pesan berhasil berfokus tanpa cincin', async ({ page }) => {
   await answerHealth(page);
   await open(page, '/settings/company', ownPages.instead);

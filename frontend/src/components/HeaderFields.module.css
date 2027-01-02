@@ -34,6 +34,25 @@
   line-height: var(--ant-head-line-height);
 }
 
+/* A note of one line, such as of a date in a closed period, is wider than a date: it runs on under
+   the isian beside it, and what is said under those then comes on the line below it. */
+.field :global([data-one-line] .ant-form-item-explain) > * {
+  white-space: nowrap;
+}
+
+/* It is often there as the form opens, of a Draf's own date: in at once, as grown and faded in it
+   would move what is under it while that is being read. */
+.field :global([data-one-line] [class*='ant-show-help']) {
+  height: auto !important;
+  opacity: 1 !important;
+  transition: none !important;
+}
+
+.field:has(:global([data-one-line])) ~ * :global(.ant-form-item-explain),
+.field:has(:global([data-one-line])) ~ * :global(.ant-form-item-extra) {
+  padding-top: var(--ant-head-line-height);
+}
+
 /* A choice keeps a box under it for what failed to load, which takes no room while it is empty. */
 .field :global(.ant-form-item-extra):empty {
   display: none;
