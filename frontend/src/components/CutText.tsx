@@ -2,7 +2,11 @@ import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useCutText } from '../hooks/useCutText';
+import { wordsFit } from '../lib/words';
 import styles from './CutText.module.css';
+
+/** A text of more letters keeps room for a few words on paper, as ListTable sets it. */
+const wordsRoom = 16;
 
 interface CutTextProps {
   /** The whole of it, shown while the pointer is on it or the keyboard on its row. */
@@ -45,6 +49,11 @@ export function CutText({
   const hidden = more === true && !beside;
   const stop =
     cut || (focusable && beside) ? { tabIndex: 0, 'data-own-words': true as const } : undefined;
+  // A table on paper may then keep each word in one piece (ListTable).
+  const words = {
+    ...(wordsFit(whole) && { 'data-short-words': true as const }),
+    ...(whole.length > wordsRoom && { 'data-long-text': true as const }),
+  };
   const shown = (
     <Tooltip
       title={beside ? [whole, ...rest].map((each, index) => <div key={index}>{each}</div>) : whole}
@@ -57,6 +66,7 @@ export function CutText({
       <span
         ref={ref}
         className={styles.cut}
+        {...words}
         {...(keepsEnd && { 'data-keeps-end': true })}
         {...(!hidden && stop)}
         {...(hidden && { 'aria-hidden': true })}
@@ -86,7 +96,9 @@ export function CutText({
   return (
     <span className={styles.more} {...stop}>
       {shown}
-      <span className={styles.said}>{whole}</span>
+      <span className={styles.said} {...words}>
+        {whole}
+      </span>
     </span>
   );
 }

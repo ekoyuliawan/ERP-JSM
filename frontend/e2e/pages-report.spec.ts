@@ -1624,6 +1624,64 @@ test.describe('halaman kerja akuntan', () => {
     expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeCloseTo((box?.y ?? 0) + (box?.height ?? 0), 0);
   });
 
+  // A number a Vendor gave, typed by hand, reads as two once broken (#814).
+  for (const path of ['/purchasing/payables-aging', '/print/purchasing/payables-aging']) {
+    test(`nomor tagihan Vendor tercetak utuh dari ${path}`, async ({ page }) => {
+      const number = 'INV/MTU/2026/12/00123';
+      const found = visits.find((each) => each.route === path);
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await openAt(page, found?.path ?? '', page.locator('tfoot td').last(), {
+        ...found?.instead,
+        '/api/v1/reports/payables-aging': {
+          ...reportData.payablesAging,
+          vendors: reportData.payablesAging.vendors.map((vendor) => ({
+            ...vendor,
+            bills: vendor.bills.map((bill) => ({ ...bill, vendor_bill_number: number })),
+          })),
+        },
+      });
+      await printInArial(page);
+
+      const sheets = await sheetsOf(await page.pdf({ format: 'A4', preferCSSPageSize: true }));
+
+      expect(sheets.join('\n')).toContain(number);
+    });
+  }
+
+  for (const route of ['/sales/receivables-aging', '/purchasing/payables-aging']) {
+    for (const [figures, answersOf] of [
+      ['biasa', 'instead'],
+      ['13 digit', 'worst'],
+    ] as const) {
+      test(`Ctrl P ${route} dari jendela 1100px memuat semua kolom, angka ${figures}`, async ({
+        page,
+      }) => {
+        const found = visits.find((each) => each.route === route);
+        await page.setViewportSize({ width: 1920, height: 900 });
+        await openAt(page, found?.path ?? '', page.locator('tfoot td').last(), {
+          ...found?.instead,
+          ...found?.[answersOf],
+        });
+        const titles = () => page.locator('main thead th').allInnerTexts();
+        const all = (await titles()).filter((title) => title.trim() !== '');
+        // The numbers, dates and amounts, each of which paper holds in one piece.
+        const figuresShown = (await page.locator('main tbody td, main tfoot td').allInnerTexts())
+          .flatMap((cell) => cell.split(/\s+/))
+          .filter((word) => /\d[./,]\d/.test(word));
+        await page.setViewportSize({ width: 1100, height: 650 });
+        await expect.poll(async () => (await titles()).length).toBeLessThan(all.length);
+        await printInArial(page);
+
+        const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true });
+
+        const paper = (await sheetsOf(pdf)).join('\n');
+        const unspaced = paper.replaceAll(/\s/g, '');
+        expect(all.filter((title) => !unspaced.includes(title.replaceAll(/\s/g, '')))).toEqual([]);
+        expect(figuresShown.filter((word) => !paper.includes(word))).toEqual([]);
+      });
+    }
+  }
+
   // The Total closes the report: a sheet that breaks inside a Pelanggan does not carry it.
   test('Ctrl P Umur Piutang dua lembar menulis Total akhir sekali, di lembar terakhir', async ({
     page,

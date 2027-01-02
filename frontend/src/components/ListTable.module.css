@@ -284,6 +284,12 @@
     display: none;
   }
 
+  /* AntD's shade over what is still to be scrolled to, of which paper has none. */
+  .scroller .table :global(.ant-table-container)::before,
+  .scroller .table :global(.ant-table-container)::after {
+    box-shadow: none !important;
+  }
+
   /* A name takes what the other columns leave of the sheet. */
   .scroller .table thead th.name,
   .scroller .table tbody td.name {
@@ -293,6 +299,22 @@
   /* A number broken in two reads as two. */
   .scroller .table tbody .number > span {
     white-space: nowrap;
+  }
+
+  /* A word such as a Kode, an NPWP or an email is not broken to give the names room (#814). */
+  .scroller .table tbody td [data-short-words] {
+    overflow-wrap: normal;
+  }
+
+  /* A short text stays on its line. */
+  .scroller .table tbody td [data-short-words]:not([data-long-text]) {
+    white-space: nowrap;
+  }
+
+  /* Nor one word to a line: a longer text keeps room for a few (CutText). */
+  .scroller .table tbody td [data-long-text]:not([aria-hidden]) {
+    display: block;
+    min-width: var(--ant-list-print-words-room);
   }
 
   /* Choosing is for the screen. AntD's row of measures goes too: its cell of that column would

@@ -137,6 +137,8 @@ const shape = {
   listHeadHeight: 32,
   // The letters of a list on paper, a sheet of which is half as wide as the window (#778).
   listPrintFontSize: 12,
+  // What a longer text keeps on paper beside the names: about sixteen letters (#814).
+  listPrintWordsRoom: 130,
   // Two lines of a column name fit in the head.
   headLineHeight: 16,
   listFootHeight: 40,
