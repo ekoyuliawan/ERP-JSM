@@ -107,12 +107,21 @@
   max-width: var(--ant-field-name-max-width);
 }
 
-.field[data-holds='account'] {
+.field:is([data-holds='account'], [data-holds='tightCashAccount']) {
   flex: 0 1 var(--ant-field-name-width);
 }
 
 .field[data-holds='cashAccount'] {
   flex: 0 1 var(--ant-field-cash-account-width);
+}
+
+/* Below 1366px the line of a Penerimaan has no room for that beside the Pelanggan: Catatan would
+   take a line of its own, 56px of the invoices below. A longer name is cut there, and read whole on
+   hover and among the choices (#806). */
+@media (min-width: 1366px) {
+  .field[data-holds='tightCashAccount'] {
+    flex-basis: var(--ant-field-cash-account-width);
+  }
 }
 
 .field[data-holds='number'] {

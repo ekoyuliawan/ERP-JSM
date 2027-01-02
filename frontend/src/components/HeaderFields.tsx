@@ -21,7 +21,10 @@ export function HeaderPair({ children }: { children: ReactNode }) {
 /**
  * One of them, as wide as what it holds:
  * - name: who or what, or a sentence, which takes what the others leave.
- * - account: a choice of the User's own, such as a Rekening Kas/Bank or an Akun.
+ * - account: a choice of the User's own, such as an Akun.
+ * - cashAccount: a Rekening Kas/Bank, wide enough for its name in capitals.
+ * - tightCashAccount: one beside a Pelanggan over a line grid. Below 1366px it is no wider than an
+ *   account, as the room would else come from the grid's rows (#806).
  * - number: a number or reference typed.
  * - billNumber: the number another party gave its bill, as long as 21 letters and digits.
  * - amount: 13 digits and the sen.
@@ -42,6 +45,7 @@ export function HeaderField({
     | 'name'
     | 'account'
     | 'cashAccount'
+    | 'tightCashAccount'
     | 'number'
     | 'billNumber'
     | 'amount'

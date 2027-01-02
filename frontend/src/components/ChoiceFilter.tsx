@@ -1,7 +1,7 @@
 import { Form } from 'antd';
 
 import { messages } from '../lib/messages';
-import { filterPopupWidth } from '../theme';
+import { accountPopupWidth, filterPopupWidth } from '../theme';
 import { type SelectChoice, SelectInput } from './SelectInput';
 
 interface ChoiceFilterProps {
@@ -13,6 +13,8 @@ interface ChoiceFilterProps {
   /** For choices of the User's own, which may be many and long. */
   searchable?: boolean;
   loading?: boolean;
+  /** How wide its choices open, where they are longer than most. */
+  popupWidth?: number;
 }
 
 /** A filter that takes one of a list of choices, in a panel of filters. */
@@ -24,6 +26,7 @@ export function ChoiceFilter({
   onChange,
   searchable = false,
   loading = false,
+  popupWidth = filterPopupWidth,
 }: ChoiceFilterProps) {
   return (
     <Form.Item label={label} htmlFor={id}>
@@ -31,7 +34,7 @@ export function ChoiceFilter({
         id={id}
         aria-label={label}
         // Wider than the isian, for a long name. A number keeps the list virtual, false would not.
-        popupMatchSelectWidth={filterPopupWidth}
+        popupMatchSelectWidth={popupWidth}
         // Room for every status and Pelunasan, none scrolled or cut off.
         listHeight={320}
         {...(searchable && { showSearch: { optionFilterProp: 'label' } })}
@@ -71,6 +74,8 @@ export function RefFilterSelect({ filter, value, onChange }: RefFilterSelectProp
       label={filter.label}
       searchable
       loading={filter.choices === undefined}
+      // A record by its code and name, as long as among the choices of a form (#806).
+      popupWidth={accountPopupWidth}
       value={value}
       options={[
         { value: '', label: filter.all },
