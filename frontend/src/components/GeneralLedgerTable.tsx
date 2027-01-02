@@ -4,6 +4,7 @@ import { Table, theme, Typography, type TableColumnsType } from 'antd';
 import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { usePrinting } from '../hooks/usePrinting';
 import { narrowForWords, partyFirst, withoutNumber } from '../lib/journalWords';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -59,6 +60,7 @@ function lineColumns(
   printed: boolean,
   columnCount: number,
   narrow: boolean,
+  iconAlone: boolean,
 ): TableColumnsType<LedgerRow> {
   const closingSpan = columnCount - figureColumns;
   const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) => {
@@ -133,13 +135,13 @@ function lineColumns(
           .join(' · ');
         const shown = narrow ? partyFirst(row.line.description, source_number) : description;
         // The label's words would leave a narrow Keterangan no room for the reason (#810).
-        const iconOnly = reversal && narrow;
+        const iconOnly = reversal && iconAlone;
         return (
           <ReportName whole={whole} more={iconOnly || shown !== description}>
             {reversal && (
               <>
                 {/* As far from the words after it as a label from its value. */}
-                <span style={{ marginInlineEnd: gap }}>
+                <span style={{ marginInlineEnd: iconOnly ? gap / 2 : gap }}>
                   <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention" iconOnly={iconOnly}>
                     {text.reversal}
                   </StatusLabel>
@@ -247,13 +249,22 @@ export function GeneralLedgerTable({
   const closingSpan = columnCount - figureColumns;
   // Paper keeps every word.
   const narrow = useMediaQuery(narrowForWords) && !printed;
+  // Ctrl P draws this page too, and paper keeps the label's words.
+  const printing = usePrinting();
   return (
     <ReportTable<LedgerRow>
       label={text.generalLedgerTitle}
       printed={printed}
       rowKey="key"
       paper={{ bordered: true }}
-      columns={lineColumns(minorUnit, token.marginXS, printed, columnCount, narrow)}
+      columns={lineColumns(
+        minorUnit,
+        token.marginXS,
+        printed,
+        columnCount,
+        narrow,
+        narrow && !printing,
+      )}
       dataSource={
         ledger === undefined ? undefined : ledgerRows(ledger, before, closing === 'row', minorUnit)
       }

@@ -1429,6 +1429,12 @@ test.describe('halaman kerja akuntan', () => {
     // The word gave way to its icon; pointing at the row's words says it.
     await page.locator('main tbody [aria-hidden="true"]', { hasText: reason }).hover();
     await expect(page.getByRole('tooltip')).toHaveText(`${messages.reports.reversal} · ${reason}`);
+    // Ctrl P keeps the word.
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await expect(
+      page.locator('main tbody').getByText(messages.reports.reversal, { exact: true }),
+    ).toBeVisible();
   });
 
   test('tautan bulan tidak bergeser saat dipilih', async ({ page }) => {
