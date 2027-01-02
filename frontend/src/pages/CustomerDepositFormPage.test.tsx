@@ -305,4 +305,27 @@ describe('Simpan & ajukan Uang Muka Pelanggan tanpa Keterangan dan Nominal', () 
     expect(screen.getByText(shared.errorCount(2))).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
+
+  it('tetap mengatakan Draf tersimpan di samping hitungan isian yang salah (#771)', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/customer-deposits', ({ response }) =>
+        response(201).json(customerDeposit.draft()),
+      ),
+    );
+    const user = await openNew();
+    const bar = within(screen.getByRole('group', { name: shared.barLabel }));
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await chooseCustomer(user);
+    await user.keyboard('{Control>}s{/Control}');
+    const { textContent: saved } = await bar.findByText(/^Draf tersimpan pukul/);
+
+    await user.click(bar.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(bar.getByRole('alert')).toHaveTextContent(shared.errorCount(2));
+    });
+    expect(bar.getByText(saved).closest('[role="status"]')).toBeInTheDocument();
+  });
 });

@@ -1446,7 +1446,13 @@ function DocumentBar<
             ? text.lackingToSubmit(named)
             : undefined,
       }}
-      saved={savedNote}
+      // The count of wrong isian takes the place of `said`, which holds the refusal otherwise.
+      saved={
+        savedNote ??
+        (errorCount > 0 && refusedDraft !== undefined
+          ? text.submitRefused(refusedDraft)
+          : undefined)
+      }
       hints={hints}
     >
       {actions(isReady)}

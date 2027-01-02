@@ -92,7 +92,8 @@ interface FormBarProps {
   standing?: FormStanding;
   /**
    * Said after how the form stands, and read out when it comes, such as that a Draf was saved; on
-   * a bar with `standing` only.
+   * a bar with `standing` only. It stays beside the count of wrong isian: a Draf nothing names is
+   * made a second time (#771).
    */
   saved?: string | undefined;
   /** The keys that save, at the start of the bar. */
@@ -161,13 +162,13 @@ export function FormBar({
             <div className={styles.under}>
               {/* Always here: a region that arrives with its words is not read out. */}
               <span role="status" className={styles.saved} title={saved}>
-                {counted === null ? saved : undefined}
+                {saved}
               </span>
               {first !== undefined ? (
                 // Beside what is said of a save there is no room for its words, only their count.
                 <Line
-                  shown={counted === null && saved !== undefined ? [] : [first]}
-                  rest={counted === null && saved !== undefined ? [first, ...rest] : rest}
+                  shown={saved !== undefined ? [] : [first]}
+                  rest={saved !== undefined ? [first, ...rest] : rest}
                   className={styles.note}
                 />
               ) : (

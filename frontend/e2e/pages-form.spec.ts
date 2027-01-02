@@ -201,6 +201,50 @@ test.describe('form dokumen', () => {
     });
   }
 
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [1024, 650],
+  ] as const) {
+    // With only the count in the bar, the Draf the server kept was made a second time (#771).
+    test(`sesudah Ajukan ditolak karena satu isian, Draf yang tersimpan disebut utuh pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await openForm(page, width, worstDraft.id, height);
+      await page.route(`**/api/v1/sales-invoices/${worstDraft.id}`, (route) =>
+        route.request().method() === 'PUT'
+          ? route.fulfill({ json: { ...worstDraft, version: worstDraft.version + 1 } })
+          : route.fallback(),
+      );
+      await page.route(`**/api/v1/sales-invoices/${worstDraft.id}/submit`, (route) =>
+        route.fulfill({
+          status: 422,
+          json: {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'lines.0.item_id', message: 'belum punya Akun Pendapatan' }],
+          },
+        }),
+      );
+
+      await bar(page).getByRole('button', { name: shared.saveAndSubmit, exact: true }).click();
+
+      await expect(bar(page).getByRole('alert')).toHaveText(shared.errorCount(1));
+      const kept = bar(page)
+        .getByRole('status')
+        .filter({ hasText: shared.submitRefused(worstDraft.draft_code) });
+      await expect(kept).toBeInViewport({ ratio: 1 });
+      expect(await kept.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: `../.scratch/ditolak-${String(width)}x${String(height)}.png`,
+        animations: 'disabled',
+      });
+    });
+  }
+
   for (const width of [1440, ...widths]) {
     test(`Deskripsi yang diisi tampil utuh di atas baris bawahnya, yang tidak bergeser, pada ${String(width)}px`, async ({
       page,

@@ -654,6 +654,25 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
     expect(unit()).toHaveTextContent('Paket');
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
+
+  // Only the count stood in the bar, and the Draf the first save made was made again (#771).
+  it('menyebut Draf yang tersimpan di samping hitungan isian yang salah, dan membacakannya', async () => {
+    refuseSubmit(serve());
+    const user = userEvent.setup();
+    renderApp('/sales/invoices/new');
+    const bar = within(await screen.findByRole('group', { name: shared.barLabel }));
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+
+    await submitRefused(user);
+
+    expect(bar.getByRole('alert')).toHaveTextContent(shared.errorCount(1));
+    expect(
+      bar.getByText(shared.submitRefused(reimbursed.draft_code)).closest('[role="status"]'),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
