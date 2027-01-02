@@ -72,8 +72,8 @@ func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteCreditNote(ctx, store.DeleteCreditNoteParams{ID: w.ID, Version: w.Version})
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedCreditNotes(ctx, store.CountSubmittedCreditNotesParams{FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountCreditNotesDated(ctx, store.CountCreditNotesDatedParams{Status: string(status), FromDate: from, ToDate: to})
 			},
 		}
 	}

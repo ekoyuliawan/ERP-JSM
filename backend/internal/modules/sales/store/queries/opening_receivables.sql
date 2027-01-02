@@ -250,8 +250,8 @@ UPDATE sls_opening_receivables SET
     version                   = version + 1
 WHERE id = @id AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedOpeningReceivables :one
--- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountOpeningReceivablesDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM sls_opening_receivables
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND document_date BETWEEN @from_date AND @to_date;

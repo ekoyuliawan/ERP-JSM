@@ -161,7 +161,7 @@ func ParamErrorHandler(w http.ResponseWriter, _ *http.Request, err error) {
 func writePendingDocumentsProblem(w http.ResponseWriter, pending *finance.FiscalPeriodHasPendingDocumentsError) {
 	documents := make([]gen.PendingDocument, 0, len(pending.Documents))
 	for _, d := range pending.Documents {
-		documents = append(documents, gen.PendingDocument{DocumentType: gen.PendingDocumentDocumentType(d.DocumentType), Count: d.Count})
+		documents = append(documents, gen.PendingDocument{DocumentType: gen.SourceDocumentType(d.DocumentType), Count: d.Count})
 	}
 	problem := newProblem(http.StatusConflict, gen.ErrorCodeFiscalPeriodHasPendingDocuments)
 	detail := pending.Error()

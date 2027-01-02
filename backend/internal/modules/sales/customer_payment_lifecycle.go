@@ -76,8 +76,8 @@ func CustomerPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteCustomerPayment(ctx, store.DeleteCustomerPaymentParams{ID: w.ID, Version: w.Version})
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedCustomerPayments(ctx, store.CountSubmittedCustomerPaymentsParams{FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountCustomerPaymentsDated(ctx, store.CountCustomerPaymentsDatedParams{Status: string(status), FromDate: from, ToDate: to})
 			},
 			CheckVoid: checker.checkVoid,
 		}

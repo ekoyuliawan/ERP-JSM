@@ -44,20 +44,21 @@ func (q *Queries) ApproveCustomerPayment(ctx context.Context, arg ApproveCustome
 	return result.RowsAffected(), nil
 }
 
-const countSubmittedCustomerPayments = `-- name: CountSubmittedCustomerPayments :one
+const countCustomerPaymentsDated = `-- name: CountCustomerPaymentsDated :one
 SELECT count(*)
 FROM sls_customer_payments
-WHERE status = 'SUBMITTED' AND document_date BETWEEN $1 AND $2
+WHERE status = $1 AND document_date BETWEEN $2 AND $3
 `
 
-type CountSubmittedCustomerPaymentsParams struct {
+type CountCustomerPaymentsDatedParams struct {
+	Status   string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
-// A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
-func (q *Queries) CountSubmittedCustomerPayments(ctx context.Context, arg CountSubmittedCustomerPaymentsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSubmittedCustomerPayments, arg.FromDate, arg.ToDate)
+// What closing a Fiscal Period asks about: those in one status dated in it.
+func (q *Queries) CountCustomerPaymentsDated(ctx context.Context, arg CountCustomerPaymentsDatedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCustomerPaymentsDated, arg.Status, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

@@ -368,11 +368,11 @@ UPDATE prc_ap_bills SET
     version                   = version + 1
 WHERE id = @id AND kind = @kind AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedAPBills :one
--- A SUBMITTED bill waits to be posted on its posting date, which a CLOSED period would refuse.
+-- name: CountAPBillsDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM prc_ap_bills
-WHERE kind = @kind AND status = 'SUBMITTED' AND posting_date BETWEEN @from_date AND @to_date;
+WHERE kind = @kind AND status = @status AND posting_date BETWEEN @from_date AND @to_date;
 
 -- name: RecordAPBillTaxInvoice :execrows
 -- Outside the version and updated_at: a Faktur Pajak is a tax note on the bill, not a change of it.

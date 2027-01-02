@@ -91,8 +91,11 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteSalesInvoice(ctx, store.DeleteSalesInvoiceParams{ID: w.ID, Kind: kind, Version: w.Version})
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{Kind: kind, FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountSalesInvoicesDated(ctx, store.CountSalesInvoicesDatedParams{Status: string(status), Kind: kind, FromDate: from, ToDate: to})
+			},
+			CountAwaitingTaxInvoice: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountInvoicesAwaitingTaxInvoice(ctx, store.CountInvoicesAwaitingTaxInvoiceParams{Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
 	}

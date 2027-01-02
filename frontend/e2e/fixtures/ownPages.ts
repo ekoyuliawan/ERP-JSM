@@ -163,7 +163,13 @@ export const instead = {
   '/api/v1/fiscal-years': fiscalYears,
   // What the Tutup dialog of the period that may close next warns of.
   [`/api/v1/fiscal-periods/${period(3).id}/close-warnings`]: {
-    warnings: [{ kind: 'UNREVERSED_JOURNALS', count: 3 }],
+    warnings: [
+      { kind: 'SUBMITTED_DOCUMENTS', document_type: 'SALES_INVOICE', count: 2 },
+      { kind: 'DRAFT_DOCUMENTS', document_type: 'MANUAL_JOURNAL', count: 1 },
+      { kind: 'DRAFT_DOCUMENTS', document_type: 'AP_BILL', count: 4 },
+      { kind: 'MISSING_TAX_INVOICES', document_type: 'SALES_INVOICE', count: 12 },
+      { kind: 'UNREVERSED_JOURNALS', count: 3 },
+    ],
   } satisfies Schemas['FiscalPeriodCloseWarnings'],
   '/api/v1/account-mappings': mappings,
   '/api/v1/company-settings': company,

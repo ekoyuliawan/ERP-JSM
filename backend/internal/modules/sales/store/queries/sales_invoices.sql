@@ -326,11 +326,17 @@ UPDATE sls_sales_invoices SET
     version                   = version + 1
 WHERE id = @id AND kind = @kind AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedSalesInvoices :one
--- A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountSalesInvoicesDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM sls_sales_invoices
-WHERE kind = @kind AND status = 'SUBMITTED' AND invoice_date BETWEEN @from_date AND @to_date;
+WHERE kind = @kind AND status = @status AND invoice_date BETWEEN @from_date AND @to_date;
+
+-- name: CountInvoicesAwaitingTaxInvoice :one
+-- What closing a Fiscal Period warns of, by the list's own definition of a Faktur Pajak still due.
+SELECT count(*)
+FROM sls_invoice_list
+WHERE kind = @kind AND awaiting_tax_invoice AND invoice_date BETWEEN @from_date AND @to_date;
 
 -- name: RecordTaxInvoice :execrows
 -- The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
