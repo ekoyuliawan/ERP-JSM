@@ -22,6 +22,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
 import { useFittedColumns } from '../hooks/useFittedColumns';
+import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -117,7 +118,8 @@ function BankReconciliationList() {
   const options = useBankReconciliationFormOptions();
   const [starting, setStarting] = useState(false);
   const minorUnit = query.data?.currency.minor_unit ?? 0;
-  const { columns: fittedColumns, boxRef } = useFittedColumns(columns(minorUnit), listRows(query));
+  const [boxRef, , boxWidth] = useScrollbarRoom();
+  const fittedColumns = useFittedColumns(columns(minorUnit), listRows(query), { boxWidth });
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;

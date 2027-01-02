@@ -46,6 +46,8 @@ export interface ListColumn<Row> {
   words?: (row: Row) => string;
   /** How heavy they are drawn, where heavier than the rest: as what opens a row is `strong`. */
   weight?: 'medium' | 'strong';
+  /** They are drawn a size smaller. */
+  small?: true;
   /** An icon stands before them, as before a status. */
   mark?: true;
   /**
@@ -236,6 +238,10 @@ export function taxInvoiceColumn(text: {
     title: text.taxInvoiceColumn,
     width: 'taxInvoice',
     yields: 1,
+    words: (row) =>
+      row.awaiting_tax_invoice ? text.taxInvoiceMissing : (row.tax_invoice_number ?? ''),
+    small: true,
+    lends: true,
     render: (row) =>
       row.awaiting_tax_invoice ? (
         <Typography.Text type="warning" className={styles.long ?? ''}>
