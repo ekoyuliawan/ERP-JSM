@@ -230,8 +230,15 @@ func TestRemovingTheMarkDropsAJournalFromTheRemindersAndLeavesTheLedger(t *testi
 		t.Errorf("queue = %v, want only %s", queue, numberOf(left))
 	}
 	warned := decodeInto[closeWarnings](t, closeWarningsOf(t, w, admin, february.ID))
-	if len(warned.Warnings) != 1 || warned.Warnings[0].Count != 1 {
-		t.Errorf("February warns %+v, want one journal", warned.Warnings)
+	// The reversal still a Draf is warned of as a draft; only one journal is left to reverse.
+	unreversedCount := 0
+	for _, warning := range warned.Warnings {
+		if warning.Kind == "UNREVERSED_JOURNALS" {
+			unreversedCount += warning.Count
+		}
+	}
+	if unreversedCount != 1 {
+		t.Errorf("February warns %+v, want one journal not reversed", warned.Warnings)
 	}
 	// It is reversed like any journal without a mark.
 	mustReverse(t, srv.URL, admin, wrong.ID, "2026-02-01")
