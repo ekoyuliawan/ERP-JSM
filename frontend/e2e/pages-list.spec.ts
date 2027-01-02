@@ -1653,6 +1653,9 @@ test.describe('daftar dengan nama tiga sampai lima kata', () => {
   });
 });
 
+/** Between the margins of an A4 sheet, as Ctrl P sets them. */
+const sheetMargin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
+
 // A number broken over two lines on paper is read as two of them (#712).
 test('nomor dokumen dan kode Draf tercetak satu baris dari daftar', async ({ page }) => {
   const long = { ...customer, name: 'PT Contoh Jaringan Mandiri Sejahtera Abadi Nusantara' };
@@ -1675,9 +1678,7 @@ test('nomor dokumen dan kode Draf tercetak satu baris dari daftar', async ({ pag
     '/api/v1/sales-invoices': summed(items),
   });
 
-  // Between the margins of an A4 sheet, as Ctrl P sets them.
-  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
-  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin }))).join('\n');
+  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin: sheetMargin }))).join('\n');
 
   for (const number of numbers) {
     expect(paper).toContain(number);
@@ -1703,8 +1704,7 @@ test('nomor faktur di daftar Nota Kredit tercetak satu baris', async ({ page }) 
     ]),
   });
 
-  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
-  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin }))).join('\n');
+  const paper = (await sheetsOf(await page.pdf({ format: 'A4', margin: sheetMargin }))).join('\n');
 
   expect(paper).toContain(number);
 });
@@ -1863,6 +1863,116 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     });
   }
 
+  // What the width of the window leaves out is on paper all the same (#814).
+  for (const route of [
+    '/sales/invoices',
+    '/sales/deposits',
+    '/sales/customer-payments',
+    '/sales/customer-refunds',
+    '/purchasing/bills',
+    '/purchasing/deposits',
+    '/purchasing/payments',
+    '/sales/customers',
+    '/purchasing/vendors',
+    '/cash-bank/accounts',
+    '/settings/users',
+  ]) {
+    test(`Ctrl P dari jendela sempit mencetak semua kolom dan baris ${route}`, async ({ page }) => {
+      await openList(page, route, 1920);
+      // Not the checkbox over the rows, nor the buttons of one, which paper has no use for.
+      const titles = async () =>
+        (await page.locator('main thead th:not(.row-actions)').allInnerTexts()).filter(
+          (title) => title.trim() !== '',
+        );
+      const all = await titles();
+      // Every word of the rows, such as a Kode, an email and an amount, which paper holds in one
+      // piece: one broken to give the names room is read as two.
+      const words = (
+        await page.locator('main tbody tr[data-row-key] td:not(.row-actions)').allInnerTexts()
+      )
+        .flatMap((cell) => cell.split(/\s+/))
+        .filter((word) => word !== '');
+      await page.setViewportSize({ width: 1024, height: 650 });
+      await expect.poll(async () => (await titles()).length).toBeLessThan(all.length);
+      const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
+      const paper = (await sheetsOf(pdf)).join('\n');
+      // A heading may stand on two lines.
+      const unspaced = paper.replace(/\s/g, '');
+      expect(all.filter((title) => !unspaced.includes(title.replace(/\s/g, '')))).toEqual([]);
+      expect(words.filter((word) => !paper.includes(word))).toEqual([]);
+      // Nothing passes the edge of the sheet: A4 lying down, with 10mm of margin.
+      const runs = await runsOf(pdf);
+      expect(Math.max(...runs.map(({ right }) => right))).toBeLessThanOrEqual(841.89 - 28.35);
+      // Back on screen, the window has its say again.
+      await expect.poll(async () => (await titles()).length).toBeLessThan(all.length);
+    });
+  }
+
+  // What the User hid stays hidden: paper brings back only what the window left out (#814).
+  test('Ctrl P tidak mencetak kolom yang disembunyikan pengguna', async ({ page }) => {
+    const column = messages.apBills.billNumberLabel;
+    await openList(page, '/purchasing/bills', 1280);
+    await page.getByRole('button', { name: messages.documentList.view }).click();
+    await page.getByRole('checkbox', { name: column }).uncheck();
+    await page.keyboard.press('Escape');
+
+    const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
+
+    const paper = (await sheetsOf(pdf)).join('').replaceAll(/\s/g, '');
+    expect(paper).not.toContain(column.replaceAll(/\s/g, ''));
+    // The one the window left out is there.
+    expect(paper).toContain(messages.apBills.taxInvoiceColumn.replaceAll(/\s/g, ''));
+  });
+
+  // Columns that come back make rows grow, which once cost a report its last ones (#645).
+  test('Ctrl P daftar panjang dari jendela sempit memuat baris terakhirnya', async ({ page }) => {
+    const list = asUsed('/api/v1/ap-bills', responses['/api/v1/ap-bills']) as {
+      items: Record<string, unknown>[];
+    };
+    const [bill] = list.items;
+    const numbers = Array.from({ length: 100 }, (_, at) => `TV/2027/01/${String(1000 + at)}`);
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openAt(page, '/purchasing/bills', page.locator('tbody tr[data-row-key]').first(), {
+      '/api/v1/ap-bills': {
+        ...list,
+        total: numbers.length,
+        items: numbers.map((number, at) => ({
+          ...bill,
+          id: `0190f1d2-0000-7000-8000-000000f2${String(1000 + at)}`,
+          status: 'POSTED',
+          number,
+          draft_code: undefined,
+        })),
+      },
+    });
+
+    const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
+
+    const sheets = await sheetsOf(pdf);
+    expect(sheets.length).toBeGreaterThan(1);
+    const paper = sheets.join('\n');
+    expect(numbers.filter((number) => !paper.includes(number))).toEqual([]);
+  });
+
+  // The names take what is left of a sheet, but not so much that a text beside them stands one
+  // word to a line (#814).
+  for (const [route, words] of [
+    ['/sales/customer-payments', 'Bank Mandiri'],
+    ['/sales/customers', 'Net 45 sejak'],
+  ] as const) {
+    test(`teks di samping nama tidak satu kata per baris di kertas ${route}`, async ({ page }) => {
+      await openList(page, route, 1366, {
+        ...shorter,
+        bank: 'Bank Mandiri Giro Penggajian Kantor',
+        paymentTerm: 'Net 45 sejak tanda terima faktur',
+      });
+
+      const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
+
+      expect((await sheetsOf(pdf)).join('\n')).toContain(words);
+    });
+  }
+
   // A wide Kode sends the sums to a second line of the foot (#765).
   for (const route of ['/sales/customer-payments', '/sales/deposits']) {
     test(`jumlah di kaki ${route} tidak menempel tepi jendela pada 1024px`, async ({ page }) => {
@@ -1954,8 +2064,7 @@ test('Ctrl P daftar: nama paling banyak dua baris, dan tabel selebar kertas', as
   });
   await page.evaluate(() => document.fonts.ready);
 
-  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
-  const pdf = await page.pdf({ format: 'A4', margin });
+  const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
   const runs = await runsOf(pdf);
 
   // The lines of one name: those of the column it starts, between one row's Kode and the next.
