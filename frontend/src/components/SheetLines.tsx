@@ -27,6 +27,7 @@ export function LineText({
   also,
   row = 'first',
   more,
+  reaches = false,
   children = text,
 }: {
   text: string;
@@ -34,13 +35,22 @@ export function LineText({
   also?: readonly string[] | undefined;
   /** `number`: an old document's, which keeps its own width instead of taking a name's. */
   row?: 'first' | 'second' | 'number';
-  /** `text` says more than the row does, such as the label of an Akun (CutText's `more`). */
-  more?: boolean | 'stop';
+  /** `text` says more than the row does, such as the label of an Akun. */
+  more?: boolean;
+  /**
+   * The second row runs on under the two columns after the name, which must have nothing there,
+   * such as Kuantitas and Harga satuan.
+   */
+  reaches?: boolean;
   /** What stands in the row, when it is more than the text or shorter. */
   children?: React.ReactNode;
 }) {
   return (
-    <div className={{ first: styles.first, second: styles.second, number: styles.kept }[row]}>
+    <div
+      className={`${{ first: styles.first, second: styles.second, number: styles.kept }[row] ?? ''} ${
+        reaches ? (styles.reach ?? '') : ''
+      }`}
+    >
       <CutText
         whole={text}
         also={also}
@@ -57,6 +67,11 @@ export function LineText({
 /** A document's number as the first row of a LineName: on one line, and never cut. */
 export function LineNumber({ children }: { children: React.ReactNode }) {
   return <div className={styles.number}>{children}</div>;
+}
+
+/** The code of what a line is about, before the words under its name: never broken. */
+export function LineItemCode({ children }: { children: React.ReactNode }) {
+  return <span className={styles.itemCode}>{children}</span>;
 }
 
 /** A line's Account, with what the line says about itself under it. */

@@ -24,6 +24,7 @@ import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineCode,
   LineCostCenter,
+  LineItemCode,
   LineName,
   LineNote,
   LineSpill,
@@ -357,36 +358,52 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
 }
 
 /**
- * A line's Barang/Jasa over its Deskripsi, or over its Akun where the Deskripsi only says the name
- * again; the Akun then comes with the name. The row says the name, as on the board: its code comes
- * with the name whole, which leaves the name its room (#834).
+ * A line's Barang/Jasa, and under it its code, always in sight as people match a line by it (#834),
+ * with the Deskripsi, or with the Akun where the Deskripsi only says the name again; the Akun then
+ * comes with the name. That second row reaches under Kuantitas and Harga satuan, so the code does
+ * not leave the words beside it less room, and no row gets taller.
  */
 function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   const { item, description, revenue_account: revenue } = line;
-  const label = item === undefined ? '–' : shared.refLabel(item.code, item.name);
   const account =
     revenue === undefined
       ? undefined
       : `${text.revenueAccountLabel}: ${shared.refLabel(revenue.code, revenue.name)}`;
   const repeats = description === item?.name;
   const other = description !== '' && !repeats;
+  const coded = (words: string) => (item === undefined ? words : `${item.code} · ${words}`);
+  const shown = (words: string) => (
+    <>
+      {item !== undefined && (
+        <>
+          <LineItemCode>{item.code}</LineItemCode>
+          {' · '}
+        </>
+      )}
+      <span>{words}</span>
+    </>
+  );
   return (
     <LineName>
       <LineText
-        text={label}
+        text={item?.name ?? '–'}
         also={other && account !== undefined ? [account] : undefined}
-        more={item === undefined ? false : 'stop'}
-      >
-        {item?.name ?? label}
-      </LineText>
+      />
       {/* Paper has the Deskripsi of every line. */}
       {repeats && <PaperOnly>{description}</PaperOnly>}
-      {other && <LineText row="second" text={description} />}
+      {other && (
+        <LineText row="second" text={coded(description)} reaches>
+          {shown(description)}
+        </LineText>
+      )}
       {/* Without its label, so the Akun itself is read in a narrow column. */}
       {!other && account !== undefined && revenue !== undefined && (
-        <LineText row="second" text={account} more>
-          {shared.refLabel(revenue.code, revenue.name)}
+        <LineText row="second" text={coded(account)} more reaches>
+          {shown(shared.refLabel(revenue.code, revenue.name))}
         </LineText>
+      )}
+      {!other && account === undefined && item !== undefined && (
+        <LineText row="second" text={item.code} />
       )}
       {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
     </LineName>
