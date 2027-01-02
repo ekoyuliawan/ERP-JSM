@@ -271,7 +271,7 @@ func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
 // customerPaymentFilter is what the list and its export keep.
 func customerPaymentFilter(ctx context.Context, p gen.ListCustomerPaymentsParams) sales.CustomerPaymentFilter {
 	return sales.CustomerPaymentFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, customerPaymentSteps),
 		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

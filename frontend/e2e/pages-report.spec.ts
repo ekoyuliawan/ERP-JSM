@@ -31,7 +31,11 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
-import { namedReconciliationAnswers, reconciliationAnswers } from './fixtures/reconciliation.ts';
+import {
+  balancedReconciliationAnswers,
+  namedReconciliationAnswers,
+  reconciliationAnswers,
+} from './fixtures/reconciliation.ts';
 import { sheetsOf } from './pdf.ts';
 import { fiscalYears } from './fixtures/ownPages.ts';
 import { measureRoom } from './spacing/measure.ts';
@@ -841,6 +845,29 @@ test.describe('jarak laporan dan alat Keuangan', () => {
     ).toBeLessThanOrEqual(1);
     const bar = page.getByRole('group', { name: messages.documentForm.barLabel });
     await expect(bar).toHaveCSS('background-color', 'rgb(241, 239, 245)');
+  });
+
+  // The longest the foot says (#824): it wraps rather than push Simpan out of the window.
+  test('kaki Rekonsiliasi yang tersimpan berselisih 0 menyebut siapa yang melanjutkan, utuh di 1024px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openAt(
+      page,
+      `/cash-bank/reconciliations/${reconciliation.id}`,
+      page.locator('main table').first(),
+      balancedReconciliationAnswers,
+    );
+
+    const bar = page.getByRole('group', { name: messages.documentForm.barLabel });
+    const words = bar.getByText(messages.bankReconciliations.savedAwaitingCompletion);
+    await expect(words).toBeInViewport({ ratio: 1 });
+    await expect(
+      bar.getByRole('button', { name: messages.bankReconciliations.save }),
+    ).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      1024,
+    );
   });
 
   test('kepala kolom Pemetaan Akun sejajar dengan isinya', async ({ page }) => {

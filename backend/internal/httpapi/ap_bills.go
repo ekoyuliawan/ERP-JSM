@@ -127,19 +127,19 @@ func taxInvoiceInputOf(number *string, date, firstDate *openapi_types.Date) fina
 }
 
 func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequestObject) (gen.ListAPBillsResponseObject, error) {
-	page, err := listBills(ctx, s.procurement.APBills(), request.Params)
+	page, err := listBills(ctx, s.procurement.APBills(), apBillSteps, request.Params)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListAPBills200JSONResponse(page), nil
 }
 
-func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.ListAPBillsParams) (gen.APBillPage, error) {
+func listBills(ctx context.Context, bills procurement.BillDocuments, steps stepPermissions, params gen.ListAPBillsParams) (gen.APBillPage, error) {
 	window, err := pageOf(params.Page, params.PageSize)
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
-	page, err := bills.List(ctx, apBillFilter(ctx, params), window)
+	page, err := bills.List(ctx, apBillFilter(ctx, params, steps), window)
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
@@ -366,9 +366,9 @@ func (s *Server) ListOpenVendorDeposits(ctx context.Context, request gen.ListOpe
 }
 
 // apBillFilter is what the list and its export keep.
-func apBillFilter(ctx context.Context, p gen.ListAPBillsParams) procurement.APBillFilter {
+func apBillFilter(ctx context.Context, p gen.ListAPBillsParams, steps stepPermissions) procurement.APBillFilter {
 	return procurement.APBillFilter{
-		Own:             ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:             ownFilterOf(ctx, p.Mine, p.Returned, steps),
 		VendorID:        p.VendorId,
 		Status:          documentStatusOf(p.Status),
 		PostingDateFrom: dateOf(p.PostingDateFrom),

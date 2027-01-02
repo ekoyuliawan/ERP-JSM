@@ -243,7 +243,7 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 // vendorPaymentFilter is what the list and its export keep.
 func vendorPaymentFilter(ctx context.Context, p gen.ListVendorPaymentsParams) procurement.VendorPaymentFilter {
 	return procurement.VendorPaymentFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, vendorPaymentSteps),
 		Status: documentStatusOf(p.Status), VendorID: p.VendorId, CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

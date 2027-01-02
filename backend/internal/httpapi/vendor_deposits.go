@@ -23,7 +23,7 @@ func requireDepositRead(user core.User) error {
 }
 
 func (s *Server) ListVendorDeposits(ctx context.Context, request gen.ListVendorDepositsRequestObject) (gen.ListVendorDepositsResponseObject, error) {
-	page, err := listBills(ctx, s.procurement.VendorDeposits(), gen.ListAPBillsParams(request.Params))
+	page, err := listBills(ctx, s.procurement.VendorDeposits(), vendorDepositSteps, gen.ListAPBillsParams(request.Params))
 	if err != nil {
 		return nil, err
 	}

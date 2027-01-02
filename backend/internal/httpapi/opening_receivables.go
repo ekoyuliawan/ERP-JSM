@@ -179,7 +179,7 @@ func toOpeningReceivable(d sales.OpeningReceivable) gen.OpeningReceivable {
 // openingReceivableFilter is what the list and its export keep.
 func openingReceivableFilter(ctx context.Context, p gen.ListOpeningReceivablesParams) sales.OpeningReceivableFilter {
 	return sales.OpeningReceivableFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, openingReceivableSteps),
 		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

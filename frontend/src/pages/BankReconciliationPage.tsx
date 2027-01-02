@@ -230,6 +230,14 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     savedInPlace: change.isSuccess,
   });
   const balanced = figures?.difference === '0';
+  const mayComplete = can(me, 'bank_reconciliation.post');
+  // What is left to do with a Draf whose ticks are saved, and by whom.
+  const nextStep = () => {
+    if (!balanced) {
+      return text.differenceHelp;
+    }
+    return mayComplete ? text.readyToComplete : text.savedAwaitingCompletion;
+  };
   const format = (amount: string) => formatAmount(amount, minorUnit);
   const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'wrong';
   const difference = figures === undefined ? '' : format(figures.difference);
@@ -495,13 +503,18 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         message={
           <>
             <div>{text.matched(matched, reconciliation.lines.length)}</div>
-            {dirty ? (
+            {dirty && (
               // Said at once when it appears.
               <Typography.Text type="secondary" role="alert">
                 {text.unsaved}
               </Typography.Text>
-            ) : (
-              isDraft && <Typography.Text type="secondary">{text.differenceHelp}</Typography.Text>
+            )}
+            {isDraft && (
+              // Emptied while unsaved, so that a Simpan is heard: a region that arrives with
+              // its words is not read out.
+              <div role="status">
+                {!dirty && <Typography.Text type="secondary">{nextStep()}</Typography.Text>}
+              </div>
             )}
           </>
         }
@@ -532,7 +545,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
             {text.save}
           </Button>
         )}
-        {isDraft && can(me, 'bank_reconciliation.post') && (
+        {isDraft && mayComplete && (
           <Button
             // Yellow only once there is nothing left to tick.
             type={balanced ? 'primary' : 'default'}

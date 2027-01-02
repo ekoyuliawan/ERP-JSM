@@ -188,16 +188,17 @@ func toCashMovementWire(d finance.CashMovement) cashMovementWire {
 // cashMovementKindAPI is one kind as its handlers reach it: its finance.CashMovements, whose
 // Document Status actions run through the lifecycle of ledger.
 type cashMovementKindAPI struct {
-	ledger finance.Service
-	book   finance.CashMovements
+	ledger     finance.Service
+	book       finance.CashMovements
+	queueSteps stepPermissions
 }
 
 func (s *Server) cashDisbursements() cashMovementKindAPI {
-	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashDisbursements()}
+	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashDisbursements(), queueSteps: cashDisbursementSteps}
 }
 
 func (s *Server) cashReceipts() cashMovementKindAPI {
-	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashReceipts()}
+	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashReceipts(), queueSteps: cashReceiptSteps}
 }
 
 // ref is the lifecycle's reference to one of the kind's documents.
@@ -210,7 +211,7 @@ func (k cashMovementKindAPI) list(ctx context.Context, p cashMovementListParams)
 	if err != nil {
 		return cashMovementPageWire{}, err
 	}
-	filter := cashMovementFilter(ctx, p)
+	filter := cashMovementFilter(ctx, p, k.queueSteps)
 	page, err := k.book.List(ctx, filter, window)
 	if err != nil {
 		return cashMovementPageWire{}, err
@@ -338,9 +339,9 @@ func currentUserWithBody[B any](ctx context.Context, body *B) (uuid.UUID, error)
 }
 
 // cashMovementFilter is what the list and its export keep.
-func cashMovementFilter(ctx context.Context, p cashMovementListParams) finance.CashMovementFilter {
+func cashMovementFilter(ctx context.Context, p cashMovementListParams, steps stepPermissions) finance.CashMovementFilter {
 	return finance.CashMovementFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, steps),
 		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

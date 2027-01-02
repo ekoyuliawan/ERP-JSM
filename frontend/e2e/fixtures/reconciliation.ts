@@ -40,3 +40,18 @@ export const namedReconciliationAnswers = {
     })),
   },
 };
+
+/** A Draf saved with nothing left to tick, read by one who may not Selesai it. */
+export const balancedReconciliationAnswers = {
+  ...reconciliationAnswers,
+  '/api/v1/me': {
+    ...me,
+    permissions: [...me.permissions, 'bank_reconciliation.read', 'bank_reconciliation.create'],
+  },
+  [`/api/v1/bank-reconciliations/${reconciliation.id}`]: {
+    ...reconciliation,
+    statement_balance: reconciliation.book_balance,
+    difference: '0',
+    lines: reconciliation.lines.map((line) => ({ ...line, is_ticked: true })),
+  },
+};
