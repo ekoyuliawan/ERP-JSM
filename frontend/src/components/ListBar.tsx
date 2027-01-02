@@ -5,13 +5,12 @@ import { Button, Checkbox, ConfigProvider, Form, Radio } from 'antd';
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import { useHasArrived } from '../hooks/useHasArrived';
-import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { ListViewControl } from '../hooks/useListView';
 import { formatDateRange, formatShortDateRange } from '../lib/dates';
 import { rowHeights } from '../lib/listView';
 import { workScrollerId } from '../lib/pageScroller';
 import { messages } from '../lib/messages';
-import { listBarTheme, windowQueries } from '../theme';
+import { listBarTheme } from '../theme';
 import { FilterPanel } from './FilterPanel';
 import styles from './ListBar.module.css';
 import { type ListRange, ListRangeFilter } from './ListRange';
@@ -49,9 +48,29 @@ interface ListBarProps {
   queue?: ListQueue | undefined;
   /** Stands where the queues do in a list that has none. */
   lead?: ReactNode;
+  /** The list's controls, where the title has no room to take them (ListControls). */
+  children?: ReactNode;
+}
+
+/** Over a list's table: its queues, its dates, its other filters, and how the table looks. */
+export function ListBar({ queue, lead, children }: ListBarProps) {
+  return (
+    <ConfigProvider theme={listBarTheme}>
+      <div className={styles.bar}>
+        {queue !== undefined && <QueueTabs label={text.queues} {...queue} />}
+        {lead !== undefined && <div className={styles.lead}>{lead}</div>}
+        {children}
+      </div>
+    </ConfigProvider>
+  );
+}
+
+interface ListControlsProps {
   range: ListRange;
   /** The range does not narrow the list now, which the button says. */
   rangeIgnored?: boolean;
+  /** The range's button says its dates in their short form, which takes less room. */
+  short: boolean;
   /** The isian of Saring, and the id of its button. */
   filters: ReactNode;
   filterButtonId: string;
@@ -61,80 +80,73 @@ interface ListBarProps {
   filtered: boolean;
   columns: readonly { key: string; title: string; always?: boolean }[];
   view: ListViewControl;
+  /** Beside the title's search rather than at the end of the list's bar. */
+  titled: boolean;
 }
 
-/** Over a list's table: its queues, its dates, its other filters, and how the table looks. */
-export function ListBar({
-  queue,
-  lead,
+/** The dates of a list, Saring, and how the table looks. */
+export function ListControls({
   range,
   rangeIgnored = false,
+  short,
   filters,
   filterButtonId,
   onClear,
   filtered,
   columns,
   view,
-}: ListBarProps) {
-  // Six queues leave the dates less room below 1440px.
-  const narrow = useMediaQuery(windowQueries.below1440);
-  const format =
-    narrow && (queue?.options.length ?? 0) >= 6 ? formatShortDateRange : formatDateRange;
+  titled,
+}: ListControlsProps) {
+  const format = short ? formatShortDateRange : formatDateRange;
   const dates = rangeIgnored ? format('', '') : format(range.from.value, range.to.value);
   return (
-    <ConfigProvider theme={listBarTheme}>
-      <div className={styles.bar}>
-        {queue !== undefined && <QueueTabs label={text.queues} {...queue} />}
-        {lead !== undefined && <div className={styles.lead}>{lead}</div>}
-        <div className={styles.controls}>
-          <PanelButton
-            className={styles.dates ?? ''}
-            icon={<CalendarBlankIcon aria-hidden />}
-            label={range.label}
-            buttonLabel={text.filterValue(range.label, dates)}
-            panel={
-              <FilterPanel>
-                <ListRangeFilter range={range} liftable />
-              </FilterPanel>
-            }
-          >
-            {dates}
-          </PanelButton>
-          <PanelButton
-            id={filterButtonId}
-            icon={<FunnelIcon aria-hidden />}
-            label={text.filterTitle}
-            panel={
-              <FilterPanel
-                title={text.filterTitle}
-                foot={
-                  <Button
-                    type="link"
-                    size="small"
-                    className={styles.clear ?? ''}
-                    disabled={!filtered}
-                    onClick={onClear}
-                  >
-                    {text.clear}
-                  </Button>
-                }
+    <div className={titled ? styles.titled : styles.controls}>
+      <PanelButton
+        className={styles.dates ?? ''}
+        icon={<CalendarBlankIcon aria-hidden />}
+        label={range.label}
+        buttonLabel={text.filterValue(range.label, dates)}
+        panel={
+          <FilterPanel>
+            <ListRangeFilter range={range} liftable={range.liftable ?? true} />
+          </FilterPanel>
+        }
+      >
+        {dates}
+      </PanelButton>
+      <PanelButton
+        id={filterButtonId}
+        icon={<FunnelIcon aria-hidden />}
+        label={text.filterTitle}
+        panel={
+          <FilterPanel
+            title={text.filterTitle}
+            foot={
+              <Button
+                type="link"
+                size="small"
+                className={styles.clear ?? ''}
+                disabled={!filtered}
+                onClick={onClear}
               >
-                {filters}
-              </FilterPanel>
+                {text.clear}
+              </Button>
             }
           >
-            {text.filter}
-          </PanelButton>
-          <PanelButton
-            type="text"
-            icon={<ColumnsIcon aria-hidden />}
-            label={text.view}
-            buttonLabel={text.view}
-            panel={<ViewPanel columns={columns} view={view} />}
-          />
-        </div>
-      </div>
-    </ConfigProvider>
+            {filters}
+          </FilterPanel>
+        }
+      >
+        {text.filter}
+      </PanelButton>
+      <PanelButton
+        type="text"
+        icon={<ColumnsIcon aria-hidden />}
+        label={text.view}
+        buttonLabel={text.view}
+        panel={<ViewPanel columns={columns} view={view} />}
+      />
+    </div>
   );
 }
 
@@ -206,7 +218,7 @@ function toRows(event: KeyboardEvent) {
 }
 
 /** Which columns of a list are shown, and how close its rows stand. */
-export function ViewPanel({ columns, view }: Pick<ListBarProps, 'columns' | 'view'>) {
+export function ViewPanel({ columns, view }: Pick<ListControlsProps, 'columns' | 'view'>) {
   return (
     <FilterPanel grouped>
       <Form.Item label={text.columns}>

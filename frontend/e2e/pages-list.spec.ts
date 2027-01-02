@@ -2046,6 +2046,46 @@ test.describe('daftar di layar biasa dengan data sepanjang data perusahaan', () 
 });
 
 // The six queues of a Faktur that needs an Approval (#678, #778).
+// Six queues, which only a Faktur that needs an Approval has, fill their line below 1366px: the
+// dates, Saring and Kolom took a line of their own under them (#780).
+test.describe('alat daftar enam antrean di jendela sempit', () => {
+  /** How far down the window the middle of each of them is. */
+  const middle = async (control: Locator) => {
+    const box = await control.boundingBox();
+    return box === null ? 0 : box.y + box.height / 2;
+  };
+  const opened = async (page: Page, width: number) => {
+    await page.setViewportSize({ width, height: 600 });
+    const { path, instead } = visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    await openAt(page, path ?? '', page.locator('tbody tr[data-row-key]').first(), instead);
+    return page.getByRole('main');
+  };
+  for (const width of [1200, 1280, 1365]) {
+    test(`tanggal, Saring, dan Kolom sebaris dengan kotak cari pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const main = await opened(page, width);
+      const search = await middle(main.getByRole('searchbox'));
+      for (const name of [messages.documentList.filter, messages.documentList.view]) {
+        const control = main.getByRole('button', { name, exact: true });
+        expect(Math.abs((await middle(control)) - search)).toBeLessThan(2);
+      }
+      // The page's buttons stay on that line too, and the queues take one.
+      const export_ = main.getByRole('button', { name: messages.documentList.exportList });
+      expect(Math.abs((await middle(export_)) - search)).toBeLessThan(2);
+      expect((await main.locator('thead').boundingBox())?.y).toBeLessThanOrEqual(142);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+  test('di 1024px saringannya ikut baris kedua antrean, bukan baris ketiga', async ({ page }) => {
+    const main = await opened(page, 1024);
+    const last = await middle(main.getByRole('radio').last().locator('..'));
+    const filter = main.getByRole('button', { name: messages.documentList.filter, exact: true });
+    expect(Math.abs((await middle(filter)) - last)).toBeLessThan(6);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
 test.describe('antrean daftar', () => {
   const text = messages.documentList;
   const openQueues = async (page: Page, width: number) => {
