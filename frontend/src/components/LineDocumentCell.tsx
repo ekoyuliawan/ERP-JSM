@@ -46,9 +46,11 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
     beside === undefined ? (
       value
     ) : (
-      <div className={styles.row}>
-        {value}
-        {beside}
+      <div className={styles.cell}>
+        <div className={styles.row}>
+          {value}
+          {beside}
+        </div>
       </div>
     );
   if (name === undefined) {

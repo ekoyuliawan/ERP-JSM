@@ -19,9 +19,9 @@ export function BillBeside({ vendorNumber, mark }: BillBesideProps) {
         {vendorNumber !== undefined && <CutText whole={vendorNumber} focusable />}
       </span>
       {mark !== undefined && (
-        <Typography.Text type="warning" className={styles.mark ?? ''}>
+        <Typography.Text type="warning" className={styles.mark ?? ''} title={mark}>
           <WarningIcon aria-hidden weight="fill" />
-          {mark}
+          <span className={styles.said}>{mark}</span>
         </Typography.Text>
       )}
     </>
