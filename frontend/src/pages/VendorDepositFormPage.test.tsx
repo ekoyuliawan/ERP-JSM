@@ -300,4 +300,28 @@ describe('Simpan & ajukan Uang Muka Vendor tanpa Keterangan dan Nominal', () => 
     expect(screen.getByText(shared.errorCount(2))).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
+
+  // A save said earlier would leave it only its count, behind a link.
+  it('tetap menyebut yang kurang untuk diajukan sesudah Draf disimpan (#771)', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/vendor-deposits', ({ response }) =>
+        response(201).json(vendorDeposit.draft()),
+      ),
+    );
+    const user = await openNew();
+    const bar = within(screen.getByRole('group', { name: shared.barLabel }));
+    await typeDate(user, screen.getByLabelText(text.billDateLabel), '10/3/2026');
+    await chooseOption(user, document.body, text.vendorLabel, vendorOption(mitra));
+    await user.keyboard('{Control>}s{/Control}');
+    await bar.findByText(/^Draf tersimpan pukul/);
+
+    await user.click(bar.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(bar.getByRole('alert')).toHaveTextContent(shared.errorCount(2));
+    });
+    expect(bar.getByText(shared.lackingToSubmit(text.billNumberMissing))).toBeVisible();
+  });
 });
