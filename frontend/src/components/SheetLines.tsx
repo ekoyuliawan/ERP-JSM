@@ -50,6 +50,7 @@ export function LineText({
       className={`${{ first: styles.first, second: styles.second, number: styles.kept }[row] ?? ''} ${
         reaches ? (styles.reach ?? '') : ''
       }`}
+      {...(reaches && { 'data-reaches': '' })}
     >
       <CutText
         whole={text}

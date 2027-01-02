@@ -289,12 +289,16 @@ export function measureRoom(): Finding[] {
     return new DOMRect(left, box.top, width, box.height);
   };
 
-  // Whatever in a cell is seen: its words, its controls, its icons.
+  // Whatever in a cell is seen: its words, its controls, its icons. Not what `data-reaches` says
+  // runs on under the next columns by design (SheetLines), on a line they leave empty: those are
+  // not two columns side by side, and words drawn over words are still found (`timpa`).
   const controls =
     'svg, .ant-checkbox, .ant-radio, .ant-btn, .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-select-outlined, .ant-picker';
   const contentOf = (cell: Element, fragments: Fragment[]) => {
     const parts = [
-      ...fragments.filter(({ holder }) => cell.contains(holder)),
+      ...fragments.filter(
+        ({ holder }) => cell.contains(holder) && holder.closest('[data-reaches]') === null,
+      ),
       ...[...cell.querySelectorAll(controls)].filter(shown).flatMap((control) => {
         const drawn =
           control.matches('svg, .ant-checkbox, .ant-radio') || anyEdge(control)
