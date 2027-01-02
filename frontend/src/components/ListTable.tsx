@@ -18,7 +18,7 @@ import { workScrollerId } from '../lib/pageScroller';
 import type { Destination } from '../lib/sourceDocuments';
 import styles from './ListTable.module.css';
 import { CutText } from './CutText';
-import { columnWidth, type ListColumn } from './documentColumns';
+import { columnWidth, foldedTitle, type ListColumn } from './documentColumns';
 import { OutlineRows } from './LoadOutline';
 import { actionsColumnClass, codeClass, mutedRowClass } from './pageTable';
 
@@ -237,7 +237,7 @@ export function ListTable<Row extends { id: string }>({
       const { key, title, width, align, fixed, render } = column;
       return {
         key,
-        title,
+        title: column.folds ? <span className={styles.folding}>{foldedTitle(title)}</span> : title,
         ...(width === 'name' && { className: styles.name ?? '' }),
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.

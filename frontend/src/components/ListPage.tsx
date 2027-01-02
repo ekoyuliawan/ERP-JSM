@@ -194,7 +194,7 @@ export function ListPage<Row extends { id: string }>({
       ...column,
       width: columnWidth(widths, column),
       // A date the rows can be put in order of is not hidden where the table scrolls anyway.
-      stays: column.stays === true || column.sortKey !== undefined,
+      stays: column.sortKey !== undefined,
       // The column the rows stand in order of does not give way: the next one does (#765).
       ...(yields !== undefined &&
         (sorted === undefined || column.sortKey !== sorted) && { yields }),

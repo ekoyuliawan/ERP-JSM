@@ -142,15 +142,18 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       await expect(
         page.getByText(messages.documentList.chosen(2, certificateText.noun)),
       ).toBeVisible();
-
       await onScreen(page.getByRole('heading', { level: 1, name: certificateText.title }));
-      for (const name of [
-        certificateText.cancelReceipt,
-        certificateText.receiveCorrection,
-        certificateText.receive,
-      ]) {
-        await onScreen(page.getByRole('button', { name, exact: true }));
-      }
+      await onScreen(page.getByText(certificateText.mixedState));
+
+      // Each row alone offers what can be done to it: the first is not yet received, the second is.
+      const rows = page.locator('tbody tr[data-row-key]');
+      await rows.nth(1).getByRole('checkbox').uncheck();
+      await onScreen(page.getByRole('button', { name: certificateText.receive, exact: true }));
+      await rows.nth(0).getByRole('checkbox').uncheck();
+      await rows.nth(1).getByRole('checkbox').check();
+      await onScreen(
+        page.getByRole('button', { name: certificateText.cancelReceipt, exact: true }),
+      );
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
 

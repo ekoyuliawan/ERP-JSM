@@ -12,6 +12,15 @@
   white-space: nowrap;
 }
 
+/* A head longer than what stands under it takes two lines, within the height of the row of heads
+   (`folds`). */
+.scroller .table thead .folding {
+  display: inline-block;
+  width: min-content;
+  white-space: normal;
+  line-height: calc(var(--ant-list-head-height) / 2);
+}
+
 /* The mark of a sortable column stands by its name, not at the far edge. */
 .scroller .table thead :global(.ant-table-column-sorters) {
   justify-content: flex-start;

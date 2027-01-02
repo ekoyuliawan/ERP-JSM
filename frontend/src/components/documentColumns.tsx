@@ -27,8 +27,8 @@ export interface ListColumn<Row> {
   keepsName?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
-  /** Of a column that yields: not left out where the table scrolls sideways even without it. */
-  stays?: true;
+  /** Its heading takes two lines, so that a column of short words stays narrow (foldedTitle). */
+  folds?: true;
   /**
    * Stays at the end of a table wider than its page. Only for what can be done to a row: paper
    * leaves such a column out.
@@ -71,9 +71,13 @@ export function columnWidth(
   return fitted ?? Math.max(widths[width], least);
 }
 
+/** A heading with its lines broken at the spaces it may break at: the last two words hold on. */
+export const foldedTitle = (title: string) =>
+  title.split(' ').length > 2 ? title.replace(/ (\S+)$/, '\u00a0$1') : title;
+
 type ColumnOptions = Pick<
   ListColumn<never>,
-  'always' | 'keepsName' | 'least' | 'yields' | 'stays' | 'sortKey' | 'sortsDownFirst'
+  'always' | 'keepsName' | 'least' | 'yields' | 'folds' | 'sortKey' | 'sortsDownFirst'
 >;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */

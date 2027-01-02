@@ -102,10 +102,9 @@ const columns = (
   {
     key: 'payment',
     title: text.paymentLabel,
-    // Room for its heading too, which is longer than a number. Not `longCode`: at 1366px the table
-    // then scrolled sideways by a few pixels.
     width: 'code',
-    least: Math.max(codeRoom, 172),
+    least: codeRoom,
+    folds: true,
     always: true,
     render: (row) =>
       opensPayments ? (
@@ -121,10 +120,14 @@ const columns = (
     keepsName: true,
     readsCode: true,
   }),
-  dateColumn('withheld-date', text.withheldDateLabel, ({ withheld_date }) => withheld_date, {
-    // Its heading is longer than those `longDate` was measured for.
-    least: 178,
-  }),
+  {
+    ...dateColumn('withheld-date', text.withheldDateLabel, ({ withheld_date }) => withheld_date, {
+      folds: true,
+      // Room for the longer line of its heading.
+      least: 128,
+    }),
+    width: 'date',
+  },
   {
     key: 'status',
     title: text.statusLabel,
@@ -160,8 +163,7 @@ const columns = (
     key: 'number',
     title: text.numberLabel,
     width: 'reference',
-    // Room for its heading, which is longer than most numbers.
-    least: 160,
+    folds: true,
     words: (row) => [row.number ?? '', ...replaced(row)].join(' '),
     // The numbers it had before stand beside the one it has, on one line.
     render: (row) => {
@@ -182,13 +184,15 @@ const columns = (
       );
     },
   },
-  dateColumn(
-    'received-date',
-    text.receivedDateLabel,
-    ({ received_date }) => received_date ?? undefined,
-    // Gives way so that the table does not scroll sideways at 1366px.
-    { yields: 1, stays: true },
-  ),
+  {
+    ...dateColumn(
+      'received-date',
+      text.receivedDateLabel,
+      ({ received_date }) => received_date ?? undefined,
+      { folds: true },
+    ),
+    width: 'date',
+  },
 ];
 
 export function WithholdingCertificatesPage() {

@@ -1,7 +1,7 @@
 import { theme } from 'antd';
 import { useMemo } from 'react';
 
-import { columnWidth, type ListColumn } from '../components/documentColumns';
+import { columnWidth, foldedTitle, type ListColumn } from '../components/documentColumns';
 import { textWidth } from '../lib/textWidth';
 import { iconGap, listCodeMost, listNameLeast, listNameMost, pagePadding } from '../theme';
 import { useListCellPadding, useListWidths } from './useContentTheme';
@@ -65,11 +65,15 @@ function useColumnMeasure<Row>() {
       leading: (padding: number) => Math.max(padding, pagePadding + token.paddingXXS),
       // A heading is drawn heavier when the rows stand in its order, beside the mark of it. Neither
       // weight is the wider one of every word: "NPWP" is a pixel wider in the lighter.
-      heading: ({ title, sortKey }: ListColumn<Row>) =>
-        Math.max(
-          textWidth(title, font(500, token.fontSizeSM)),
-          textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)),
-        ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap),
+      heading: ({ title, sortKey, folds }: ListColumn<Row>) => {
+        const lines = folds ? foldedTitle(title).split(' ').join('\n') : title;
+        return (
+          Math.max(
+            textWidth(lines, font(500, token.fontSizeSM)),
+            textWidth(lines, font(token.fontWeightStrong, token.fontSizeSM)),
+          ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap)
+        );
+      },
       longest: (column: ListColumn<Row>, rows: readonly Row[]) =>
         textWidth(
           rows.map((row) => column.words?.(row) ?? '').join('\n'),
