@@ -151,25 +151,9 @@ jobs:
         working-directory: frontend
       - run: scripts/check-generated.sh
 
+  # The only build of the production image in this workflow, and the smoke tests through the whole
+  # chain on it (spec #1, decision 6). Branch protection requires it by this name.
   image:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: false
-          tags: erp-jsm:ci
-
-  # The page checks, and the smoke tests through the whole chain on the production image (spec #1,
-  # decision 6). Playwright keeps the smoke tests, which are serial, together in one shard. As one
-  # job this grew to 14 minutes, three times the next slowest.
-  e2e-tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     env:
       COMPOSE_PROJECT_NAME: erp-e2e
@@ -189,10 +173,6 @@ jobs:
       # fonts. The four CJK and Unicode font packages it adds came from a slow mirror for 11 minutes once.
       - run: npx playwright install --only-shell chromium
         working-directory: frontend
-      # Nothing else runs `npm run shoot`, so one page is shot, without a backend, to see it still works.
-      - if: matrix.shard == 1
-        run: npm run shoot -- /sales/invoices
-        working-directory: frontend
       - run: docker compose --profile app build app
       - run: docker compose up -d --wait db
       - run: docker compose --profile app run --rm app migrate up
@@ -202,10 +182,50 @@ jobs:
           --legal-name "PT E2E Sentosa" --npwp 0123456789012345 --base-currency IDR
           --admin-email "$E2E_ADMIN_EMAIL"
       - run: docker compose --profile app up -d --wait app
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/3
+      - run: npm run e2e -- smoke
         working-directory: frontend
       - if: failure()
         run: docker compose --profile app logs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-smoke
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
+  # The page checks: every spec but the smoke tests, so that a new spec file is not left out. They
+  # answer the API themselves, so they need only the built SPA, not the image.
+  # As one job this grew to 14 minutes, three times the next slowest.
+  e2e-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --only-shell chromium
+      # Nothing else runs `npm run shoot`, so one page is shot, without a backend, to see it still works.
+      - if: matrix.shard == 1
+        run: npm run shoot -- /sales/invoices
+      - run: npx vite build
+      # Not port 8080: the preview forwards an unanswered API request there, which must not be itself.
+      - run: |
+          npx vite preview --port 4173 --strictPort &
+          timeout 30 sh -c 'until curl -sf -o /dev/null "$E2E_BASE_URL"; do sleep 1; done'
+          npm run e2e -- --grep-invert 'smoke\.spec\.ts' --shard=${{ matrix.shard }}/3
+        env:
+          E2E_BASE_URL: http://localhost:4173
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

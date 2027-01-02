@@ -2740,6 +2740,7 @@ test.describe('isian salah yang berfokus', () => {
   });
 
   test('di halaman masuk', async ({ page }) => {
+    await answer(page, {});
     await page.route('**/api/v1/me', (route) =>
       route.fulfill({
         status: 401,
