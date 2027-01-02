@@ -217,17 +217,20 @@ describe('Bukti Potong Vendor', () => {
     const { user } = await openAs();
     await screen.findByText(text.total(4));
 
+    // Only what the server takes is offered, and why there is nothing is said.
+    const offered = () =>
+      [text.record, text.cancelRecord].filter(
+        (name) => screen.queryByRole('button', { name }) !== null,
+      );
     await tick(user, first);
     await tick(user, other);
     expect(screen.getByText(text.oneVendor)).toBeInTheDocument();
-    expect(recordButton()).toBeDisabled();
+    expect(offered()).toEqual([]);
     await tick(user, other);
-    expect(recordButton()).toBeEnabled();
+    expect(offered()).toEqual([text.record]);
 
     await tick(user, done);
-    expect(recordButton()).toBeDisabled();
-    // Cancelling is for recorded ones only.
-    expect(cancelButton()).toBeDisabled();
+    expect(offered()).toEqual([]);
     expect(screen.getByText(text.mixedState)).toBeInTheDocument();
   });
 

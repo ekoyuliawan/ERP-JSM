@@ -158,6 +158,8 @@ const columns = (
     key: 'number',
     title: text.numberLabel,
     width: 'reference',
+    // Room for its heading, which is longer than most numbers.
+    least: 160,
     words: (row) => [row.number ?? '', ...replaced(row)].join(' '),
     // The numbers it had before stand beside the one it has, on one line.
     render: (row) => {
@@ -305,11 +307,10 @@ function WithholdingCertificates() {
   const canUpdate = me.data !== undefined && can(me.data, 'withholding_certificate.update');
   const chosen = selection.selected;
   const chosenIds = chosen.map(({ id }) => id);
-  // What the server takes: a first Bukti Potong for those not yet received, a corrected one for those
-  // waiting for it, and the cancellation of a receipt for those received.
+  // Only what the server takes is offered: a first Bukti Potong for those not yet received, a
+  // corrected one for those waiting for it, and the cancellation of a receipt for those received.
+  const allPending = chosen.every(({ status }) => status === 'PENDING');
   const allReceived = chosen.every(({ status }) => status === 'RECEIVED');
-  const noneReceived = chosen.every(({ status }) => status !== 'RECEIVED');
-  const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
 
   const range: ListRange = {
@@ -405,45 +406,49 @@ function WithholdingCertificates() {
                   selection.choose([]);
                 }}
               >
-                {!allReceived && !noneReceived && (
+                {!allPending && !allReceived && !allWaiting && (
                   <Typography.Text>{text.mixedState}</Typography.Text>
                 )}
-                <ConfirmButton
-                  danger
-                  title={text.cancelReceiptTitle(chosen.length)}
-                  description={text.cancelConfirm(chosen.length)}
-                  confirmLabel={text.cancelReceipt}
-                  cancelLabel={text.cancel}
-                  onConfirm={async (button) => {
-                    sentFrom(button);
-                    forgetCancelled();
-                    await cancel.mutateAsync(chosenIds);
-                    selection.choose([]);
-                    stepBack(chosenIds.length);
-                  }}
-                  disabled={!allReceived}
-                >
-                  {text.cancelReceipt}
-                </ConfirmButton>
-                <Button
-                  disabled={!allWaiting}
-                  onClick={() => {
-                    forgetCancelled();
-                    setReceiving({ correction: true, ids: chosenIds });
-                  }}
-                >
-                  {text.receiveCorrection}
-                </Button>
-                <Button
-                  type="primary"
-                  disabled={anyWaiting}
-                  onClick={() => {
-                    forgetCancelled();
-                    setReceiving({ correction: false, ids: chosenIds });
-                  }}
-                >
-                  {text.receive}
-                </Button>
+                {allReceived && (
+                  <ConfirmButton
+                    danger
+                    title={text.cancelReceiptTitle(chosen.length)}
+                    description={text.cancelConfirm(chosen.length)}
+                    confirmLabel={text.cancelReceipt}
+                    cancelLabel={text.cancel}
+                    onConfirm={async (button) => {
+                      sentFrom(button);
+                      forgetCancelled();
+                      await cancel.mutateAsync(chosenIds);
+                      selection.choose([]);
+                      stepBack(chosenIds.length);
+                    }}
+                  >
+                    {text.cancelReceipt}
+                  </ConfirmButton>
+                )}
+                {allWaiting && (
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      forgetCancelled();
+                      setReceiving({ correction: true, ids: chosenIds });
+                    }}
+                  >
+                    {text.receiveCorrection}
+                  </Button>
+                )}
+                {allPending && (
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      forgetCancelled();
+                      setReceiving({ correction: false, ids: chosenIds });
+                    }}
+                  >
+                    {text.receive}
+                  </Button>
+                )}
               </SelectionBar>
             ),
           },

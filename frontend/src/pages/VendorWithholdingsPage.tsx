@@ -113,9 +113,12 @@ const columns = (
       key: 'number',
       title: text.numberLabel,
       width: 'reference',
+      // Room for its heading, which is longer than most numbers.
+      least: 160,
       words: ({ certificate_number }) => certificate_number ?? text.pending,
       weight: 'medium',
       mark: true,
+      lends: true,
       render: ({ certificate_number }) =>
         certificate_number === undefined ? (
           <StatusLabel Icon={ClockIcon} tone="attention" status="pending">
@@ -301,33 +304,35 @@ function VendorWithholdings() {
                 {!allRecorded && !noneRecorded && (
                   <Typography.Text>{text.mixedState}</Typography.Text>
                 )}
-                <ConfirmButton
-                  danger
-                  title={text.cancelRecordTitle(chosen.length)}
-                  description={text.cancelConfirm(chosen.length)}
-                  confirmLabel={text.cancelRecord}
-                  cancelLabel={text.cancel}
-                  onConfirm={async (button) => {
-                    sentFrom(button);
-                    forget();
-                    await cancel.mutateAsync(selection.keys);
-                    selection.choose([]);
-                    stepBack(chosen.length);
-                  }}
-                  disabled={!allRecorded}
-                >
-                  {text.cancelRecord}
-                </ConfirmButton>
-                <Button
-                  type="primary"
-                  disabled={!noneRecorded || !oneVendor}
-                  onClick={() => {
-                    forget();
-                    setRecording(true);
-                  }}
-                >
-                  {text.record}
-                </Button>
+                {allRecorded && (
+                  <ConfirmButton
+                    danger
+                    title={text.cancelRecordTitle(chosen.length)}
+                    description={text.cancelConfirm(chosen.length)}
+                    confirmLabel={text.cancelRecord}
+                    cancelLabel={text.cancel}
+                    onConfirm={async (button) => {
+                      sentFrom(button);
+                      forget();
+                      await cancel.mutateAsync(selection.keys);
+                      selection.choose([]);
+                      stepBack(chosen.length);
+                    }}
+                  >
+                    {text.cancelRecord}
+                  </ConfirmButton>
+                )}
+                {noneRecorded && oneVendor && (
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      forget();
+                      setRecording(true);
+                    }}
+                  >
+                    {text.record}
+                  </Button>
+                )}
               </SelectionBar>
             ),
           },

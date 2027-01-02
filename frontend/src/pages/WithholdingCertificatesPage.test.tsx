@@ -315,14 +315,14 @@ describe('Bukti Potong', () => {
 
     // Only what waits for a correction takes a corrected Bukti Potong, and only what is Belum diterima takes a first one.
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
-    expect(screen.getByRole('button', { name: text.receiveCorrection })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.receiveCorrection })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: text.receive })).toBeEnabled();
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
     await user.click(within(row('INV/2026/03/0005')).getByRole('checkbox'));
     // The ticked row shows its Pelanggan whole after a rest. The dialog opened next is still named
     // by its own title, with that tooltip in the page (#785).
     await screen.findByRole('tooltip');
-    expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.receiveCorrection }));
 
     const dialog = await screen.findByRole('dialog', { name: text.receiveCorrectionTitle });
@@ -716,27 +716,31 @@ describe('Bukti Potong', () => {
     await expectFocusedMessage('Semua Bukti Potong harus Diterima');
   });
 
-  it('hanya membatalkan penerimaan bila semua yang dicentang Diterima', async () => {
+  it('hanya menawarkan aksi yang diterima untuk yang dicentang', async () => {
     const { user } = await openAs(admin, [first, waiting, received]);
     await screen.findByText(text.total(3));
     const tick = (invoice: string) => user.click(within(row(invoice)).getByRole('checkbox'));
-    const cancelButton = () => screen.getByRole('button', { name: text.cancelReceipt });
+    const offered = () =>
+      [text.cancelReceipt, text.receiveCorrection, text.receive].filter(
+        (name) => screen.queryByRole('button', { name }) !== null,
+      );
 
     await tick('INV/2026/03/0001');
-    expect(cancelButton()).toBeDisabled();
+    expect(offered()).toEqual([text.receive]);
+    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
+
+    // Mixed, there is nothing the server takes, and why is said.
+    await tick('INV/2026/02/0009');
+    expect(offered()).toEqual([]);
+    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+
+    await tick('INV/2026/03/0001');
+    expect(offered()).toEqual([text.cancelReceipt]);
     expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
 
     await tick('INV/2026/02/0009');
-    expect(cancelButton()).toBeDisabled();
-    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
-
-    await tick('INV/2026/03/0001');
-    expect(cancelButton()).toBeEnabled();
-    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
-
     await tick('INV/2026/03/0005');
-    expect(cancelButton()).toBeDisabled();
-    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+    expect(offered()).toEqual([text.receiveCorrection]);
   });
 
   /** The three writes of the page, each with the Bukti Potong it takes and what the User does. */

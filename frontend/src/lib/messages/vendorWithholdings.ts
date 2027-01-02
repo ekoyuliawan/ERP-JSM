@@ -26,8 +26,8 @@ export const vendorWithholdings = {
   cancelRecord: 'Batalkan pencatatan',
   /** The noun the bar over the chosen rows counts. */
   noun: 'tagihan',
-  oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
-  mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
+  oneVendor: 'Pilih tagihan dari satu Vendor saja.',
+  mixedState: 'Pilih yang statusnya sama.',
   /** What one row is called, which its checkbox says. */
   rowName: (bill: string, vendor: string) => `${bill}, ${vendor}`,
   cancelRecordTitle: (count: number) => `Batalkan pencatatan ${String(count)} Bukti Potong Vendor?`,
