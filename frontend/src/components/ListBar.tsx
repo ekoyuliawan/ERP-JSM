@@ -2,14 +2,16 @@ import { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank'
 import { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { Button, Checkbox, ConfigProvider, Form, Radio } from 'antd';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { useHasArrived } from '../hooks/useHasArrived';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { ListViewControl } from '../hooks/useListView';
-import { formatDateRange } from '../lib/dates';
+import { formatDateRange, formatShortDateRange } from '../lib/dates';
 import { rowHeights } from '../lib/listView';
+import { workScrollerId } from '../lib/pageScroller';
 import { messages } from '../lib/messages';
-import { listBarTheme } from '../theme';
+import { listBarTheme, windowQueries } from '../theme';
 import { FilterPanel } from './FilterPanel';
 import styles from './ListBar.module.css';
 import { type ListRange, ListRangeFilter } from './ListRange';
@@ -74,9 +76,11 @@ export function ListBar({
   columns,
   view,
 }: ListBarProps) {
-  const dates = rangeIgnored
-    ? formatDateRange('', '')
-    : formatDateRange(range.from.value, range.to.value);
+  // Six queues leave the dates less room below 1440px.
+  const narrow = useMediaQuery(windowQueries.below1440);
+  const format =
+    narrow && (queue?.options.length ?? 0) >= 6 ? formatShortDateRange : formatDateRange;
+  const dates = rangeIgnored ? format('', '') : format(range.from.value, range.to.value);
   return (
     <ConfigProvider theme={listBarTheme}>
       <div className={styles.bar}>
@@ -162,7 +166,7 @@ export function QueueTabs({
         const { value: option, label: named, count, alert = false } = queue;
         const late = alert && count !== undefined && count > 0;
         return (
-          <Radio.Button key={option} value={option}>
+          <Radio.Button key={option} value={option} onKeyDown={toRows}>
             {named}
             {/* Its room is kept before it is known, so no tab moves when it arrives (#711). */}
             {'count' in queue && !(failed && count === undefined) && (
@@ -181,6 +185,24 @@ export function QueueTabs({
       })}
     </Radio.Group>
   );
+}
+
+/**
+ * ↑ and ↓ on a queue go to the rows, as the foot says they move among them (#778); ← and → change
+ * the queue, as they do in any group of radios.
+ */
+function toRows(event: KeyboardEvent) {
+  const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+  if ((key !== 'ArrowUp' && key !== 'ArrowDown') || altKey || ctrlKey || metaKey || shiftKey) {
+    return;
+  }
+  event.preventDefault();
+  const box = document.getElementById(workScrollerId);
+  const row =
+    box?.querySelector<HTMLElement>('[data-row-stop][tabindex="0"]') ??
+    box?.querySelector<HTMLElement>('tbody input:not(:disabled)');
+  row?.focus({ preventScroll: true });
+  row?.closest('tr')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Which columns of a list are shown, and how close its rows stand. */

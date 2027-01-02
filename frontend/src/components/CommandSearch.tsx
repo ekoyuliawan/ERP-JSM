@@ -262,6 +262,12 @@ function Finder({
                         </>
                       )}
                     </span>
+                    {entry.date !== undefined && (
+                      <>
+                        {' '}
+                        <span className={styles.date}>{entry.date}</span>
+                      </>
+                    )}
                     {entry.amount !== undefined && (
                       <>
                         {' '}

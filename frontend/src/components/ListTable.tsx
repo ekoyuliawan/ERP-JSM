@@ -238,13 +238,16 @@ export function ListTable<Row extends { id: string }>({
       return {
         key,
         title,
+        ...(width === 'name' && { className: styles.name ?? '' }),
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
         ...(fixed !== undefined && {
           fixed,
           className: `${styles.actions ?? ''} ${actionsColumnClass}`,
         }),
-        ...((named ? width !== 'name' : key !== 'status') && {
+        ...((named
+          ? !column.absorbs && (width !== 'name' || column.fitted !== undefined)
+          : key !== 'status') && {
           width: columnWidth(widths, column),
         }),
         ...sorting(column, sort),
@@ -284,7 +287,14 @@ export function ListTable<Row extends { id: string }>({
             }),
           },
         })}
-        className={`${styles.table ?? ''} ${selection === undefined ? '' : (styles.selectable ?? '')}`}
+        className={[
+          styles.table,
+          selection === undefined ? '' : styles.selectable,
+          // The widths follow the words of the rows, so the heads after the Kode wait for them.
+          rows === undefined ? styles.unmeasured : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         rowClassName={(row) =>
           [muted(row) ? mutedRowClass : '', opens(row) ? '' : (styles.still ?? '')]
             .filter(Boolean)

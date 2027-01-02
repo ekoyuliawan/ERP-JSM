@@ -11,7 +11,7 @@ import { useListCellPadding, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
+import { useFittedColumns } from '../hooks/useFittedColumns';
 import { formatDateRange } from '../lib/dates';
 import { listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
@@ -169,7 +169,6 @@ export function ListPage<Row extends { id: string }>({
   const searchId = useId();
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
-  const [rowsBox, scrollbar] = useScrollbarRoom();
   const tight = useMediaQuery(windowQueries.below1366);
   const roomed = useMemo(
     () =>
@@ -201,6 +200,14 @@ export function ListPage<Row extends { id: string }>({
     const party = shown.some(({ width, always }) => width === 'name' && always === true);
     return sharingNameRoom(shown, cramped && party ? listNameLeast : 0);
   }, [roomed, shownKeys, cramped]);
+  const {
+    columns: fittedColumns,
+    boxRef: rowsBox,
+    scrollbar,
+  } = useFittedColumns(shownColumns, valid ? listRows(query) : undefined, {
+    sums: sums?.amounts,
+    beside: selection === undefined ? 0 : widths.check,
+  });
   const keepFocus = useKeepFocusInPage();
   // A button that clears the search leaves the page with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);
@@ -356,7 +363,7 @@ export function ListPage<Row extends { id: string }>({
                 label={own.title}
                 rows={rows}
                 loading={loading}
-                columns={shownColumns}
+                columns={fittedColumns}
                 rowHeight={view.rows}
                 detail={detail}
                 muted={muted}
@@ -377,21 +384,18 @@ export function ListPage<Row extends { id: string }>({
                       ? undefined
                       : {
                           counted: sums.counted,
-                          codeWidth: columnWidth(widths, shownColumns[0] ?? { width: 'code' }),
+                          codeWidth: columnWidth(widths, fittedColumns[0] ?? { width: 'code' }),
                           cellPadding,
                           scrollbar,
                           // From the first summed column on, so each sum stands under its own.
-                          figures: fromFirstSummed(shownColumns, sums.amounts).map(
-                            ({ key, title, width }) => {
-                              const amount = sums.amounts[key];
-                              return {
-                                label: title,
-                                amount:
-                                  amount === undefined ? undefined : <Amount shown={amount} />,
-                                width: widths[width],
-                              };
-                            },
-                          ),
+                          figures: fromFirstSummed(fittedColumns, sums.amounts).map((column) => {
+                            const amount = sums.amounts[column.key];
+                            return {
+                              label: column.title,
+                              amount: amount === undefined ? undefined : <Amount shown={amount} />,
+                              width: columnWidth(widths, column),
+                            };
+                          }),
                         }
                   }
                 />

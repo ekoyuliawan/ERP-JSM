@@ -135,6 +135,8 @@ const shape = {
   wideDeductionColumnWidth: 137,
   // Not AntD tokens: the column heads and the foot of a list, and the panels its buttons open.
   listHeadHeight: 32,
+  // The letters of a list on paper, a sheet of which is half as wide as the window (#778).
+  listPrintFontSize: 12,
   // Two lines of a column name fit in the head.
   headLineHeight: 16,
   listFootHeight: 40,
@@ -325,7 +327,6 @@ const statusColors = {
 // Not AntD tokens: the edge of the yellow button, and the bars that show a share of a whole, the
 // second for what is late.
 const marks = {
-  colorMark: yellow,
   colorPrimaryEdge: yellowEdge,
   colorMeter: purpleFaint,
   colorMeterLate: redBar,
@@ -565,6 +566,9 @@ export type ListColumnWidth = keyof ReturnType<typeof listWidthsAt>;
 /** What the window keeps for itself beside a list: the rail, and the bar a mouse scrolls it with. */
 export const besideList = shape.railWidth + 17;
 
+/** How far an icon stands from its word. */
+export const iconGap = shape.iconGap;
+
 /** The margin at a page's sides, which the first cell of a list keeps too. */
 export const pagePadding = shape.pagePadding;
 
@@ -579,6 +583,9 @@ export const listCodeMost = 320;
  * does so before such a name is cut (#711).
  */
 export const listNameLeast = 192;
+
+/** The most a name, or a number of the other party's, is given of a list's room: about 35 letters. */
+export const listNameMost = 300;
 
 /** The bar of a list, whose controls are lower than a form's. */
 export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };

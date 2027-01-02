@@ -12,7 +12,12 @@
 
 /* A name may be longer than what the isian holds. On two lines it would push its isian below those
    beside it, so the field widens for it instead. */
-.field:is([data-holds='date'], [data-holds='number'], [data-holds='amount']) {
+.field:is(
+  [data-holds='date'],
+  [data-holds='number'],
+  [data-holds='billNumber'],
+  [data-holds='amount']
+) {
   min-width: min-content;
 }
 
@@ -86,6 +91,10 @@
 
 .field[data-holds='number'] {
   flex-basis: var(--ant-field-number-width);
+}
+
+.field[data-holds='billNumber'] {
+  flex-basis: calc(var(--ant-field-number-width) + var(--ant-margin-xl));
 }
 
 .field[data-holds='amount'] {

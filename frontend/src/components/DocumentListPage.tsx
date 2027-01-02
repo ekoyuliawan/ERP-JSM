@@ -42,6 +42,7 @@ import {
 } from '../lib/documentSearch';
 import { formatDateRange } from '../lib/dates';
 import { exportListQuery } from '../lib/documentExport';
+import { documentStanding } from '../lib/documentStatus';
 import { exportFailure } from '../lib/exportFailure';
 import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
@@ -264,6 +265,9 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       least: codeRoom,
       always: true,
       sortKey: 'code',
+      words: ({ number, draft_code }) => number ?? draft_code,
+      weight: 'strong',
+      lends: true,
       render: ({ id, number, draft_code }) => (
         <RowLink id={id} to={document.routes.detail(id)} isNumber>
           {number ?? draft_code}
@@ -282,6 +286,19 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
           : sentBack
             ? 'returnedStatus'
             : 'status',
+      words: ({
+        status,
+        approval_state: approval,
+        settlement_status: settlement,
+        returned,
+        provisional,
+      }) =>
+        settlement === undefined
+          ? documentStanding({ status, approval, returned, provisional }).name
+          : messages.settlement.status[settlement],
+      weight: 'medium',
+      mark: true,
+      lends: true,
       render: ({
         status,
         approval_state: approval,

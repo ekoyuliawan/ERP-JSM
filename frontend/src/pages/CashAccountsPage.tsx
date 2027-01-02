@@ -165,6 +165,7 @@ function cashAccounts(
         width: 'amount',
         align: 'right',
         always: true,
+        words: ({ balance }) => formatAmount(balance, minorUnit),
         render: ({ balance }) => <Amount shown={formatAmount(balance, minorUnit)} />,
       },
     ],

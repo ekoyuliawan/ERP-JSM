@@ -28,9 +28,22 @@
   padding: var(--ant-padding-xs);
 }
 
+/* One grid for every entry, so the dates of the documents found stand under each other, and their
+   amounts end on one line. */
 .results {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-content: start;
+  column-gap: var(--ant-margin-sm);
   max-height: 50vh;
   overflow-y: auto;
+}
+
+.results > [role='group'],
+.option {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .results:focus-visible {
@@ -39,6 +52,7 @@
 }
 
 .group {
+  grid-column: 1 / -1;
   margin: var(--ant-margin-xs) 0 var(--ant-margin-xxs);
   padding-inline: var(--ant-padding-xs);
   color: var(--ant-color-text-secondary);
@@ -46,9 +60,7 @@
 }
 
 .option {
-  display: flex;
   align-items: center;
-  gap: var(--ant-margin-sm);
   padding: var(--ant-padding-xs) var(--ant-padding-sm);
   border-radius: var(--ant-border-radius);
   cursor: pointer;
@@ -63,9 +75,13 @@
   color: var(--ant-color-text-secondary);
 }
 
+/* With no date nor amount beside them, the words take their columns too. */
+.words:last-child {
+  grid-column: 2 / -1;
+}
+
 .words {
   display: flex;
-  flex: 1;
   align-items: baseline;
   gap: var(--ant-margin-sm);
   min-width: 0;
@@ -99,8 +115,15 @@
   }
 }
 
+.date {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .amount {
-  flex: none;
+  justify-self: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -110,10 +133,12 @@
   color: var(--ant-color-link);
 }
 
+/* Not the yellow of `mark`, which is the next step's alone. */
 .mark {
   padding: 0;
-  background: var(--ant-color-mark);
+  background: var(--ant-color-primary-bg);
   color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
 }
 
 .none {

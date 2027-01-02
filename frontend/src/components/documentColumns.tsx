@@ -37,6 +37,24 @@ export interface ListColumn<Row> {
   /** The first press sorts it downwards, such as a date or an amount. */
   sortsDownFirst?: true;
   render: (row: Row) => ReactNode;
+  /**
+   * The words a cell draws, of a column as wide as what the page holds: an amount, and a name or a
+   * number of the User's own. Without it a column keeps its width.
+   */
+  words?: (row: Row) => string;
+  /** How heavy they are drawn, where heavier than the rest: as what opens a row is `strong`. */
+  weight?: 'medium' | 'strong';
+  /** An icon stands before them, as before a status. */
+  mark?: true;
+  /**
+   * Gives up room it does not use while a name or a number of the User's own is short of it: down
+   * to what its words and heading need.
+   */
+  lends?: true;
+  /** In pixels, what the page's words need of the room (useFittedColumns). */
+  fitted?: number;
+  /** Takes what the others leave, so the table is given no width for it. */
+  absorbs?: true;
   /** The amount an amount column shows, which the chosen rows are added up by. */
   amountOf?: (row: Row) => string;
 }
@@ -44,9 +62,9 @@ export interface ListColumn<Row> {
 /** How wide a column is, or at least is for a `name`. */
 export function columnWidth(
   widths: Record<ListColumnWidth, number>,
-  { width, least = 0 }: { width: ListColumnWidth; least?: number },
+  { width, least = 0, fitted }: { width: ListColumnWidth; least?: number; fitted?: number },
 ): number {
-  return Math.max(widths[width], least);
+  return fitted ?? Math.max(widths[width], least);
 }
 
 type ColumnOptions = Pick<
@@ -83,6 +101,7 @@ export function nameColumn<Row>(
     title,
     width: 'name',
     ...options,
+    words: (row) => of(row) ?? '',
     render: (row) => {
       const name = of(row) ?? '';
       if (name === '') {
@@ -118,6 +137,7 @@ export function refColumn<Row>(
     title,
     width: 'name',
     ...options,
+    words: (row) => of(row).name,
     render: (row) => {
       const { code, name } = of(row);
       return <CutText whole={messages.documentForm.refLabel(code, name)}>{name}</CutText>;
@@ -137,6 +157,11 @@ export function dateColumn<Row>(
     // As wide as its heading needs, such as "Tanggal pembukuan".
     width:
       title.length <= 14 ? 'date' : options.sortKey === undefined ? 'longDate' : 'sortedLongDate',
+    words: (row) => {
+      const date = of(row);
+      return date === undefined ? '' : formatDate(date);
+    },
+    lends: true,
     ...options,
     render: (row) => {
       const date = of(row);
@@ -158,6 +183,7 @@ export function amountColumn<Row extends { status: string; currency: { minor_uni
     width: 'amount',
     align: 'right',
     amountOf: of,
+    words: (row) => formatAmount(of(row), row.currency.minor_unit),
     ...options,
     render: (row) => (
       <Amount
@@ -179,6 +205,8 @@ export const outstandingColumn: ListColumn<{
   title: messages.settlement.outstandingColumn,
   width: 'amount',
   align: 'right',
+  words: (row) =>
+    row.outstanding === undefined ? '' : formatAmount(row.outstanding, row.currency.minor_unit),
   render: (row) =>
     row.outstanding === undefined ? (
       nothing

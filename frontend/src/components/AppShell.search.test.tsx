@@ -290,8 +290,8 @@ function serveSearch(results: SearchResults, wait: Promise<void> = Promise.resol
   return { asked, handler };
 }
 
-const invoiceOption = `INV/2026/04/0013 ${messages.salesInvoices.title}, ${sinar.name}, 12 Apr 2026 87.412.500,00`;
-const paymentOption = `DRAFT-0003 ${text.voided}, ${messages.customerPayments.title}, ${sinar.name}, 10 Apr 2026 1.000,00`;
+const invoiceOption = `INV/2026/04/0013 ${messages.salesInvoices.title}, ${sinar.name} 12 Apr 2026 87.412.500,00`;
+const paymentOption = `DRAFT-0003 ${text.voided}, ${messages.customerPayments.title}, ${sinar.name} 10 Apr 2026 1.000,00`;
 
 /** What the form of a new Faktur Penjualan asks for. */
 const invoiceForm = () => [

@@ -38,7 +38,7 @@ import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { accounts } from './fixtures/masters.ts';
 import { list as userList } from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
-import { sheetsOf } from './pdf.ts';
+import { runsOf, sheetsOf } from './pdf.ts';
 import { visits } from './visits.ts';
 
 /** The status `name` in `place`: an icon and its name. */
@@ -1599,12 +1599,12 @@ test.describe('daftar dengan nama tiga sampai lima kata', () => {
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('tbody tr[data-row-key] a').nth(1)).toBeFocused();
-    // Among the tabs, which are isian, the key stays its own.
+    // On a queue the key goes to the rows too, and the queue stays the one chosen (#778).
     const tab = page.getByRole('radio', { name: new RegExp(text.allQueue) });
     await tab.focus();
     await page.keyboard.press('ArrowDown');
-    await expect(first).not.toBeFocused();
-    await expect(tab).not.toBeChecked();
+    await expect(page.locator('tbody tr[data-row-key] a[tabindex="0"]')).toBeFocused();
+    await expect(tab).toBeChecked();
   });
 
   test('panah bawah di panel menu dan di Bantuan tetap milik panel itu', async ({ page }) => {
@@ -1728,12 +1728,24 @@ test('tombol kepala daftar yang turun baris tetap di tepi kanan pada 1024', asyn
 // A narrow window with names and codes as long as the company's own: a party of 25 letters, a
 // number with a Rekening Kas/Bank of 12 (#765).
 test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', () => {
+  // What stays whole below 1366px: 25 letters of a Pelanggan and 21 of a Vendor. From 1366px up
+  // the lists hold longer ones (#778).
   const parties = ['PT Sinar Jaya Makmur Raya', 'PT Mitra Teknik Utama'];
+  const shorter = {
+    customer: parties[0] ?? '',
+    vendor: parties[1] ?? '',
+    billNumber: 'INV/MT/2026/0012',
+    bank: 'Bank Mandiri Giro',
+    paymentTerm: 'Net 30',
+  };
   const openList = async (page: Page, route: string, width: number) => {
     const { path = route, instead } =
       visits.find((visit) => visit.route === route && visit.state === undefined) ?? {};
     const answers = Object.fromEntries(
-      Object.entries({ ...responses, ...instead }).map(([api, body]) => [api, asUsed(api, body)]),
+      Object.entries({ ...responses, ...instead }).map(([api, body]) => [
+        api,
+        asUsed(api, body, shorter),
+      ]),
     );
     await page.setViewportSize({ width, height: 650 });
     await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), answers);
@@ -1830,4 +1842,232 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
       await expect(page.getByRole('columnheader', { name: new RegExp(`^${due}`) })).toBeVisible();
     });
   }
+});
+
+// On paper the names take what the other columns leave of the sheet (#778).
+test('Ctrl P daftar: nama paling banyak dua baris, dan tabel selebar kertas', async ({ page }) => {
+  const name = 'PT Sinar Jaya Makmur Raya Abadi Sentosa';
+  const list = responses['/api/v1/sales-invoices'] as { items: Record<string, unknown>[] };
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), {
+    '/api/v1/sales-invoices': {
+      ...list,
+      items: list.items.map((item) => ({ ...item, customer: { ...customer, name } })),
+    },
+  });
+  await page.evaluate(() => document.fonts.ready);
+
+  const margin = { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' };
+  const pdf = await page.pdf({ format: 'A4', margin });
+  const runs = await runsOf(pdf);
+
+  // The lines of one name: those of the column it starts, between one row's Kode and the next.
+  const starts = runs.filter(({ text }) => text.startsWith('PT Sinar'));
+  expect(starts.length).toBe(list.items.length);
+  const column = starts[0]?.left ?? 0;
+  const lines = runs.filter(({ left }) => Math.abs(left - column) < 1);
+  expect(lines.filter(({ text }) => !text.startsWith('Pelanggan')).length).toBeLessThanOrEqual(
+    2 * starts.length,
+  );
+  // 10mm of margin, and the page's own room of 16px at each side of the table.
+  const edge = 595.28 - 28.35;
+  expect(edge - Math.max(...runs.map(({ right }) => right))).toBeLessThanOrEqual(24);
+});
+
+// Names, numbers, and terms as long as the company's own are whole on the usual screens: the
+// columns are as wide as what the page holds, not as the most it could (#778).
+test.describe('daftar di layar biasa dengan data sepanjang data perusahaan', () => {
+  const openList = async (page: Page, route: string, width: number) => {
+    const { path = route, instead } =
+      visits.find((visit) => visit.route === route && visit.state === undefined) ?? {};
+    const answers = Object.fromEntries(
+      Object.entries({ ...responses, ...instead }).map(([api, body]) => [api, asUsed(api, body)]),
+    );
+    await page.setViewportSize({ width, height: width === 1366 ? 650 : 900 });
+    await openAt(page, path, page.locator('tbody tr[data-row-key]').first(), answers);
+    await expect(page.locator(busy)).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+  };
+  /** The words among the rows that are cut, but for a description, which may be. */
+  const cut = async (page: Page) =>
+    (await clippedText(page)).filter(
+      (words) => words.length <= 35 && /^(PT |INV\/|Bank |Net |DRAFT-|[A-Z]+\/)/.test(words),
+    );
+
+  for (const route of [
+    '/purchasing/bills',
+    '/purchasing/deposits',
+    '/sales/invoices',
+    '/sales/deposits',
+    '/sales/customer-payments',
+    '/sales/customers',
+    '/purchasing/vendors',
+    '/cash-bank/accounts',
+  ]) {
+    for (const width of [1366, 1440]) {
+      test(`nama, nomor, dan termin ${route} utuh pada ${String(width)}px`, async ({ page }) => {
+        await openList(page, route, width);
+        await expect.poll(() => cut(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+
+  // A column that moved as the rows arrived would take the pointer somewhere else.
+  test('kepala kolom tidak bergeser saat barisnya datang', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await open(page, '/purchasing/bills');
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/ap-bills',
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.reload();
+    const heads = page.locator('thead th').filter({ visible: true });
+    const places = () =>
+      heads.evaluateAll((all) =>
+        all.map((head) => {
+          const { x, width } = head.getBoundingClientRect();
+          return [head.textContent, Math.round(x), Math.round(width)];
+        }),
+      );
+    // The checkbox and the Kode alone: where the others stand is not known before the rows.
+    await expect(heads).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await places();
+
+    release?.();
+    await expect(page.locator('tbody tr[data-row-key]').first()).toBeVisible();
+    await expect.poll(() => heads.count()).toBeGreaterThan(2);
+    const shown = await places();
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+
+    expect(await places()).toEqual(shown);
+    expect(shown.slice(0, 1)).toEqual(before.slice(0, 1));
+    expect(shown[1]?.[1]).toBe(before[1]?.[1]);
+  });
+
+  test('Sisa 13 digit berdiri segaris dengan tanda "–"', async ({ page }) => {
+    const list = responses['/api/v1/sales-invoices'] as { items: Record<string, unknown>[] };
+    const [first, ...rest] = list.items;
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), {
+      '/api/v1/sales-invoices': {
+        ...list,
+        items: [
+          { ...first, status: 'POSTED', number: 'INV/2026/04/0001', outstanding: huge },
+          ...rest.map((item) => ({ ...item, status: 'DRAFT', outstanding: undefined })),
+        ],
+      },
+    });
+    await page.evaluate(() => document.fonts.ready);
+
+    const edges = await page.locator('tbody tr[data-row-key] td:last-child').evaluateAll((all) =>
+      all.map((cell) => {
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return Math.round(text.getBoundingClientRect().right);
+      }),
+    );
+
+    expect(new Set(edges).size).toBe(1);
+  });
+});
+
+// The six queues of a Faktur that needs an Approval (#678, #778).
+test.describe('antrean daftar', () => {
+  const text = messages.documentList;
+  const openQueues = async (page: Page, width: number) => {
+    await page.setViewportSize({ width, height: 650 });
+    const { path = '', instead } =
+      visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    await openAt(page, path, page.locator('tbody a').first(), instead);
+    await page.evaluate(() => document.fonts.ready);
+    return page.getByRole('radiogroup', { name: text.queues });
+  };
+  /** Where the words of each queue start and end. */
+  const words = (queues: Locator) =>
+    queues.locator('label').evaluateAll((all) =>
+      all.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label.querySelector(':scope > span:last-child') ?? label);
+        const { left, right } = range.getBoundingClientRect();
+        return { left, right, box: label.getBoundingClientRect() };
+      }),
+    );
+
+  for (const width of [1280, 1366, 1440]) {
+    test(`jarak antarantrean 12px atau lebih pada ${String(width)}px`, async ({ page }) => {
+      const queues = await words(await openQueues(page, width));
+
+      expect(queues).toHaveLength(6);
+      for (const [at, queue] of queues.slice(1).entries()) {
+        expect(queue.left - (queues[at]?.right ?? 0)).toBeGreaterThanOrEqual(11.5);
+      }
+    });
+  }
+
+  test('cincin fokus antrean berjarak 4px dari hurufnya', async ({ page }) => {
+    const group = await openQueues(page, 1366);
+    await page.getByRole('radio').first().focus();
+    await page.keyboard.press('ArrowRight');
+
+    const room = await group.locator('label:has(:focus-visible)').evaluate((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label.querySelector(':scope > span:last-child') ?? label);
+      const { outlineWidth, outlineOffset } = getComputedStyle(label);
+      // The inner edge of the ring: where its outer edge is, its own width further in.
+      const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      const inner = label.getBoundingClientRect().left - reach + parseFloat(outlineWidth);
+      return range.getBoundingClientRect().left - inner;
+    });
+
+    expect(room).toBeGreaterThanOrEqual(4);
+  });
+
+  test('panah bawah di antrean memilih baris pertama, panah samping mengganti antrean', async ({
+    page,
+  }) => {
+    const group = await openQueues(page, 1366);
+    await group.getByText(text.openQueue).click();
+    await expect(page).toHaveURL(/queue=OPEN/);
+
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('tbody tr[data-row-key] a').first()).toBeFocused();
+    await expect(page).toHaveURL(/queue=OPEN/);
+
+    await group.getByRole('radio', { checked: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/queue=OVERDUE/);
+  });
+
+  test('rentang tanggal yang melewati tahun dipendekkan di tombolnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const { path = '', instead } =
+      visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    const url = new URL(path, 'http://x');
+    url.searchParams.set('invoice_date_from', '2026-12-01');
+    url.searchParams.set('invoice_date_to', '2027-01-31');
+    // Counts of an ordinary day: with four digits in two of them nothing is left for the dates.
+    const list = instead?.['/api/v1/sales-invoices'] as ReturnType<typeof summed>;
+    const queuesOfADay = { ...list.summary.queues, awaiting_approval: 11, submitted: 12 };
+    await openAt(page, url.pathname + url.search, page.locator('tbody a').first(), {
+      ...instead,
+      '/api/v1/sales-invoices': { ...list, summary: { ...list.summary, queues: queuesOfADay } },
+    });
+
+    const button = page.getByRole('button', { name: /1 Des 26 – 31 Jan 27/ });
+    const queues = await page.getByRole('radiogroup', { name: text.queues }).boundingBox();
+    const dates = await button.boundingBox();
+
+    expect((dates?.y ?? 0) + (dates?.height ?? 0)).toBeLessThanOrEqual(
+      (queues?.y ?? 0) + (queues?.height ?? 0),
+    );
+  });
 });

@@ -52,6 +52,13 @@
   outline-offset: calc(-1 * var(--ant-line-width-focus));
 }
 
+/* Before the first rows their words are not known, nor therefore how wide the columns are: the
+   heads after the Kode, which would move, are kept out of sight. */
+.scroller .unmeasured:not(.selectable) thead th:nth-child(n + 2),
+.scroller .unmeasured.selectable thead th:nth-child(n + 3) {
+  visibility: hidden;
+}
+
 .scroller .table tbody tr {
   cursor: pointer;
   white-space: nowrap;
@@ -225,14 +232,52 @@
     box-shadow: none;
   }
 
+  /* A sheet is half as wide as the window: smaller letters and closer columns, with a heading on
+     two lines, leave the names room for two lines at most (#778). */
+  .scroller .table thead th,
+  .scroller .table tbody td,
+  .scroller .table tbody td * {
+    font-size: var(--ant-list-print-font-size);
+  }
+
+  .scroller .table tr > * {
+    padding-inline: var(--ant-padding-xxs) !important;
+  }
+
+  /* What stands at a sheet's edges keeps in line with the title and the sums. */
+  .scroller .table:not(.selectable) tr > *:first-child,
+  .scroller .selectable tr > *:nth-child(2) {
+    padding-inline-start: var(--ant-page-padding) !important;
+  }
+
+  .scroller .table tr > *:last-child {
+    padding-inline-end: var(--ant-page-padding) !important;
+  }
+
+  .scroller .table thead th {
+    white-space: normal;
+  }
+
+  .scroller .table .sortMark {
+    display: none;
+  }
+
+  /* A name takes what the other columns leave of the sheet. */
+  .scroller .table thead th.name,
+  .scroller .table tbody td.name {
+    width: 100%;
+  }
+
   /* A number broken in two reads as two. */
   .scroller .table tbody .number > span {
     white-space: nowrap;
   }
 
-  /* Choosing is for the screen. */
+  /* Choosing is for the screen. AntD's row of measures goes too: its cell of that column would
+     keep room for it at the far edge (#778). */
   .scroller .table :global(.ant-table-selection-column),
-  .scroller .table :global(.ant-table-selection-col) {
+  .scroller .table :global(.ant-table-selection-col),
+  .scroller .table :global(.ant-table-measure-row) {
     display: none;
   }
 }
