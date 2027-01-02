@@ -241,10 +241,11 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     quantityColumnWidth: below1366 ? 80 : 88,
     codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,
     // A Kode Pajak of 11 letters whole, such as PPN12-PPH23, which its first five do not tell apart.
-    // Below 1240px the names beside it have no room left to give.
-    taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
+    // Below 1240px the names beside it have no room left to give: there it holds "Tanpa pajak",
+    // the words of an empty one (#780).
+    taxColumnWidth: below1240 ? 116 : below1366 ? 134 : 142,
     // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
-    markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
+    markedTaxColumnWidth: below1240 ? 116 : below1366 ? 154 : 162,
     // A unit of 11 letters whole, such as Orang/Bulan, with the room its column starts at (#773).
     // Near 1024px the names beside it have no room to give, so it gets the room as the window does.
     unitColumnWidth: below1240 ? 'clamp(58px, 100vw - 966px, 96px)' : below1366 ? 96 : 104,

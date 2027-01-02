@@ -17,6 +17,19 @@
   margin-top: calc(var(--ant-field-label-height) + var(--ant-padding-xxs));
 }
 
+/* On a line of its own it keeps no name's height above it. */
+.place[data-alone] > button {
+  margin-top: 0;
+}
+
+/* In a short window the Termin stands beside it there (DocumentFormPage): with no message's room
+   under it, the two are level. */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  :global([data-aside]) .place[data-alone] {
+    margin-bottom: var(--ant-padding-xs);
+  }
+}
+
 .filled {
   flex: none;
   width: var(--ant-margin-xs);
