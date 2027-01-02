@@ -11,7 +11,10 @@ let faces = 0;
 function spacingProbe() {
   const probe = document.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
-  probe.style.position = 'absolute';
+  // Fixed, so that standing after the page it never makes the window scroll.
+  probe.style.position = 'fixed';
+  probe.style.top = '0';
+  probe.style.left = '0';
   probe.style.visibility = 'hidden';
   probe.style.whiteSpace = 'pre';
   probe.textContent = 'a b c d e f g h';
