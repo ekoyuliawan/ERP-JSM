@@ -190,7 +190,7 @@ export const instead = {
         ppn_collected_by_customer: false,
         outstanding: big,
         pph23_withheld_left: '0',
-        total_deposit_pph23: '0',
+        deposit_pph23_withheld_left: '0',
         tax: note.invoice_tax,
       },
     ],

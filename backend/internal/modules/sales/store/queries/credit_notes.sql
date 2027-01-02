@@ -72,7 +72,8 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- The posting effect: what the Credit Note took off its invoice, what exceeded it (the Kredit Pelanggan) and the
 -- PPh 23 it corrected, which together are its net_total.
 UPDATE sls_credit_notes SET invoice_reduction = sqlc.arg(invoice_reduction)::numeric, credit_amount = sqlc.arg(credit_amount)::numeric,
-    pph23_correction = sqlc.arg(pph23_correction)::numeric
+    pph23_correction = sqlc.arg(pph23_correction)::numeric,
+    pph23_deposit_correction = sqlc.arg(pph23_deposit_correction)::numeric
 WHERE id = @id;
 
 -- name: SetCreditNoteLineTax :exec
@@ -288,14 +289,14 @@ ORDER BY n.number;
 -- The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
 -- name.
 SELECT * FROM (
-    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.ppn_collected_by_customer, i.total_deposit_pph23, i.tax_invoice_number,
+    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.ppn_collected_by_customer, i.tax_invoice_number,
            (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
                       JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-            - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+            - COALESCE((SELECT sum(n.pph23_correction - n.pph23_deposit_correction) FROM sls_credit_notes n
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS pph23_withheld_left
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
@@ -311,15 +312,13 @@ ORDER BY invoice_date DESC, number DESC, id;
 
 -- name: PPh23WithheldLeftOfSalesInvoice :one
 -- What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments (withheld), and that less what POSTED Credit
--- Notes already corrected (withheld_left), the most a Credit Note may still correct. A Void check leaves out the payment
+-- Notes already corrected of it (withheld_left). What they corrected of its deducted Uang Muka Pelanggan is left out. A Void check leaves out the payment
 -- or the Credit Note it voids, to read both as they stand without it. Read under the invoice's lock, as every payment
 -- and Credit Note over it takes it.
 SELECT w.withheld::numeric AS withheld,
-       (w.withheld - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+       (w.withheld - COALESCE((SELECT sum(n.pph23_correction - n.pph23_deposit_correction) FROM sls_credit_notes n
                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid
-                                 AND n.id <> sqlc.arg(excluded_credit_note_id)::uuid), 0))::numeric AS withheld_left,
-       -- The Estimated PPh 23 the deducted Uang Muka Pelanggan already carried.
-       (SELECT total_deposit_pph23 FROM sls_sales_invoices WHERE id = sqlc.arg(sales_invoice_id)::uuid)::numeric AS deposit_pph23
+                                 AND n.id <> sqlc.arg(excluded_credit_note_id)::uuid), 0))::numeric AS withheld_left
 FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
                        FROM sls_customer_payment_allocations a
                        JOIN sls_customer_payments p ON p.id = a.customer_payment_id
@@ -336,3 +335,25 @@ FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id AND n.pph23_correction > 0
   AND n.id <> @excluded_credit_note_id
 ORDER BY n.number;
+
+-- name: ListDepositPPh23OfSalesInvoices :many
+-- The Estimated PPh 23 each Sales Invoice took of each Uang Muka Pelanggan it deducts, the most a Credit Note over it
+-- may correct of the PPh 23 withheld on that deposit, and what the POSTED invoices posted before it took of the same
+-- deposit: their part of what was withheld comes first.
+SELECT d.sales_invoice_id, d.customer_deposit_id, d.pph23_amount,
+       COALESCE((
+           SELECT sum(e.pph23_amount)
+           FROM sls_sales_invoice_deposits e
+           JOIN sls_sales_invoices o ON o.id = e.sales_invoice_id
+           WHERE e.customer_deposit_id = d.customer_deposit_id AND o.status = 'POSTED'
+             AND (o.posted_at, o.id) < (i.posted_at, i.id)
+       ), 0)::numeric AS taken_before
+FROM sls_sales_invoice_deposits d
+JOIN sls_sales_invoices i ON i.id = d.sales_invoice_id
+WHERE d.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND d.pph23_amount > 0
+ORDER BY d.sales_invoice_id, d.line_no;
+
+-- name: ListPostedCreditNoteIDsOfSalesInvoices :many
+SELECT id, sales_invoice_id
+FROM sls_credit_notes
+WHERE status = 'POSTED' AND sales_invoice_id = ANY(@sales_invoice_ids::uuid[]);

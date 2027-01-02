@@ -181,9 +181,9 @@ type CancellableInvoice struct {
 	Outstanding decimal.Decimal
 	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: what a new one corrects above the Estimated PPh 23 of the services that stay, which the form needs to show the correction the server will make.
 	PPh23WithheldLeft decimal.Decimal
-	// DepositPPh23 is the Estimated PPh 23 the deducted Uang Muka Pelanggan already carried, which comes off the estimate of the services that stay.
-	DepositPPh23 decimal.Decimal
-	Tax          CreditNoteInvoiceTax
+	// DepositPPh23WithheldLeft is the same of the PPh 23 withheld on the Uang Muka Pelanggan the invoice deducts, of which a new Credit Note may correct this much at most.
+	DepositPPh23WithheldLeft decimal.Decimal
+	Tax                      CreditNoteInvoiceTax
 }
 
 // CreditNoteFormOptions is what a Credit Note form may choose: the Base Currency and the invoices to cancel.
@@ -634,6 +634,7 @@ func (s creditNotes) FormOptions(ctx context.Context) (CreditNoteFormOptions, er
 	var (
 		currency finance.Currency
 		rows     []store.ListCancellableInvoicesRow
+		deposits map[uuid.UUID]depositPPh23
 	)
 	// One snapshot, so the currency and the invoices on offer are of the same moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -645,6 +646,13 @@ func (s creditNotes) FormOptions(ctx context.Context) (CreditNoteFormOptions, er
 		if rows, err = s.q.WithTx(tx).ListCancellableInvoices(ctx); err != nil {
 			return fmt.Errorf("list cancellable invoices: %w", err)
 		}
+		ids := make([]uuid.UUID, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ID
+		}
+		if deposits, err = depositPPh23Of(ctx, tx, s.q.WithTx(tx), s.finance, ids, uuid.Nil); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -654,7 +662,7 @@ func (s creditNotes) FormOptions(ctx context.Context) (CreditNoteFormOptions, er
 	for _, r := range rows {
 		options.Invoices = append(options.Invoices, CancellableInvoice{
 			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
-			Total: r.Total, PPNCollectedByCustomer: r.PpnCollectedByCustomer, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, DepositPPh23: r.TotalDepositPph23, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
+			Total: r.Total, PPNCollectedByCustomer: r.PpnCollectedByCustomer, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, DepositPPh23WithheldLeft: deposits[r.ID].left, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
 		})
 	}
 	return options, nil

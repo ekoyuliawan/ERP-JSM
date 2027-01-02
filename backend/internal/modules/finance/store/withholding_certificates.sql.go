@@ -348,6 +348,49 @@ func (q *Queries) ListWithholdingCertificatesByID(ctx context.Context, ids []uui
 	return items, nil
 }
 
+const listWithholdingOfDeposits = `-- name: ListWithholdingOfDeposits :many
+SELECT c.invoice_id AS deposit_id, c.id AS certificate_id, c.amount, r.credit_note_id, r.amount AS taken
+FROM fin_withholding_certificates c
+LEFT JOIN fin_withholding_certificate_reductions r ON r.certificate_id = c.id AND r.restored_at IS NULL
+WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY($1::uuid[])
+`
+
+type ListWithholdingOfDepositsRow struct {
+	DepositID     uuid.UUID
+	CertificateID uuid.UUID
+	Amount        decimal.Decimal
+	CreditNoteID  *uuid.UUID
+	Taken         decimal.NullDecimal
+}
+
+// What each Bukti Potong of the Uang Muka Pelanggan still holds, once per reduction a Credit Note holds off it. One
+// statement, so that what is held and what was taken off are of the same moment.
+func (q *Queries) ListWithholdingOfDeposits(ctx context.Context, depositIds []uuid.UUID) ([]ListWithholdingOfDepositsRow, error) {
+	rows, err := q.db.Query(ctx, listWithholdingOfDeposits, depositIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWithholdingOfDepositsRow
+	for rows.Next() {
+		var i ListWithholdingOfDepositsRow
+		if err := rows.Scan(
+			&i.DepositID,
+			&i.CertificateID,
+			&i.Amount,
+			&i.CreditNoteID,
+			&i.Taken,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActiveWithholdingReductionsOfCreditNote = `-- name: LockActiveWithholdingReductionsOfCreditNote :many
 SELECT r.id, r.certificate_id, r.amount, r.corrected_at, c.number AS certificate_number
 FROM fin_withholding_certificate_reductions r
@@ -430,52 +473,6 @@ func (q *Queries) LockWithholdingCertificates(ctx context.Context, ids []uuid.UU
 	return items, nil
 }
 
-const lockWithholdingCertificatesOfInvoice = `-- name: LockWithholdingCertificatesOfInvoice :many
-SELECT id, status, amount, withheld_date, created_at, line_no
-FROM fin_withholding_certificates
-WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = $1
-ORDER BY id
-FOR UPDATE
-`
-
-type LockWithholdingCertificatesOfInvoiceRow struct {
-	ID           uuid.UUID
-	Status       string
-	Amount       decimal.Decimal
-	WithheldDate time.Time
-	CreatedAt    time.Time
-	LineNo       int32
-}
-
-// The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
-// Credit Note changes them meanwhile. Locked in id order, as every other lock of several certificates is.
-func (q *Queries) LockWithholdingCertificatesOfInvoice(ctx context.Context, invoiceID uuid.UUID) ([]LockWithholdingCertificatesOfInvoiceRow, error) {
-	rows, err := q.db.Query(ctx, lockWithholdingCertificatesOfInvoice, invoiceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockWithholdingCertificatesOfInvoiceRow
-	for rows.Next() {
-		var i LockWithholdingCertificatesOfInvoiceRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Status,
-			&i.Amount,
-			&i.WithheldDate,
-			&i.CreatedAt,
-			&i.LineNo,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockWithholdingCertificatesOfPayment = `-- name: LockWithholdingCertificatesOfPayment :many
 SELECT id, status, number
 FROM fin_withholding_certificates
@@ -502,6 +499,61 @@ func (q *Queries) LockWithholdingCertificatesOfPayment(ctx context.Context, cust
 	for rows.Next() {
 		var i LockWithholdingCertificatesOfPaymentRow
 		if err := rows.Scan(&i.ID, &i.Status, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockWithholdingCertificatesOfSale = `-- name: LockWithholdingCertificatesOfSale :many
+SELECT id, invoice_kind, invoice_id, amount, withheld_date, created_at, line_no
+FROM fin_withholding_certificates
+WHERE (invoice_kind = 'SALES_INVOICE' AND invoice_id = $1)
+   OR (invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY($2::uuid[]))
+ORDER BY id
+FOR UPDATE
+`
+
+type LockWithholdingCertificatesOfSaleParams struct {
+	InvoiceID  uuid.UUID
+	DepositIds []uuid.UUID
+}
+
+type LockWithholdingCertificatesOfSaleRow struct {
+	ID           uuid.UUID
+	InvoiceKind  string
+	InvoiceID    uuid.UUID
+	Amount       decimal.Decimal
+	WithheldDate time.Time
+	CreatedAt    time.Time
+	LineNo       int32
+}
+
+// The certificates a Customer withheld from one Sales Invoice and from the Uang Muka Pelanggan it deducts, held until
+// the tx ends so that no receipt or other Credit Note changes them meanwhile: one deposit is deducted by several
+// invoices. Locked in one statement in id order, as every other lock of several certificates is.
+func (q *Queries) LockWithholdingCertificatesOfSale(ctx context.Context, arg LockWithholdingCertificatesOfSaleParams) ([]LockWithholdingCertificatesOfSaleRow, error) {
+	rows, err := q.db.Query(ctx, lockWithholdingCertificatesOfSale, arg.InvoiceID, arg.DepositIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockWithholdingCertificatesOfSaleRow
+	for rows.Next() {
+		var i LockWithholdingCertificatesOfSaleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.InvoiceKind,
+			&i.InvoiceID,
+			&i.Amount,
+			&i.WithheldDate,
+			&i.CreatedAt,
+			&i.LineNo,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

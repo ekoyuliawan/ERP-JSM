@@ -620,18 +620,14 @@ function useNoteFigures(props: PartProps) {
     return { invoice, collected, worked: undefined };
   }
   const { lines, invoiceLines, totals } = preview;
-  // What reaches the receivable is netTotal less the PPh 23 the Customer withheld above what the services that
-  // stay are estimated at.
+  // What reaches the receivable is netTotal less the PPh 23 the Customer withheld, on the invoice and on its Uang
+  // Muka, above what the services that stay are estimated at.
   const correction =
     invoice === undefined
       ? '0'
       : pph23Correction(
-          // What the deducted Uang Muka already carried is no longer part of the estimate.
-          subtractAmounts(
-            remainingEstimatedPph23(invoiceLines, lines, currency),
-            invoice.total_deposit_pph23,
-          ),
-          invoice.pph23_withheld_left,
+          remainingEstimatedPph23(invoiceLines, lines, currency),
+          sumAmounts([invoice.pph23_withheld_left, invoice.deposit_pph23_withheld_left]),
           currency,
         );
   return {

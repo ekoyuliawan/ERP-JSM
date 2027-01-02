@@ -59,7 +59,7 @@ function optionsOf(
         ppn_collected_by_customer: false,
         outstanding,
         pph23_withheld_left: pph23WithheldLeft,
-        total_deposit_pph23: depositPph23,
+        deposit_pph23_withheld_left: depositPph23,
         tax,
       },
     ],
@@ -693,31 +693,36 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.creditMadeLabel)).toBe(credit);
   });
 
-  it('mengurangi taksiran jasa yang tersisa dengan PPh 23 uang muka yang dipotong faktur itu', async () => {
-    server.use(
-      signedInAs(admin),
-      // 100.000 of the 240.000 was withheld on the Uang Muka, so 140.000 was on the invoice.
-      http.get('/api/v1/credit-notes/form-options', ({ response }) =>
-        response(200).json(optionsOf('0', recorded, '140000', '100000')),
-      ),
-      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
-        response(200).json({ items: [serviceWithPph23] }),
-      ),
-    );
-    const user = await openNew();
-    await startNote(user);
-    await checkAll(user);
-    await waitFor(() => {
-      expect(amountOf(1)).toHaveValue('12.000.000,00');
-    });
-    await user.clear(amountOf(1));
-    await user.type(amountOf(1), '6000000');
+  it.each([
+    { withheld: '140000', deposit: '100000' },
+    { withheld: '0', deposit: '240000' },
+  ])(
+    'mengoreksi juga PPh 23 yang dipotong atas uang muka: $withheld di faktur dan $deposit di uang muka',
+    async ({ withheld, deposit }) => {
+      server.use(
+        signedInAs(admin),
+        http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+          response(200).json(optionsOf('0', recorded, withheld, deposit)),
+        ),
+        http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+          response(200).json({ items: [serviceWithPph23] }),
+        ),
+      );
+      const user = await openNew();
+      await startNote(user);
+      await checkAll(user);
+      await waitFor(() => {
+        expect(amountOf(1)).toHaveValue('12.000.000,00');
+      });
+      await user.clear(amountOf(1));
+      await user.type(amountOf(1), '6000000');
 
-    // What stays is estimated at 120.000 less the deposit's 100.000: only 20.000 stays withheld.
-    await waitFor(() => {
-      expect(figure(text.pph23CorrectionLabel)).toBe('120.000,00');
-    });
-  });
+      // 240.000 was withheld in all, and what stays is estimated at 120.000.
+      await waitFor(() => {
+        expect(figure(text.pph23CorrectionLabel)).toBe('120.000,00');
+      });
+    },
+  );
 
   it('mengoreksi sisa PPh 23 dipotong atas separuh jasa yang tersisa sesudah Nota Kredit lain diposting', async () => {
     // A first Nota Kredit posted for 6.000.000 corrected 120.000 of the 240.000 withheld; this one cancels the rest.

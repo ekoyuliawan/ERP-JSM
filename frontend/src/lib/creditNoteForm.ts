@@ -181,10 +181,10 @@ export function buyerNoteGaps(
 
 /**
  * The PPh 23 a Nota Kredit corrects, as the server computes it at Posting: what the Customer withheld on the
- * invoice that no Nota Kredit has corrected yet, less the Perkiraan PPh 23 of the services that stay once this Nota
+ * invoice and on its Uang Muka that no Nota Kredit has corrected yet, less the Perkiraan PPh 23 of the services that stay once this Nota
  * Kredit cancels its share (remainingEstimate), and never below nothing. The Bukti Potong need only cover the PPh 23
  * of the services still given, so only the excess is corrected. The correction takes the receivable down with the
- * Total, and the Bukti Potong of the invoice wait for a corrected one.
+ * Total, and those Bukti Potong wait for a corrected one.
  */
 export function pph23Correction(
   remainingEstimate: string,

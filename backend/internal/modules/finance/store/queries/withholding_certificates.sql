@@ -104,14 +104,24 @@ FROM fin_withholding_certificates
 WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND amount > 0 AND withheld_date <= sqlc.arg(as_of)::date
 GROUP BY customer_id;
 
--- name: LockWithholdingCertificatesOfInvoice :many
--- The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
--- Credit Note changes them meanwhile. Locked in id order, as every other lock of several certificates is.
-SELECT id, status, amount, withheld_date, created_at, line_no
+-- name: LockWithholdingCertificatesOfSale :many
+-- The certificates a Customer withheld from one Sales Invoice and from the Uang Muka Pelanggan it deducts, held until
+-- the tx ends so that no receipt or other Credit Note changes them meanwhile: one deposit is deducted by several
+-- invoices. Locked in one statement in id order, as every other lock of several certificates is.
+SELECT id, invoice_kind, invoice_id, amount, withheld_date, created_at, line_no
 FROM fin_withholding_certificates
-WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id
+WHERE (invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id)
+   OR (invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY(@deposit_ids::uuid[]))
 ORDER BY id
 FOR UPDATE;
+
+-- name: ListWithholdingOfDeposits :many
+-- What each Bukti Potong of the Uang Muka Pelanggan still holds, once per reduction a Credit Note holds off it. One
+-- statement, so that what is held and what was taken off are of the same moment.
+SELECT c.invoice_id AS deposit_id, c.id AS certificate_id, c.amount, r.credit_note_id, r.amount AS taken
+FROM fin_withholding_certificates c
+LEFT JOIN fin_withholding_certificate_reductions r ON r.certificate_id = c.id AND r.restored_at IS NULL
+WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY(@deposit_ids::uuid[]);
 
 -- name: ReduceWithholdingCertificate :exec
 -- A RECEIVED certificate now worth less than the Bukti Potong in the Customer's hands waits for its correction;
