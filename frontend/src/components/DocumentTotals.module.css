@@ -9,6 +9,11 @@
   margin-bottom: var(--ant-margin);
 }
 
+/* A sentence said under the rows wraps rather than widen them across the sheet. */
+.totals > [role='status'] {
+  max-width: calc(2 * var(--ant-notes-width));
+}
+
 .row {
   display: flex;
   justify-content: space-between;

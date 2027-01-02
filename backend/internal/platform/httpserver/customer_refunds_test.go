@@ -416,6 +416,12 @@ func TestACustomerRefundIsToldOfTheOtherDiajukanRefundsOfItsCustomer(t *testing.
 	if got := refunds(w.customerCredit(t, w.sinar).PendingRefunds); got != told {
 		t.Errorf("pending of the credit = %q, want %q", got, told)
 	}
+	// The credit is read with customer.read alone, which shows no refund that is not posted.
+	grantUser(t, w.Pool, "pelihat@jsm.co.id", map[string][]string{"Pelihat Pelanggan": {"customer.read"}})
+	res := call(t, http.MethodGet, w.srv.URL+"/api/v1/customers/"+w.sinar.ID+"/credit", nil, loginAs(t, w.srv.URL, "pelihat@jsm.co.id"))
+	if got := refunds(decodeInto[customerCredit](t, res).PendingRefunds); res.status != http.StatusOK || got != "" {
+		t.Errorf("pending without a refund permission: status %d, %q, want 200 and none", res.status, got)
+	}
 	// Together they are more than the credit: told, never refused.
 	second = decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, w.admin, "submit", second.ID, second.Version))
 	if got, want := w.refundStanding(t, second.ID), "400000 ["+told+"]"; got != want {

@@ -101,6 +101,40 @@ describe('Detail Saldo Awal Utang', () => {
     ).toBeInTheDocument();
   });
 
+  it('menyebut Pembayaran Vendor yang diajukan beserta tagihan lama yang akan dibayarnya', async () => {
+    const posted = paid();
+    const claim = {
+      vendor_payment_id: '0190f1d2-0000-7000-8000-00000000b102',
+      draft_code: 'DRAFT-0031',
+      approved: false,
+      settled: '1000000',
+    };
+    await open({
+      ...posted,
+      lines: posted.lines.map((line, index) =>
+        index === 0 && line.settlement
+          ? { ...line, settlement: { ...line.settlement, pending_payments: [claim] } }
+          : line,
+      ),
+    });
+
+    const related = within(screen.getByRole('region', { name: messages.vendorPayments.title }));
+    expect(related.getByRole('link', { name: 'DRAFT-0031' })).toHaveAttribute(
+      'href',
+      '/purchasing/payments/0190f1d2-0000-7000-8000-00000000b102',
+    );
+    // What it would pay, and of which old bill.
+    const item = related
+      .getAllByRole('listitem')
+      .find((each) => within(each).queryByText('DRAFT-0031'));
+    if (item === undefined) {
+      throw new Error('no entry DRAFT-0031');
+    }
+    const entry = within(item);
+    expect(entry.getByText(amountText('1.000.000,00'))).toBeInTheDocument();
+    expect(entry.getByText('LAMA-0412')).toBeInTheDocument();
+  });
+
   it('tidak menawarkan ubah kepada User tanpa opening_payable.create', async () => {
     await open(openingPayable.draft(), openingPayableReader);
 

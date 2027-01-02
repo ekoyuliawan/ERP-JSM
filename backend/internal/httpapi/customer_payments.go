@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
@@ -130,6 +131,10 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 	if request.Params.Date != nil {
 		asOf = &request.Params.Date.Time
 	}
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	credit, err := s.sales.CustomerCredit(ctx, request.CustomerId, asOf)
 	if err != nil {
 		return nil, err
@@ -145,8 +150,13 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 			Amount: source.Amount, Used: source.Used, Available: source.Available, Uses: uses,
 		})
 	}
+	// The uses above name posted refunds only; one not posted yet is told to who works with refunds.
+	var pending []sales.PendingRefund
+	if user.Can(core.Permission(gen.PermissionCustomerRefundRead)) || user.Can(core.Permission(gen.PermissionCustomerRefundCreate)) {
+		pending = credit.PendingRefunds
+	}
 	return gen.GetCustomerCredit200JSONResponse{
-		Currency: toCurrency(credit.Currency), Available: credit.Available, Sources: sources, PendingRefunds: toPendingRefunds(credit.PendingRefunds),
+		Currency: toCurrency(credit.Currency), Available: credit.Available, Sources: sources, PendingRefunds: toPendingRefunds(pending),
 	}, nil
 }
 

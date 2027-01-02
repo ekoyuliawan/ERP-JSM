@@ -51,11 +51,11 @@
   color: var(--ant-color-text-secondary);
 }
 
-/* A rule parts them from what counts. */
+/* A heavier break than between two entries parts them from what counts. */
 .waiting {
-  margin-top: var(--ant-margin-xs);
+  margin-top: var(--ant-margin-md);
   padding-top: var(--ant-padding-xs);
-  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-top: var(--ant-line-width) solid var(--ant-color-border);
 }
 
 .secondary {

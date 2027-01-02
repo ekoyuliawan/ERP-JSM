@@ -7940,7 +7940,7 @@ export interface components {
       /** @description Σ tersedia semua sumber */
       available: components['schemas']['Decimal4'];
       sources: components['schemas']['CreditSource'][];
-      /** @description Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting */
+      /** @description Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting; kosong tanpa customer_refund.read dan customer_refund.create */
       pending_refunds: components['schemas']['PendingCustomerRefund'][];
     };
     /** @description Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi. */

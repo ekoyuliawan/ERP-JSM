@@ -16366,7 +16366,7 @@ components:
           items:
             $ref: "#/components/schemas/CreditSource"
         pending_refunds:
-          description: Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting
+          description: Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting; kosong tanpa customer_refund.read dan customer_refund.create
           type: array
           items:
             $ref: "#/components/schemas/PendingCustomerRefund"

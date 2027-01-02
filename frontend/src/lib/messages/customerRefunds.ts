@@ -7,7 +7,8 @@ export const customerRefunds = {
     overOutstanding: 'Bersama pengembalian ini melebihi Kredit Pelanggan.',
     overOutstandingOf: (available: string) =>
       `Bersama pengembalian ini melebihi Kredit Pelanggan ${available}.`,
-    over: (customer: string) => `Kredit Pelanggan ${customer} bisa dikembalikan melebihi tersedia`,
+    over: (customer: string) =>
+      `Kredit Pelanggan ${customer} bisa dikembalikan melebihi yang tersedia`,
     alsoElsewhere: (customer: string) => `Pelanggan ${customer} punya pengembalian lain`,
   },
   title: 'Pengembalian Dana Pelanggan',

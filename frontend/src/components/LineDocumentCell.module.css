@@ -49,4 +49,10 @@
     height: var(--ant-line-width);
     clip-path: inset(50%);
   }
+
+  /* Against the number itself, whose column is the narrowest: the icon's own margin is the room
+     between them, and with a gap it was cut. */
+  .row > output:first-child + .mark {
+    margin-inline-start: calc(-1 * var(--ant-margin-xs));
+  }
 }

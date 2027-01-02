@@ -3529,7 +3529,7 @@ type CustomerCredit struct {
 	Available Decimal4 `json:"available"`
 	Currency  Currency `json:"currency"`
 
-	// PendingRefunds Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting
+	// PendingRefunds Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting; kosong tanpa customer_refund.read dan customer_refund.create
 	PendingRefunds []PendingCustomerRefund `json:"pending_refunds"`
 	Sources        []CreditSource          `json:"sources"`
 }
