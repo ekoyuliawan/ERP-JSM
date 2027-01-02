@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type ListView, type RowHeight, keepListView, readListView } from '../lib/listView';
 import { besideList } from '../theme';
 import { useMediaQueries } from './useMediaQuery';
+import { usePrinting } from './usePrinting';
 
 /** A column as far as whether it is shown goes. */
 export interface ViewedColumn {
@@ -41,7 +42,8 @@ export interface ListViewControl {
  * kept in the browser for `list`, and wins over what the width of the window leaves out. The window
  * leaves out by the longest a column may hold; where the words of the page leave room, the column
  * stays (#805). Only a page whose words need the room takes it away again, and it then stays away
- * while the list is open at this width, so paging does not make columns come and go.
+ * while the list is open at this width, so paging does not make columns come and go. Paper does
+ * not scroll, so it has every column the User did not hide (#814).
  */
 export function useListView(
   list: string,
@@ -113,8 +115,9 @@ export function useListView(
   if (measured && kept?.length !== back.length) {
     setFound({ at, came: back });
   }
+  const printing = usePrinting();
   const shown = new Set(
-    wanted.flatMap(({ key }) => (left.has(key) && !back.includes(key) ? [] : [key])),
+    wanted.flatMap(({ key }) => (!printing && left.has(key) && !back.includes(key) ? [] : [key])),
   );
 
   return {

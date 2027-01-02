@@ -1,12 +1,14 @@
 import { ConfigProvider, Table, type TableColumnsType } from 'antd';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { usePrinting } from '../hooks/usePrinting';
 import { ageGroups, creditDeduction } from '../lib/aging';
 import type { AgingAmounts, AgingBill, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
 import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
+import { wordsFit } from '../lib/words';
 import { longFiguresPaperTheme, windowQueries } from '../theme';
 import { CutText } from './CutText';
 import { DocumentNumber } from './DocumentNumber';
@@ -150,12 +152,18 @@ function columns(
             }
             // A number typed by hand can be as long as a name: on screen it is cut where there is
             // no more room for it.
-            return printed ? (
-              // As wide as a number of the company's own, which is never broken in two.
-              <div style={{ minWidth: '16ch' }}>
-                <ReportName>{row.line.label}</ReportName>
-              </div>
-            ) : (
+            if (printed) {
+              // A number is never broken in two (#814). Only one no sheet holds turns where it
+              // must, beside room for a number of the company's own.
+              return wordsFit(row.line.label) ? (
+                row.line.label
+              ) : (
+                <div style={{ minWidth: '16ch' }}>
+                  <ReportName>{row.line.label}</ReportName>
+                </div>
+              );
+            }
+            return (
               <div className={boundedClass}>
                 <LineLink line={row.line}>
                   <CutText whole={row.line.label} />
@@ -278,14 +286,17 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
   const below1366 = useMediaQuery(windowQueries.below1366);
   const below1440 = useMediaQuery(windowQueries.below1440);
   const long = longest > longestOnPaper;
+  // Ctrl P draws the page on screen too, and its paper has what the window gave up (#814).
+  const printing = usePrinting();
+  const all = printed || printing;
   const shown = {
-    date: printed || !(below1366 || (long && below1440)),
-    dueDate: printed || !below1240,
-    daysOverdue: printed || !below1240,
+    date: all || !(below1366 || (long && below1440)),
+    dueDate: all || !below1240,
+    daysOverdue: all || !below1240,
   };
   const facts = factCount(shown);
   // Paper does not scroll: ten columns of the longest amounts are set small enough to be whole.
-  const paperTheme = printed && long ? longFiguresPaperTheme : {};
+  const paperTheme = all && long ? longFiguresPaperTheme : {};
   const last = facts + ageGroups.length;
   const table = (
     <ReportTable<AgingRow>
@@ -293,7 +304,7 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(text, minorUnit, printed, shown, figures?.parties.length === 0)}
+      columns={columns(text, minorUnit, all, shown, figures?.parties.length === 0)}
       dataSource={figures === undefined ? undefined : rowsOf(figures.parties, text)}
       loading={loading}
       emptyText={text.empty}
