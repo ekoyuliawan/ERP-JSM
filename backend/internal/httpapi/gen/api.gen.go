@@ -563,12 +563,21 @@ func (e ErrorCode) Valid() bool {
 
 // Defines values for FiscalPeriodCloseWarningKind.
 const (
+	CloseWarningDraftDocuments     FiscalPeriodCloseWarningKind = "DRAFT_DOCUMENTS"
+	CloseWarningMissingTaxInvoices FiscalPeriodCloseWarningKind = "MISSING_TAX_INVOICES"
+	CloseWarningSubmittedDocuments FiscalPeriodCloseWarningKind = "SUBMITTED_DOCUMENTS"
 	CloseWarningUnreversedJournals FiscalPeriodCloseWarningKind = "UNREVERSED_JOURNALS"
 )
 
 // Valid indicates whether the value is a known member of the FiscalPeriodCloseWarningKind enum.
 func (e FiscalPeriodCloseWarningKind) Valid() bool {
 	switch e {
+	case CloseWarningDraftDocuments:
+		return true
+	case CloseWarningMissingTaxInvoices:
+		return true
+	case CloseWarningSubmittedDocuments:
+		return true
 	case CloseWarningUnreversedJournals:
 		return true
 	default:
@@ -762,60 +771,6 @@ func (e JournalSide) Valid() bool {
 	case JournalSideCredit:
 		return true
 	case JournalSideDebit:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PendingDocumentDocumentType.
-const (
-	PendingDocumentDocumentTypeCUSTOMERDEPOSIT                      PendingDocumentDocumentType = "CUSTOMER_DEPOSIT"
-	PendingDocumentDocumentTypePendingDocumentTypeAPBill            PendingDocumentDocumentType = "AP_BILL"
-	PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
-	PendingDocumentDocumentTypePendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
-	PendingDocumentDocumentTypePendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
-	PendingDocumentDocumentTypePendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
-	PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
-	PendingDocumentDocumentTypePendingDocumentTypeCustomerRefund    PendingDocumentDocumentType = "CUSTOMER_REFUND"
-	PendingDocumentDocumentTypePendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
-	PendingDocumentDocumentTypePendingDocumentTypeOpeningPayable    PendingDocumentDocumentType = "OPENING_PAYABLE"
-	PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
-	PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
-	PendingDocumentDocumentTypePendingDocumentTypeVendorPayment     PendingDocumentDocumentType = "VENDOR_PAYMENT"
-	PendingDocumentDocumentTypeVENDORDEPOSIT                        PendingDocumentDocumentType = "VENDOR_DEPOSIT"
-)
-
-// Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
-func (e PendingDocumentDocumentType) Valid() bool {
-	switch e {
-	case PendingDocumentDocumentTypeCUSTOMERDEPOSIT:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeAPBill:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashReceipt:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashTransfer:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCreditNote:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCustomerRefund:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeManualJournal:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeOpeningPayable:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice:
-		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeVendorPayment:
-		return true
-	case PendingDocumentDocumentTypeVENDORDEPOSIT:
 		return true
 	default:
 		return false
@@ -1497,6 +1452,60 @@ func (e SettlementStatus) Valid() bool {
 	case SettlementStatusPartial:
 		return true
 	case SettlementStatusUnpaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceDocumentType.
+const (
+	SourceDocumentTypeAPBILL            SourceDocumentType = "AP_BILL"
+	SourceDocumentTypeCASHDISBURSEMENT  SourceDocumentType = "CASH_DISBURSEMENT"
+	SourceDocumentTypeCASHRECEIPT       SourceDocumentType = "CASH_RECEIPT"
+	SourceDocumentTypeCASHTRANSFER      SourceDocumentType = "CASH_TRANSFER"
+	SourceDocumentTypeCREDITNOTE        SourceDocumentType = "CREDIT_NOTE"
+	SourceDocumentTypeCUSTOMERDEPOSIT   SourceDocumentType = "CUSTOMER_DEPOSIT"
+	SourceDocumentTypeCUSTOMERPAYMENT   SourceDocumentType = "CUSTOMER_PAYMENT"
+	SourceDocumentTypeCUSTOMERREFUND    SourceDocumentType = "CUSTOMER_REFUND"
+	SourceDocumentTypeMANUALJOURNAL     SourceDocumentType = "MANUAL_JOURNAL"
+	SourceDocumentTypeOPENINGPAYABLE    SourceDocumentType = "OPENING_PAYABLE"
+	SourceDocumentTypeOPENINGRECEIVABLE SourceDocumentType = "OPENING_RECEIVABLE"
+	SourceDocumentTypeSALESINVOICE      SourceDocumentType = "SALES_INVOICE"
+	SourceDocumentTypeVENDORDEPOSIT     SourceDocumentType = "VENDOR_DEPOSIT"
+	SourceDocumentTypeVENDORPAYMENT     SourceDocumentType = "VENDOR_PAYMENT"
+)
+
+// Valid indicates whether the value is a known member of the SourceDocumentType enum.
+func (e SourceDocumentType) Valid() bool {
+	switch e {
+	case SourceDocumentTypeAPBILL:
+		return true
+	case SourceDocumentTypeCASHDISBURSEMENT:
+		return true
+	case SourceDocumentTypeCASHRECEIPT:
+		return true
+	case SourceDocumentTypeCASHTRANSFER:
+		return true
+	case SourceDocumentTypeCREDITNOTE:
+		return true
+	case SourceDocumentTypeCUSTOMERDEPOSIT:
+		return true
+	case SourceDocumentTypeCUSTOMERPAYMENT:
+		return true
+	case SourceDocumentTypeCUSTOMERREFUND:
+		return true
+	case SourceDocumentTypeMANUALJOURNAL:
+		return true
+	case SourceDocumentTypeOPENINGPAYABLE:
+		return true
+	case SourceDocumentTypeOPENINGRECEIVABLE:
+		return true
+	case SourceDocumentTypeSALESINVOICE:
+		return true
+	case SourceDocumentTypeVENDORDEPOSIT:
+		return true
+	case SourceDocumentTypeVENDORPAYMENT:
 		return true
 	default:
 		return false
@@ -4204,11 +4213,14 @@ type FiscalPeriod struct {
 type FiscalPeriodCloseWarning struct {
 	Count int `json:"count"`
 
-	// Kind `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+	// DocumentType Jenis dokumen yang dihitung; tidak ada pada `UNREVERSED_JOURNALS`
+	DocumentType *SourceDocumentType `json:"document_type,omitempty"`
+
+	// Kind `SUBMITTED_DOCUMENTS` dan `DRAFT_DOCUMENTS` dokumen Diajukan dan Draf bertanggal di periode itu; `MISSING_TAX_INVOICES` dokumen diposting bertanggal di periode itu yang Faktur Pajaknya belum dicatat; `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
 	Kind FiscalPeriodCloseWarningKind `json:"kind"`
 }
 
-// FiscalPeriodCloseWarningKind `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+// FiscalPeriodCloseWarningKind `SUBMITTED_DOCUMENTS` dan `DRAFT_DOCUMENTS` dokumen Diajukan dan Draf bertanggal di periode itu; `MISSING_TAX_INVOICES` dokumen diposting bertanggal di periode itu yang Faktur Pajaknya belum dicatat; `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
 type FiscalPeriodCloseWarningKind string
 
 // FiscalPeriodCloseWarnings defines model for FiscalPeriodCloseWarnings.
@@ -5390,12 +5402,11 @@ type PaymentTermRef struct {
 
 // PendingDocument Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
 type PendingDocument struct {
-	Count        int64                       `json:"count"`
-	DocumentType PendingDocumentDocumentType `json:"document_type"`
-}
+	Count int64 `json:"count"`
 
-// PendingDocumentDocumentType defines model for PendingDocument.DocumentType.
-type PendingDocumentDocumentType string
+	// DocumentType Jenis Dokumen Sumber
+	DocumentType SourceDocumentType `json:"document_type"`
+}
 
 // Permission Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
 type Permission string
@@ -6087,6 +6098,9 @@ type SignInBrand struct {
 	// LogoVersion Penanda logo saat ini untuk alamat `GET /api/v1/sign-in-brand/logo?v=`; tidak ada bila belum ada logo
 	LogoVersion *string `json:"logo_version,omitempty"`
 }
+
+// SourceDocumentType Jenis Dokumen Sumber
+type SourceDocumentType string
 
 // TaxCode Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`. DPP, PPN, dan perkiraan PPh 23 dibulatkan half-up per baris ke rupiah penuh, atau ke minor unit untuk mata uang lain (ADR 0022). Rasio dan tarif tidak berubah setelah dibuat.
 type TaxCode struct {

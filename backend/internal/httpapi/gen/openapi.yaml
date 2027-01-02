@@ -8956,7 +8956,8 @@ paths:
       operationId: getFiscalPeriodCloseWarnings
       summary: Yang perlu diketahui sebelum menutup Periode Fiskal
       description: >
-        Peringatan saja: tidak ada yang menahan penutupan. Jenis yang tidak ada hitungannya tidak ikut.
+        Dari yang dihitung di sini hanya `SUBMITTED_DOCUMENTS` yang menahan penutupan, dan penutupan
+        itu sendiri yang menolaknya. Jenis yang tidak ada hitungannya tidak ikut.
       x-required-permission: fiscal_period.update
       parameters:
         - $ref: "#/components/parameters/FiscalPeriodId"
@@ -17148,6 +17149,10 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    SourceDocumentType:
+      description: Jenis Dokumen Sumber
+      type: string
+      enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE, VENDOR_DEPOSIT, CUSTOMER_DEPOSIT]
     PendingDocument:
       description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
       type: object
@@ -17155,21 +17160,7 @@ components:
       required: [document_type, count]
       properties:
         document_type:
-          type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE, VENDOR_DEPOSIT, CUSTOMER_DEPOSIT]
-          x-enum-varnames:
-            - PendingDocumentTypeManualJournal
-            - PendingDocumentTypeSalesInvoice
-            - PendingDocumentTypeOpeningReceivable
-            - PendingDocumentTypeCashDisbursement
-            - PendingDocumentTypeCashReceipt
-            - PendingDocumentTypeCashTransfer
-            - PendingDocumentTypeCustomerPayment
-            - PendingDocumentTypeCreditNote
-            - PendingDocumentTypeCustomerRefund
-            - PendingDocumentTypeAPBill
-            - PendingDocumentTypeVendorPayment
-            - PendingDocumentTypeOpeningPayable
+          $ref: "#/components/schemas/SourceDocumentType"
         count:
           type: integer
           format: int64
@@ -17862,10 +17853,21 @@ components:
       properties:
         kind:
           description: >-
-            `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal sebelum awal periode
+            `SUBMITTED_DOCUMENTS` dan `DRAFT_DOCUMENTS` dokumen Diajukan dan Draf bertanggal di
+            periode itu; `MISSING_TAX_INVOICES` dokumen diposting bertanggal di periode itu yang Faktur
+            Pajaknya belum dicatat; `UNREVERSED_JOURNALS` Jurnal Umum belum dibalik yang bertanggal
+            sebelum awal periode
           type: string
-          enum: [UNREVERSED_JOURNALS]
-          x-enum-varnames: [CloseWarningUnreversedJournals]
+          enum: [SUBMITTED_DOCUMENTS, DRAFT_DOCUMENTS, MISSING_TAX_INVOICES, UNREVERSED_JOURNALS]
+          x-enum-varnames:
+            - CloseWarningSubmittedDocuments
+            - CloseWarningDraftDocuments
+            - CloseWarningMissingTaxInvoices
+            - CloseWarningUnreversedJournals
+        document_type:
+          description: Jenis dokumen yang dihitung; tidak ada pada `UNREVERSED_JOURNALS`
+          allOf:
+            - $ref: "#/components/schemas/SourceDocumentType"
         count:
           type: integer
     ManualJournalLink:

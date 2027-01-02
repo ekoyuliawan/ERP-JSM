@@ -69,20 +69,21 @@ func (q *Queries) CountFiscalYears(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countPendingManualJournals = `-- name: CountPendingManualJournals :one
+const countManualJournalsDated = `-- name: CountManualJournalsDated :one
 SELECT count(*)
 FROM fin_manual_journals
-WHERE status = 'SUBMITTED' AND journal_date BETWEEN $1 AND $2
+WHERE status = $1 AND journal_date BETWEEN $2 AND $3
 `
 
-type CountPendingManualJournalsParams struct {
+type CountManualJournalsDatedParams struct {
+	Status   string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
-// A SUBMITTED journal waits to be posted on its date, which a CLOSED period would refuse.
-func (q *Queries) CountPendingManualJournals(ctx context.Context, arg CountPendingManualJournalsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countPendingManualJournals, arg.FromDate, arg.ToDate)
+// What closing a Fiscal Period asks about: those in one status dated in it.
+func (q *Queries) CountManualJournalsDated(ctx context.Context, arg CountManualJournalsDatedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countManualJournalsDated, arg.Status, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

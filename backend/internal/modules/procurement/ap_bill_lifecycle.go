@@ -90,8 +90,8 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 				return checkAPBillVoid(ctx, tx, q, doc, id, void.Date)
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedAPBills(ctx, store.CountSubmittedAPBillsParams{Kind: kind, FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountAPBillsDated(ctx, store.CountAPBillsDatedParams{Status: string(status), Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
 	}

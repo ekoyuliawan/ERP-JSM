@@ -8,6 +8,7 @@ import { messages } from '../src/lib/messages/index.ts';
 import {
   answer,
   busy,
+  chooseFromMenu,
   clippedText,
   faintPlaceholders,
   openAt,
@@ -586,7 +587,7 @@ test.describe('form dokumen', () => {
     await openForm(page, 1200);
     const choose = async (line: number, action: string) => {
       await page.getByRole('button', { name: shared.lineMenu(line) }).click();
-      await page.getByRole('menuitem', { name: action }).click();
+      await chooseFromMenu(page, action);
       await expect(page.getByRole('menu')).toHaveCount(0);
     };
     const items = () =>
@@ -649,9 +650,7 @@ test.describe('form dokumen', () => {
     expect(await uncovered(last)).toBe(true);
     expect(await message(last)).toBe(true);
     await steps.getByRole('button', { name: shared.allErrors }).click();
-    await page
-      .getByRole('menuitem', { name: shared.errorOnLine(3, text.quantityPositive) })
-      .click();
+    await chooseFromMenu(page, shared.errorOnLine(3, text.quantityPositive));
     await expect(first).toBeFocused();
     expect(await uncovered(first)).toBe(true);
     expect(await message(first)).toBe(true);

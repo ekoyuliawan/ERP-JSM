@@ -59,21 +59,47 @@ func (q *Queries) CopyRevenueAccountsToInvoiceLines(ctx context.Context, salesIn
 	return err
 }
 
-const countSubmittedSalesInvoices = `-- name: CountSubmittedSalesInvoices :one
+const countInvoicesAwaitingTaxInvoice = `-- name: CountInvoicesAwaitingTaxInvoice :one
 SELECT count(*)
-FROM sls_sales_invoices
-WHERE kind = $1 AND status = 'SUBMITTED' AND invoice_date BETWEEN $2 AND $3
+FROM sls_invoice_list
+WHERE kind = $1 AND awaiting_tax_invoice AND invoice_date BETWEEN $2 AND $3
 `
 
-type CountSubmittedSalesInvoicesParams struct {
+type CountInvoicesAwaitingTaxInvoiceParams struct {
 	Kind     string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
-// A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
-func (q *Queries) CountSubmittedSalesInvoices(ctx context.Context, arg CountSubmittedSalesInvoicesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSubmittedSalesInvoices, arg.Kind, arg.FromDate, arg.ToDate)
+// What closing a Fiscal Period warns of, by the list's own definition of a Faktur Pajak still due.
+func (q *Queries) CountInvoicesAwaitingTaxInvoice(ctx context.Context, arg CountInvoicesAwaitingTaxInvoiceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countInvoicesAwaitingTaxInvoice, arg.Kind, arg.FromDate, arg.ToDate)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSalesInvoicesDated = `-- name: CountSalesInvoicesDated :one
+SELECT count(*)
+FROM sls_sales_invoices
+WHERE kind = $1 AND status = $2 AND invoice_date BETWEEN $3 AND $4
+`
+
+type CountSalesInvoicesDatedParams struct {
+	Kind     string
+	Status   string
+	FromDate time.Time
+	ToDate   time.Time
+}
+
+// What closing a Fiscal Period asks about: those in one status dated in it.
+func (q *Queries) CountSalesInvoicesDated(ctx context.Context, arg CountSalesInvoicesDatedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSalesInvoicesDated,
+		arg.Kind,
+		arg.Status,
+		arg.FromDate,
+		arg.ToDate,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

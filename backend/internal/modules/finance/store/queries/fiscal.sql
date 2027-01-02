@@ -68,11 +68,11 @@ WHERE status = 'OPEN'
 ORDER BY start_date
 LIMIT 1;
 
--- name: CountPendingManualJournals :one
--- A SUBMITTED journal waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountManualJournalsDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM fin_manual_journals
-WHERE status = 'SUBMITTED' AND journal_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND journal_date BETWEEN @from_date AND @to_date;
 
 -- name: ReopenableFiscalPeriod :one
 -- ...and only the latest CLOSED one may reopen.

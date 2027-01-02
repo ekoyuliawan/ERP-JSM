@@ -74,8 +74,8 @@ func OpeningReceivableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteOpeningReceivable(ctx, store.DeleteOpeningReceivableParams{ID: w.ID, Version: w.Version})
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedOpeningReceivables(ctx, store.CountSubmittedOpeningReceivablesParams{FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountOpeningReceivablesDated(ctx, store.CountOpeningReceivablesDatedParams{Status: string(status), FromDate: from, ToDate: to})
 			},
 		}
 	}

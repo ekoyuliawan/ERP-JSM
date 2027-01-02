@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import {
   api,
@@ -28,17 +34,25 @@ export function useFiscalYears(search: FiscalYearSearch) {
   });
 }
 
-/** What is warned of before the period is closed, asked anew every time the question opens. */
-export function useCloseWarnings(periodId: string) {
+/**
+ * What is warned of before the period is closed; none while there is no period to close. The page
+ * asks beforehand, so that the question opens at its full height and its buttons stay put, and the
+ * question asks anew every time it opens.
+ */
+export function useCloseWarnings(periodId: string | undefined) {
   return useQuery({
-    queryKey: queryKeys.fiscalYears.closeWarnings(periodId),
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', {
-          params: { path: { fiscalPeriodId: periodId } },
-        }),
-        'peringatan tutup Periode Fiskal',
-      ),
+    queryKey: queryKeys.fiscalYears.closeWarnings(periodId ?? ''),
+    queryFn:
+      periodId === undefined
+        ? skipToken
+        : async () =>
+            unwrap(
+              await api.GET('/api/v1/fiscal-periods/{fiscalPeriodId}/close-warnings', {
+                params: { path: { fiscalPeriodId: periodId } },
+              }),
+              'peringatan tutup Periode Fiskal',
+            ),
+    refetchOnMount: 'always',
     gcTime: 0,
     retry: false,
   });

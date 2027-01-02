@@ -199,20 +199,53 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 
 // FiscalPeriodCloseWarnings leaves out a kind that counts nothing.
 func (s *service) FiscalPeriodCloseWarnings(ctx context.Context, id uuid.UUID) ([]CloseWarning, error) {
-	period, err := s.q.GetFiscalPeriod(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrFiscalPeriodNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read fiscal period: %w", err)
-	}
-	unreversed, err := s.q.CountUnreversedManualJournals(ctx, period.StartDate)
-	if err != nil {
-		return nil, fmt.Errorf("count unreversed manual journals: %w", err)
-	}
 	warnings := []CloseWarning{}
-	if unreversed > 0 {
-		warnings = append(warnings, CloseWarning{Kind: CloseWarningUnreversedJournals, Count: unreversed})
+	warn := func(kind CloseWarningKind, documentType JournalSourceType, count int64) {
+		if count > 0 {
+			warnings = append(warnings, CloseWarning{Kind: kind, DocumentType: documentType, Count: count})
+		}
+	}
+	// One snapshot, so a document moving between statuses meanwhile is counted once.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		period, err := q.GetFiscalPeriod(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrFiscalPeriodNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read fiscal period: %w", err)
+		}
+		for _, w := range []struct {
+			kind   CloseWarningKind
+			status DocumentStatus
+		}{{CloseWarningSubmittedDocuments, DocumentSubmitted}, {CloseWarningDraftDocuments, DocumentDraft}} {
+			for _, doc := range s.documents {
+				n, err := doc.CountDated(ctx, tx, w.status, period.StartDate, period.EndDate)
+				if err != nil {
+					return fmt.Errorf("count %s %s: %w", w.status, doc.Type, err)
+				}
+				warn(w.kind, doc.Type, n)
+			}
+		}
+		for _, doc := range s.documents {
+			if doc.CountAwaitingTaxInvoice == nil {
+				continue
+			}
+			n, err := doc.CountAwaitingTaxInvoice(ctx, tx, period.StartDate, period.EndDate)
+			if err != nil {
+				return fmt.Errorf("count %s without a Faktur Pajak: %w", doc.Type, err)
+			}
+			warn(CloseWarningMissingTaxInvoices, doc.Type, n)
+		}
+		unreversed, err := q.CountUnreversedManualJournals(ctx, period.StartDate)
+		if err != nil {
+			return fmt.Errorf("count unreversed manual journals: %w", err)
+		}
+		warn(CloseWarningUnreversedJournals, "", unreversed)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read fiscal period close warnings: %w", err)
 	}
 	return warnings, nil
 }
@@ -369,7 +402,7 @@ func (s *service) refusePendingDocuments(ctx context.Context, tx pgx.Tx, q *stor
 	}
 	var pending []PendingDocuments
 	for _, doc := range s.documents {
-		n, err := doc.CountSubmitted(ctx, tx, period.StartDate, period.EndDate)
+		n, err := doc.CountDated(ctx, tx, DocumentSubmitted, period.StartDate, period.EndDate)
 		if err != nil {
 			return fmt.Errorf("count %s awaiting posting: %w", doc.Type, err)
 		}

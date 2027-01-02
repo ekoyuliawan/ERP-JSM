@@ -59,8 +59,8 @@ func cashTransferDocument(s *service) SourceDocument {
 		Delete: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
 			return q.WithTx(tx).DeleteCashTransfer(ctx, store.DeleteCashTransferParams{ID: w.ID, Version: w.Version})
 		},
-		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-			return q.WithTx(tx).CountPendingCashTransfers(ctx, store.CountPendingCashTransfersParams{FromDate: from, ToDate: to})
+		CountDated: func(ctx context.Context, tx pgx.Tx, status DocumentStatus, from, to time.Time) (int64, error) {
+			return q.WithTx(tx).CountCashTransfersDated(ctx, store.CountCashTransfersDatedParams{Status: string(status), FromDate: from, ToDate: to})
 		},
 		CheckVoid: s.checkCashTransferVoid,
 	}

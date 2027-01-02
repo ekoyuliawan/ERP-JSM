@@ -7,6 +7,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages/index.ts';
 import {
   answer,
+  chooseFromMenu,
   clippedText,
   onScreen,
   openAt,
@@ -414,7 +415,7 @@ test.describe('detail dokumen', () => {
     const more = page.getByRole('button', { name: cycle.moreActions });
 
     await more.click();
-    await page.getByRole('menuitem', { name: cycle.void }).click();
+    await chooseFromMenu(page, cycle.void);
     const dialog = page.getByRole('dialog');
     // Escape reaches the dialog only once it has finished appearing and taken the focus.
     await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
@@ -441,7 +442,7 @@ test.describe('detail dokumen', () => {
     await page.reload();
 
     await openMenu(page);
-    await page.getByRole('menuitem', { name: messages.salesInvoices.recordTaxInvoice }).click();
+    await chooseFromMenu(page, messages.salesInvoices.recordTaxInvoice);
     const dialog = page.getByRole('dialog');
     await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
     await expect(dialog.locator(':focus')).toHaveCount(1);

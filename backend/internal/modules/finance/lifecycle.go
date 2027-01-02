@@ -221,13 +221,18 @@ type SourceDocument struct {
 	Lock func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error)
 	// Check runs the document's own checks for stage and builds its journal. A submit check may
 	// write, e.g. freezing what the document names; a rejection rolls that back with tx.
-	Check          func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error)
-	MarkSubmitted  func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
-	MarkDraft      func(ctx context.Context, tx pgx.Tx, w ReturnedWrite) (int64, error)
-	MarkPosted     func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error)
-	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
-	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
-	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
+	Check         func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error)
+	MarkSubmitted func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
+	MarkDraft     func(ctx context.Context, tx pgx.Tx, w ReturnedWrite) (int64, error)
+	MarkPosted    func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error)
+	MarkVoided    func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
+	Delete        func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
+	// CountDated counts the documents in status dated from from to to, by the date they post on: what
+	// closing a Fiscal Period refuses over or warns of.
+	CountDated func(ctx context.Context, tx pgx.Tx, status DocumentStatus, from, to time.Time) (int64, error)
+	// CountAwaitingTaxInvoice, optional, counts the POSTED documents dated from from to to whose
+	// Faktur Pajak is not recorded, as their own list queues them.
+	CountAwaitingTaxInvoice func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
 	// MarkApproved records the Approval of a SUBMITTED document (ADR 0026), and Lock reads it as
 	// Approved. MarkDraft drops it.
 	MarkApproved func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
@@ -251,8 +256,8 @@ func (d SourceDocument) missingParts() []string {
 	if d.Label == "" {
 		missing = append(missing, "Label")
 	}
-	if d.CountSubmitted == nil {
-		missing = append(missing, "CountSubmitted")
+	if d.CountDated == nil {
+		missing = append(missing, "CountDated")
 	}
 	if d.Sequence == "" {
 		missing = append(missing, "Sequence")
