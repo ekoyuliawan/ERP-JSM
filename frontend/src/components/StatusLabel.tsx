@@ -13,11 +13,20 @@ interface StatusLabelProps {
   solid?: boolean;
   /** The status itself, for what reads the page rather than looks at it. */
   status?: string;
+  /** Where the row has no room for the name: it is still read out. */
+  iconOnly?: boolean;
   children: React.ReactNode;
 }
 
 /** Where a record stands: a coloured icon and its name, without a background. */
-export function StatusLabel({ Icon, tone, solid = false, status, children }: StatusLabelProps) {
+export function StatusLabel({
+  Icon,
+  tone,
+  solid = false,
+  status,
+  iconOnly = false,
+  children,
+}: StatusLabelProps) {
   const colour = tone === undefined ? undefined : styles[tone];
   return (
     <span className={styles.status}>
@@ -26,7 +35,7 @@ export function StatusLabel({ Icon, tone, solid = false, status, children }: Sta
         {...(solid && { weight: 'fill' as const })}
         className={`${styles.icon ?? ''} ${colour ?? ''}`}
       />
-      <span className={styles.name} data-status={status}>
+      <span className={iconOnly ? styles.said : styles.name} data-status={status}>
         {children}
       </span>
     </span>

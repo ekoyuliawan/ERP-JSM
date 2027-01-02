@@ -128,6 +128,8 @@ describe('Alasan dikembalikan', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(sent).toEqual([{ version: 4 }, { version: 4, reason }]);
+    // Where it stands, as the list and the form say it (#800).
+    expect(document.querySelector('[data-status="DRAFT"]')).toHaveTextContent(cycle.returnedLabel);
     expect(trailStep(cycle.returnedLabel)).toHaveTextContent(reviewer.name);
     expect(trailStep(cycle.returnedLabel)).toHaveTextContent(
       `${cycle.returnReasonShownLabel}: ${reason}`,

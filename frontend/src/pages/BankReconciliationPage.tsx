@@ -37,6 +37,7 @@ import { reconciliationLineColumns } from '../components/reconciliationLineColum
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -53,6 +54,7 @@ import {
   tickedIdsOf,
 } from '../lib/bankReconciliation';
 import { formatDate, formatDateTime } from '../lib/dates';
+import { narrowForWords } from '../lib/journalWords';
 import { messages } from '../lib/messages';
 import { formatAmount, subtractAmounts } from '../lib/money';
 import { scrollWorkToTop } from '../lib/pageScroller';
@@ -115,6 +117,7 @@ interface WorkspaceProps {
 function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps) {
   usePageHelp(messages.help.reconciliation);
   const { token } = theme.useToken();
+  const narrow = useMediaQuery(narrowForWords);
   const minorUnit = reconciliation.currency.minor_unit;
   const isDraft = reconciliation.status === 'DRAFT';
   const editable = isDraft && can(me, 'bank_reconciliation.create');
@@ -258,7 +261,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         />
       ),
     },
-    ...reconciliationLineColumns(format, wholeClass),
+    ...reconciliationLineColumns(format, wholeClass, false, narrow),
   ];
   // Each column is held at what its longest value in any line needs, so none moves as the tab or
   // the search changes which lines are shown. A minimum only: a longer value still widens it.

@@ -687,7 +687,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         titleDescribedBy={postedBefore.notice === undefined ? undefined : noticeId}
         standing={
           <>
-            <DocumentStatusLabel status={current.status} approval={current.approval_state} />
+            <DocumentStatusLabel
+              status={current.status}
+              approval={current.approval_state}
+              returned={current.trail.returned_by !== undefined}
+            />
             {incomplete && <IncompleteLabel />}
             {arrangement.standing?.(current)}
           </>

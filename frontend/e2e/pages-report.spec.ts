@@ -1338,7 +1338,7 @@ test.describe('halaman kerja akuntan', () => {
       partyName,
     );
 
-  for (const [name, path, instead] of [
+  const partyPages = [
     [
       'Buku Besar',
       `/finance/general-ledger?account_id=${namedLedger.account.id}`,
@@ -1349,7 +1349,8 @@ test.describe('halaman kerja akuntan', () => {
       `/cash-bank/reconciliations/${reconciliation.id}`,
       namedReconciliationAnswers,
     ],
-  ] as const) {
+  ] as const;
+  for (const [name, path, instead] of partyPages) {
     test(`${name} memperlihatkan nama pihak 31 huruf utuh, tanpa mengulang nomornya`, async ({
       page,
     }) => {
@@ -1365,6 +1366,76 @@ test.describe('halaman kerja akuntan', () => {
       }
     });
   }
+
+  // In a narrow window the name comes first, without the words a journal opens with (#791).
+  for (const [name, path, instead] of partyPages) {
+    test(`${name} di 1024px menaruh nama pihak di depan Keterangan`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 650 });
+      await openAt(page, path, page.locator('main table').first(), instead);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator(busy)).toHaveCount(0);
+
+      const rows = page.locator('main tbody tr').filter({ hasText: partyName });
+      await expect(rows).toHaveCount(journalsOfDocuments.length);
+      for (const [index, { description, number }] of journalsOfDocuments.entries()) {
+        const words = rows.nth(index).locator('[aria-hidden="true"]', { hasText: partyName });
+        await expect(words).toHaveText(partyName);
+        // Most of the name is in view.
+        expect(await words.evaluate((each) => each.clientWidth)).toBeGreaterThanOrEqual(150);
+        await words.hover();
+        await expect(page.getByRole('tooltip')).toHaveText(description.replace(`${number} `, ''));
+        await page.mouse.move(0, 0);
+        await expect(page.getByRole('tooltip')).toBeHidden();
+      }
+    });
+  }
+
+  // The words of the label would take the whole Keterangan and leave no room for the reason (#810).
+  test('baris pembalik di Buku Besar 1024px menyisakan Keterangan bagi alasannya', async ({
+    page,
+  }) => {
+    const [first] = namedLedger.items;
+    const reason = 'Salah memasukkan nominal tagihan';
+    await page.setViewportSize({ width: 1024, height: 650 });
+    await openAt(
+      page,
+      `/finance/general-ledger?account_id=${namedLedger.account.id}`,
+      page.locator('main table').first(),
+      {
+        ...answers,
+        '/api/v1/reports/general-ledger': {
+          ...namedLedger,
+          total: 1,
+          items: [
+            {
+              ...first,
+              entry_kind: 'REVERSAL',
+              description: reason,
+              cost_center: { id: namedLedger.account.id, code: 'OPS-JKT', name: 'Operasional' },
+            },
+          ],
+        },
+      },
+    );
+    await page.waitForLoadState('networkidle');
+
+    const text = page.locator('main tbody span').getByText(reason, { exact: true }).first();
+    // A dozen letters of it are in view, before the ellipsis.
+    const inView = await text.evaluate((own) => {
+      const box = own.closest('td');
+      return (box?.getBoundingClientRect().right ?? 0) - own.getBoundingClientRect().left;
+    });
+    expect(inView).toBeGreaterThanOrEqual(75);
+    // The word gave way to its icon; pointing at the row's words says it.
+    await page.locator('main tbody [aria-hidden="true"]', { hasText: reason }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText(`${messages.reports.reversal} · ${reason}`);
+    // Ctrl P keeps the word.
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await expect(
+      page.locator('main tbody').getByText(messages.reports.reversal, { exact: true }),
+    ).toBeVisible();
+  });
 
   test('tautan bulan tidak bergeser saat dipilih', async ({ page }) => {
     await visit(page, '/finance/trial-balance', answers);
