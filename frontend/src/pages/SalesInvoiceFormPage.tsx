@@ -36,6 +36,7 @@ import {
   useOpenCustomerDeposits,
 } from '../hooks/useSalesInvoices';
 import { useSourceDocument } from '../hooks/useSourceDocument';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import type {
   InvoiceCustomer,
   OpenCustomerDeposit,
@@ -81,6 +82,7 @@ import {
   isIncompleteSalesLine,
 } from '../lib/salesInvoiceForm';
 import { documentPermission, salesInvoices } from '../lib/sourceDocuments';
+import { windowQueries } from '../theme';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -266,6 +268,7 @@ function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellP
   // Read here, so that a cell is drawn again only for these: with 2,000 choices a line, a query
   // nobody read from would draw them all at every fetch.
   const { data, isError, refetch } = useLastPrices(seesPrices ? customerId : '');
+  const tight = useMediaQuery(windowQueries.below1366);
   return (
     <RefSelect
       control={control}
@@ -282,6 +285,7 @@ function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellP
         unitOf: (itemId) => catalog.items.get(itemId)?.unit,
         prices: seesPrices ? { data, isError, refetch } : undefined,
         minorUnit: currency.minor_unit,
+        tight,
         footer: (
           <ItemChoiceFooter
             canCreate={me.data !== undefined && can(me.data, 'item.create')}
