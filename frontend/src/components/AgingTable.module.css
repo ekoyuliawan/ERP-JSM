@@ -7,4 +7,9 @@
   tr:has(.heading) {
     break-after: avoid;
   }
+
+  /* A number typed by hand, such as a Vendor's on Umur Utang, is not broken in two (#814). */
+  tbody td [data-short-words] {
+    overflow-wrap: normal;
+  }
 }

@@ -45,48 +45,6 @@ func (q *Queries) CancelWithholdingCertificateReceipts(ctx context.Context, ids 
 	return result.RowsAffected(), nil
 }
 
-const countWithholdingCertificates = `-- name: CountWithholdingCertificates :one
-SELECT count(*)
-FROM fin_withholding_certificates
-WHERE ($1::text IS NULL OR status = $1::text)
-  AND ($2::uuid IS NULL OR customer_id = $2::uuid)
-  AND ($3::date IS NULL OR withheld_date >= $3::date)
-  AND ($4::date IS NULL OR withheld_date <= $4::date)
-  AND ($5::text IS NULL
-       OR customer_payment_number ILIKE $5::text
-       OR invoice_number ILIKE $5::text
-       OR number ILIKE $5::text
-       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
-                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE $5::text)
-       OR customer_id = ANY($6::uuid[])
-       OR amount = $7::numeric)
-`
-
-type CountWithholdingCertificatesParams struct {
-	Status            *string
-	CustomerID        *uuid.UUID
-	DateFrom          *time.Time
-	DateTo            *time.Time
-	SearchPattern     *string
-	SearchCustomerIds []uuid.UUID
-	SearchAmount      decimal.NullDecimal
-}
-
-func (q *Queries) CountWithholdingCertificates(ctx context.Context, arg CountWithholdingCertificatesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countWithholdingCertificates,
-		arg.Status,
-		arg.CustomerID,
-		arg.DateFrom,
-		arg.DateTo,
-		arg.SearchPattern,
-		arg.SearchCustomerIds,
-		arg.SearchAmount,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const deletePendingWithholdingCertificatesOfPayment = `-- name: DeletePendingWithholdingCertificatesOfPayment :exec
 DELETE FROM fin_withholding_certificates
 WHERE customer_payment_id = $1 AND status = 'PENDING'
@@ -679,6 +637,55 @@ type RestoreWithholdingReductionParams struct {
 func (q *Queries) RestoreWithholdingReduction(ctx context.Context, arg RestoreWithholdingReductionParams) error {
 	_, err := q.db.Exec(ctx, restoreWithholdingReduction, arg.Now, arg.ID)
 	return err
+}
+
+const totalWithholdingCertificates = `-- name: TotalWithholdingCertificates :one
+SELECT count(*) AS certificates, COALESCE(sum(amount), 0)::numeric AS amount
+FROM fin_withholding_certificates
+WHERE ($1::text IS NULL OR status = $1::text)
+  AND ($2::uuid IS NULL OR customer_id = $2::uuid)
+  AND ($3::date IS NULL OR withheld_date >= $3::date)
+  AND ($4::date IS NULL OR withheld_date <= $4::date)
+  AND ($5::text IS NULL
+       OR customer_payment_number ILIKE $5::text
+       OR invoice_number ILIKE $5::text
+       OR number ILIKE $5::text
+       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
+                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE $5::text)
+       OR customer_id = ANY($6::uuid[])
+       OR amount = $7::numeric)
+`
+
+type TotalWithholdingCertificatesParams struct {
+	Status            *string
+	CustomerID        *uuid.UUID
+	DateFrom          *time.Time
+	DateTo            *time.Time
+	SearchPattern     *string
+	SearchCustomerIds []uuid.UUID
+	SearchAmount      decimal.NullDecimal
+}
+
+type TotalWithholdingCertificatesRow struct {
+	Certificates int64
+	Amount       decimal.Decimal
+}
+
+// How many the filters leave, and the PPh 23 they hold, over every page. A voided Customer Payment
+// leaves none behind, so nothing here is to be left out.
+func (q *Queries) TotalWithholdingCertificates(ctx context.Context, arg TotalWithholdingCertificatesParams) (TotalWithholdingCertificatesRow, error) {
+	row := q.db.QueryRow(ctx, totalWithholdingCertificates,
+		arg.Status,
+		arg.CustomerID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchCustomerIds,
+		arg.SearchAmount,
+	)
+	var i TotalWithholdingCertificatesRow
+	err := row.Scan(&i.Certificates, &i.Amount)
+	return i, err
 }
 
 const unreceivedWithholdingCertificateAging = `-- name: UnreceivedWithholdingCertificateAging :many

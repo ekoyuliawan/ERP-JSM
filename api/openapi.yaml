@@ -16678,7 +16678,7 @@ components:
     WithholdingCertificatePage:
       type: object
       additionalProperties: false
-      required: [items, total, currency]
+      required: [items, total, total_amount, currency]
       properties:
         items:
           type: array
@@ -16690,6 +16690,9 @@ components:
         total:
           description: Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini
           type: integer
+        total_amount:
+          description: Jumlah PPh 23 dipotong seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini
+          $ref: "#/components/schemas/Decimal4"
     WithholdingCertificateList:
       type: object
       additionalProperties: false

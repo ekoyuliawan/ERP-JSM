@@ -38,8 +38,10 @@ WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
 ORDER BY withheld_date, customer_payment_number, line_no
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountWithholdingCertificates :one
-SELECT count(*)
+-- name: TotalWithholdingCertificates :one
+-- How many the filters leave, and the PPh 23 they hold, over every page. A voided Customer Payment
+-- leaves none behind, so nothing here is to be left out.
+SELECT count(*) AS certificates, COALESCE(sum(amount), 0)::numeric AS amount
 FROM fin_withholding_certificates
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR customer_id = sqlc.narg(customer_id)::uuid)

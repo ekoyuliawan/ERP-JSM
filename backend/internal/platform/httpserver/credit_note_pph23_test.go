@@ -75,6 +75,9 @@ func TestACreditNoteCorrectsThePPh23TheCustomerWithheldOnTheCancelledServicesAnd
 	if len(got) != 1 || got[0].Amount != "100000" || got[0].Status != "CORRECTION_PENDING" || valueOf(got[0].Number) != "BP-001" {
 		t.Errorf("certificates = %s, want one of 100000 CORRECTION_PENDING still numbered BP-001", summaries(got))
 	}
+	if total := w.certificateTotal(t, ""); total != "100000" {
+		t.Errorf("total = %s, want the 100000 the correction leaves", total)
+	}
 }
 
 // halfPaidWithPPh23 posts an invoice of one 10000000 service with PPN (total 11100000, Faktur Pajak recorded) whose

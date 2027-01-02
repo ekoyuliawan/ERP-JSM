@@ -10,6 +10,8 @@ Two tickets run side by side only when they edit no common hand-written file; ge
 - change the same module's lifecycle, Posting or the same `Service` file;
 - change the same GLOSSARY entry or ADR decision.
 
+Compare with the files of every **open PR** too (`gh api 'repos/{owner}/{repo}/pulls/<N>/files?per_page=100' --jq '.[].filename'`), not only with what its ticket planned: #684 was built while #741 was mending the same test, and its PR was thrown away.
+
 A collision is named in the recommendation with the shared files, and the second ticket waits for the first PR to merge. Two PRs that still conflict are merged one at a time: squash-merge the first, let the second's session merge `origin/main`, then merge it once its checks are green again.
 
 One CI run takes 16 jobs and GitHub Free runs 20 at once, so at most three PRs wait on CI together: other tickets go on, and their push waits its turn. A ticket whose blocker has merged starts at once.
