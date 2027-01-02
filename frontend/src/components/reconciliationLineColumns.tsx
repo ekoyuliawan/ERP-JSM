@@ -2,7 +2,7 @@ import type { TableColumnsType } from 'antd';
 
 import type { BankReconciliationLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
-import { withoutNumber } from '../lib/journalWords';
+import { partyFirst, withoutNumber } from '../lib/journalWords';
 import { messages } from '../lib/messages';
 import { ReportName } from './ReportTable';
 import { growClass } from './ReportSheet';
@@ -16,6 +16,8 @@ export function reconciliationLineColumns(
   dateClassName = '',
   /** On paper a number stays whole, and the words beside it take what is left (#712). */
   printed = false,
+  /** In a narrow window the row says the party first, without the words before it (#791). */
+  narrow = false,
 ): TableColumnsType<BankReconciliationLine> {
   return [
     {
@@ -37,8 +39,14 @@ export function reconciliationLineColumns(
       // On paper the words take what the other columns leave; a report's sheet says so by class.
       ...(printed && { width: '100%' }),
       render: (_, { description, memo, source_number }) => {
-        const said = withoutNumber(description, source_number);
-        return <ReportName>{memo === undefined ? said : `${said} — ${memo}`}</ReportName>;
+        const full = withoutNumber(description, source_number);
+        const shown = narrow ? partyFirst(description, source_number) : full;
+        const withMemo = (said: string) => (memo === undefined ? said : `${said} — ${memo}`);
+        return (
+          <ReportName whole={withMemo(full)} more={shown !== full}>
+            {withMemo(shown)}
+          </ReportName>
+        );
       },
     },
     {

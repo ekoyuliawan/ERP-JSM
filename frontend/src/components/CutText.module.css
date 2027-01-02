@@ -32,6 +32,8 @@
   clip-path: inset(50%);
   opacity: 0;
   white-space: nowrap;
+  /* A copy of the row would hold its words twice. */
+  user-select: none;
 }
 
 .saidLine {
@@ -55,6 +57,7 @@
     height: auto;
     clip-path: none;
     opacity: 1;
+    user-select: auto;
     overflow-wrap: anywhere;
     white-space: normal;
   }

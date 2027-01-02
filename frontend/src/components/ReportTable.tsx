@@ -16,11 +16,14 @@ import { ReportSheetContext } from './reportSheetContext';
 export function ReportName({
   short = false,
   whole,
+  more,
   children,
 }: {
   short?: boolean;
   /** The whole of it in words, where `children` is more than a text. */
   whole?: string;
+  /** The row says less than `whole`, which is then shown also while nothing is cut. */
+  more?: boolean;
   children: React.ReactNode;
 }) {
   const inSheet = useContext(ReportSheetContext);
@@ -30,7 +33,13 @@ export function ReportName({
   const words = whole ?? (typeof children === 'string' ? children : undefined);
   return (
     <div className={short ? shortSheetNameClass : nameClass}>
-      {words === undefined ? children : <CutText whole={words}>{children}</CutText>}
+      {words === undefined ? (
+        children
+      ) : (
+        <CutText whole={words} {...(more && { more })}>
+          {children}
+        </CutText>
+      )}
     </div>
   );
 }

@@ -3,7 +3,8 @@ import { Table, theme, Typography, type TableColumnsType } from 'antd';
 
 import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
-import { withoutNumber } from '../lib/journalWords';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { narrowForWords, partyFirst, withoutNumber } from '../lib/journalWords';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { documentPage, sourceDocumentOf } from '../lib/sourceDocuments';
@@ -57,6 +58,7 @@ function lineColumns(
   gap: number,
   printed: boolean,
   columnCount: number,
+  narrow: boolean,
 ): TableColumnsType<LedgerRow> {
   const closingSpan = columnCount - figureColumns;
   const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) => {
@@ -129,8 +131,9 @@ function lineColumns(
         const whole = [reversal ? text.reversal : undefined, description, memo]
           .filter((part) => part !== undefined)
           .join(' · ');
+        const shown = narrow ? partyFirst(row.line.description, source_number) : description;
         return (
-          <ReportName whole={whole}>
+          <ReportName whole={whole} more={shown !== description}>
             {reversal && (
               <>
                 {/* As far from the words after it as a label from its value. */}
@@ -141,7 +144,7 @@ function lineColumns(
                 </span>{' '}
               </>
             )}
-            <span>{description}</span>
+            <span>{shown}</span>
             {memo !== undefined && (
               // Grey under AntD's own look, which paper wears, is too faint to read.
               <Typography.Text {...(!printed && { type: 'secondary' as const })}>
@@ -240,13 +243,15 @@ export function GeneralLedgerTable({
   const costed = printed || (ledger?.items.some((line) => line.cost_center !== undefined) ?? true);
   const columnCount = costed ? everyColumn : everyColumn - 1;
   const closingSpan = columnCount - figureColumns;
+  // Paper keeps every word.
+  const narrow = useMediaQuery(narrowForWords) && !printed;
   return (
     <ReportTable<LedgerRow>
       label={text.generalLedgerTitle}
       printed={printed}
       rowKey="key"
       paper={{ bordered: true }}
-      columns={lineColumns(minorUnit, token.marginXS, printed, columnCount)}
+      columns={lineColumns(minorUnit, token.marginXS, printed, columnCount, narrow)}
       dataSource={
         ledger === undefined ? undefined : ledgerRows(ledger, before, closing === 'row', minorUnit)
       }
