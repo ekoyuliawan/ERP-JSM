@@ -3261,9 +3261,9 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
   // A Rekening Kas/Bank of 12 letters and a name of 30 capitals (#806), PPN12-PPH23, a Pusat Biaya
   // of 19 letters and a Pelanggan of 25 (#720, #735). Once chosen, all but the Kode Pajak show their
   // name, and their list the code before it.
-  const longBank = 'BANK ARTA SEJATI ESCROW (1111)';
+  const longBank = 'BANK ARTA SEJAHTERA DANA (888)';
   const chosenText =
-    /^(BCA Operasional|BANK ARTA SEJATI ESCROW \(1111\)|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
+    /^(BCA Operasional|BANK ARTA SEJAHTERA DANA \(888\)|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
   // The lists hold a party of 31 letters since #778; the isian of a head do not yet.
   const inForms = {
     customer: 'PT Sinar Jaya Makmur Raya',
@@ -3392,6 +3392,36 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
         .filter({ hasText: longBank });
       await expect(options).toBeVisible();
       await expect.poll(() => cut(options)).toEqual([]);
+    });
+  }
+
+  for (const route of [
+    '/cash-bank/transfers/$cashTransferId/edit',
+    '/sales/customer-refunds/$customerRefundId/edit',
+  ]) {
+    test(`Catatan menyusul Referensi di baris kedua ${route}`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit === undefined) {
+        throw new Error(`tidak ada kunjungan ${route}`);
+      }
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await openAt(
+        page,
+        visit.path,
+        page.getByText(messages.documentForm.save, { exact: true }),
+        visit.instead,
+      );
+      const head = page.locator('[data-header-fields]').nth(1);
+      const right = async (part: Locator) => {
+        const box = await part.boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0);
+      };
+      const notes = head.locator('button[aria-expanded]');
+      await expect(notes).toBeVisible();
+      const reference = head.locator('[data-holds="number"]');
+      await expect
+        .poll(async () => ((await notes.boundingBox())?.x ?? 0) - (await right(reference)))
+        .toBeLessThan(24);
     });
   }
 

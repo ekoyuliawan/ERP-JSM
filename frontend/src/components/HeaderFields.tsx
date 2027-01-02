@@ -4,10 +4,13 @@ import type { ReactNode } from 'react';
 import { InDateWidth } from '../lib/dateIsian';
 import styles from './HeaderFields.module.css';
 
-/** The fields of a form above its lines: beside each other, on as many lines as they need. */
-export function HeaderFields({ children }: { children: ReactNode }) {
+/**
+ * The fields of a form above its lines: beside each other, on as many lines as they need. A `short`
+ * line holds few of them, so what ends a full one, such as Catatan, stands right after them.
+ */
+export function HeaderFields({ children, short }: { children: ReactNode; short?: boolean }) {
   return (
-    <div className={styles.fields} data-header-fields>
+    <div className={styles.fields} data-header-fields data-short={short}>
       {children}
     </div>
   );

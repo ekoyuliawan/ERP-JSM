@@ -207,8 +207,8 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
     fieldAmountWidth: 184,
-    // A Rekening Kas/Bank chosen above the lines: its name of 30 capitals, the longest of the
-    // company's, whole from 1240px (#806).
+    // A Rekening Kas/Bank chosen above the lines: the company's longest name, of 30 characters in
+    // capitals, is whole from 1240px, and from 1366px on a Penerimaan. Wider letters are cut (#806).
     fieldCashAccountWidth: below1240 ? 200 : 296,
     // The Akun of a fee, beside its Nominal: a name such as BIAYA ADM. BANK PERMATA is whole in it
     // from 1240px (#720).

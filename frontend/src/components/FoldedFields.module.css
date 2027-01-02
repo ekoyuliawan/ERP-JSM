@@ -10,6 +10,11 @@
   .place {
     margin-inline-start: auto;
   }
+
+  /* A short row is not filled: the button would stand alone at its far end (#806). */
+  :global([data-short]) > .place {
+    margin-inline-start: 0;
+  }
 }
 
 /* Level with the isian beside it, whose labels stand above them. */

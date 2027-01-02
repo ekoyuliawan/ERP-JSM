@@ -75,7 +75,7 @@ function RefundHeader({ form, options, currency }: PartProps) {
       </HeaderFields>
       {/* Who and from which Rekening have a line of their own: a Rekening wide enough for its name
           left Catatan alone on a second one (#806). */}
-      <HeaderFields>
+      <HeaderFields short>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
