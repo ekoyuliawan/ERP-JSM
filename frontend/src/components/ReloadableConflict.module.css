@@ -2,7 +2,7 @@
    there it goes below. A name without a space breaks all the same (#779). */
 .conflict {
   flex-wrap: wrap;
-  row-gap: var(--ant-margin-xs);
+  gap: var(--ant-margin-xs);
 }
 
 .conflict :global(.ant-alert-section) {

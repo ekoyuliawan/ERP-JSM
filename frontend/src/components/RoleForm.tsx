@@ -47,7 +47,7 @@ interface RoleFormProps {
   onReload?: (() => Promise<void>) | undefined;
   reloading?: boolean;
   /** What else acts on the Role, given it as the form shows it, so both act on one version. */
-  children?: ((shown: RoleDetail) => ReactNode) | undefined;
+  children?: ((shown: RoleDetail, typed: boolean) => ReactNode) | undefined;
 }
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
@@ -210,7 +210,7 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
           </Button>
         </FormBar>
       </Form>
-      {start !== undefined && children?.(start)}
+      {start !== undefined && children?.(start, formState.isDirty)}
     </>
   );
 }

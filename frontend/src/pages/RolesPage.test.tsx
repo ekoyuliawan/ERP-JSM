@@ -557,6 +557,22 @@ describe('Hapus Role', () => {
     expect(versions).toEqual(['3']);
   });
 
+  it('asks before loading theirs drops what was typed behind the dialog', async () => {
+    server.use(anyRequest.delete('*/api/v1/roles/*', () => problem(409, 'VERSION_CONFLICT')));
+    const { user } = await openKasir();
+    await user.type(screen.getByLabelText(text.nameFieldLabel), ' Utama');
+    const dialog = await openDeleteDialog(user);
+    server.use(detailHandler({ ...kasirDetail, name: 'Kasir Pusat', version: 4 }));
+    await user.click(within(dialog).getByRole('button', { name: text.delete }));
+    await within(dialog).findByText(text.conflict);
+
+    await takeLatest(user);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir Pusat');
+    });
+  });
+
   it('removes the version the form shows, not a newer one it has not taken', async () => {
     let version: string | null | undefined;
     server.use(

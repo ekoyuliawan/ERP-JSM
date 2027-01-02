@@ -417,6 +417,30 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('409 atas isian yang tidak diubah memuat versi terbaru tanpa bertanya', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'COMPANY_SETTINGS_VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    expect(screen.queryByText(messages.losesInput)).not.toBeInTheDocument();
+
+    server.use(serving({ ...current, address: 'Alamat dari rekan kerja', version: 4 }));
+    await user.click(screen.getByRole('button', { name: messages.openLatest }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
+    });
+  });
+
   /** Someone else saves version 4, and every save of ours is refused as a conflict. */
   function savedByAnother() {
     const sent: unknown[] = [];

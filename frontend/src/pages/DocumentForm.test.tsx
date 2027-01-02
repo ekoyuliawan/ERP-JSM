@@ -144,6 +144,8 @@ interface Case {
   list: { label: string; id: string; code: string };
   /** The header date, and the header text that takes more than one row. */
   dateLabel: string;
+  /** The name the server gives that date in a refusal. */
+  dateField: string;
   multilineLabel: string;
   /** The first required header field on screen; `filled` when a new document starts it filled. */
   firstRequired: { label: string; filled?: boolean };
@@ -171,6 +173,7 @@ const cases: Case[] = [
     costCenterLabel: messages.manualJournals.costCenterLabel,
     list: { label: messages.manualJournals.costCenterLabel, ...ops },
     dateLabel: messages.manualJournals.dateLabel,
+    dateField: 'journal_date',
     multilineLabel: messages.manualJournals.descriptionLabel,
     saveFailed: messages.manualJournals.saveFailed,
     firstRequired: { label: messages.manualJournals.dateLabel, filled: true },
@@ -193,6 +196,7 @@ const cases: Case[] = [
     // Pusat Biaya is the last isian of an invoice's line, so an Enter there adds a line.
     list: { label: messages.salesInvoices.taxCodeLabel, ...ppn12 },
     dateLabel: messages.salesInvoices.invoiceDateLabel,
+    dateField: 'invoice_date',
     multilineLabel: messages.salesInvoices.notesLabel,
     saveFailed: messages.salesInvoices.saveFailed,
     firstRequired: { label: messages.salesInvoices.customerLabel },
@@ -214,6 +218,7 @@ const cases: Case[] = [
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
     list: { label: messages.cashDisbursements.costCenterLabel, ...ops },
     dateLabel: messages.cashDisbursements.dateLabel,
+    dateField: 'document_date',
     multilineLabel: messages.cashDisbursements.notesLabel,
     saveFailed: messages.cashDisbursements.saveFailed,
     firstRequired: { label: messages.cashDisbursements.cashAccountLabel },
@@ -235,6 +240,7 @@ const cases: Case[] = [
     costCenterLabel: messages.cashReceipts.costCenterLabel,
     list: { label: messages.cashReceipts.costCenterLabel, ...ops },
     dateLabel: messages.cashReceipts.dateLabel,
+    dateField: 'document_date',
     multilineLabel: messages.cashReceipts.notesLabel,
     saveFailed: messages.cashReceipts.saveFailed,
     firstRequired: { label: messages.cashReceipts.cashAccountLabel },
@@ -275,6 +281,7 @@ describe.each(cases)(
     costCenterLabel,
     list,
     dateLabel,
+    dateField,
     multilineLabel,
     firstRequired,
     headerFields,
@@ -509,6 +516,33 @@ describe.each(cases)(
       await waitFor(() => {
         expect(screen.queryByText(messages.date.periodClosed('Nov 2026'))).not.toBeInTheDocument();
       });
+    });
+
+    it('mengganti penolakan periode dari server dengan catatan satu baris', async () => {
+      const refusal = 'tanggal 5 Mar 2026 tidak berada di Periode Fiskal yang terbuka';
+      server.use(
+        signedInAs({ ...admin, open_since: '2026-11-01' }),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(validationFailed([{ field: dateField, message: refusal }]), {
+            status: 422,
+          }),
+        ),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}/edit`);
+      await screen.findByRole('button', { name: text.save });
+      const date = screen.getByLabelText(dateLabel);
+      await typeDate(user, date, '5/3/2026');
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      await waitFor(() => {
+        expect(date).toHaveAttribute('aria-invalid', 'true');
+      });
+      expect(date).toHaveAccessibleDescription(messages.date.periodClosed('Nov 2026'));
+      expect(screen.queryByText(refusal)).not.toBeInTheDocument();
     });
 
     it('membuka versi terbaru sesudah bentrok, bertanya dulu, dan menyebut pengubahnya', async () => {
@@ -2040,7 +2074,7 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     expect(reference()).toBeEnabled();
     expect(button(text.save)).toBeDisabled();
     expect(button(text.saveAndSubmit)).toBeDisabled();
-    expect(screen.queryByText(cycle.changedByOther)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.openLatest })).not.toBeInTheDocument();
     expect(screen.queryByText(messages.cashDisbursements.notDraft)).not.toBeInTheDocument();
   }
 

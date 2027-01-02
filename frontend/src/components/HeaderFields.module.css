@@ -48,8 +48,11 @@
   transition: none !important;
 }
 
-.field:has(:global([data-one-line])) ~ * :global(.ant-form-item-explain),
-.field:has(:global([data-one-line])) ~ * :global(.ant-form-item-extra) {
+/* The note reaches over two isian beside it at most. */
+.field:has(:global([data-one-line])) + * :global(.ant-form-item-explain),
+.field:has(:global([data-one-line])) + * :global(.ant-form-item-extra),
+.field:has(:global([data-one-line])) + * + * :global(.ant-form-item-explain),
+.field:has(:global([data-one-line])) + * + * :global(.ant-form-item-extra) {
   padding-top: var(--ant-head-line-height);
 }
 

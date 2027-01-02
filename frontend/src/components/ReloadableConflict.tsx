@@ -1,4 +1,5 @@
 import { Alert, Button, theme } from 'antd';
+import { useState } from 'react';
 
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { messages } from '../lib/messages';
@@ -28,6 +29,12 @@ export function ReloadableConflict({
   onReload,
   losesInput = false,
 }: ReloadableConflictProps) {
+  // Once something could be lost it stays so while the message is up: loading theirs empties the
+  // form before the message leaves, and the button that asked must still be there then.
+  const [asks, setAsks] = useState(losesInput);
+  if (losesInput && !asks) {
+    setAsks(true);
+  }
   const { token } = theme.useToken();
   // Buka versi terbaru takes the message, and its button, off the page.
   const keepFocus = useKeepFocusInPage();
@@ -40,14 +47,15 @@ export function ReloadableConflict({
           showIcon
           style={{ marginBottom: token.marginMD }}
           title={message}
-          description={losesInput ? messages.losesInput : undefined}
+          description={asks ? messages.losesInput : undefined}
           action={
-            losesInput ? (
+            asks ? (
               <ConfirmButton
                 title={messages.openLatestQuestion}
                 description={messages.losesInput}
                 confirmLabel={messages.openLatest}
                 cancelLabel={messages.unsavedChanges.stay}
+                discards
                 onConfirm={async () => {
                   await onReload();
                 }}
