@@ -1962,22 +1962,28 @@ test.describe('daftar di layar biasa dengan data sepanjang data perusahaan', () 
       },
     );
     await page.reload();
-    const heads = page.locator('thead th').filter({ visible: true });
+    const heads = page.locator('thead th');
+    /** The heads whose words are in sight, with where each stands. */
     const places = () =>
       heads.evaluateAll((all) =>
-        all.map((head) => {
-          const { x, width } = head.getBoundingClientRect();
-          return [head.textContent, Math.round(x), Math.round(width)];
-        }),
+        all
+          .filter((head) => {
+            const { color, display } = getComputedStyle(head);
+            return display !== 'none' && color !== 'rgba(0, 0, 0, 0)';
+          })
+          .map((head) => {
+            const { x, width } = head.getBoundingClientRect();
+            return [head.textContent, Math.round(x), Math.round(width)];
+          }),
       );
     // The checkbox and the Kode alone: where the others stand is not known before the rows.
-    await expect(heads).toHaveCount(2);
+    await expect.poll(async () => (await places()).length).toBe(2);
     await page.evaluate(() => document.fonts.ready);
     const before = await places();
 
     release?.();
     await expect(page.locator('tbody tr[data-row-key]').first()).toBeVisible();
-    await expect.poll(() => heads.count()).toBeGreaterThan(2);
+    await expect.poll(async () => (await places()).length).toBeGreaterThan(2);
     const shown = await places();
     await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
 

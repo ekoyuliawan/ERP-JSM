@@ -53,9 +53,14 @@
 }
 
 /* Before the first rows their words are not known, nor therefore how wide the columns are: the
-   heads after the Kode, which would move, are kept out of sight. */
+   words of the heads after the Kode, which would move, are kept out of sight on a whole band. */
 .scroller .unmeasured:not(.selectable) thead th:nth-child(n + 2),
 .scroller .unmeasured.selectable thead th:nth-child(n + 3) {
+  color: transparent;
+}
+
+.scroller .unmeasured:not(.selectable) thead th:nth-child(n + 2) > *,
+.scroller .unmeasured.selectable thead th:nth-child(n + 3) > * {
   visibility: hidden;
 }
 
