@@ -409,26 +409,31 @@ function WarningList({
     <Alert
       type={type}
       showIcon
-      style={{ marginTop: token.marginSM }}
-      title={<span id={titleId}>{title}</span>}
-      description={
-        <ul aria-labelledby={titleId} style={{ margin: 0, paddingInlineStart: token.marginMD }}>
-          {warnings.map((warning) => {
-            const line = warningLine(period, warning);
-            if (line === undefined) {
-              return null;
-            }
-            const { said, document, list } = line;
-            // No link to a list the User would be refused; the line still counts them.
-            const read =
-              me.data !== undefined && can(me.data, documentPermission(document, 'read'));
-            return (
-              <li key={said} style={{ marginTop: token.marginXXS }}>
-                {read && list !== undefined ? <Link {...list}>{said}</Link> : said}
-              </li>
-            );
-          })}
-        </ul>
+      // One block as compact as the other answers, its icon beside the sentence.
+      style={{ marginTop: token.marginSM, alignItems: 'flex-start' }}
+      // Down to the middle of the sentence's first line.
+      styles={{ icon: { marginTop: token.marginXXS } }}
+      title={
+        <>
+          <span id={titleId}>{title}</span>
+          <ul aria-labelledby={titleId} style={{ margin: 0, paddingInlineStart: token.marginMD }}>
+            {warnings.map((warning) => {
+              const line = warningLine(period, warning);
+              if (line === undefined) {
+                return null;
+              }
+              const { said, document, list } = line;
+              // No link to a list the User would be refused; the line still counts them.
+              const read =
+                me.data !== undefined && can(me.data, documentPermission(document, 'read'));
+              return (
+                <li key={said} style={{ marginTop: token.marginXXS }}>
+                  {read && list !== undefined ? <Link {...list}>{said}</Link> : said}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       }
     />
   );
@@ -446,7 +451,8 @@ function CloseWarnings({ period }: { period: FiscalPeriod }) {
   const warnings = query.data?.warnings ?? [];
   const holding = warnings.filter(({ kind }) => kind === 'SUBMITTED_DOCUMENTS');
   const others = warnings.filter(({ kind }) => kind !== 'SUBMITTED_DOCUMENTS');
-  const alone = { marginTop: token.marginSM };
+  // The short answers stand as high as one another, so the buttons stay put between them.
+  const alone = { marginTop: token.marginSM, minHeight: token.controlHeight * 2 };
   return (
     <div role="status">
       {failed ? (

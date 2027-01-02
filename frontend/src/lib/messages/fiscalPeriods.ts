@@ -27,7 +27,7 @@ export const fiscalPeriods = {
   closeConfirmHelp: 'Periode Fiskal yang ditutup menolak semua posting dan void.',
   checking: 'Memeriksa dokumen yang belum selesai…',
   nothingToCheck:
-    'Tidak ada dokumen belum diposting, Faktur Pajak belum dicatat, atau jurnal belum dibalik.',
+    'Tidak ada dokumen belum diposting, Faktur Pajak penjualan belum dicatat, atau jurnal belum dibalik.',
   holdsClose: 'Belum bisa ditutup. Posting atau kembalikan ke Draf dulu:',
   checkFirst: 'Periksa dulu; tidak menahan penutupan:',
   submittedCounted: (total: number, kind: string) => `${count(total)} ${kind} Diajukan`,
@@ -36,7 +36,8 @@ export const fiscalPeriods = {
   unreversed: (total: number, before: string) =>
     `${count(total)} Jurnal Umum bertanggal sebelum ${before} belum dibalik`,
   retry: 'Coba lagi',
-  checkFailed: 'Dokumen yang belum selesai gagal diperiksa. Periode tetap bisa dicoba ditutup.',
+  checkFailed:
+    'Dokumen yang belum selesai gagal diperiksa. Anda tetap bisa mencoba menutup periode.',
   reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
   confirmClose: 'Tutup periode',
   confirmReopen: 'Buka kembali periode',

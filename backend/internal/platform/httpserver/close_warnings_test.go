@@ -71,12 +71,23 @@ func TestClosingAPeriodCountsADraftOnItsFirstAndLastDayAndDoesNotHoldTheClose(t 
 		manualJournals.mustCreate(t, srv.URL, admin, journalBody(date, "Draf",
 			line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
 	}
-	want := []string{"DRAFT_DOCUMENTS MANUAL_JOURNAL 2"}
+	var submitted []manualJournal
+	for _, date := range []string{"2026-01-01", "2026-01-31", "2026-02-01"} {
+		submitted = append(submitted, submittedDraft(t, srv.URL, admin, w, date))
+	}
+	held := []string{"SUBMITTED_DOCUMENTS MANUAL_JOURNAL 2", "DRAFT_DOCUMENTS MANUAL_JOURNAL 2"}
+	if got := warnedOf(t, w, january.ID); !slices.Equal(got, held) {
+		t.Errorf("January with journals Diajukan warns %v, want %v", got, held)
+	}
+	for _, journal := range submitted {
+		manualJournals.mustTransition(t, srv.URL, admin, "return-to-draft", journal.ID, journal.Version)
+	}
+	want := []string{"DRAFT_DOCUMENTS MANUAL_JOURNAL 4"}
 	if got := warnedOf(t, w, january.ID); !slices.Equal(got, want) {
 		t.Errorf("January warns %v, want %v", got, want)
 	}
 	if got := mustTransition(t, srv.URL, admin, "close", january); got.Status != "CLOSED" {
-		t.Errorf("January with two drafts = %s, want CLOSED", got.Status)
+		t.Errorf("January with only drafts = %s, want CLOSED", got.Status)
 	}
 }
 
