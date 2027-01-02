@@ -1104,11 +1104,14 @@ function DocumentForm<
       // Where the document stands, as its own page says it; a new one stands nowhere yet.
       note={
         current !== undefined && (
-          <DocumentStatusLabel
-            status={current.status}
-            approval={current.approval_state}
-            returned={current.trail.returned_by !== undefined}
-          />
+          // In the colour of text, as on the document's own page, not that of a note.
+          <Typography.Text>
+            <DocumentStatusLabel
+              status={current.status}
+              approval={current.approval_state}
+              returned={current.trail.returned_by !== undefined}
+            />
+          </Typography.Text>
         )
       }
       fill

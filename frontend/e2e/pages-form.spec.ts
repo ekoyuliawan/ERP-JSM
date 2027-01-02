@@ -2073,6 +2073,20 @@ test.describe('form Tagihan Vendor', () => {
         await amount.focus();
         await page.clock.runFor(1_000);
         await expect(said).toBeVisible();
+        // The pointer passing over does not take it from an isian still in use; Escape does.
+        await amount.hover();
+        await page.clock.runFor(1_000);
+        await page.mouse.move(0, 0);
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
+        await amount.press('Escape');
+        await page.clock.runFor(1_000);
+        await expect(said).toBeHidden();
+        await amount.blur();
+        await page.clock.runFor(1_000);
+        await amount.focus();
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
         await amount.blur();
         await page.clock.runFor(1_000);
         await expect(said).toBeHidden();
