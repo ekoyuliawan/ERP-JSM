@@ -23,7 +23,7 @@ import {
 import { sheetsOf } from './pdf.ts';
 import { visits } from './visits.ts';
 import { account, huge, longName, me, unbroken } from './fixtures.ts';
-import { cashAccounts, holding } from './fixtures/responses.ts';
+import { cashAccounts, holding, homeAging } from './fixtures/responses.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as roleData from './fixtures/roles.ts';
@@ -653,6 +653,8 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     await openAt(page, '/', page.getByText(messages.home.noOverdueInvoices), {
       ...home?.instead,
       '/api/v1/sales-invoices': { items: [], total: 0 },
+      // Nor another document past due, whose line would stand under the sentence.
+      '/api/v1/reports/receivables-aging': { ...homeAging, customers: [] },
     });
 
     expect((await insetOf(page.getByText(messages.home.noOverdueInvoices))).under).toBeLessThan(20);

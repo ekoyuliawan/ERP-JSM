@@ -9,10 +9,14 @@ export const home = {
   noCashAccounts: 'Belum ada Rekening Kas/Bank.',
   noHeldAccounts: 'Tidak ada Rekening Kas/Bank yang aktif atau bersaldo.',
   cashLoadFailed: 'Posisi kas gagal dimuat. Coba lagi beberapa saat lagi.',
-  overdueInvoices: 'Faktur yang lewat jatuh tempo',
+  overdueInvoices: 'Faktur Penjualan yang lewat jatuh tempo',
   seeInvoices: (total: number) => `Lihat ${count(total)} faktur`,
-  noOverdueInvoices: 'Tidak ada faktur yang lewat jatuh tempo.',
-  overdueLoadFailed: 'Faktur yang lewat jatuh tempo gagal dimuat. Coba lagi beberapa saat lagi.',
+  noOverdueInvoices: 'Tidak ada Faktur Penjualan yang lewat jatuh tempo.',
+  overdueLoadFailed:
+    'Faktur Penjualan yang lewat jatuh tempo gagal dimuat. Coba lagi beberapa saat lagi.',
+  /** Before the link: what else is past due, which the list above does not hold. */
+  otherOverdue: (kinds: readonly string[]) => `${kinds.join(' dan ')} yang lewat: `,
+  otherOverdueTotal: (total: number, amount: string) => `${count(total)} dokumen, ${amount}`,
   agingBoth: 'Umur Piutang dan Utang',
   aging: 'Umur Piutang',
   payables: 'Umur Utang',
