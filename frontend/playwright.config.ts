@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // The smoke test runs against a real stack (Postgres → migrate → provision → serve with the
-// embedded SPA) that CI starts beforehand; see the e2e job in .github/workflows/ci.yml. The page
-// checks (pages-*.spec.ts) answer the API themselves and need only the SPA served.
+// embedded SPA) that CI starts beforehand; see the image job in .github/workflows/ci.yml. The page
+// checks (pages-*.spec.ts) answer the API themselves and need only the SPA served, which CI does
+// with `vite preview` in the e2e-tests job.
 // A Claude Code cloud container brings its own Chromium, of another revision than this package
 // expects, and draws fonts unlike the CI runner: there the checks run on that browser and leave the
 // reference images to CI.
