@@ -26,6 +26,7 @@ import {
   LineCostCenter,
   LineName,
   LineNote,
+  LineSpill,
   LineText,
   PaperOnly,
   SheetFoot,
@@ -280,10 +281,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
     <>
       <SheetLines<SalesInvoiceLine>
         rowKey="line_no"
-        columns={lineColumns(
-          invoice.currency.minor_unit,
-          invoice.lines.some((line) => isPositive(line.cancelled)),
-        )}
+        columns={lineColumns(invoice.currency.minor_unit)}
         dataSource={invoice.lines}
       />
       {invoice.deposits.length > 0 && (
@@ -388,20 +386,8 @@ function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   );
 }
 
-/** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
-function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
+function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   const money = (amount: string | undefined) => <Amount shown={shownAmount(amount, minorUnit)} />;
-  const cancelledColumn: TableColumnsType<SalesInvoiceLine> = cancelled
-    ? [
-        {
-          title: text.cancelledLabel,
-          key: 'cancelled',
-          align: 'right',
-          fixed: 'end',
-          render: (_, line) => money(line.cancelled),
-        },
-      ]
-    : [];
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -443,9 +429,17 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       key: 'amount',
       align: 'right',
       fixed: 'end',
-      render: (_, line) => money(line.amount),
+      // Under the amount, what a Nota Kredit cancelled of it: a column of its own would take the
+      // room of the line's name (#823).
+      render: (_, line) => (
+        <>
+          {money(line.amount)}
+          {isPositive(line.cancelled) && (
+            <LineSpill>{text.cancelledLine(formatAmount(line.cancelled, minorUnit))}</LineSpill>
+          )}
+        </>
+      ),
     },
-    ...cancelledColumn,
   ];
 }
 

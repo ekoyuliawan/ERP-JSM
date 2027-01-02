@@ -48,19 +48,15 @@
   margin-inline-start: auto;
 }
 
-/* The memo after its Account, on the same line: the Account takes its room first. */
+/* The memo after its Account, on the same line: the Account takes its room first. No gap: the
+   memo's own padding parts them, so a memo not drawn takes nothing from the name. */
 .account {
   display: flex;
-  gap: var(--ant-margin-xs);
   min-width: 0;
 }
 
 .name {
   min-width: 0;
-}
-
-.wrapped {
-  overflow-wrap: anywhere;
 }
 
 /* A link that reads as the text around it until it is pointed at or focused. */
@@ -76,8 +72,12 @@ a.name:focus-visible {
 
 .memo {
   flex: 1 1 0;
-  min-width: var(--ant-line-note-width);
+  min-width: 0;
   color: var(--ant-color-text-secondary);
+}
+
+.memo > * {
+  margin-inline-start: var(--ant-margin-xs);
 }
 
 @media print {

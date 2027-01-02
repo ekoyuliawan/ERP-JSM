@@ -87,6 +87,20 @@
   color: var(--ant-color-text-secondary);
 }
 
+/* It covers, in the row's own colour, what a table scrolled sideways has brought under it. */
+.spill {
+  display: flex;
+  justify-content: flex-end;
+  width: 0;
+  min-width: 100%;
+  background: inherit;
+}
+
+.spill > span {
+  flex: none;
+  background: inherit;
+}
+
 /* A name may break anywhere, but not down to a letter a line. */
 .note {
   min-width: var(--ant-line-note-width);
@@ -250,6 +264,14 @@
 
   .lines .cell {
     font-size: var(--ant-font-size-sm);
+  }
+
+  /* The columns of paper are narrow and their cells full: it turns to a next line in its own. */
+  .spill {
+    display: block;
+    width: auto;
+    min-width: 0;
+    white-space: normal;
   }
 
   /* A figure stays beside its label. */
