@@ -2778,8 +2778,6 @@ test.describe('isian salah yang berfokus', () => {
     });
     expect(gaps?.own).toBeGreaterThanOrEqual(3);
     expect(gaps?.next).toBeGreaterThan(gaps?.own ?? 0);
-    // Bukti merah #743, dicabut sesudah CI.
-    expect('sengaja gagal').toBe('lulus');
   });
 
   test('di rentang tanggal filter, yang tepinya satu', async ({ page }) => {
