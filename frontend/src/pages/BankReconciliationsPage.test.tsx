@@ -119,14 +119,15 @@ describe('Daftar Rekonsiliasi Bank', () => {
       await menuEntry(messages.nav.cashAndBank, messages.nav.bankReconciliations),
     ).toBeInTheDocument();
     const done = within(row('31 Mar 2026'));
-    expect(done.getByText('KAS')).toBeInTheDocument();
+    // By its name, as a Rekening Kas/Bank is named elsewhere; the code is in the whole (#780).
+    expect(done.getByText('Kas Kecil')).toBeInTheDocument();
+    expect(done.queryByText('KAS')).not.toBeInTheDocument();
     expect(done.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     expect(done.getByText(text.status.COMPLETED)).toBeInTheDocument();
     expect(done.getByText(admin.name)).toBeInTheDocument();
-    expect(done.getByRole('link', { name: text.openLabel('KAS', '31 Mar 2026') })).toHaveAttribute(
-      'href',
-      `/cash-bank/reconciliations/${march.id}`,
-    );
+    expect(
+      done.getByRole('link', { name: text.openLabel('Kas Kecil', '31 Mar 2026') }),
+    ).toHaveAttribute('href', `/cash-bank/reconciliations/${march.id}`);
     const draft = within(row('30 Apr 2026'));
     expect(draft.getByRole('cell', { name: '-250,50' })).toBeInTheDocument();
     expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();

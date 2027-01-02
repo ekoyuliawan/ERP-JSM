@@ -55,6 +55,14 @@ export type ListQueueName = (typeof listQueues)[number];
 /** The queues of a list whose documents are not owed: none, or one a Diajukan document waits in. */
 export const submittedQueues = ['', 'AWAITING_APPROVAL', 'SUBMITTED'] as const;
 
+/** The word a list the server searches is narrowed by, empty for none. */
+export const searchWord = z
+  // The router reads a hand-typed number or true back as what it looks like.
+  .union([z.string(), z.number(), z.boolean()])
+  .transform(String)
+  .default('')
+  .catch('');
+
 /**
  * The search of a list the server searches, sorts and queues, for its `documentSearchSchema`:
  * `sortKeys` are what it can be sorted by, each either way, and empty is its own order. `queues`
@@ -65,8 +73,7 @@ export function listOrderFilters(
   queues: readonly [ListQueueName, ...ListQueueName[]] = listQueues,
 ) {
   return {
-    // The router reads a hand-typed number or true back as what it looks like.
-    search: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
+    search: searchWord,
     sort: z
       .string()
       .refine((sort) => sort === '' || sortKeys.some((key) => sort === key || sort === `-${key}`))

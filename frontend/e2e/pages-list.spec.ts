@@ -139,16 +139,21 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     }) => {
       await openPage(page, '/sales/withholding-certificates', width);
       await page.locator('thead').getByRole('checkbox').check();
-      await expect(page.getByText(certificateText.selectedCount(2))).toBeVisible();
-
+      await expect(
+        page.getByText(messages.documentList.chosen(2, certificateText.noun)),
+      ).toBeVisible();
       await onScreen(page.getByRole('heading', { level: 1, name: certificateText.title }));
-      for (const name of [
-        certificateText.cancelReceipt,
-        certificateText.receiveCorrection,
-        certificateText.receive,
-      ]) {
-        await onScreen(page.getByRole('button', { name, exact: true }));
-      }
+      await onScreen(page.getByText(certificateText.mixedState));
+
+      // Each row alone offers what can be done to it: the first is not yet received, the second is.
+      const rows = page.locator('tbody tr[data-row-key]');
+      await rows.nth(1).getByRole('checkbox').uncheck();
+      await onScreen(page.getByRole('button', { name: certificateText.receive, exact: true }));
+      await rows.nth(0).getByRole('checkbox').uncheck();
+      await rows.nth(1).getByRole('checkbox').check();
+      await onScreen(
+        page.getByRole('button', { name: certificateText.cancelReceipt, exact: true }),
+      );
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -1776,6 +1781,38 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
       )
       .then((cut) => [...new Set(cut.filter(words))]);
 
+  // WCAG 1.4.12: a reader may widen the spacing of letters and words. The table then scrolls
+  // sideways, but which row it is and where it stands are still read whole (#780).
+  for (const route of [
+    '/sales/invoices',
+    '/sales/invoice-handovers',
+    '/finance/manual-journals',
+    '/sales/withholding-certificates',
+    '/purchasing/withholding-certificates',
+  ]) {
+    test(`Kode dan status ${route} utuh saat jarak huruf dilebarkan`, async ({ page }) => {
+      await openList(page, route, 1366);
+      await page.addStyleTag({
+        content:
+          '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+      });
+      const states: readonly string[] = [
+        ...Object.values(messages.documentStatus),
+        ...Object.values(messages.settlement.status),
+        ...Object.values(messages.invoiceHandovers.status),
+        ...Object.values(messages.withholdingCertificates.statuses),
+        messages.vendorWithholdings.pending,
+        messages.documentForm.incompleteLabel,
+      ];
+      await expect
+        .poll(() =>
+          cutAmong(page, (text) => states.includes(text) || /^(DRAFT-|[A-Z]+\/)/.test(text)),
+        )
+        .toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
   // Faktur Penjualan is not among them at 1280px: its Faktur Pajak stays there (board Daftar-1280).
   for (const [route, narrow] of [
     ['/sales/invoices', [1200, 1024]],
@@ -2045,6 +2082,46 @@ test.describe('daftar di layar biasa dengan data sepanjang data perusahaan', () 
     );
 
     expect(new Set(edges).size).toBe(1);
+  });
+});
+
+// Six queues, which only a Faktur that needs an Approval has, fill their line below 1366px: the
+// dates, Saring and Kolom took a line of their own under them (#780).
+test.describe('alat daftar enam antrean di jendela sempit', () => {
+  /** How far down the window the middle of each of them is. */
+  const middle = async (control: Locator) => {
+    const box = await control.boundingBox();
+    return box === null ? 0 : box.y + box.height / 2;
+  };
+  const opened = async (page: Page, width: number) => {
+    await page.setViewportSize({ width, height: 600 });
+    const { path, instead } = visits.find(({ state }) => state === 'antrean persetujuan') ?? {};
+    await openAt(page, path ?? '', page.locator('tbody tr[data-row-key]').first(), instead);
+    return page.getByRole('main');
+  };
+  for (const width of [1200, 1280, 1365]) {
+    test(`tanggal, Saring, dan Kolom sebaris dengan kotak cari pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const main = await opened(page, width);
+      const search = await middle(main.getByRole('searchbox'));
+      for (const name of [messages.documentList.filter, messages.documentList.view]) {
+        const control = main.getByRole('button', { name, exact: true });
+        expect(Math.abs((await middle(control)) - search)).toBeLessThan(2);
+      }
+      // The page's buttons stay on that line too, and the queues take one.
+      const export_ = main.getByRole('button', { name: messages.documentList.exportList });
+      expect(Math.abs((await middle(export_)) - search)).toBeLessThan(2);
+      expect((await main.locator('thead').boundingBox())?.y).toBeLessThanOrEqual(142);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+  test('di 1024px saringannya ikut baris kedua antrean, bukan baris ketiga', async ({ page }) => {
+    const main = await opened(page, 1024);
+    const last = await middle(main.getByRole('radio').last().locator('..'));
+    const filter = main.getByRole('button', { name: messages.documentList.filter, exact: true });
+    expect(Math.abs((await middle(filter)) - last)).toBeLessThan(6);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 });
 

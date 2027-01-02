@@ -9445,6 +9445,8 @@ export interface components {
     InvoiceHandoverId: string;
     /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
     SettlementStatusFilter: components['schemas']['SettlementStatus'];
+    /** @description Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama */
+    WithholdingSearch: string;
     /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
     DocumentSearch: string;
     /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
@@ -16221,6 +16223,8 @@ export interface operations {
         posting_date_from?: components['parameters']['WithholdingPostingDateFrom'];
         /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
         posting_date_to?: components['parameters']['WithholdingPostingDateTo'];
+        /** @description Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama */
+        search?: components['parameters']['WithholdingSearch'];
       };
       header?: never;
       path?: never;
@@ -16254,6 +16258,8 @@ export interface operations {
         posting_date_from?: components['parameters']['WithholdingPostingDateFrom'];
         /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
         posting_date_to?: components['parameters']['WithholdingPostingDateTo'];
+        /** @description Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama */
+        search?: components['parameters']['WithholdingSearch'];
       };
       header?: never;
       path?: never;
@@ -16335,6 +16341,8 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal penerimaan uang paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya Bukti Potong yang nomor Bukti Potongnya (juga yang sudah diganti), nomor Penerimaan Pelanggan atau fakturnya, atau nama atau kode Pelanggannya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang jumlah PPh 23-nya persis sama */
+        search?: string;
       };
       header?: never;
       path?: never;

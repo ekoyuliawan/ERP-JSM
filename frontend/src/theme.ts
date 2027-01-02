@@ -163,6 +163,9 @@ export const windowQueries = {
 
 export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 
+/** A window too narrow for a page's usual arrangement, as the style sheets write it. */
+export const below1200Query = '(max-width: 1199.98px)';
+
 /** A short window, such as a laptop's browser, from the width where a form is as tall as it. */
 export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
 
@@ -243,8 +246,9 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // A Kode Pajak of 11 letters whole, such as PPN12-PPH23, which its first five do not tell apart.
     // Below 1240px the names beside it have no room left to give.
     taxColumnWidth: below1240 ? 100 : below1366 ? 134 : 142,
-    // With the mark of a changed tax beside the code, as on a Tagihan Vendor.
-    markedTaxColumnWidth: below1240 ? 100 : below1366 ? 154 : 162,
+    // With the mark of a changed tax beside the code, as on a Tagihan Vendor. Below 1240px it holds
+    // "Tanpa pajak", the words of an empty one, beside the room of the mark (#780).
+    markedTaxColumnWidth: below1240 ? 116 : below1366 ? 154 : 162,
     // A unit of 11 letters whole, such as Orang/Bulan, with the room its column starts at (#773).
     // Near 1024px the names beside it have no room to give, so it gets the room as the window does.
     unitColumnWidth: below1240 ? 'clamp(58px, 100vw - 966px, 96px)' : below1366 ? 96 : 104,

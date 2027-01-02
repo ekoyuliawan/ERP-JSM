@@ -4,12 +4,12 @@ export const vendorWithholdings = {
   title: 'Bukti Potong Vendor',
   empty: 'Belum ada PPh 23 yang dipotong pada rentang ini.',
   emptyFiltered: 'Tidak ada PPh 23 yang cocok dengan filter.',
+  emptyQueue: (queue: string) => `Tidak ada tagihan di antrean ${queue} pada rentang ini.`,
   total: (total: number) => `${count(total)} tagihan`,
   loadFailed: 'Daftar Bukti Potong Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
   invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
   vendorLabel: 'Vendor',
   allVendors: 'Semua',
-  stateLabel: 'Status',
   allStates: 'Semua',
   pending: 'Belum dibuat',
   recorded: 'Sudah dibuat',
@@ -25,12 +25,12 @@ export const vendorWithholdings = {
   totals: 'Total',
   record: 'Catat Bukti Potong',
   cancelRecord: 'Batalkan pencatatan',
-  selectedCount: (count: number) => `${String(count)} dipilih`,
-  /** Why the buttons above are off, while nothing is ticked. */
-  tickFirst: 'Centang baris dulu.',
-  oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
-  mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
-  selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,
+  /** The noun the bar over the chosen rows counts. */
+  noun: 'tagihan',
+  oneVendor: 'Pilih tagihan dari satu Vendor saja.',
+  mixedState: 'Pilih yang statusnya sama.',
+  /** What one row is called, which its checkbox says. */
+  rowName: (bill: string, vendor: string) => `${bill}, ${vendor}`,
   cancelRecordTitle: (count: number) => `Batalkan pencatatan ${String(count)} Bukti Potong Vendor?`,
   cancelConfirm: (count: number) =>
     `Menghapus nomor dan tanggal Bukti Potong dari ${String(count)} tagihan; keadaannya kembali Belum dibuat.`,

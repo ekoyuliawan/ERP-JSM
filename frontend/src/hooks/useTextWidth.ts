@@ -4,20 +4,71 @@ import { textWidth } from '../lib/textWidth';
 
 let faces = 0;
 
-function subscribe(changed: () => void) {
+/**
+ * Words set as the page sets them, whose box grows when a reader widens the spacing of letters or
+ * words (WCAG 1.4.12).
+ */
+function spacingProbe() {
+  const probe = document.createElement('span');
+  probe.setAttribute('aria-hidden', 'true');
+  // Fixed, so that standing after the page it never makes the window scroll.
+  probe.style.position = 'fixed';
+  probe.style.top = '0';
+  probe.style.left = '0';
+  probe.style.visibility = 'hidden';
+  probe.style.whiteSpace = 'pre';
+  probe.textContent = 'a b c d e f g h';
+  document.body.append(probe);
+  return probe;
+}
+
+const listeners = new Set<() => void>();
+let stopWatching: (() => void) | undefined;
+
+/** One watch for every word measured on the page. */
+function watch() {
   // jsdom has no fonts to wait for.
   const fonts = 'fonts' in document ? document.fonts : undefined;
   const arrived = () => {
     faces += 1;
-    changed();
+    listeners.forEach((changed) => {
+      changed();
+    });
   };
   fonts?.addEventListener('loadingdone', arrived);
+  const probe = spacingProbe();
+  let width: number | undefined;
+  const spacing = new ResizeObserver(([entry]) => {
+    const now = entry?.contentRect.width;
+    // Its first report is of the width it starts with.
+    if (width !== undefined && now !== width) {
+      arrived();
+    }
+    width = now;
+  });
+  spacing.observe(probe);
   return () => {
     fonts?.removeEventListener('loadingdone', arrived);
+    spacing.disconnect();
+    probe.remove();
   };
 }
 
-/** Changes when a font arrives, after which words measured in its stead are measured again. */
+function subscribe(changed: () => void) {
+  listeners.add(changed);
+  stopWatching ??= watch();
+  return () => {
+    listeners.delete(changed);
+    if (listeners.size === 0) {
+      stopWatching?.();
+      stopWatching = undefined;
+    }
+  };
+}
+
+/**
+ * Changes when a font arrives or the spacing of text changes, after which words are measured again.
+ */
 export function useFontsArrived(): number {
   return useSyncExternalStore(subscribe, () => faces);
 }

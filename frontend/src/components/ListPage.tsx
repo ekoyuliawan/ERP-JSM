@@ -14,16 +14,17 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useColumnNeed, useFittedColumns } from '../hooks/useFittedColumns';
 import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
-import { listNameLeast, windowQueries } from '../theme';
+import { below1200Query, listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
+import type { HelpEntry } from '../lib/pageHelp';
 import { ButtonLink } from './ButtonLink';
 import { CenteredNotice } from './CenteredNotice';
 import { columnWidth, type ListColumn } from './documentColumns';
 import { type ActiveFilter, FilterChips } from './FilterChips';
 import { Amount } from './Amount';
-import { ListBar, type ListQueue } from './ListBar';
+import { ListBar, ListControls, type ListQueue } from './ListBar';
 import { ListFoot } from './ListFoot';
 import styles from './ListPage.module.css';
 import type { ListRange } from './ListRange';
@@ -44,12 +45,15 @@ export interface ListText {
   /** In place of `empty` on a queue with nothing waiting, which no filter emptied. */
   emptyQueue?: string | undefined;
   total: (total: number) => string;
-  create: string;
+  /** Of a list where a new one is made. */
+  create?: string;
 }
 
 interface ListPageProps<Row extends { id: string }> {
   /** Names the list where the browser keeps how the User set its columns and rows. */
   list: string;
+  /** What Bantuan says of it; that of any list where left out. */
+  help?: readonly HelpEntry[];
   text: ListText;
   loadFailed: string;
   /** Where a new one is made; undefined for a User who may not. */
@@ -58,7 +62,8 @@ interface ListPageProps<Row extends { id: string }> {
   notice?: string | undefined;
   query: UseQueryResult<{ items: Row[]; total: number }>;
   columns: readonly ListColumn<Row>[];
-  detail: (row: Row) => Destination;
+  /** The page of a row's record; undefined for a User who may not open it. */
+  detail: ((row: Row) => Destination) | undefined;
   muted: (row: Row) => boolean;
   queue?: ListQueue;
   /** Stands where the queues do in a list that has none. */
@@ -139,6 +144,7 @@ function sharingNameRoom<Row>(
  */
 export function ListPage<Row extends { id: string }>({
   list,
+  help = messages.help.list,
   text: own,
   loadFailed,
   create,
@@ -166,7 +172,7 @@ export function ListPage<Row extends { id: string }>({
   selection,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
-  usePageHelp(messages.help.list);
+  usePageHelp(help);
   const searchId = useId();
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
@@ -214,16 +220,47 @@ export function ListPage<Row extends { id: string }>({
   // A button that clears the search leaves the page with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);
   const total = valid ? (query.data?.total ?? 0) : 0;
+  // Six queues, which only a Faktur that needs an Approval has (#678), fill their line below
+  // 1366px: the dates, Saring and Kolom then stand by the search, not on a line of their own
+  // (#780). Below 1200px the title has no room for them either.
+  const six = (queue?.options.length ?? 0) >= 6;
+  const crowded = useMediaQuery(windowQueries.below1440) && six;
+  const small = useMediaQuery(below1200Query);
+  const titled = six && tight && !small;
   const choosing = selection !== undefined && selection.keys.length > 0;
   const word = search?.word.trim() ?? '';
   const unfiltered = own.emptyQueue ?? own.empty;
   const empty = word !== '' ? text.noMatch(word) : filtered ? own.emptyFiltered : unfiltered;
 
+  const controls = (
+    <ListControls
+      range={range}
+      rangeIgnored={word !== ''}
+      short={crowded}
+      filters={filters}
+      filterButtonId={filterButtonId}
+      onClear={onClear}
+      filtered={activeFilters.length > 0}
+      columns={columns}
+      view={view}
+      titled={titled}
+    />
+  );
+
   return (
     <Page
       fill
       title={own.title}
-      search={search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />}
+      search={
+        titled ? (
+          <div className={styles.finding} data-shrinks="">
+            {search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />}
+            {controls}
+          </div>
+        ) : (
+          search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />
+        )
+      }
       actions={
         <>
           {actions}
@@ -244,18 +281,9 @@ export function ListPage<Row extends { id: string }>({
       {/* Both in one place, so choosing a row does not move the rows under the pointer. */}
       <div className={styles.bars}>
         <div {...(choosing && { style: { visibility: 'hidden' } })}>
-          <ListBar
-            queue={queue}
-            lead={lead}
-            range={range}
-            rangeIgnored={word !== ''}
-            filters={filters}
-            filterButtonId={filterButtonId}
-            onClear={onClear}
-            filtered={activeFilters.length > 0}
-            columns={columns}
-            view={view}
-          />
+          <ListBar queue={queue} lead={lead}>
+            {!titled && controls}
+          </ListBar>
         </div>
         {choosing && selection.bar}
       </div>
@@ -353,6 +381,7 @@ export function ListPage<Row extends { id: string }>({
               <CenteredNotice
                 Icon={TrayIcon}
                 {...(create !== undefined &&
+                  own.create !== undefined &&
                   own.emptyQueue === undefined && { hint: text.createHint(own.create) })}
               >
                 {empty}

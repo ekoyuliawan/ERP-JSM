@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { dateBound, optionalId, rangesValid } from './documentSearch';
+import { dateBound, optionalId, rangesValid, searchWord } from './documentSearch';
 import { monthRange, today } from './dates';
 
 // The URL search of the Bukti Potong Vendor page: its filters and page. An empty date means the
@@ -13,6 +13,7 @@ export const vendorWithholdingStates = ['all', 'pending', 'recorded'] as const;
 export const vendorWithholdingSearchSchema = z.object({
   page: z.number().int().min(1).default(1).catch(1),
   vendor_id: optionalId,
+  search: searchWord,
   state: z.enum(vendorWithholdingStates).default('all').catch('all'),
   posting_date_from: dateBound,
   posting_date_to: dateBound,
@@ -24,6 +25,7 @@ export type VendorWithholdingSearch = z.infer<typeof vendorWithholdingSearchSche
 export const vendorWithholdingSearchDefaults: VendorWithholdingSearch = {
   page: 1,
   vendor_id: '',
+  search: '',
   state: 'all',
   posting_date_from: '',
   posting_date_to: '',
@@ -38,16 +40,21 @@ export function vendorWithholdingRange(search: VendorWithholdingSearch, now = ne
   };
 }
 
+/** Whether the range of dates ends on or after it starts, or a search reads every date. */
 export function isVendorWithholdingRangeValid(search: VendorWithholdingSearch): boolean {
-  return rangesValid(vendorWithholdingRange(search), [
-    { from: 'posting_date_from', to: 'posting_date_to' },
-  ]);
+  return (
+    search.search.trim() !== '' ||
+    rangesValid(vendorWithholdingRange(search), [
+      { from: 'posting_date_from', to: 'posting_date_to' },
+    ])
+  );
 }
 
 /** What the list and its export are narrowed to, as the API names it. */
 export interface VendorWithholdingFilterQuery {
-  posting_date_from: string;
-  posting_date_to: string;
+  posting_date_from?: string;
+  posting_date_to?: string;
+  search?: string;
   vendor_id?: string;
   recorded?: boolean;
 }
@@ -55,8 +62,10 @@ export interface VendorWithholdingFilterQuery {
 export function vendorWithholdingFilterQuery(
   search: VendorWithholdingSearch,
 ): VendorWithholdingFilterQuery {
+  // A search reads every date.
+  const word = search.search.trim();
   return {
-    ...vendorWithholdingRange(search),
+    ...(word === '' ? vendorWithholdingRange(search) : { search: word }),
     ...(search.vendor_id === '' ? {} : { vendor_id: search.vendor_id }),
     ...(search.state === 'all' ? {} : { recorded: search.state === 'recorded' }),
   };

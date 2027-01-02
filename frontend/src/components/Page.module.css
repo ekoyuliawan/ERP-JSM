@@ -34,6 +34,18 @@
   min-width: 0;
 }
 
+/* What stands beside the title can shrink, so the page's buttons stay on its line. */
+.searched:has(> [data-shrinks]) {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: min-content;
+}
+
+.searched:has(> [data-shrinks]) > .title {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Turned under the title and its search, they stay at the edge they stand at beside them. */
 .actions {
   margin-inline-start: auto;

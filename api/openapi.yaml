@@ -7189,6 +7189,7 @@ paths:
         - $ref: "#/components/parameters/WithholdingRecorded"
         - $ref: "#/components/parameters/WithholdingPostingDateFrom"
         - $ref: "#/components/parameters/WithholdingPostingDateTo"
+        - $ref: "#/components/parameters/WithholdingSearch"
       responses:
         "200":
           description: Satu halaman baris beserta jumlah dan total seluruh yang cocok dengan filter
@@ -7215,6 +7216,7 @@ paths:
         - $ref: "#/components/parameters/WithholdingRecorded"
         - $ref: "#/components/parameters/WithholdingPostingDateFrom"
         - $ref: "#/components/parameters/WithholdingPostingDateTo"
+        - $ref: "#/components/parameters/WithholdingSearch"
       responses:
         "200":
           $ref: "#/components/responses/ReportExport"
@@ -7308,6 +7310,15 @@ paths:
           schema:
             type: string
             format: date
+        - name: search
+          in: query
+          description: >-
+            Hanya Bukti Potong yang nomor Bukti Potongnya (juga yang sudah diganti), nomor Penerimaan Pelanggan atau
+            fakturnya, atau nama atau kode Pelanggannya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa),
+            atau yang jumlah PPh 23-nya persis sama
+          schema:
+            type: string
+            maxLength: 100
       responses:
         "200":
           description: Satu halaman Bukti Potong beserta jumlah seluruh yang cocok dengan filter
@@ -10122,6 +10133,15 @@ components:
         Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
       schema:
         $ref: "#/components/schemas/SettlementStatus"
+    WithholdingSearch:
+      name: search
+      in: query
+      description: >-
+        Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini
+        (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama
+      schema:
+        type: string
+        maxLength: 100
     DocumentSearch:
       name: search
       in: query

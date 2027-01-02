@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -337,4 +338,47 @@ func TestVendorWithholdingsNeedTheAPBillReadAndTheirOwnPermission(t *testing.T) 
 		t.Errorf("cancel without the permission: status %d, want 403", res.status)
 	}
 	wantNoContent(t, cancelVendorWithholding(t, w.srv.URL, staff, bill.ID))
+}
+
+func TestTheVendorWithholdingListAndItsExportAreSearched(t *testing.T) {
+	w := newWithheldWorld(t)
+	first := w.withheldBill(t, w.pkp, "INV-1", "2026-03-10", "1000000")
+	second := w.withheldBill(t, w.person, "KW-1", "2026-03-05", "500000")
+	wantNoContent(t, recordVendorWithholding(t, w.srv.URL, w.admin, "BPX/9", "2026-03-31", first.ID))
+
+	for name, c := range map[string]struct{ search, want string }{
+		"the bill number":         {*second.Number, "BUDI"},
+		"the Vendor code":         {"mt-01", "MT-01"},
+		"the Vendor name":         {"budi", "BUDI"},
+		"the NPWP":                {*w.withholdings(t, "").Items[1].NPWP, "MT-01"},
+		"the Bukti Potong number": {"bpx", "MT-01"},
+		"the base":                {"1.000.000", "MT-01"},
+		// A person without NPWP is withheld at twice the rate.
+		"the PPh 23 of both":        {"20.000", "BUDI MT-01"},
+		"what nothing holds":        {"tidak ada", ""},
+		"a sign that is not a mask": {"%", ""},
+	} {
+		page := w.withholdings(t, url.Values{"search": {c.search}}.Encode())
+		var found []string
+		for _, item := range page.Items {
+			found = append(found, item.Vendor.Code)
+		}
+		if got := strings.Join(found, " "); got != c.want || page.Total != len(found) {
+			t.Errorf("search for %s (%q) = %q of %d, want %q", name, c.search, got, page.Total, c.want)
+		}
+	}
+	// The totals are of what the search found, and the other filters still narrow it.
+	if page := w.withholdings(t, "search=budi"); page.TotalBase != "500000" || page.TotalPPh23 != "20000" {
+		t.Errorf("totals of BUDI = %s and %s, want 500000 and 20000", page.TotalBase, page.TotalPPh23)
+	}
+	if page := w.withholdings(t, "search=budi&recorded=true"); page.Total != 0 {
+		t.Errorf("made ones of BUDI = %d, want none", page.Total)
+	}
+	sheet := mustExport(t, w.srv.URL, w.admin, "vendor-withholding-certificates/export?search=budi")
+	if got := sheet.table(t); len(got) != 3 {
+		t.Errorf("table = %q, want the head, one row and the total", got)
+	}
+	if kop := sheet.kop(t); !slices.Contains(kop, "Semua tanggal pembukuan, Cari: budi") {
+		t.Errorf("kop = %q, want the word searched", kop)
+	}
 }

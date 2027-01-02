@@ -52,13 +52,24 @@ WHERE ($1::text IS NULL OR status = $1::text)
   AND ($2::uuid IS NULL OR customer_id = $2::uuid)
   AND ($3::date IS NULL OR withheld_date >= $3::date)
   AND ($4::date IS NULL OR withheld_date <= $4::date)
+  AND ($5::text IS NULL
+       OR customer_payment_number ILIKE $5::text
+       OR invoice_number ILIKE $5::text
+       OR number ILIKE $5::text
+       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
+                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE $5::text)
+       OR customer_id = ANY($6::uuid[])
+       OR amount = $7::numeric)
 `
 
 type CountWithholdingCertificatesParams struct {
-	Status     *string
-	CustomerID *uuid.UUID
-	DateFrom   *time.Time
-	DateTo     *time.Time
+	Status            *string
+	CustomerID        *uuid.UUID
+	DateFrom          *time.Time
+	DateTo            *time.Time
+	SearchPattern     *string
+	SearchCustomerIds []uuid.UUID
+	SearchAmount      decimal.NullDecimal
 }
 
 func (q *Queries) CountWithholdingCertificates(ctx context.Context, arg CountWithholdingCertificatesParams) (int64, error) {
@@ -67,6 +78,9 @@ func (q *Queries) CountWithholdingCertificates(ctx context.Context, arg CountWit
 		arg.CustomerID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchCustomerIds,
+		arg.SearchAmount,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -234,17 +248,28 @@ WHERE ($1::text IS NULL OR status = $1::text)
   AND ($2::uuid IS NULL OR customer_id = $2::uuid)
   AND ($3::date IS NULL OR withheld_date >= $3::date)
   AND ($4::date IS NULL OR withheld_date <= $4::date)
+  AND ($5::text IS NULL
+       OR customer_payment_number ILIKE $5::text
+       OR invoice_number ILIKE $5::text
+       OR number ILIKE $5::text
+       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
+                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE $5::text)
+       OR customer_id = ANY($6::uuid[])
+       OR amount = $7::numeric)
 ORDER BY withheld_date, customer_payment_number, line_no
-LIMIT $6::integer OFFSET $5::bigint
+LIMIT $9::integer OFFSET $8::bigint
 `
 
 type ListWithholdingCertificatesParams struct {
-	Status     *string
-	CustomerID *uuid.UUID
-	DateFrom   *time.Time
-	DateTo     *time.Time
-	PageOffset int64
-	PageSize   int32
+	Status            *string
+	CustomerID        *uuid.UUID
+	DateFrom          *time.Time
+	DateTo            *time.Time
+	SearchPattern     *string
+	SearchCustomerIds []uuid.UUID
+	SearchAmount      decimal.NullDecimal
+	PageOffset        int64
+	PageSize          int32
 }
 
 type ListWithholdingCertificatesRow struct {
@@ -269,6 +294,9 @@ func (q *Queries) ListWithholdingCertificates(ctx context.Context, arg ListWithh
 		arg.CustomerID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchCustomerIds,
+		arg.SearchAmount,
 		arg.PageOffset,
 		arg.PageSize,
 	)

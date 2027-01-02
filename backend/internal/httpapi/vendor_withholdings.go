@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -39,6 +40,7 @@ func (s *Server) ListVendorWithholdings(ctx context.Context, request gen.ListVen
 		Kinds:    withholdingKinds(user),
 		VendorID: params.VendorId, Recorded: params.Recorded,
 		PostingDateFrom: dateOf(params.PostingDateFrom), PostingDateTo: dateOf(params.PostingDateTo),
+		Search: textOf(params.Search),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -139,11 +141,16 @@ func (s *Server) ExportVendorWithholdings(ctx context.Context, request gen.Expor
 	}
 	report, err := s.procurement.AllVendorWithholdings(ctx, procurement.VendorWithholdingFilter{
 		Kinds: withholdingKinds(user), VendorID: params.VendorId, Recorded: params.Recorded, PostingDateFrom: from, PostingDateTo: to,
+		Search: textOf(params.Search),
 	})
 	if err != nil {
 		return nil, err
 	}
 	period := vendorWithholdingPeriod(from, to, params.Recorded)
+	// A total of what a word found must not be read as the total of the range.
+	if word := strings.TrimSpace(textOf(params.Search)); word != "" {
+		period += ", Cari: " + word
+	}
 	if params.VendorId != nil {
 		// A total of one Vendor must not be read as the total of the range.
 		vendors, err := s.procurement.AllVendors(ctx)

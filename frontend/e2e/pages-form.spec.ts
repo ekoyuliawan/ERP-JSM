@@ -3155,6 +3155,34 @@ test.describe('isian baris', () => {
     });
   }
 
+  // Tagihan Vendor at 1024px: the words of an empty Kode Pajak were cut, and Lainnya, on a line of
+  // its own, stood a label's height under the isian (#780).
+  test('di 1024px "Tanpa pajak" utuh dan Lainnya tidak berjarak kosong di atasnya', async ({
+    page,
+  }) => {
+    await openNew(page, '/purchasing/bills/new', {});
+    await page.setViewportSize({ width: 1024, height: 650 });
+
+    const list = page.getByRole('combobox', {
+      name: inLine(messages.apBills.taxCodeLabel, 1),
+    });
+    const words = page.locator('td', { has: list }).locator('.ant-select-placeholder');
+    await expect(words).toHaveText(messages.apBills.noTax);
+    await expect
+      .poll(() => words.evaluate((each) => each.scrollWidth - each.clientWidth))
+      .toBeLessThanOrEqual(0);
+
+    const more = page.getByRole('button', { name: messages.documentForm.moreFields });
+    const isian = page.getByRole('combobox', { name: messages.apBills.vendorLabel });
+    await expect
+      .poll(async () => {
+        const [button, above] = [await more.boundingBox(), await isian.boundingBox()];
+        return (button?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0));
+      })
+      // The room kept under an isian for its message in a short window, and no more.
+      .toBeLessThanOrEqual(32);
+  });
+
   // The mark of a changed tax stands beside the code, and takes none of its room.
   test('Kode Pajak 11 huruf utuh di sebelah tanda pajak yang diubah', async ({ page }) => {
     const { worstBill, options, buyer } = billForms;
