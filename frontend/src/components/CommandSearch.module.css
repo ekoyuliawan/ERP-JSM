@@ -70,6 +70,11 @@
   background: var(--ant-control-item-bg-active);
 }
 
+/* On the chosen option, which is that purple itself, the words matched stand on white. */
+.option[aria-selected='true'] .mark {
+  background: var(--ant-color-bg-container);
+}
+
 .icon {
   flex: none;
   color: var(--ant-color-text-secondary);

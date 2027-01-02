@@ -152,6 +152,12 @@
 }
 
 @media print {
+  /* No larger than the rows over it. */
+  .foot,
+  .foot * {
+    font-size: var(--ant-list-print-font-size);
+  }
+
   .foot .pages {
     display: none;
   }

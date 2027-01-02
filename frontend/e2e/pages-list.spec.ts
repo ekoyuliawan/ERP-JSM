@@ -1902,9 +1902,11 @@ test('Ctrl P daftar: nama paling banyak dua baris, dan tabel selebar kertas', as
   expect(lines.filter(({ text }) => !text.startsWith('Pelanggan')).length).toBeLessThanOrEqual(
     2 * starts.length,
   );
-  // 10mm of margin, and the page's own room of 16px at each side of the table.
-  const edge = 595.28 - 28.35;
-  expect(edge - Math.max(...runs.map(({ right }) => right))).toBeLessThanOrEqual(24);
+  // A4 lying down, 10mm of margin, and the page's own room of 16px at each side of the table.
+  const edge = 841.89 - 28.35;
+  const gap = edge - Math.max(...runs.map(({ right }) => right));
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(24);
 });
 
 // Names, numbers, and terms as long as the company's own are whole on the usual screens: the

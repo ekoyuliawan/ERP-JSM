@@ -73,6 +73,9 @@ type ColumnOptions = Pick<
 >;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
+/** A number longer than this may break on paper, or it leaves the names no room. */
+const unbrokenMost = 35;
+
 const nothing = (
   <Typography.Text type="secondary" aria-hidden>
     –
@@ -107,7 +110,7 @@ export function nameColumn<Row>(
       if (name === '') {
         return nothing;
       }
-      if (isNumber) {
+      if (isNumber && name.length <= unbrokenMost) {
         return (
           <span className={styles.number}>
             <CutText whole={name} />

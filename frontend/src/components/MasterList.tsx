@@ -355,10 +355,10 @@ function columnsOf<Record extends ListedRecord>(
     shown.push({
       key: 'code',
       title: text.codeLabel,
-      ...(text.nameLabel === undefined && {
-        words: (record: Record) => record.code ?? '',
-        weight: 'strong' as const,
-      }),
+      words: (record: Record) => record.code ?? '',
+      weight: 'strong' as const,
+      // A Kode beside a name gives the names the room it keeps and does not use.
+      ...(text.nameLabel !== undefined && { lends: true as const }),
       // A code that is the record's name takes what a name takes.
       sortKey: text.nameLabel === undefined ? 'name' : 'code',
       width: text.nameLabel === undefined ? 'name' : 'code',
@@ -383,6 +383,10 @@ function columnsOf<Record extends ListedRecord>(
     key: 'status',
     title: text.statusLabel,
     width: 'status',
+    words: ({ is_active }) => (is_active ? text.active : text.inactive),
+    weight: 'medium',
+    mark: true,
+    lends: true,
     render: ({ is_active }) => <ActiveStatus active={is_active} text={text} />,
   });
   if (rowActions !== undefined) {

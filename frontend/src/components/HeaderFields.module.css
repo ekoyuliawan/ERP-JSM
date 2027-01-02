@@ -94,7 +94,14 @@
 }
 
 .field[data-holds='billNumber'] {
-  flex-basis: calc(var(--ant-field-number-width) + var(--ant-margin-xl));
+  flex-basis: var(--ant-field-number-width);
+}
+
+/* Below this the name before it would give up the room and be cut itself. */
+@media (min-width: 1240px) {
+  .field[data-holds='billNumber'] {
+    flex-basis: calc(var(--ant-field-number-width) + var(--ant-margin-xl));
+  }
 }
 
 .field[data-holds='amount'] {
