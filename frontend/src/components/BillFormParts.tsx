@@ -172,7 +172,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           }}
         />
       </HeaderField>
-      <HeaderField holds="number">
+      <HeaderField holds="billNumber">
         <TextField
           control={control}
           idPrefix={idPrefix}

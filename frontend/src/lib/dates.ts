@@ -58,6 +58,28 @@ export function formatDateRange(from: string, to: string): string {
   return text.dateRange(sameYear ? start.slice(0, -5) : start, formatDate(to));
 }
 
+const shortYearFormat = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+
+/**
+ * "1 Des 26 – 31 Jan 27" for a range that crosses a year, whose whole years do not fit every bar;
+ * any other as formatDateRange writes it.
+ */
+export function formatShortDateRange(from: string, to: string): string {
+  if (!isDate(from) || !isDate(to) || from.slice(0, 4) === to.slice(0, 4)) {
+    return formatDateRange(from, to);
+  }
+  const short = (date: string) => {
+    const { year, month, day } = dateParts(date);
+    return shortYearFormat.format(Date.UTC(year, month - 1, day));
+  };
+  return messages.documentList.dateRange(short(from), short(to));
+}
+
 const longDateFormat = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'long',

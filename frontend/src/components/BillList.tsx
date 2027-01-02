@@ -61,6 +61,7 @@ export function billList({
       nameColumn('bill-number', text.billNumberLabel, (bill) => bill.vendor_bill_number, {
         width: 'reference',
         yields: 2,
+        isNumber: true,
       }),
       dateColumn('posting-date', text.postingDateLabel, (bill) => bill.posting_date, {
         yields: 3,

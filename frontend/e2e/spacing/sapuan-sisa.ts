@@ -37,4 +37,9 @@ export const sisa: Sisa[] = [
     alasan:
       'Bukan cacat (#707): data uji memuat rekening sama di kedua sisi, yang tidak bisa disimpan.',
   },
+  {
+    kind: 'jarak (kolom)',
+    element: 'div.ant-table-content>table: > 90 hari | Jumlah',
+    alasan: '804',
+  },
 ];

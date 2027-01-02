@@ -25,12 +25,25 @@ export const numbers: Partial<Record<string, string>> = {
   '/api/v1/vendor-payments': 'PV/MANDIRIGIRO1',
 };
 
-/** A Pelanggan of 25 letters and a Vendor of 21, in place of the short ones of the fixtures. */
-const parties: readonly (readonly [RegExp, string])[] = [
-  // Not where a longer name goes on from the short one.
-  [/PT Sinar Jaya(?! [A-Z])/g, 'PT Sinar Jaya Makmur Raya'],
-  [/PT Mitra Teknik(?! [A-Z])/g, 'PT Mitra Teknik Utama'],
-];
+/** What stands in place of the short names and numbers of the fixtures. */
+export interface Lengths {
+  customer: string;
+  vendor: string;
+  /** The number a Vendor gave its bill. */
+  billNumber: string;
+  /** The name of a Rekening Kas/Bank at a bank; the fixtures' own where not given. */
+  bank?: string;
+  paymentTerm: string;
+}
+
+/** 31 letters for a party, 21 for its bill's number, and 35 for a Rekening Kas/Bank (#778). */
+const company: Lengths = {
+  customer: 'PT Sinar Jaya Makmur Raya Abadi',
+  vendor: 'PT Mitra Teknik Utama Sejahtera',
+  billNumber: 'INV/MTU/2026/12/00123',
+  bank: 'Bank Mandiri Giro Penggajian Kantor',
+  paymentTerm: 'Net 45 sejak tanda terima faktur',
+};
 
 const olderYear = (year: number): Schemas['FiscalYear'] => {
   const closed_at = `${String(year + 1)}-03-01T02:00:00Z`;
@@ -103,19 +116,29 @@ const fuller = new Map<unknown, unknown>([
 ]);
 
 /** Every name, Kode Pajak, and code of a Rekening Kas/Bank in `value`, as long as the company's. */
-function lengthened(value: unknown): unknown {
+function lengthened(value: unknown, lengths: Lengths): unknown {
   if (typeof value === 'string') {
-    return parties.reduce((text, [short, long]) => text.replace(short, long), value);
+    // Not where a longer name goes on from the short one.
+    return value
+      .replace(/PT Sinar Jaya(?! [A-Z])/g, lengths.customer)
+      .replace(/PT Mitra Teknik(?! [A-Z])/g, lengths.vendor);
   }
   if (Array.isArray(value)) {
-    return value.map(lengthened);
+    return value.map((each) => lengthened(each, lengths));
   }
   if (typeof value !== 'object' || value === null) {
     return value;
   }
   const entries = Object.fromEntries(
-    Object.entries(value).map(([key, each]) => [key, lengthened(each)]),
+    Object.entries(value).map(([key, each]) => [key, lengthened(each, lengths)]),
   );
+  const { vendor_bill_number: billed, payment_term: term } = entries;
+  if (typeof billed === 'string' && billed !== '') {
+    entries.vendor_bill_number = lengths.billNumber;
+  }
+  if (typeof term === 'object' && term !== null) {
+    entries.payment_term = { ...term, name: lengths.paymentTerm };
+  }
   const { code, kind, name } = entries;
   if (code === 'PPN12') {
     return { ...entries, code: 'PPN12-PPH23' };
@@ -127,7 +150,8 @@ function lengthened(value: unknown): unknown {
     (kind === 'BANK' || kind === 'CASH')
   ) {
     const long = code === 'BCA' ? 'MANDIRIGIRO1' : `${code}OPERASIONAL1`.slice(0, 12);
-    return { ...entries, code: long };
+    const named = kind === 'BANK' && lengths.bank !== undefined && { name: lengths.bank };
+    return { ...entries, code: long, ...named };
   }
   return entries;
 }
@@ -138,7 +162,7 @@ function lengthened(value: unknown): unknown {
  * a posted one of each too. A list of Draf alone showed no number, and none was seen to run over
  * the name beside it (30 December 2026).
  */
-export function asUsed(path: string, body: unknown): unknown {
+export function asUsed(path: string, body: unknown, lengths: Lengths = company): unknown {
   // By its path: a visit may hold a copy of the fixtures' list.
   const held = path === '/api/v1/fiscal-years' ? fourYears(body) : (fuller.get(body) ?? body);
   const named: unknown = lengthened(
@@ -148,6 +172,7 @@ export function asUsed(path: string, body: unknown): unknown {
         (_, kind: string, rest: string) => `"${kind === 'PAY' ? 'PP' : kind}/MANDIRIGIRO1/${rest}"`,
       ),
     ),
+    lengths,
   );
   const start = numbers[path];
   if (

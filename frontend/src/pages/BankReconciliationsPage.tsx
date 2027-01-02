@@ -21,6 +21,7 @@ import { PastEndNotice } from '../components/PastEndNotice';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
+import { useFittedColumns } from '../hooks/useFittedColumns';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -70,6 +71,7 @@ function columns(minorUnit: number): ListColumn<BankReconciliationSummary>[] {
       title: text.statementBalanceLabel,
       width: 'amount',
       align: 'right',
+      words: ({ statement_balance }) => formatAmount(statement_balance, minorUnit),
       render: ({ statement_balance }) => (
         <Amount shown={formatAmount(statement_balance, minorUnit)} />
       ),
@@ -108,6 +110,8 @@ function BankReconciliationList() {
   const query = useBankReconciliations(search);
   const options = useBankReconciliationFormOptions();
   const [starting, setStarting] = useState(false);
+  const minorUnit = query.data?.currency.minor_unit ?? 0;
+  const { columns: fittedColumns, boxRef } = useFittedColumns(columns(minorUnit), listRows(query));
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -117,7 +121,6 @@ function BankReconciliationList() {
     return null;
   }
   const filtered = search.cash_account_id !== undefined;
-  const minorUnit = query.data?.currency.minor_unit ?? 0;
   const emptyText = filtered ? text.emptyFiltered : text.empty;
   const chosen = options.data?.cash_accounts.find(({ id }) => id === search.cash_account_id);
   return (
@@ -193,7 +196,8 @@ function BankReconciliationList() {
                 label={text.title}
                 rows={rows}
                 loading={loading}
-                columns={columns(minorUnit)}
+                columns={fittedColumns}
+                boxRef={boxRef}
                 rowHeight="medium"
                 detail={detail}
                 muted={never}

@@ -8,6 +8,7 @@ import { type ReactNode, useContext } from 'react';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useFittedColumns } from '../hooks/useFittedColumns';
 import { useListView } from '../hooks/useListView';
 import { RowStopContext } from '../hooks/useRowStops';
 import type { Permission } from '../lib/api/client';
@@ -149,6 +150,10 @@ export function MasterList<Record extends ListedRecord>({
     `master-${master.idPrefix}`,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
   );
+  const { columns: fittedColumns, boxRef } = useFittedColumns(
+    columns.filter(({ key }) => listView.shows(key)),
+    listRows(query),
+  );
   const keepFocus = useKeepFocusInPage();
   const q = search.q ?? '';
   const filtered = search.status !== 'all' || q !== '';
@@ -264,7 +269,8 @@ export function MasterList<Record extends ListedRecord>({
                 label={text.title}
                 rows={rows}
                 loading={loading}
-                columns={columns.filter(({ key }) => listView.shows(key))}
+                columns={fittedColumns}
+                boxRef={boxRef}
                 rowHeight={listView.rows}
                 sort={sort}
                 detail={detail}
@@ -349,6 +355,10 @@ function columnsOf<Record extends ListedRecord>(
     shown.push({
       key: 'code',
       title: text.codeLabel,
+      words: (record: Record) => record.code ?? '',
+      weight: 'strong' as const,
+      // A Kode beside a name gives the names the room it keeps and does not use.
+      ...(text.nameLabel !== undefined && { lends: true as const }),
       // A code that is the record's name takes what a name takes.
       sortKey: text.nameLabel === undefined ? 'name' : 'code',
       width: text.nameLabel === undefined ? 'name' : 'code',
@@ -361,6 +371,8 @@ function columnsOf<Record extends ListedRecord>(
     shown.push({
       key: 'name',
       title: text.nameLabel,
+      words: (record) => record.name,
+      ...(first && { weight: 'strong' as const }),
       sortKey: 'name',
       width: 'name',
       always: true,
@@ -371,6 +383,10 @@ function columnsOf<Record extends ListedRecord>(
     key: 'status',
     title: text.statusLabel,
     width: 'status',
+    words: ({ is_active }) => (is_active ? text.active : text.inactive),
+    weight: 'medium',
+    mark: true,
+    lends: true,
     render: ({ is_active }) => <ActiveStatus active={is_active} text={text} />,
   });
   if (rowActions !== undefined) {

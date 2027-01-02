@@ -23,6 +23,7 @@ export function HeaderPair({ children }: { children: ReactNode }) {
  * - name: who or what, or a sentence, which takes what the others leave.
  * - account: a choice of the User's own, such as a Rekening Kas/Bank or an Akun.
  * - number: a number or reference typed.
+ * - billNumber: the number another party gave its bill, as long as 21 letters and digits.
  * - amount: 13 digits and the sen.
  * - code: a choice shown by a short name, such as a Kode Pajak.
  * - date: a date, which is also what it is when left out.
@@ -41,6 +42,7 @@ export function HeaderField({
     | 'name'
     | 'account'
     | 'number'
+    | 'billNumber'
     | 'amount'
     | 'code'
     | 'date'

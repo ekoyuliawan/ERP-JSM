@@ -74,6 +74,8 @@ export interface Entry {
   icon: PhosphorIcon;
   label: string;
   detail?: string;
+  /** A document's, which stands in a column of its own. */
+  date?: string;
   /** As formatAmount writes it. */
   amount?: string;
   /** Where it leads; an entry without it searches again. */
@@ -171,12 +173,7 @@ function documentEntry(found: SearchDocument): Entry | undefined {
   }
   const kind = documentKinds[found.kind];
   // A voided one says so first: the end of a long line is cut off.
-  const detail = [
-    found.voided ? text.voided : '',
-    kind.label,
-    found.subject,
-    formatDate(found.date),
-  ]
+  const detail = [found.voided ? text.voided : '', kind.label, found.subject]
     .filter((part) => part !== '')
     .join(', ');
   return {
@@ -184,6 +181,7 @@ function documentEntry(found: SearchDocument): Entry | undefined {
     icon: FileTextIcon,
     label: found.code,
     detail,
+    date: formatDate(found.date),
     amount: formatAmount(found.total, found.currency.minor_unit),
     struck: found.voided,
     to: kind.detail(found.id),

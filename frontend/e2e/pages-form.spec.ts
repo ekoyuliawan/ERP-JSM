@@ -3234,6 +3234,13 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
   // code before it.
   const chosenText =
     /^(BCA Operasional|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
+  // The lists hold longer names since #778; the isian of a head do not yet (#806).
+  const inForms = {
+    customer: 'PT Sinar Jaya Makmur Raya',
+    vendor: 'PT Mitra Teknik Utama',
+    billNumber: 'INV/MTU/2026/12/00123',
+    paymentTerm: 'Net 30',
+  };
   const optionText = /MANDIRIGIRO1|PPN12-PPH23|OPS-JKT|SINAR —|MT-01 —/;
   const cut = (parts: Locator) =>
     parts.evaluateAll((all) =>
@@ -3262,7 +3269,7 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
       const answers = Object.fromEntries(
         Object.entries({ ...responses, ...visit.instead }).map(([path, body]) => [
           path,
-          asUsed(path, body),
+          asUsed(path, body, inForms),
         ]),
       );
       await page.setViewportSize({ width: 1280, height: 650 });
