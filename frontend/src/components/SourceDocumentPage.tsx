@@ -38,6 +38,7 @@ import {
   type WaitingQueue,
 } from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
+import type { TrailEvent } from '../lib/trail';
 import { messages } from '../lib/messages';
 import type { LineChecks } from '../lib/lineChecks';
 import type { ReturnValues } from '../lib/returnForm';
@@ -95,6 +96,14 @@ export interface DocumentActions {
   buttons?: ReactNode;
   /** The dialogs its actions open, which stay outside the frame and its colours. */
   dialogs?: ReactNode;
+  /**
+   * How an action of its own ended, said like a step of the cycle and forgotten when the next one
+   * starts. `done` is left out while its dialog is open and holds the focus.
+   */
+  outcome?: {
+    mutation: { isSuccess: boolean; reset: () => void };
+    done: string | undefined;
+  };
   /** Set while the document cannot be voided: choosing Void then says why instead of asking. */
   voidBlock?: VoidBlock | undefined;
 }
@@ -141,6 +150,8 @@ export interface Arrangement<Document> {
   warnings?: (current: Document) => ReactNode;
   /** The card of what settled it, beside the sheet. */
   settlement?: (current: Document) => ReactNode;
+  /** The steps of its Jejak Dokumen that the other kinds do not have. */
+  trailMore?: (current: Document) => readonly TrailEvent[];
   /** The rows of Dokumen terkait, beside the sheet. */
   related?: (current: Document) => ReactNode;
   /** What a void of it leaves the User to do elsewhere. */
@@ -237,7 +248,7 @@ type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPagePro
 function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailProps<Document>) {
   const { document, current, actions, reloadFailure, arrangement } = props;
   const useActions = arrangement.useActions ?? useNoActions;
-  const { more, buttons, dialogs, voidBlock } = useActions(current);
+  const { more, buttons, dialogs, outcome, voidBlock } = useActions(current);
   const useReview = arrangement.useReview ?? useNoReview;
   usePageHelp(current.status === 'SUBMITTED' ? messages.help.review : messages.help.detail);
   const review = useReview(current);
@@ -300,6 +311,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   ];
   // The dialogs of a return and a Void tell their own failures.
   const outcomes = [
+    ...(outcome === undefined ? [] : [outcome]),
     ...transitions,
     { mutation: returnToDraft, done: text.returned },
     { mutation: voidDocument, done: text.voided },
@@ -309,7 +321,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const done =
     voiding || returning !== undefined || movingOn
       ? undefined
-      : (finished ??
+      : ((outcome?.mutation.isSuccess === true ? outcome.done : undefined) ??
+        finished ??
         outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
         (arrival.outcome === undefined ? undefined : saveDone[arrival.outcome]));
 
@@ -514,10 +527,14 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     </>
   );
 
+  // An action of the document's own does not call `start`, so what a step before it was refused
+  // for goes once the action is through: a success message and a failure never show together.
+  const ownDone = outcome?.mutation.isSuccess === true;
   // The head of an arranged page stays on screen however far down the page is, so the page scrolls
   // to why an action failed.
-  const refusal =
-    remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error;
+  const refusal = ownDone
+    ? undefined
+    : (remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error);
 
   const notices = (
     <Notices failure={refusal ?? undefined}>
@@ -551,7 +568,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         />
       )}
       <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
-        {remove.error !== null &&
+        {!ownDone &&
+          remove.error !== null &&
           (refusalAlert(remove.error, conflictOf(remove.variables), {
             marginBottom: token.marginMD,
           }) ?? (
@@ -562,7 +580,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               title={text.deleteFailed}
             />
           ))}
-        {transitions.map(({ mutation, rejected, failed }) => (
+        {(ownDone ? [] : transitions).map(({ mutation, rejected, failed }) => (
           <TransitionErrors
             key={rejected}
             error={mutation.error}
@@ -752,7 +770,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             {arrangement.related !== undefined && (
               <SideGroup title={text.relatedTitle}>{arrangement.related(current)}</SideGroup>
             )}
-            <DocumentTrailSteps text={text} trail={current.trail} />
+            <DocumentTrailSteps
+              text={text}
+              trail={current.trail}
+              more={arrangement.trailMore?.(current)}
+            />
           </>
         }
         below={

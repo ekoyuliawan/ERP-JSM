@@ -4312,6 +4312,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/remove-reversal-mark': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
+     * @description Hapus tanda: hanya untuk jurnal yang Belum dibalik (POSTED, bertanda, tanpa pembalikan POSTED). Jurnal keluar dari antrean Belum dibalik dan peringatan Tutup periode, dan tanda tidak dapat dipasang lagi. Buku Besar, `version`, dan `trail` tidak berubah, jadi tetap boleh walaupun Periode Fiskal jurnalnya sudah ditutup. Siapa dan kapan dicatat di `reversal_mark_removed_by` dan `reversal_mark_removed_at`, dan halaman detail menambahkannya ke Jejak Dokumen.
+     */
+    post: operations['removeManualJournalReversalMark'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/manual-journals/{manualJournalId}/submit': {
     parameters: {
       query?: never;
@@ -8848,6 +8868,13 @@ export interface components {
       external_reference?: string;
       /** @description Ditandai Perlu dibalik bulan berikutnya */
       reverse_next_month: boolean;
+      /**
+       * Format: date-time
+       * @description Kapan tanda Perlu dibalik bulan berikutnya dihapus; hanya ada bila dihapus
+       */
+      reversal_mark_removed_at?: string;
+      /** @description Siapa yang menghapus tanda itu */
+      reversal_mark_removed_by?: components['schemas']['UserRef'];
       status: components['schemas']['DocumentStatus'];
       approval_state?: components['schemas']['ApprovalState'];
       currency: components['schemas']['Currency'];
@@ -18177,6 +18204,33 @@ export interface operations {
         };
       };
       422: components['responses']['PostingRejected'];
+    };
+  };
+  removeManualJournalReversalMark: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Jurnal Umum tanpa tanda */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
     };
   };
   submitManualJournal: {

@@ -5,7 +5,7 @@ import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import type { DocumentTrail } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import type { messages } from '../lib/messages';
-import { trailSteps } from '../lib/trail';
+import { type TrailEvent, trailSteps } from '../lib/trail';
 import { SideSection } from './SideSection';
 import { TrailSteps } from './TrailSteps';
 
@@ -15,7 +15,16 @@ type CycleText = ReturnType<typeof messages.sourceDocument>;
  * The Document Trail beside a document's sheet: who created and last changed it, who returned it
  * to Draf and why, who submitted, posted and voided it and when, and the void date and reason.
  */
-export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: DocumentTrail }) {
+export function DocumentTrailSteps({
+  text,
+  trail,
+  more,
+}: {
+  text: CycleText;
+  trail: DocumentTrail;
+  /** Steps only this kind of document has. */
+  more?: readonly TrailEvent[] | undefined;
+}) {
   const voidDetails = [
     trail.void_date === undefined
       ? undefined
@@ -31,7 +40,7 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
   return (
     <SideSection title={text.trailTitle}>
       <TrailSteps
-        steps={trailSteps(text, trail).map(({ label, at, by, voiding, returning }) => ({
+        steps={trailSteps(text, trail, more).map(({ label, at, by, voiding, returning }) => ({
           Icon: voiding ? ProhibitIcon : returning ? ArrowUUpLeftIcon : CheckCircleIcon,
           label,
           at,

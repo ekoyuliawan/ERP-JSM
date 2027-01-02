@@ -160,6 +160,27 @@ const reversedVoid: Kind = {
   },
 };
 
+/** Hapus tanda of a Jurnal Umum Belum dibalik asks first (#795). */
+const unmarking: Kind = {
+  name: 'hapus tanda',
+  path: `/finance/manual-journals/${journal.id}`,
+  answers: {
+    ...answersOf(`/finance/manual-journals/${journal.id}`),
+    [`/api/v1/manual-journals/${journal.id}`]: { ...journal, reverse_next_month: true },
+  },
+  opens: async (page) => {
+    await page.getByRole('button', { name: manual.moreActions }).click();
+    await page.getByRole('menuitem', { name: messages.manualJournals.removeMark }).click();
+    const title = messages.manualJournals.removeMarkTitle(journal.number ?? '');
+    const dialog = page.getByRole('dialog', { name: title });
+    await settled(dialog);
+    return {
+      box: dialogBox(page),
+      primary: dialog.getByRole('button', { name: messages.manualJournals.removeMarkConfirm }),
+    };
+  },
+};
+
 const item: Kind = {
   name: 'isian',
   path: '/sales/items',
@@ -183,6 +204,7 @@ const kinds: Kind[] = [
   voided,
   reversing,
   reversedVoid,
+  unmarking,
   {
     name: 'konfirmasi',
     path: '/settings/users',
@@ -360,7 +382,7 @@ for (const window of windows) {
         if (await box.evaluate((element) => element.matches('.ant-modal-container'))) {
           expect.soft(gaps.height).toBeLessThanOrEqual(window.height - dialogMargin);
           // A confirmation has no close button: Batal is its way out.
-          if (kind.name !== 'konfirmasi' && kind.name !== 'peringatan tutup periode') {
+          if (!['konfirmasi', 'peringatan tutup periode', 'hapus tanda'].includes(kind.name)) {
             await expect.soft(page.locator('.ant-modal-close')).toBeVisible();
           }
         }
