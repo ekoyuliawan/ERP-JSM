@@ -253,6 +253,54 @@ test.describe('laporan', () => {
     });
   }
 
+  // A Vendor's number of 21 letters beside 13 digits left "> 90 hari" under the Jumlah (#804).
+  for (const name of ['Umur Piutang', 'Umur Utang'] as const) {
+    for (const width of [1280, 1366, 1440, 1680]) {
+      // Umur Piutang has no Vendor's number: its own figures of 13 digits are what it is tried with.
+      test(`${name} memuat semua kolom umur dengan isian terpanjang pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        const visit = visits.find(({ path }) => path === reportNamed(name).path);
+        await page.setViewportSize({ width, height: 900 });
+        await openAt(page, visit?.path ?? '', page.locator('tfoot td').last(), {
+          ...visit?.worst,
+          '/api/v1/reports/payables-aging': {
+            ...reportData.answers['/api/v1/reports/payables-aging'],
+            vendors: reportData.payablesAging.vendors.map((vendor) => ({
+              ...vendor,
+              bills: vendor.bills.map((bill) => ({
+                ...bill,
+                vendor_bill_number: 'INV/MTU/2026/12/00123',
+              })),
+            })),
+          },
+        });
+
+        const box = page.locator(workScrollerSelector);
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+
+  // From 1600px ten columns of 13 digits fit, and the document's own date is back (#804).
+  for (const [width, shown] of [
+    [1599, false],
+    [1600, true],
+  ] as const) {
+    test(`Umur Utang ${shown ? 'memuat' : 'melepas'} Tanggal tagihan pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openReport(page, reportNamed('Umur Utang'), width);
+
+      await expect(
+        page.getByRole('columnheader', { name: messages.payablesAging.billDateLabel }),
+      ).toHaveCount(shown ? 1 : 0);
+      const box = page.locator(workScrollerSelector);
+      expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
   // Columns that do not fit are reached by scrolling inside the card, also with the keyboard. The
   // Buku Besar fits at 1024px, its long names turning to the next line.
   for (const [name, width] of [
@@ -543,14 +591,15 @@ test.describe('laporan', () => {
     );
   });
 
-  // An aging report has only the due date from 1240px: the document's own date needs 1366px.
+  // An aging report of amounts up to 12 digits has only the due date from 1240px: the document's
+  // own date needs 1366px.
   for (const [name, date, width] of [
     ['Umur Piutang', '9 Apr 2026', 1240],
     ['Umur Utang', '9 Apr 2026', 1240],
     ['Buku Besar', '10 Apr 2026', 1024],
   ] as const) {
     test(`${name} tidak melipat tanggal pada ${String(width)}px`, async ({ page }) => {
-      await openReport(page, reportNamed(name), width);
+      await openReport(page, reportNamed(name), width, reportData.ordinary);
 
       const lines = await page
         .getByRole('cell', { name: date, exact: true })
