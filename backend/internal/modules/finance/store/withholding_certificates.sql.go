@@ -348,6 +348,49 @@ func (q *Queries) ListWithholdingCertificatesByID(ctx context.Context, ids []uui
 	return items, nil
 }
 
+const listWithholdingOfDeposits = `-- name: ListWithholdingOfDeposits :many
+SELECT c.invoice_id AS deposit_id, c.id AS certificate_id, c.amount, r.credit_note_id, r.amount AS taken
+FROM fin_withholding_certificates c
+LEFT JOIN fin_withholding_certificate_reductions r ON r.certificate_id = c.id AND r.restored_at IS NULL
+WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY($1::uuid[])
+`
+
+type ListWithholdingOfDepositsRow struct {
+	DepositID     uuid.UUID
+	CertificateID uuid.UUID
+	Amount        decimal.Decimal
+	CreditNoteID  *uuid.UUID
+	Taken         decimal.NullDecimal
+}
+
+// What each Bukti Potong of the Uang Muka Pelanggan still holds, once per reduction a Credit Note holds off it. One
+// statement, so that what is held and what was taken off are of the same moment.
+func (q *Queries) ListWithholdingOfDeposits(ctx context.Context, depositIds []uuid.UUID) ([]ListWithholdingOfDepositsRow, error) {
+	rows, err := q.db.Query(ctx, listWithholdingOfDeposits, depositIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWithholdingOfDepositsRow
+	for rows.Next() {
+		var i ListWithholdingOfDepositsRow
+		if err := rows.Scan(
+			&i.DepositID,
+			&i.CertificateID,
+			&i.Amount,
+			&i.CreditNoteID,
+			&i.Taken,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActiveWithholdingReductionsOfCreditNote = `-- name: LockActiveWithholdingReductionsOfCreditNote :many
 SELECT r.id, r.certificate_id, r.amount, r.corrected_at, c.number AS certificate_number
 FROM fin_withholding_certificate_reductions r
@@ -646,75 +689,6 @@ type RestoreWithholdingReductionParams struct {
 func (q *Queries) RestoreWithholdingReduction(ctx context.Context, arg RestoreWithholdingReductionParams) error {
 	_, err := q.db.Exec(ctx, restoreWithholdingReduction, arg.Now, arg.ID)
 	return err
-}
-
-const sumWithholdingCertificatesOfDeposits = `-- name: SumWithholdingCertificatesOfDeposits :many
-SELECT invoice_id AS deposit_id, sum(amount)::numeric AS amount
-FROM fin_withholding_certificates
-WHERE invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY($1::uuid[])
-GROUP BY invoice_id
-`
-
-type SumWithholdingCertificatesOfDepositsRow struct {
-	DepositID uuid.UUID
-	Amount    decimal.Decimal
-}
-
-// What the Bukti Potong of each Uang Muka Pelanggan still hold.
-func (q *Queries) SumWithholdingCertificatesOfDeposits(ctx context.Context, depositIds []uuid.UUID) ([]SumWithholdingCertificatesOfDepositsRow, error) {
-	rows, err := q.db.Query(ctx, sumWithholdingCertificatesOfDeposits, depositIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SumWithholdingCertificatesOfDepositsRow
-	for rows.Next() {
-		var i SumWithholdingCertificatesOfDepositsRow
-		if err := rows.Scan(&i.DepositID, &i.Amount); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const sumWithholdingReductionsOfDeposits = `-- name: SumWithholdingReductionsOfDeposits :many
-SELECT c.invoice_id AS deposit_id, r.credit_note_id, sum(r.amount)::numeric AS amount
-FROM fin_withholding_certificate_reductions r
-JOIN fin_withholding_certificates c ON c.id = r.certificate_id
-WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY($1::uuid[])
-  AND r.restored_at IS NULL
-GROUP BY c.invoice_id, r.credit_note_id
-`
-
-type SumWithholdingReductionsOfDepositsRow struct {
-	DepositID    uuid.UUID
-	CreditNoteID uuid.UUID
-	Amount       decimal.Decimal
-}
-
-// What each Credit Note holds off the Bukti Potong of each Uang Muka Pelanggan.
-func (q *Queries) SumWithholdingReductionsOfDeposits(ctx context.Context, depositIds []uuid.UUID) ([]SumWithholdingReductionsOfDepositsRow, error) {
-	rows, err := q.db.Query(ctx, sumWithholdingReductionsOfDeposits, depositIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SumWithholdingReductionsOfDepositsRow
-	for rows.Next() {
-		var i SumWithholdingReductionsOfDepositsRow
-		if err := rows.Scan(&i.DepositID, &i.CreditNoteID, &i.Amount); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const totalWithholdingCertificates = `-- name: TotalWithholdingCertificates :one

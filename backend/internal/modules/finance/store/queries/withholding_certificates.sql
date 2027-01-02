@@ -115,21 +115,13 @@ WHERE (invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id)
 ORDER BY id
 FOR UPDATE;
 
--- name: SumWithholdingCertificatesOfDeposits :many
--- What the Bukti Potong of each Uang Muka Pelanggan still hold.
-SELECT invoice_id AS deposit_id, sum(amount)::numeric AS amount
-FROM fin_withholding_certificates
-WHERE invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY(@deposit_ids::uuid[])
-GROUP BY invoice_id;
-
--- name: SumWithholdingReductionsOfDeposits :many
--- What each Credit Note holds off the Bukti Potong of each Uang Muka Pelanggan.
-SELECT c.invoice_id AS deposit_id, r.credit_note_id, sum(r.amount)::numeric AS amount
-FROM fin_withholding_certificate_reductions r
-JOIN fin_withholding_certificates c ON c.id = r.certificate_id
-WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY(@deposit_ids::uuid[])
-  AND r.restored_at IS NULL
-GROUP BY c.invoice_id, r.credit_note_id;
+-- name: ListWithholdingOfDeposits :many
+-- What each Bukti Potong of the Uang Muka Pelanggan still holds, once per reduction a Credit Note holds off it. One
+-- statement, so that what is held and what was taken off are of the same moment.
+SELECT c.invoice_id AS deposit_id, c.id AS certificate_id, c.amount, r.credit_note_id, r.amount AS taken
+FROM fin_withholding_certificates c
+LEFT JOIN fin_withholding_certificate_reductions r ON r.certificate_id = c.id AND r.restored_at IS NULL
+WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY(@deposit_ids::uuid[]);
 
 -- name: ReduceWithholdingCertificate :exec
 -- A RECEIVED certificate now worth less than the Bukti Potong in the Customer's hands waits for its correction;

@@ -580,29 +580,32 @@ func TestVoidingACreditNoteGivesBackTheBuktiPotongOfTheUangMukaUnlessItsCorrecti
 }
 
 // One Uang Muka Pelanggan of 30000000 deducted by two invoices, 15000000 each: each takes at most its own 300000 of
-// the PPh 23 estimated on it, and no more than its Bukti Potong still holds.
+// the PPh 23 estimated on it, and no more than its Bukti Potong still holds. What was withheld short of the estimate
+// goes to the invoice posted first, whichever Nota Kredit comes first.
 func TestACreditNoteTakesNoMoreOfAUangMukaBuktiPotongThanItsOwnInvoiceDeducted(t *testing.T) {
 	for _, tc := range []struct {
-		name, cash, pph23, first, second string
+		name, cash, pph23 string
+		secondNotedFirst  bool
+		first, second     string
 	}{
 		{name: "withheld as estimated", cash: "32700000", pph23: "600000", first: "300000", second: "300000"},
 		{name: "withheld less than estimated", cash: "32900000", pph23: "400000", first: "300000", second: "100000"},
+		{name: "the second invoice noted first", cash: "32900000", pph23: "400000", secondNotedFirst: true, first: "300000", second: "100000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newWorld(t)
 			markWithholder(t, w, true)
 			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-			deposit := w.withheldDeposit(t, bank, "30000000", tc.cash, tc.pph23)
-			body := func() map[string]any {
-				return w.deductingBody("2026-04-10", "50000000", fromDeposit(deposit, "15000000"))
-			}
-			one := w.postedDeducting(t, body()).submittedInvoice
-			two := w.postedDeducting(t, body()).submittedInvoice
-			one = w.withTaxInvoice(t, one)
-			mustRecordTaxInvoice(t, w.srv.URL, w.admin, two.ID, "04002600000012346", "2026-04-12")
+			one, two := w.twoInvoicesSharingAWithheldDeposit(t, bank, tc.cash, tc.pph23)
 
-			a := w.postedPPh23CreditNote(t, one, "2026-04-20", "50000000")
-			b := w.postedPPh23CreditNote(t, two, "2026-04-21", "50000000")
+			var a, b creditNote
+			if tc.secondNotedFirst {
+				b = w.postedPPh23CreditNote(t, two, "2026-04-20", "50000000")
+				a = w.postedPPh23CreditNote(t, one, "2026-04-21", "50000000")
+			} else {
+				a = w.postedPPh23CreditNote(t, one, "2026-04-20", "50000000")
+				b = w.postedPPh23CreditNote(t, two, "2026-04-21", "50000000")
+			}
 
 			if valueOf(a.PPh23Correction) != tc.first || valueOf(b.PPh23Correction) != tc.second {
 				t.Errorf("corrections %s and %s, want %s and %s", valueOf(a.PPh23Correction), valueOf(b.PPh23Correction), tc.first, tc.second)
@@ -611,19 +614,66 @@ func TestACreditNoteTakesNoMoreOfAUangMukaBuktiPotongThanItsOwnInvoiceDeducted(t
 	}
 }
 
-// The Uang Muka Pelanggan had 400000 withheld of its 600000, so the other invoice's Nota Kredit leaves less of its Bukti
-// Potong than this one counted on. That is no reason to refuse the Void of a receipt that withheld nothing.
+// twoInvoicesSharingAWithheldDeposit are two invoices of 50000000, one posted before two, each deducting 15000000 of
+// one Uang Muka Pelanggan of 30000000 paid with cash and pph23 withheld, both with their Faktur Pajak.
+func (w world) twoInvoicesSharingAWithheldDeposit(t *testing.T, bank cashAccount, cash, pph23 string) (one, two submittedInvoice) {
+	t.Helper()
+	deposit := w.withheldDeposit(t, bank, "30000000", cash, pph23)
+	body := func() map[string]any {
+		return w.deductingBody("2026-04-10", "50000000", fromDeposit(deposit, "15000000"))
+	}
+	one = w.withTaxInvoice(t, w.postedDeducting(t, body()).submittedInvoice)
+	two = w.postedDeducting(t, body()).submittedInvoice
+	mustRecordTaxInvoice(t, w.srv.URL, w.admin, two.ID, "04002600000012346", "2026-04-12")
+	return one, two
+}
+
+// A Nota Kredit of one invoice counts on its part of a Uang Muka Pelanggan withheld short, and the other invoice's note
+// must not take that part too: 700000 stays on the Bukti Potong for the 35000000 of services left on the first.
+func TestACreditNoteOnTheOtherInvoiceLeavesThePartAnEarlierOneCountedOn(t *testing.T) {
+	w := newWorld(t)
+	markWithholder(t, w, true)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	one, two := w.twoInvoicesSharingAWithheldDeposit(t, bank, "32900000", "400000")
+	w.postedPayment(t, bank, one, "2026-04-15", "1000000", "700000")
+
+	first := w.postedPPh23CreditNote(t, one, "2026-04-20", "15000000")
+	other := w.postedPPh23CreditNote(t, two, "2026-04-21", "50000000")
+
+	if valueOf(first.PPh23Correction) != "300000" || valueOf(other.PPh23Correction) != "100000" {
+		t.Errorf("corrections %s and %s, want 300000 and 100000", valueOf(first.PPh23Correction), valueOf(other.PPh23Correction))
+	}
+}
+
+// The other invoice's Nota Kredit does not hide that the Void of a receipt would leave less PPh 23 withheld than the
+// services left need.
+func TestAReceiptIsNotVoidedWhenOnlyTheOtherInvoicesPartOfAUangMukaWouldCoverIt(t *testing.T) {
+	w := newWorld(t)
+	markWithholder(t, w, true)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	one, two := w.twoInvoicesSharingAWithheldDeposit(t, bank, "32900000", "400000")
+	withheld := w.postedPayment(t, bank, one, "2026-04-15", "1000000", "200000")
+	w.postedPayment(t, bank, one, "2026-04-16", "1000000", "500000")
+	w.postedPPh23CreditNote(t, two, "2026-04-20", "50000000")
+	note := w.postedPPh23CreditNote(t, one, "2026-04-21", "35000000")
+
+	code := "WITHHOLDING_CERTIFICATE_CORRECTED"
+	res := customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, withheld.ID, withheld.Version, voidRefusal{
+		date: "2026-04-25", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
+	})
+	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, valueOf(note.Number)) {
+		t.Errorf("message = %q, want it to name %s", message, valueOf(note.Number))
+	}
+}
+
+// The Uang Muka Pelanggan had 400000 withheld of its 600000, of which 300000 belongs to the other invoice, posted
+// first, and 100000 to this one. That invoice's Nota Kredit is no reason to refuse the Void of a receipt that withheld
+// nothing.
 func TestACreditNoteOnAnotherInvoiceOfTheSameUangMukaDoesNotBlockTheVoidOfAReceipt(t *testing.T) {
 	w := newWorld(t)
 	markWithholder(t, w, true)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-	deposit := w.withheldDeposit(t, bank, "30000000", "32900000", "400000")
-	body := func() map[string]any {
-		return w.deductingBody("2026-04-10", "50000000", fromDeposit(deposit, "15000000"))
-	}
-	other := w.withTaxInvoice(t, w.postedDeducting(t, body()).submittedInvoice)
-	invoice := w.postedDeducting(t, body()).submittedInvoice
-	mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, "04002600000012346", "2026-04-12")
+	other, invoice := w.twoInvoicesSharingAWithheldDeposit(t, bank, "32900000", "400000")
 	w.postedPayment(t, bank, invoice, "2026-04-15", "1000000", "700000")
 	cashOnly := w.postedReceipt(t, bank, "2026-04-16", "1000000", invoiceAllocation(invoice, "1000000"))
 	w.postedPPh23CreditNote(t, invoice, "2026-04-20", "15000000")

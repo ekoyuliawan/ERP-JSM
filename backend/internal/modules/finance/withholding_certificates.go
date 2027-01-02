@@ -185,21 +185,25 @@ func (s *service) LockWithholdingCertificatesOfSale(ctx context.Context, tx pgx.
 }
 
 func (s *service) DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error) {
-	q := s.q.WithTx(tx)
-	left, err := q.SumWithholdingCertificatesOfDeposits(ctx, depositIDs)
+	rows, err := s.q.WithTx(tx).ListWithholdingOfDeposits(ctx, depositIDs)
 	if err != nil {
-		return nil, fmt.Errorf("sum the withholding certificates of customer deposits: %w", err)
+		return nil, fmt.Errorf("read the withholding certificates of customer deposits: %w", err)
 	}
-	out := make(map[uuid.UUID]DepositWithholding, len(left))
-	for _, r := range left {
-		out[r.DepositID] = DepositWithholding{Left: r.Amount, Taken: map[uuid.UUID]decimal.Decimal{}}
-	}
-	taken, err := q.SumWithholdingReductionsOfDeposits(ctx, depositIDs)
-	if err != nil {
-		return nil, fmt.Errorf("sum what credit notes took off the withholding certificates of customer deposits: %w", err)
-	}
-	for _, r := range taken {
-		out[r.DepositID].Taken[r.CreditNoteID] = r.Amount
+	out := map[uuid.UUID]DepositWithholding{}
+	counted := map[uuid.UUID]bool{}
+	for _, r := range rows {
+		held, ok := out[r.DepositID]
+		if !ok {
+			held.Taken = map[uuid.UUID]decimal.Decimal{}
+		}
+		if !counted[r.CertificateID] {
+			counted[r.CertificateID] = true
+			held.Left = held.Left.Add(r.Amount)
+		}
+		if r.CreditNoteID != nil {
+			held.Taken[*r.CreditNoteID] = held.Taken[*r.CreditNoteID].Add(r.Taken.Decimal)
+		}
+		out[r.DepositID] = held
 	}
 	return out, nil
 }

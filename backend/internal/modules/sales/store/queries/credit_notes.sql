@@ -338,11 +338,20 @@ ORDER BY n.number;
 
 -- name: ListDepositPPh23OfSalesInvoices :many
 -- The Estimated PPh 23 each Sales Invoice took of each Uang Muka Pelanggan it deducts, the most a Credit Note over it
--- may correct of the PPh 23 withheld on that deposit.
-SELECT sales_invoice_id, customer_deposit_id, pph23_amount
-FROM sls_sales_invoice_deposits
-WHERE sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND pph23_amount > 0
-ORDER BY sales_invoice_id, line_no;
+-- may correct of the PPh 23 withheld on that deposit, and what the POSTED invoices posted before it took of the same
+-- deposit: their part of what was withheld comes first.
+SELECT d.sales_invoice_id, d.customer_deposit_id, d.pph23_amount,
+       COALESCE((
+           SELECT sum(e.pph23_amount)
+           FROM sls_sales_invoice_deposits e
+           JOIN sls_sales_invoices o ON o.id = e.sales_invoice_id
+           WHERE e.customer_deposit_id = d.customer_deposit_id AND o.status = 'POSTED'
+             AND (o.posted_at, o.id) < (i.posted_at, i.id)
+       ), 0)::numeric AS taken_before
+FROM sls_sales_invoice_deposits d
+JOIN sls_sales_invoices i ON i.id = d.sales_invoice_id
+WHERE d.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND d.pph23_amount > 0
+ORDER BY d.sales_invoice_id, d.line_no;
 
 -- name: ListPostedCreditNoteIDsOfSalesInvoices :many
 SELECT id, sales_invoice_id

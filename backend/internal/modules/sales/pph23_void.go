@@ -80,12 +80,10 @@ type depositPPh23 struct {
 	leftBy                    map[uuid.UUID]decimal.Decimal
 }
 
-// depositPPh23Of reads depositPPh23 of each of the invoiceIDs that deducts a deposit carrying PPh 23. Of one deposit no
-// more belongs to an invoice than the Estimated PPh 23 it took of it, nor than was withheld on it: a deposit is deducted
-// by several invoices, and what was not withheld is not corrected. A new Credit Note may take no more than its Bukti
-// Potong still hold, which the Credit Notes of the other invoices may have taken from; a Void check leaves those out,
-// so that they never refuse a Void over this invoice. excludedCreditNoteID, the one whose Void is checked, corrected
-// nothing.
+// depositPPh23Of reads depositPPh23 of each of the invoiceIDs that deducts a deposit carrying PPh 23. A deposit is
+// deducted by several invoices, and what was not withheld is not corrected: of what was withheld on it, an invoice has
+// at most the Estimated PPh 23 it took, after the invoices posted before it have had theirs, so that no rupiah counts
+// for two invoices. excludedCreditNoteID, the one whose Void is checked, corrected nothing.
 func depositPPh23Of(
 	ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceIDs []uuid.UUID, excludedCreditNoteID uuid.UUID,
 ) (map[uuid.UUID]depositPPh23, error) {
@@ -120,12 +118,13 @@ func depositPPh23Of(
 				corrected = corrected.Add(held.Taken[n.ID])
 			}
 		}
-		left := decimal.Max(decimal.Min(l.Pph23Amount.Sub(corrected), held.Left), decimal.Zero)
+		part := decimal.Max(decimal.Min(l.Pph23Amount, withheld.Sub(l.TakenBefore)), decimal.Zero)
+		left := decimal.Max(decimal.Min(part.Sub(corrected), held.Left), decimal.Zero)
 		sale := out[l.SalesInvoiceID]
 		if sale.leftBy == nil {
 			sale.leftBy = map[uuid.UUID]decimal.Decimal{}
 		}
-		sale.withheld = sale.withheld.Add(decimal.Min(l.Pph23Amount, withheld))
+		sale.withheld = sale.withheld.Add(part)
 		sale.corrected, sale.left = sale.corrected.Add(corrected), sale.left.Add(left)
 		sale.leftBy[l.CustomerDepositID] = left
 		out[l.SalesInvoiceID] = sale

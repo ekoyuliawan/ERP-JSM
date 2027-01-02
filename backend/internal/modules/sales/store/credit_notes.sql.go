@@ -649,20 +649,30 @@ func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams
 }
 
 const listDepositPPh23OfSalesInvoices = `-- name: ListDepositPPh23OfSalesInvoices :many
-SELECT sales_invoice_id, customer_deposit_id, pph23_amount
-FROM sls_sales_invoice_deposits
-WHERE sales_invoice_id = ANY($1::uuid[]) AND pph23_amount > 0
-ORDER BY sales_invoice_id, line_no
+SELECT d.sales_invoice_id, d.customer_deposit_id, d.pph23_amount,
+       COALESCE((
+           SELECT sum(e.pph23_amount)
+           FROM sls_sales_invoice_deposits e
+           JOIN sls_sales_invoices o ON o.id = e.sales_invoice_id
+           WHERE e.customer_deposit_id = d.customer_deposit_id AND o.status = 'POSTED'
+             AND (o.posted_at, o.id) < (i.posted_at, i.id)
+       ), 0)::numeric AS taken_before
+FROM sls_sales_invoice_deposits d
+JOIN sls_sales_invoices i ON i.id = d.sales_invoice_id
+WHERE d.sales_invoice_id = ANY($1::uuid[]) AND d.pph23_amount > 0
+ORDER BY d.sales_invoice_id, d.line_no
 `
 
 type ListDepositPPh23OfSalesInvoicesRow struct {
 	SalesInvoiceID    uuid.UUID
 	CustomerDepositID uuid.UUID
 	Pph23Amount       decimal.Decimal
+	TakenBefore       decimal.Decimal
 }
 
 // The Estimated PPh 23 each Sales Invoice took of each Uang Muka Pelanggan it deducts, the most a Credit Note over it
-// may correct of the PPh 23 withheld on that deposit.
+// may correct of the PPh 23 withheld on that deposit, and what the POSTED invoices posted before it took of the same
+// deposit: their part of what was withheld comes first.
 func (q *Queries) ListDepositPPh23OfSalesInvoices(ctx context.Context, salesInvoiceIds []uuid.UUID) ([]ListDepositPPh23OfSalesInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listDepositPPh23OfSalesInvoices, salesInvoiceIds)
 	if err != nil {
@@ -672,7 +682,12 @@ func (q *Queries) ListDepositPPh23OfSalesInvoices(ctx context.Context, salesInvo
 	var items []ListDepositPPh23OfSalesInvoicesRow
 	for rows.Next() {
 		var i ListDepositPPh23OfSalesInvoicesRow
-		if err := rows.Scan(&i.SalesInvoiceID, &i.CustomerDepositID, &i.Pph23Amount); err != nil {
+		if err := rows.Scan(
+			&i.SalesInvoiceID,
+			&i.CustomerDepositID,
+			&i.Pph23Amount,
+			&i.TakenBefore,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
