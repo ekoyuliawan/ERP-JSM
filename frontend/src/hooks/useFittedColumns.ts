@@ -68,10 +68,13 @@ export function useFittedColumns<Row>(
     const sum = new Map<string, unknown>(Object.entries(JSON.parse(summed) as object));
     const padding = (index: number) =>
       index === columns.length - 1 ? cellPadding + pagePadding : 2 * cellPadding;
-    // A heading is drawn heaviest when the rows stand in its order, beside the mark of it.
+    // A heading is drawn heavier when the rows stand in its order, beside the mark of it. Neither
+    // weight is the wider one of every word: "NPWP" is a pixel wider in the lighter.
     const heading = ({ title, sortKey }: ListColumn<Row>) =>
-      textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)) +
-      (sortKey === undefined ? 0 : token.fontSizeSM + iconGap);
+      Math.max(
+        textWidth(title, font(500, token.fontSizeSM)),
+        textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)),
+      ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap);
     const weights = { plain: 400, medium: 500, strong: token.fontWeightStrong };
     const longest = (column: ListColumn<Row>) =>
       textWidth(
@@ -103,7 +106,7 @@ export function useFittedColumns<Row>(
       }
       const need = Math.max(
         Math.min(longest(column), listNameMost) + padding(index) + 1,
-        heading(column) + padding(index),
+        heading(column) + padding(index) + 1,
       );
       return [
         {
