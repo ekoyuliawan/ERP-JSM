@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/shopspring/decimal"
 	"github.com/xuri/excelize/v2"
@@ -27,6 +29,22 @@ func (s *Server) customersByID(ctx context.Context) (map[string]sales.CustomerRe
 		byID[c.ID.String()] = c
 	}
 	return byID, nil
+}
+
+// customersHolding are the ids of the Customers whose name or code holds word, without regard to
+// case; none for a blank word.
+func customersHolding(customers map[string]sales.CustomerRef, word string) []uuid.UUID {
+	word = strings.ToLower(strings.TrimSpace(word))
+	if word == "" {
+		return nil
+	}
+	var ids []uuid.UUID
+	for _, c := range customers {
+		if strings.Contains(strings.ToLower(c.Name), word) || strings.Contains(strings.ToLower(c.Code), word) {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids
 }
 
 func toWithholdingCertificates(items []finance.WithholdingCertificate, customers map[string]sales.CustomerRef) []gen.WithholdingCertificate {
@@ -67,13 +85,15 @@ func (s *Server) ListWithholdingCertificates(ctx context.Context, request gen.Li
 		value := finance.WithholdingCertificateStatus(*params.Status)
 		status = &value
 	}
-	page, err := s.finance.WithholdingCertificates(ctx, finance.WithholdingCertificateFilter{
-		Status: status, CustomerID: params.CustomerId, DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-	}, window)
+	customers, err := s.customersByID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	customers, err := s.customersByID(ctx)
+	search := textOf(params.Search)
+	page, err := s.finance.WithholdingCertificates(ctx, finance.WithholdingCertificateFilter{
+		Status: status, CustomerID: params.CustomerId, DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: search, SearchCustomers: customersHolding(customers, search),
+	}, window)
 	if err != nil {
 		return nil, err
 	}

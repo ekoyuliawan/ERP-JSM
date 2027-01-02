@@ -27,6 +27,14 @@ WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR withheld_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR withheld_date <= sqlc.narg(date_to)::date)
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR customer_payment_number ILIKE sqlc.narg(search_pattern)::text
+       OR invoice_number ILIKE sqlc.narg(search_pattern)::text
+       OR number ILIKE sqlc.narg(search_pattern)::text
+       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
+                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE sqlc.narg(search_pattern)::text)
+       OR customer_id = ANY(sqlc.arg(search_customer_ids)::uuid[])
+       OR amount = sqlc.narg(search_amount)::numeric)
 ORDER BY withheld_date, customer_payment_number, line_no
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
@@ -36,7 +44,15 @@ FROM fin_withholding_certificates
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR withheld_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR withheld_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR withheld_date <= sqlc.narg(date_to)::date)
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR customer_payment_number ILIKE sqlc.narg(search_pattern)::text
+       OR invoice_number ILIKE sqlc.narg(search_pattern)::text
+       OR number ILIKE sqlc.narg(search_pattern)::text
+       OR EXISTS (SELECT 1 FROM fin_withholding_certificate_numbers n
+                  WHERE n.certificate_id = fin_withholding_certificates.id AND n.number ILIKE sqlc.narg(search_pattern)::text)
+       OR customer_id = ANY(sqlc.arg(search_customer_ids)::uuid[])
+       OR amount = sqlc.narg(search_amount)::numeric);
 
 -- name: LockWithholdingCertificates :many
 -- The certificates named, in id order, held until the tx ends so that two receipts of the same

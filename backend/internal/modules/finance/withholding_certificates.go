@@ -81,6 +81,11 @@ type WithholdingCertificateFilter struct {
 	CustomerID *uuid.UUID
 	DateFrom   *time.Time
 	DateTo     *time.Time
+	// Search keeps those whose Bukti Potong, now or before a correction, Customer Payment or invoice
+	// number holds it, those of that amount, and those of SearchCustomers: the Customers whose name
+	// or code holds it, which only their owner can say.
+	Search          string
+	SearchCustomers []uuid.UUID
 }
 
 // WithholdingCertificatePage counts every match of the filter, not just this page.
@@ -282,11 +287,13 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 		rows  []store.ListWithholdingCertificatesRow
 		total int64
 	)
+	pattern, amount := Search(filter.Search)
 	// One snapshot for both queries, so the total always describes the listed items.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListWithholdingCertificates(ctx, store.ListWithholdingCertificatesParams{
 			Status: status, CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+			SearchPattern: pattern, SearchAmount: amount, SearchCustomerIds: filter.SearchCustomers,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
@@ -296,6 +303,7 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 		rows = append(rows, listed...)
 		if total, err = q.CountWithholdingCertificates(ctx, store.CountWithholdingCertificatesParams{
 			Status: status, CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+			SearchPattern: pattern, SearchAmount: amount, SearchCustomerIds: filter.SearchCustomers,
 		}); err != nil {
 			return fmt.Errorf("count withholding certificates: %w", err)
 		}

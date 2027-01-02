@@ -418,3 +418,65 @@ func TestACustomerPaymentWithPPh23NeedsPPh23PrepaidMappedBeforeItCanBePosted(t *
 		t.Errorf("fields = %v, want PPH23_PREPAID reported missing; body %s", problem.fields, res.body)
 	}
 }
+
+func TestTheBuktiPotongListIsSearchedByItsDocumentsItsCustomerAndItsAmount(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	body := customerBody("DUA")
+	body["name"] = "CV Dua Samudra"
+	other := createCustomer(t, w.srv.URL, w.admin, body)
+	first := w.postedPlainInvoice(t, "2026-03-10", "10000000")
+	second := w.postedPlainInvoice(t, "2026-03-11", "5000000")
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, map[string]any{
+		"customer_id": other.ID, "invoice_date": "2026-03-10", "due_date": "2026-04-09",
+		"ppn_collected_by_customer": false,
+		"lines":                     []map[string]any{invoiceLine(w.jasa, "1", "3000000", nil)},
+	}))
+	third := decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	post := func(c customer, date, cash string, allocations ...map[string]any) customerPayment {
+		draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(c, bank, date, cash, allocations...)))
+		return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	}
+	post(w.sinar, "2026-03-31", "14500000",
+		withPPh23(invoiceAllocation(first, "9800000"), "200000"), withPPh23(invoiceAllocation(second, "4700000"), "300000"))
+	otherPayment := post(other, "2026-03-31", "2940000", withPPh23(invoiceAllocation(third, "2940000"), "60000"))
+	all := w.certificates(t, url.Values{})
+	if len(all) != 3 {
+		t.Fatalf("certificates = %s, want three", summaries(all))
+	}
+
+	amounts := func(query url.Values) string {
+		var found []string
+		for _, c := range w.certificates(t, query) {
+			found = append(found, c.Amount)
+		}
+		return strings.Join(found, " ")
+	}
+	for name, c := range map[string]struct{ search, want string }{
+		"the payment number":        {valueOf(otherPayment.Number), "60000"},
+		"the invoice number":        {valueOf(first.Number), "200000"},
+		"the Customer code":         {"dua", "60000"},
+		"the Customer name":         {"sinar", "200000 300000"},
+		"the amount with its dots":  {"300.000", "300000"},
+		"a sign that is not a mask": {"%", ""},
+		"what nothing holds":        {"tidak ada", ""},
+	} {
+		if got := amounts(url.Values{"search": {c.search}}); got != c.want {
+			t.Errorf("search for %s (%q) = %q, want %q", name, c.search, got, c.want)
+		}
+	}
+	w.mustOK(t, w.receiveCertificates(t, w.admin, "BPX/77", "2026-04-15", all[0]))
+	if got := amounts(url.Values{"search": {"bpx/77"}}); got != all[0].Amount {
+		t.Errorf("search for the Bukti Potong number = %q, want %q", got, all[0].Amount)
+	}
+	// The other filters still narrow a search, and the total counts what it found.
+	if got := amounts(url.Values{"search": {"sinar"}, "status": {"PENDING"}}); strings.Contains(got, " ") || got == "" {
+		t.Errorf("pending of SINAR = %q, want the one not yet received", got)
+	}
+	found := decodeInto[struct {
+		Total int `json:"total"`
+	}](t, call(t, http.MethodGet, w.srv.URL+withholdingCertificates+"?page_size=1&search=sinar", nil, w.admin))
+	if found.Total != 2 {
+		t.Errorf("total = %d, want 2", found.Total)
+	}
+}

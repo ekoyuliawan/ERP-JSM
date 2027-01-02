@@ -46,6 +46,9 @@ type VendorWithholdingFilter struct {
 	Recorded        *bool
 	PostingDateFrom *time.Time
 	PostingDateTo   *time.Time
+	// Search keeps those whose bill number, Vendor code or name, NPWP or Bukti Potong number holds
+	// it, and those whose base or PPh 23 is that amount.
+	Search string
 }
 
 // VendorWithholdingPage counts and totals every match of the filter, not just this page.
@@ -78,7 +81,9 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 		if err != nil {
 			return err
 		}
+		pattern, amount := finance.Search(filter.Search)
 		rows, err := q.ListVendorWithholdings(ctx, store.ListVendorWithholdingsParams{
+			SearchPattern: pattern, SearchAmount: amount,
 			Kinds: kindNames(filter.Kinds), VendorID: filter.VendorID, Recorded: filter.Recorded,
 			PostingDateFrom: filter.PostingDateFrom, PostingDateTo: filter.PostingDateTo,
 			PageOffset: page.Offset(),
@@ -88,6 +93,7 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 			return fmt.Errorf("list vendor withholdings: %w", err)
 		}
 		totals, err := q.TotalVendorWithholdings(ctx, store.TotalVendorWithholdingsParams{
+			SearchPattern: pattern, SearchAmount: amount,
 			Kinds: kindNames(filter.Kinds), VendorID: filter.VendorID, Recorded: filter.Recorded,
 			PostingDateFrom: filter.PostingDateFrom, PostingDateTo: filter.PostingDateTo,
 		})
