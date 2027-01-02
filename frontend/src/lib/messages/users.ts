@@ -13,7 +13,7 @@ export const users = {
   emptyFiltered: 'Tidak ada User yang cocok.',
   saved: 'User tersimpan.',
   saveFailed: 'User gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'User sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'User sudah diubah orang lain.',
   nameLabel: 'Nama',
   emailLabel: 'Email',
   rolesLabel: 'Role',

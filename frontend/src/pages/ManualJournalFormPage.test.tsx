@@ -574,7 +574,7 @@ describe('Form Jurnal Umum', () => {
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember (revisi)');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(cycle.changedByOther)).toBeInTheDocument();
     expect(puts).toEqual([
       {
         journal_date: '2026-12-10',

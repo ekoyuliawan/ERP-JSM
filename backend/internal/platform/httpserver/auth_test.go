@@ -96,6 +96,8 @@ type me struct {
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 	// UsesCostCenters tells a reviewer without cost_center.read whether a line without one is odd.
 	UsesCostCenters bool `json:"uses_cost_centers"`
+	// OpenSince tells whoever types a date from when the books are open; empty when no period is.
+	OpenSince string `json:"open_since"`
 	// Company heads printed reports for Users without company_settings.read.
 	Company struct {
 		LegalName           string  `json:"legal_name"`
@@ -192,6 +194,43 @@ func TestMeTellsEveryUserWhetherTheCompanyUsesCostCenters(t *testing.T) {
 
 	if uses() {
 		t.Error("uses_cost_centers = true with every Cost Center deactivated")
+	}
+}
+
+func TestMeTellsEveryUserFromWhenTheBooksAreOpen(t *testing.T) {
+	in := newInstance(t)
+	srv := in.srv
+	// A User who may not read Fiscal Periods, yet types the dates they refuse.
+	grantUser(t, in.Pool, "pengaju@jsm.co.id", map[string][]string{"Pengaju": {"sales_invoice.read", "sales_invoice.create"}})
+	maker := loginAs(t, srv.URL, "pengaju@jsm.co.id")
+	openSince := func() string {
+		t.Helper()
+		res := call(t, http.MethodGet, srv.URL+"/api/v1/me", nil, maker)
+		if res.status != http.StatusOK {
+			t.Fatalf("/me status = %d, want 200; body %s", res.status, res.body)
+		}
+		return decodeInto[me](t, res).OpenSince
+	}
+	if got := openSince(); got != "" {
+		t.Errorf("open_since = %q with no Fiscal Year, want none", got)
+	}
+
+	year := createFiscalYear(t, srv.URL, in.admin, 2026)
+
+	if got := openSince(); got != "2026-01-01" {
+		t.Errorf("open_since = %q on a new Fiscal Year, want 2026-01-01", got)
+	}
+
+	closed := mustTransition(t, srv.URL, in.admin, "close", year.Periods[0])
+
+	if got := openSince(); got != "2026-02-01" {
+		t.Errorf("open_since = %q once January is closed, want 2026-02-01", got)
+	}
+
+	mustTransition(t, srv.URL, in.admin, "reopen", closed)
+
+	if got := openSince(); got != "2026-01-01" {
+		t.Errorf("open_since = %q once January is reopened, want 2026-01-01", got)
 	}
 }
 

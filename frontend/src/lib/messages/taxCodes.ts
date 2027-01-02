@@ -13,8 +13,7 @@ export const taxCodes = {
   cancel: 'Batal',
   saved: 'Kode Pajak tersimpan.',
   saveFailed: 'Kode Pajak gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict:
-    'Kode Pajak sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Kode Pajak sudah diubah orang lain.',
   codeLabel: 'Kode',
   codeFixed: 'Kode tidak dapat diubah.',
   nameLabel: 'Nama',

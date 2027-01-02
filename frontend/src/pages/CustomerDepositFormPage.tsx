@@ -80,6 +80,7 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
       </HeaderField>
       <HeaderField>
         <DateField
+          posts
           control={control}
           idPrefix={idPrefix}
           name="invoice_date"

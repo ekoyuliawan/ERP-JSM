@@ -386,7 +386,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(cycle.changedByOther)).toBeInTheDocument();
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001-B');
   });
 

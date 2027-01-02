@@ -61,6 +61,13 @@ WHERE status = 'OPEN'
 ORDER BY start_date
 LIMIT 1;
 
+-- name: OpenSince :one
+SELECT start_date
+FROM fin_fiscal_periods
+WHERE status = 'OPEN'
+ORDER BY start_date
+LIMIT 1;
+
 -- name: CountManualJournalsDated :one
 -- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)

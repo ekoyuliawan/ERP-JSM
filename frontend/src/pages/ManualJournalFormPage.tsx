@@ -52,6 +52,7 @@ function JournalHeader({ form, idPrefix, saved }: PartProps) {
     <HeaderFields>
       <HeaderField>
         <DateField
+          posts
           control={form.control}
           idPrefix={idPrefix}
           name="journal_date"

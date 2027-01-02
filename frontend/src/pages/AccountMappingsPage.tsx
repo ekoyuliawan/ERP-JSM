@@ -118,7 +118,9 @@ function AccountMappingsContent() {
             failure={failure}
             message={text.conflict}
             reloading={query.isFetching}
-            onReload={() => void reload(failure, mutation.variables.code)}
+            onReload={() => reload(failure, mutation.variables.code)}
+            // What was chosen for that Akun is dropped.
+            losesInput
           />
         ) : failure instanceof AccountMappingLockedError && mutation.variables !== undefined ? (
           <FailureMessage failure={failure}>

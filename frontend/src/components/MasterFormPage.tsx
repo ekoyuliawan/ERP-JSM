@@ -178,13 +178,12 @@ function LoadedRecord<Record extends TrackedRecord, Values extends PageValues, C
       page={page}
       record={query.data}
       reloading={query.isFetching}
-      onReload={() => {
+      onReload={async () => {
         // A load that fails keeps what was typed, and the message with its button.
-        void query.refetch().then(({ isSuccess }) => {
-          if (isSuccess) {
-            setReloads((count) => count + 1);
-          }
-        });
+        const { isSuccess } = await query.refetch();
+        if (isSuccess) {
+          setReloads((count) => count + 1);
+        }
       }}
     />
   );
@@ -206,7 +205,7 @@ interface MasterRecordFormProps<
   /** The record to change; a new one when left out. */
   record?: Record;
   reloading?: boolean;
-  onReload?: () => void;
+  onReload?: () => Promise<void>;
 }
 
 function MasterRecordForm<Record extends TrackedRecord, Values extends PageValues, Create, Update>({
@@ -284,9 +283,16 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
       {saving.error instanceof VersionConflictError ? (
         <ReloadableConflict
           failure={saving.error}
-          message={page.text.conflict}
+          message={messages.changedBy(
+            page.text.conflict,
+            // Only once the latest version is in: the one in hand names who saved before.
+            record !== undefined && start !== undefined && record.version > start.version
+              ? record.updated_by.name
+              : undefined,
+          )}
           reloading={reloading}
           onReload={() => onReload?.()}
+          losesInput={formState.isDirty}
         />
       ) : (
         <SaveErrors

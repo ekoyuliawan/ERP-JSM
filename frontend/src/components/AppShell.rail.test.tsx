@@ -1,84 +1,27 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { FiscalYearPage, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, customerReader, fiscalPeriodReader, signedInAs } from '../test/auth';
-import { findMainMenu, openModule, pagesWithoutData } from '../test/menu';
-import { renderApp } from '../test/renderApp';
-import { http, server } from '../test/server';
+import { admin, customerReader } from '../test/auth';
+import { findMainMenu, openModule } from '../test/menu';
 import { openShell } from '../test/shell';
 
 const nav = messages.nav;
 
-/** Tahun Fiskal 2026 with January to March closed, and the one after it, newest first. */
-function years(openFrom: number | undefined): FiscalYearPage {
-  const periods = (year: number) =>
-    Array.from({ length: 12 }, (_, i) => {
-      const month = String(i + 1).padStart(2, '0');
-      return {
-        id: `period-${String(year)}-${month}`,
-        start_date: `${String(year)}-${month}-01`,
-        end_date: `${String(year)}-${month}-28`,
-        status:
-          openFrom !== undefined && (year > 2026 || i + 1 >= openFrom)
-            ? ('OPEN' as const)
-            : ('CLOSED' as const),
-        version: 1,
-      };
-    });
-  const year = (start: number) => ({
-    id: `year-${String(start)}`,
-    name: String(start),
-    start_date: `${String(start)}-01-01`,
-    end_date: `${String(start)}-12-31`,
-    periods: periods(start),
-    closing_entry_numbers: [],
-  });
-  return {
-    items: [year(2027), year(2026)],
-    total: 2,
-    ...(openFrom !== undefined && {
-      closable_period_id: `period-2026-${String(openFrom).padStart(2, '0')}`,
-    }),
-  };
-}
-
-function open(me: Me, page: FiscalYearPage) {
-  const asked = vi.fn();
-  server.use(
-    signedInAs(me),
-    http.get('/api/v1/fiscal-years', ({ response }) => {
-      asked();
-      return response(200).json(page);
-    }),
-    pagesWithoutData,
-  );
-  renderApp('/');
-  return asked;
-}
-
 describe('periode terbuka di bilah atas', () => {
-  it('menyebut bulan paling awal yang masih terbuka', async () => {
-    open(fiscalPeriodReader, years(4));
+  // A User without the Permission to read Fiscal Periods types dates as well.
+  it('menyebut bulan paling awal yang masih terbuka kepada setiap User', async () => {
+    await openShell('/', { ...customerReader, open_since: '2026-04-01' });
 
     expect(await screen.findByText('Terbuka mulai Apr 2026')).toBeInTheDocument();
   });
 
   it('menyebut bahwa tidak ada yang terbuka', async () => {
-    open(fiscalPeriodReader, years(undefined));
+    await openShell('/', customerReader);
 
     const said = await screen.findByText(nav.noOpenPeriod);
     // With the lock closed, and in the colour of what asks for attention (OpenPeriod.module.css).
     expect(said.className).toContain('none');
-  });
-
-  it('tidak ada, dan tidak ditanyakan, tanpa izin membaca Periode Fiskal', async () => {
-    const asked = open(customerReader, years(4));
-
-    await findMainMenu();
-    expect(screen.queryByText(/^Terbuka mulai/)).not.toBeInTheDocument();
-    expect(asked).not.toHaveBeenCalled();
   });
 });
 

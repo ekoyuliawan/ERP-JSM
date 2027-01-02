@@ -1,0 +1,16 @@
+/* In a dialog the button beside the message would leave it a narrow column, its words broken:
+   there it goes below. A name without a space breaks all the same (#779). */
+.conflict {
+  flex-wrap: wrap;
+  gap: var(--ant-margin-xs);
+}
+
+.conflict :global(.ant-alert-section) {
+  flex: 1 1 calc(var(--ant-control-height) * 10);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conflict :global(.ant-alert-actions) {
+  margin-inline-start: auto;
+}

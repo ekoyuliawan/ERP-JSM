@@ -41,6 +41,8 @@ import { reconnect } from '../test/reconnect';
 import { recordDrawn } from '../test/recordDrawn';
 import { findMainMenu, openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { typeDate } from '../test/date';
+import { findQuestion } from '../test/confirm';
 import { server } from '../test/server';
 import {
   answer,
@@ -126,7 +128,9 @@ interface Case {
     notDraft: string;
   };
   fixtures: {
-    draft(fields?: { version?: number }): Draft & { lines: object[] };
+    draft(fields?: {
+      version?: number;
+    }): Draft & { lines: object[]; version: number; trail: { updated_by: { name: string } } };
     submitted(fields?: { version?: number }): object;
   };
   /** A money input of each line, shown back in id-ID form once left. */
@@ -140,6 +144,8 @@ interface Case {
   list: { label: string; id: string; code: string };
   /** The header date, and the header text that takes more than one row. */
   dateLabel: string;
+  /** The name the server gives that date in a refusal. */
+  dateField: string;
   multilineLabel: string;
   /** The first required header field on screen; `filled` when a new document starts it filled. */
   firstRequired: { label: string; filled?: boolean };
@@ -167,6 +173,7 @@ const cases: Case[] = [
     costCenterLabel: messages.manualJournals.costCenterLabel,
     list: { label: messages.manualJournals.costCenterLabel, ...ops },
     dateLabel: messages.manualJournals.dateLabel,
+    dateField: 'journal_date',
     multilineLabel: messages.manualJournals.descriptionLabel,
     saveFailed: messages.manualJournals.saveFailed,
     firstRequired: { label: messages.manualJournals.dateLabel, filled: true },
@@ -189,6 +196,7 @@ const cases: Case[] = [
     // Pusat Biaya is the last isian of an invoice's line, so an Enter there adds a line.
     list: { label: messages.salesInvoices.taxCodeLabel, ...ppn12 },
     dateLabel: messages.salesInvoices.invoiceDateLabel,
+    dateField: 'invoice_date',
     multilineLabel: messages.salesInvoices.notesLabel,
     saveFailed: messages.salesInvoices.saveFailed,
     firstRequired: { label: messages.salesInvoices.customerLabel },
@@ -210,6 +218,7 @@ const cases: Case[] = [
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
     list: { label: messages.cashDisbursements.costCenterLabel, ...ops },
     dateLabel: messages.cashDisbursements.dateLabel,
+    dateField: 'document_date',
     multilineLabel: messages.cashDisbursements.notesLabel,
     saveFailed: messages.cashDisbursements.saveFailed,
     firstRequired: { label: messages.cashDisbursements.cashAccountLabel },
@@ -231,6 +240,7 @@ const cases: Case[] = [
     costCenterLabel: messages.cashReceipts.costCenterLabel,
     list: { label: messages.cashReceipts.costCenterLabel, ...ops },
     dateLabel: messages.cashReceipts.dateLabel,
+    dateField: 'document_date',
     multilineLabel: messages.cashReceipts.notesLabel,
     saveFailed: messages.cashReceipts.saveFailed,
     firstRequired: { label: messages.cashReceipts.cashAccountLabel },
@@ -271,6 +281,7 @@ describe.each(cases)(
     costCenterLabel,
     list,
     dateLabel,
+    dateField,
     multilineLabel,
     firstRequired,
     headerFields,
@@ -457,13 +468,146 @@ describe.each(cases)(
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
-      expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+      expect(await screen.findByText(cycle.changedByOther)).toBeInTheDocument();
       await waitFor(() => {
         expect(failed).toBe(2);
         expect(queryClient.isFetching()).toBe(0);
       });
       expect(screen.getByLabelText(shortTextLabel)).toHaveValue('PO-777');
-      expect(screen.getByText(cycle.conflict)).toBeInTheDocument();
+      expect(screen.getByText(cycle.changedByOther)).toBeInTheDocument();
+    });
+
+    it('memberi tahu tanggal periode tertutup saat ditinggalkan, dan Draf tetap tersimpan', async () => {
+      let sent = 0;
+      server.use(
+        signedInAs({ ...admin, open_since: '2026-11-01' }),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () => {
+          sent += 1;
+          return HttpResponse.json(fixtures.draft());
+        }),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}/edit`);
+      await screen.findByRole('button', { name: text.save });
+      const date = screen.getByLabelText(dateLabel);
+      const said = messages.date.periodClosed('Nov 2026');
+
+      await typeDate(user, date, '5/3/2026');
+
+      expect(screen.getByText(said)).toBeInTheDocument();
+      expect(date).toHaveAccessibleDescription(said);
+      expect(date).not.toHaveAttribute('aria-invalid', 'true');
+      await user.click(screen.getByRole('button', { name: text.save }));
+      await waitFor(() => {
+        expect(sent).toBe(1);
+      });
+    });
+
+    it('tidak mengatakan apa pun tentang tanggal di periode yang terbuka', async () => {
+      server.use(signedInAs({ ...admin, open_since: '2026-11-01' }), serveOptions);
+      const user = userEvent.setup();
+      renderApp(`${page}/new`);
+      await screen.findByRole('button', { name: text.save });
+
+      await typeDate(user, screen.getByLabelText(dateLabel), '1/11/2026');
+
+      await waitFor(() => {
+        expect(screen.queryByText(messages.date.periodClosed('Nov 2026'))).not.toBeInTheDocument();
+      });
+    });
+
+    it('mengganti penolakan periode dari server dengan catatan satu baris', async () => {
+      const refusal = 'tanggal 5 Mar 2026 tidak berada di Periode Fiskal yang terbuka';
+      server.use(
+        signedInAs({ ...admin, open_since: '2026-11-01' }),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(validationFailed([{ field: dateField, message: refusal }]), {
+            status: 422,
+          }),
+        ),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}/edit`);
+      await screen.findByRole('button', { name: text.save });
+      const date = screen.getByLabelText(dateLabel);
+      await typeDate(user, date, '5/3/2026');
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      await waitFor(() => {
+        expect(date).toHaveAttribute('aria-invalid', 'true');
+      });
+      expect(date).toHaveAccessibleDescription(messages.date.periodClosed('Nov 2026'));
+      expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    });
+
+    it('membuka versi terbaru sesudah bentrok, bertanya dulu, dan menyebut pengubahnya', async () => {
+      const draft = fixtures.draft();
+      const theirs = {
+        ...draft,
+        version: draft.version + 1,
+        trail: {
+          ...draft.trail,
+          updated_by: {
+            id: '0190f1d2-0000-7000-8000-0000000000b1',
+            email: 'budi@jsm.co.id',
+            name: 'Budi',
+          },
+        },
+      };
+      let changed = false;
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        http.get(url('/:id'), ({ params }) =>
+          otherReads(params) ? undefined : HttpResponse.json(changed ? theirs : draft),
+        ),
+        http.put(url('/:id'), () => {
+          changed = true;
+          return HttpResponse.json(
+            { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+            { status: 409 },
+          );
+        }),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}/edit`);
+      await screen.findByRole('button', { name: text.save });
+      const reference = () => screen.getByLabelText(shortTextLabel);
+      const before = String(reference().getAttribute('value'));
+      await user.clear(reference());
+      await user.type(reference(), 'PO-777');
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      expect(
+        await screen.findByText(messages.changedBy(cycle.changedByOther, 'Budi')),
+      ).toBeInTheDocument();
+      expect(screen.getByText(messages.losesInput)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: messages.openLatest }));
+      const question = await findQuestion(messages.openLatestQuestion);
+      await user.click(
+        within(question).getByRole('button', { name: messages.unsavedChanges.stay }),
+      );
+      expect(reference()).toHaveValue('PO-777');
+
+      await user.click(screen.getByRole('button', { name: messages.openLatest }));
+      await user.click(
+        within(await findQuestion(messages.openLatestQuestion)).getByRole('button', {
+          name: messages.openLatest,
+        }),
+      );
+
+      await waitFor(() => {
+        expect(reference()).toHaveValue(before);
+      });
+      expect(
+        screen.queryByText(messages.changedBy(cycle.changedByOther, 'Budi')),
+      ).not.toBeInTheDocument();
     });
 
     it('memfokuskan isian wajib pertama yang kosong saat disimpan', async () => {
@@ -536,7 +680,7 @@ describe.each(cases)(
     );
 
     it.each([
-      { status: 409, code: 'VERSION_CONFLICT', message: cycle.conflict },
+      { status: 409, code: 'VERSION_CONFLICT', message: cycle.changedByOther },
       { status: 500, code: 'INTERNAL_ERROR', message: saveFailed },
     ])(
       'memfokuskan pesan gagal simpan $status, juga saat simpan diulang',
@@ -1737,7 +1881,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     await user.keyboard('{Control>}s{/Control}');
 
     expect(
-      await screen.findByText(messages.sourceDocument(messages.nav.manualJournals).conflict),
+      await screen.findByText(messages.sourceDocument(messages.nav.manualJournals).changedByOther),
     ).toBeInTheDocument();
     expect(screen.queryByText(savedNote)).not.toBeInTheDocument();
     expect(window.location.pathname).toBe(`${list}/new`);
@@ -1930,7 +2074,7 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     expect(reference()).toBeEnabled();
     expect(button(text.save)).toBeDisabled();
     expect(button(text.saveAndSubmit)).toBeDisabled();
-    expect(screen.queryByText(cycle.conflict)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.openLatest })).not.toBeInTheDocument();
     expect(screen.queryByText(messages.cashDisbursements.notDraft)).not.toBeInTheDocument();
   }
 
@@ -1968,7 +2112,11 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     });
     await user.click(button(text.save));
 
-    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    // Saved by someone else since this edit began, so the message names who.
+    const changer = admin.name;
+    expect(
+      await screen.findByText(messages.changedBy(cycle.changedByOther, changer)),
+    ).toBeInTheDocument();
     expect(held.puts).toEqual([expect.objectContaining({ version: draft.version })]);
     expect(reference()).toHaveValue('PO-777');
   });

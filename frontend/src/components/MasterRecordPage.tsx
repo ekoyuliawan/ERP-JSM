@@ -152,7 +152,11 @@ function DialogMaster<
         <MasterRecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'new'}
           form={master}
-          record={dialog.mode === 'edit' ? dialog.record : undefined}
+          record={
+            dialog.mode === 'edit'
+              ? (query.data?.items.find(({ id }) => id === dialog.record.id) ?? dialog.record)
+              : undefined
+          }
           onClose={() => {
             setDialog(null);
           }}

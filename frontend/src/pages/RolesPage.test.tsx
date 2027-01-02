@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { CreateRoleRequest, Role, RoleDetail, UpdateRoleRequest } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { asSentence } from '../lib/serverErrors';
+import { takeLatest } from '../test/confirm';
 import { admin, everyPermission, signedInAs, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { deferred } from '../test/deferred';
@@ -333,14 +334,15 @@ describe('Role form', () => {
     server.use(detailHandler({ ...kasirDetail, name: 'Kasir Pusat', version: 4 }));
 
     await user.click(screen.getByRole('button', { name: text.save }));
-    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    const said = messages.changedBy(text.conflict, kasirDetail.updated_by?.name);
+    expect(await screen.findByText(said)).toBeInTheDocument();
     expect(name).toHaveValue('Kasir Utama');
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     await waitFor(() => {
       expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir Pusat');
     });
-    expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(screen.queryByText(said)).not.toBeInTheDocument();
   });
 
   it('asks before unsaved Permissions are left, and not when they are as before', async () => {
@@ -547,12 +549,28 @@ describe('Hapus Role', () => {
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
     // The name may still carry the spinner leaving, which jsdom never finishes.
     expect(within(dialog).getByRole('button', { name: new RegExp(text.delete) })).toBeDisabled();
-    await user.click(within(dialog).getByRole('button', { name: messages.reload }));
+    await user.click(within(dialog).getByRole('button', { name: messages.openLatest }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir Pusat');
     expect(versions).toEqual(['3']);
+  });
+
+  it('asks before loading theirs drops what was typed behind the dialog', async () => {
+    server.use(anyRequest.delete('*/api/v1/roles/*', () => problem(409, 'VERSION_CONFLICT')));
+    const { user } = await openKasir();
+    await user.type(screen.getByLabelText(text.nameFieldLabel), ' Utama');
+    const dialog = await openDeleteDialog(user);
+    server.use(detailHandler({ ...kasirDetail, name: 'Kasir Pusat', version: 4 }));
+    await user.click(within(dialog).getByRole('button', { name: text.delete }));
+    await within(dialog).findByText(text.conflict);
+
+    await takeLatest(user);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir Pusat');
+    });
   });
 
   it('removes the version the form shows, not a newer one it has not taken', async () => {

@@ -292,7 +292,10 @@ describe('Barang & Jasa', () => {
     await user.click(clear);
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    // The list reloaded as it was: nothing newer to take into the dialog.
+    expect(
+      await within(dialog).findByText(`${text.conflict} ${messages.reopenForLatest}`),
+    ).toBeInTheDocument();
     expect(sent).toEqual({
       name: 'Jasa Outsourcing Tenaga Kerja',
       unit: 'Paket',

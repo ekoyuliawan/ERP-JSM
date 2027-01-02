@@ -15,6 +15,8 @@ interface ConfirmButtonProps extends Pick<
   description?: ReactNode;
   confirmLabel: string;
   cancelLabel: string;
+  /** Saying yes throws away what was typed: the answer is red, the button that asks is not. */
+  discards?: boolean;
   /**
    * Sends the action, told the button that asked. The answer stays busy until this settles.
    */
@@ -35,6 +37,7 @@ export function ConfirmButton({
   description,
   confirmLabel,
   cancelLabel,
+  discards = false,
   onConfirm,
   danger,
   children,
@@ -63,9 +66,12 @@ export function ConfirmButton({
     focusTrigger();
   };
   const confirm = async () => {
+    // Held on to: what was confirmed may take the button off the page before this goes on.
+    const asker = trigger.current;
+    const page = asker?.closest('main');
     setSending(true);
     try {
-      await onConfirm(trigger.current);
+      await onConfirm(asker);
     } catch {
       // The page shows why.
     }
@@ -73,7 +79,11 @@ export function ConfirmButton({
     close();
     // Anywhere the User has gone keeps the focus; one it held in the question falls to the body.
     if (document.activeElement === document.body) {
-      focusTrigger();
+      if (asker?.isConnected === false) {
+        page?.focus({ preventScroll: true });
+      } else {
+        focusTrigger();
+      }
     }
   };
 
@@ -105,7 +115,7 @@ export function ConfirmButton({
           onOk={() => void confirm()}
           onCancel={cancel}
           // Not `confirmLoading`, which would also hold the question open while it is sent.
-          okButtonProps={{ danger: danger === true, loading: sending }}
+          okButtonProps={{ danger: discards || danger === true, loading: sending }}
           cancelButtonProps={cancelProps}
         >
           {description}

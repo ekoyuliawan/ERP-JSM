@@ -203,6 +203,7 @@ function DocumentHeader(props: PartProps) {
         </HeaderField>
         <HeaderField>
           <DateField
+            posts
             control={control}
             idPrefix={idPrefix}
             name="document_date"
