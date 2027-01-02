@@ -23,7 +23,7 @@
    shows it whole to whom points at it. */
 .other {
   flex: 1 1 0;
-  min-width: 2ch;
+  min-width: var(--ant-margin);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);
