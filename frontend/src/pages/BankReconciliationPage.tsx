@@ -27,7 +27,7 @@ import { RequiredMark } from '../components/RequiredMark';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
-import { heldClass, ReportSheet, SheetKeys } from '../components/ReportSheet';
+import { heldClass, ReportSheet, SheetKeys, tickedRowClass } from '../components/ReportSheet';
 import { SheetFigure } from '../components/SheetFigure';
 import { FigureGroup, stripFieldClass, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
@@ -509,6 +509,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           rowKey="id"
           columns={heldColumns}
           dataSource={shown}
+          rowClassName={({ id }) => (editable && ticked.has(id) ? tickedRowClass : '')}
           locale={{ emptyText: emptyLines() }}
           scroll={{ x: true }}
           pagination={false}

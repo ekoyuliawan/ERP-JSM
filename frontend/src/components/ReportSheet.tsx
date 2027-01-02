@@ -9,6 +9,9 @@ import { KeyHints } from './KeyHints';
 import styles from './ReportSheet.module.css';
 import { ReportSheetContext } from './reportSheetContext';
 
+/** A row ticked in a sheet that is worked in, told apart by its ground and the bar at its start. */
+export const tickedRowClass = styles.ticked ?? '';
+
 /** The column of a name or description, which takes what the other columns leave. */
 export const growClass = styles.grow ?? '';
 
@@ -74,9 +77,9 @@ interface ReportSheetProps {
  * total, and every table in it keeps a row to one line.
  */
 export function ReportSheet({ label, foot, footAtEnd = false, rows, children }: ReportSheetProps) {
-  const box = useScrollBox(label);
   // Held here, so that moving the focus draws again only what reads the stop, not the table.
   const { stop, ...stops } = useRowStops(rows ?? []);
+  const box = useScrollBox(label, stop !== undefined);
   useFirstRowKey(workScrollerId, stop !== undefined);
   return (
     <ReportSheetContext value>

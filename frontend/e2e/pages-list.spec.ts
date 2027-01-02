@@ -209,9 +209,26 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       await head.uncheck();
       await expect(ticked).toHaveCount(0);
 
+      // Sixty lines scroll their box, which still is no stop of Tab before the rows.
+      await page.getByRole('searchbox', { name: text.searchLabel }).focus();
+      await page.keyboard.press('Tab');
+      await expect(head).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(rows.first()).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(rows.nth(1)).toBeFocused();
+
       await rows.nth(1).click();
       await rows.nth(4).click({ modifiers: ['Shift'] });
       await expect(ticked).toHaveCount(4);
+      // A ticked row is told apart by its ground, also under the pointer.
+      const cell = page.locator('#baris tbody tr').nth(2).locator('td').nth(2);
+      const plain = page.locator('#baris tbody tr').nth(6).locator('td').nth(2);
+      const groundOf = (at: Locator) => at.evaluate((td) => getComputedStyle(td).backgroundColor);
+      await expect.poll(async () => (await groundOf(cell)) !== (await groundOf(plain))).toBe(true);
+      const ground = await groundOf(cell);
+      await cell.hover();
+      await expect(cell).toHaveCSS('background-color', ground);
       // A Shift click on a box drags no words with it.
       expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
 

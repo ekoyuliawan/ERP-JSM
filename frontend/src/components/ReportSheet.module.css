@@ -364,6 +364,17 @@
   background: var(--ant-color-primary-bg);
 }
 
+/* A ticked row, as a pick list and a list mark theirs; also under the pointer, over AntD's own. */
+@media screen {
+  .box :global(.ant-table-wrapper .ant-table-tbody) > tr.ticked > td:global(.ant-table-cell) {
+    background: var(--ant-color-primary-bg);
+  }
+
+  .box tbody tr.ticked > td:first-child {
+    box-shadow: inset var(--ant-line-width-focus) 0 var(--ant-color-primary);
+  }
+}
+
 /* Where the page itself scrolls, clear of the bar that stands over its end. */
 @media screen and (max-width: 1023.98px) {
   .box tbody tr:has([data-row-stop]),
@@ -381,10 +392,15 @@
   .keys {
     display: block;
     flex: none;
-    padding: var(--ant-padding-xxs) var(--ant-page-padding);
+    padding: var(--ant-padding-xs) var(--ant-page-padding);
     background: var(--ant-color-bg-layout);
     border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
   }
+}
+
+/* The first key starts where the words of the page do, without the room AntD keeps before one. */
+.keys span:first-child > kbd {
+  margin-inline-start: 0;
 }
 
 /* What heads a part of a statement, or sums it up, is set apart from its lines. */
