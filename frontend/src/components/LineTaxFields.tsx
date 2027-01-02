@@ -77,7 +77,9 @@ function TaxInput({
             trigger={['focus', 'hover']}
             open={saysWhole}
             onOpenChange={(open) => {
-              setSaysWhole(open && isCut());
+              // The pointer passing over an isian in use does not take it away; Escape does, below.
+              const inUse = input.current?.input === document.activeElement;
+              setSaysWhole((open || (saysWhole && inUse)) && isCut());
             }}
           >
             <Input
@@ -96,6 +98,11 @@ function TaxInput({
                 // Typed in, what was said is no longer what it holds.
                 setSaysWhole(false);
                 field.onChange(event);
+              }}
+              onKeyDown={({ key }) => {
+                if (key === 'Escape') {
+                  setSaysWhole(false);
+                }
               }}
               onBlur={() => {
                 if (held === null) {

@@ -16,6 +16,7 @@
 
 - The clock stands still. The first focus of a form and the router's scroll wait on a timer: `page.clock.runFor(1_000)` before you test either.
 - A click on a dialog or menu that just opened can miss, because the box is still growing (#723). Wait for the animation. For a click that got lost in CI, read its `box` in `trace.zip` of the artifact `playwright-report-<n>` before you run anything again.
+- A tooltip on its way out still counts as visible, so `toBeVisible` passes just before it is gone (red once in CI on #817). That it stays open is asked of its trigger: `toHaveAccessibleDescription`.
 - A list loading again refuses clicks under its spinner: wait until `.ant-spin-spinning` is gone.
 - A new visit of a route that has one goes last in `e2e/visits.ts`: many tests take the first. A new state has an address of its own.
 - Every state a check has not seen counts as unseen: pointed at, refused, loading, on paper. Green means no finding outside `e2e/spacing/sapuan-sisa.ts`, not no defect. A PR that fixes one removes its row.
