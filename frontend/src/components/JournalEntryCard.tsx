@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import { Button, Table, type TableColumnsType } from 'antd';
-import { type ReactNode, useCallback, useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useCrowded } from '../hooks/useCrowded';
 import { usePrinting } from '../hooks/usePrinting';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -179,28 +180,7 @@ function AccountCell({
   /** For a User who reads the Buku Besar. */
   to?: ReturnType<typeof ledgerOf>;
 }) {
-  const [crowded, setCrowded] = useState(false);
-  // The room the memo is left does not depend on what is drawn in it, so this settles at once.
-  const measured = useCallback((room: HTMLElement | null) => {
-    if (room === null) {
-      return;
-    }
-    const sizes = new ResizeObserver(() => {
-      // Nothing is laid out, such as a folded card: there is no room to judge.
-      if (room.parentElement?.clientWidth) {
-        const css = getComputedStyle(room);
-        // A few words of room, after the space that parts it from the name.
-        const least = ['--ant-line-note-width', '--ant-margin-xs']
-          .map((name) => parseFloat(css.getPropertyValue(name)))
-          .reduce((sum, width) => sum + width);
-        setCrowded(room.clientWidth < least);
-      }
-    });
-    sizes.observe(room);
-    return () => {
-      sizes.disconnect();
-    };
-  }, []);
+  const { ref, crowded } = useCrowded();
   const also = crowded && memo !== undefined ? [memo] : undefined;
   return (
     <div className={styles.account}>
@@ -214,7 +194,7 @@ function AccountCell({
         </Link>
       )}
       {memo !== undefined && (
-        <span ref={measured} className={styles.memo}>
+        <span ref={ref} className={styles.memo}>
           {!crowded && <CutText whole={memo} focusable />}
         </span>
       )}
