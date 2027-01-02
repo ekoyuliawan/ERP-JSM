@@ -9,7 +9,6 @@ export const vendorWithholdings = {
   invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
   vendorLabel: 'Vendor',
   allVendors: 'Semua',
-  stateLabel: 'Status',
   allStates: 'Semua',
   pending: 'Belum dibuat',
   recorded: 'Sudah dibuat',
@@ -25,12 +24,12 @@ export const vendorWithholdings = {
   totals: 'Total',
   record: 'Catat Bukti Potong',
   cancelRecord: 'Batalkan pencatatan',
-  selectedCount: (count: number) => `${String(count)} dipilih`,
-  /** Why the buttons above are off, while nothing is ticked. */
-  tickFirst: 'Centang baris dulu.',
+  /** The noun the bar over the chosen rows counts. */
+  noun: 'tagihan',
   oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
   mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
-  selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,
+  /** What one row is called, which its checkbox says. */
+  rowName: (bill: string, vendor: string) => `${bill}, ${vendor}`,
   cancelRecordTitle: (count: number) => `Batalkan pencatatan ${String(count)} Bukti Potong Vendor?`,
   cancelConfirm: (count: number) =>
     `Menghapus nomor dan tanggal Bukti Potong dari ${String(count)} tagihan; keadaannya kembali Belum dibuat.`,

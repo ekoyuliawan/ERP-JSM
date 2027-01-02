@@ -279,7 +279,8 @@ export function ListTable<Row extends { id: string }>({
             // No stop of the Tab key of their own: Spasi on the row does it.
             getCheckboxProps: (row) => ({
               'aria-label': messages.documentList.select(selection.rowCode(row)),
-              tabIndex: -1,
+              // A row that opens nothing has no stop of its own, so its checkbox is one.
+              ...(opens(row) && { tabIndex: -1 }),
             }),
             getTitleCheckboxProps: () => ({
               id: selection.allId,

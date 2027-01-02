@@ -211,7 +211,7 @@ var unreceivedColumns = []column{
 	{"0–30 hari", 18},
 	{"31–60 hari", 18},
 	{"61–90 hari", 18},
-	{"Lebih dari 90 hari", 20},
+	{"> 90 hari", 20},
 	{"Total PPh 23", 18},
 }
 

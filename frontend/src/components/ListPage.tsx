@@ -17,6 +17,7 @@ import { listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
 import type { Destination } from '../lib/sourceDocuments';
+import type { HelpEntry } from '../lib/pageHelp';
 import { ButtonLink } from './ButtonLink';
 import { CenteredNotice } from './CenteredNotice';
 import { columnWidth, type ListColumn } from './documentColumns';
@@ -43,12 +44,15 @@ export interface ListText {
   /** In place of `empty` on a queue with nothing waiting, which no filter emptied. */
   emptyQueue?: string | undefined;
   total: (total: number) => string;
-  create: string;
+  /** Of a list where a new one is made. */
+  create?: string;
 }
 
 interface ListPageProps<Row extends { id: string }> {
   /** Names the list where the browser keeps how the User set its columns and rows. */
   list: string;
+  /** What Bantuan says of it; that of any list where left out. */
+  help?: readonly HelpEntry[];
   text: ListText;
   loadFailed: string;
   /** Where a new one is made; undefined for a User who may not. */
@@ -57,7 +61,8 @@ interface ListPageProps<Row extends { id: string }> {
   notice?: string | undefined;
   query: UseQueryResult<{ items: Row[]; total: number }>;
   columns: readonly ListColumn<Row>[];
-  detail: (row: Row) => Destination;
+  /** The page of a row's record; undefined for a User who may not open it. */
+  detail: ((row: Row) => Destination) | undefined;
   muted: (row: Row) => boolean;
   queue?: ListQueue;
   /** Stands where the queues do in a list that has none. */
@@ -138,6 +143,7 @@ function sharingNameRoom<Row>(
  */
 export function ListPage<Row extends { id: string }>({
   list,
+  help = messages.help.list,
   text: own,
   loadFailed,
   create,
@@ -165,7 +171,7 @@ export function ListPage<Row extends { id: string }>({
   selection,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
-  usePageHelp(messages.help.list);
+  usePageHelp(help);
   const searchId = useId();
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
@@ -373,6 +379,7 @@ export function ListPage<Row extends { id: string }>({
               <CenteredNotice
                 Icon={TrayIcon}
                 {...(create !== undefined &&
+                  own.create !== undefined &&
                   own.emptyQueue === undefined && { hint: text.createHint(own.create) })}
               >
                 {empty}

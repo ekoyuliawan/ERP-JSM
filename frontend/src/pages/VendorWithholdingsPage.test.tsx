@@ -7,10 +7,12 @@ import type { VendorWithholding } from '../lib/api/client';
 import { monthRange, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, warehouseStaff, withholdingCertificateReader } from '../test/auth';
+import { amountText } from '../test/amount';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { chooseQueue, openDates, openFilters } from '../test/filters';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
@@ -123,7 +125,9 @@ async function openAs(me = admin, items = [first, second, other, done]) {
 
 const tick = (user: ReturnType<typeof userEvent.setup>, bill: VendorWithholding) =>
   user.click(
-    screen.getByRole('checkbox', { name: text.selectRow(bill.bill_number, bill.vendor.name) }),
+    screen.getByRole('checkbox', {
+      name: messages.documentList.select(text.rowName(bill.bill_number, bill.vendor.name)),
+    }),
   );
 const recordButton = () => screen.getByRole('button', { name: text.record });
 const cancelButton = () => screen.getByRole('button', { name: text.cancelRecord });
@@ -144,17 +148,19 @@ describe('Bukti Potong Vendor', () => {
       posting_date_to: month.to,
     });
     const row = within(screen.getByRole('row', { name: /TV\/2026\/03\/0002/ }));
-    expect(row.getByText('500.000,00')).toBeInTheDocument();
-    expect(row.getByText('10.000,00')).toBeInTheDocument();
+    expect(row.getByText(amountText('500.000,00'))).toBeInTheDocument();
+    expect(row.getByText(amountText('10.000,00'))).toBeInTheDocument();
     expect(row.getByText(text.pending)).toBeInTheDocument();
     expect(row.getByRole('link', { name: 'TV/2026/03/0002' })).toHaveAttribute(
       'href',
       `/purchasing/bills/${second.ap_bill_id}`,
     );
     expect(screen.getByText('2600001234')).toBeInTheDocument();
-    const totals = within(screen.getByRole('row', { name: new RegExp(`^${text.totals}`) }));
-    expect(totals.getByText('2.500.000,50')).toBeInTheDocument();
-    expect(totals.getByText('50.000,00')).toBeInTheDocument();
+    // The Dasar PPh 23 and PPh 23 of every match, at the foot.
+    const said = (label: string, amount: string) =>
+      screen.getByText(amountText(`${messages.documentList.totals} ${label} ${amount}`));
+    expect(said(text.baseLabel, '2.500.000,50')).toBeInTheDocument();
+    expect(said(text.pph23Label, '50.000,00')).toBeInTheDocument();
   });
 
   it('menyaring menurut Vendor dan keadaan, dan mengekspor yang tersaring', async () => {
@@ -162,8 +168,9 @@ describe('Bukti Potong Vendor', () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.vendorLabel, 'BUDI — Budi');
-    await chooseOption(user, document.body, text.stateLabel, text.pending);
+    await chooseQueue(user, text.pending);
     await waitFor(() => {
       expect(served.lists.at(-1)?.get('recorded')).toBe('false');
     });
@@ -186,7 +193,8 @@ describe('Bukti Potong Vendor', () => {
   it('mencatat satu nomor untuk beberapa tagihan satu Vendor', async () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));
-    expect(recordButton()).toBeDisabled();
+    // The actions come with the rows they act on, as in the other lists.
+    expect(screen.queryByRole('button', { name: text.record })).not.toBeInTheDocument();
 
     await tick(user, first);
     await tick(user, second);
@@ -201,7 +209,8 @@ describe('Bukti Potong Vendor', () => {
       { ap_bill_ids: [first.ap_bill_id, second.ap_bill_id], number: '2600009999', date: today() },
     ]);
     expect(await screen.findAllByText('2600009999')).toHaveLength(2);
-    expect(recordButton()).toBeDisabled();
+    // The rows recorded are let go of, and the actions with them.
+    expect(screen.queryByRole('button', { name: text.record })).not.toBeInTheDocument();
   });
 
   it('tidak mencatat tagihan dua Vendor bersama, atau yang sudah dicatat', async () => {
@@ -225,10 +234,7 @@ describe('Bukti Potong Vendor', () => {
   it('membatalkan pencatatan sesudah konfirmasi', async () => {
     const { user, served } = await openAs();
     await screen.findByText(text.total(4));
-    // Why the buttons are off.
-    expect(screen.getByText(text.tickFirst)).toBeInTheDocument();
     await tick(user, done);
-    expect(screen.queryByText(text.tickFirst)).not.toBeInTheDocument();
 
     await askByKeyboard(user, cancelButton());
     expect(screen.getByText(text.cancelConfirm(1))).toBeInTheDocument();
@@ -326,6 +332,43 @@ describe('Bukti Potong Vendor', () => {
 
     expect(await dialog.findByText(/Semua harus tagihan satu Vendor/)).toBeInTheDocument();
     expect(number).toHaveValue('2600009999');
+  });
+
+  it('mencari di semua tanggal, juga pada yang diekspor', async () => {
+    const saved = captureDownloads();
+    const { user, served } = await openAs();
+    await screen.findByText(text.total(4));
+
+    await user.type(
+      screen.getByRole('searchbox', { name: messages.documentList.searchLabel(text.title) }),
+      'mitra{Enter}',
+    );
+
+    await waitFor(() => {
+      expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({
+        page: '1',
+        page_size: '50',
+        search: 'mitra',
+      });
+    });
+    expect(screen.getByText(messages.documentList.datesIgnored)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: messages.reports.exportExcel }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(Object.fromEntries(served.exports.at(-1) ?? [])).toEqual({ search: 'mitra' });
+  });
+
+  it('tidak menawarkan Semua tanggal, karena daftar ini selalu berentang', async () => {
+    const { user } = await openAs();
+    await screen.findByText(text.total(4));
+
+    const dates = await openDates(user, text.postingDateLabel);
+
+    expect(within(dates).getByLabelText(text.postingDateFromLabel)).toBeInTheDocument();
+    expect(
+      within(dates).queryByRole('button', { name: messages.documentList.allDates }),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan daftar tanpa izin mencatat', async () => {

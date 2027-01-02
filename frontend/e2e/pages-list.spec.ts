@@ -139,7 +139,9 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     }) => {
       await openPage(page, '/sales/withholding-certificates', width);
       await page.locator('thead').getByRole('checkbox').check();
-      await expect(page.getByText(certificateText.selectedCount(2))).toBeVisible();
+      await expect(
+        page.getByText(messages.documentList.chosen(2, certificateText.noun)),
+      ).toBeVisible();
 
       await onScreen(page.getByRole('heading', { level: 1, name: certificateText.title }));
       for (const name of [
@@ -1772,7 +1774,13 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
 
   // WCAG 1.4.12: a reader may widen the spacing of letters and words. The table then scrolls
   // sideways, but which row it is and where it stands are still read whole (#780).
-  for (const route of ['/sales/invoices', '/sales/invoice-handovers', '/finance/manual-journals']) {
+  for (const route of [
+    '/sales/invoices',
+    '/sales/invoice-handovers',
+    '/finance/manual-journals',
+    '/sales/withholding-certificates',
+    '/purchasing/withholding-certificates',
+  ]) {
     test(`Kode dan status ${route} utuh saat jarak huruf dilebarkan`, async ({ page }) => {
       await openList(page, route, 1366);
       await page.addStyleTag({
@@ -1783,6 +1791,8 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
         ...Object.values(messages.documentStatus),
         ...Object.values(messages.settlement.status),
         ...Object.values(messages.invoiceHandovers.status),
+        ...Object.values(messages.withholdingCertificates.statuses),
+        messages.vendorWithholdings.pending,
         messages.documentForm.incompleteLabel,
       ];
       await expect

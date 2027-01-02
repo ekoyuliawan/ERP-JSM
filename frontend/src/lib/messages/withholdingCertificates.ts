@@ -29,12 +29,12 @@ export const withholdingCertificates = {
   receive: 'Terima Bukti Potong',
   receiveCorrection: 'Terima Bukti Potong pembetulan',
   cancelReceipt: 'Batalkan penerimaan',
-  selectedCount: (count: number) => `${String(count)} dipilih`,
-  /** Why the buttons above are off, while nothing is ticked. */
-  tickFirst: 'Centang baris dulu.',
+  /** What one row is called, which its checkbox says. */
+  rowName: (payment: string, invoice: string, customer: string) =>
+    `Bukti Potong ${payment}, ${invoice}, ${customer}`,
+  /** The noun the bar over the chosen rows counts. */
+  noun: 'Bukti Potong',
   mixedState: 'Pilih Bukti Potong yang keadaannya sama: semua sudah Diterima atau semua belum.',
-  selectRow: (payment: string, invoice: string, customer: string) =>
-    `Pilih Bukti Potong ${payment}, ${invoice}, ${customer}`,
   cancelReceiptTitle: (count: number) => `Batalkan penerimaan ${String(count)} Bukti Potong?`,
   cancelConfirm: (count: number) =>
     `Mengembalikan ${String(count)} Bukti Potong ke Belum diterima; nomor dan tanggalnya dihapus.`,
@@ -69,7 +69,7 @@ export const withholdingCertificates = {
     age_0_30: '0–30 hari',
     age_31_60: '31–60 hari',
     age_61_90: '61–90 hari',
-    age_over_90: 'Lebih dari 90 hari',
+    age_over_90: '> 90 hari',
   },
   reportTotals: 'Total',
   reportEmpty: 'Tidak ada Bukti Potong yang belum diterima.',

@@ -351,7 +351,7 @@ func TestUnreceivedBuktiPotongExportToExcelWithOneRowPerCustomerAndTheTotalPPh23
 		"(Dinyatakan dalam Rupiah)",
 	}, adminName)
 	want := []string{
-		"Pelanggan | Jumlah | 0–30 hari | 31–60 hari | 61–90 hari | Lebih dari 90 hari | Total PPh 23",
+		"Pelanggan | Jumlah | 0–30 hari | 31–60 hari | 61–90 hari | > 90 hari | Total PPh 23",
 		"DUA " + other.Name + " | 1 | 0.00 | 0.00 | 1,600,000.00 | 0.00 | 1,600,000.00",
 		"SINAR PT Sinar Jaya | 3 | 400,000.00 | 200,000.00 | 0.00 | 100,000.00 | 700,000.00",
 		"Total | 4 | 400,000.00 | 200,000.00 | 1,600,000.00 | 100,000.00 | 2,300,000.00",
