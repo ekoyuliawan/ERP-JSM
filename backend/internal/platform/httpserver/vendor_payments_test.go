@@ -36,9 +36,11 @@ type vendorPayment struct {
 			Number           string `json:"number"`
 			VendorBillNumber string `json:"vendor_bill_number"`
 		} `json:"bill"`
-		Cash     string `json:"cash"`
-		Discount string `json:"discount"`
-		Settled  string `json:"settled"`
+		Cash            string           `json:"cash"`
+		Discount        string           `json:"discount"`
+		Settled         string           `json:"settled"`
+		Outstanding     *string          `json:"outstanding"`
+		PendingPayments []pendingPayment `json:"pending_payments"`
 	} `json:"allocations"`
 	TotalCash     string        `json:"total_cash"`
 	TotalDiscount string        `json:"total_discount"`
@@ -125,11 +127,33 @@ func (p paying) settlementOf(t *testing.T, bill apBill) string {
 }
 
 type openBillRow struct {
-	ID               string `json:"id"`
-	VendorBillNumber string `json:"vendor_bill_number"`
-	Outstanding      string `json:"outstanding"`
-	Total            string `json:"total"`
-	Discount         string `json:"discount"`
+	ID               string           `json:"id"`
+	VendorBillNumber string           `json:"vendor_bill_number"`
+	Outstanding      string           `json:"outstanding"`
+	Total            string           `json:"total"`
+	Discount         string           `json:"discount"`
+	PendingPayments  []pendingPayment `json:"pending_payments"`
+}
+
+// pendingPayment is another Diajukan Pembayaran Vendor that names a bill.
+type pendingPayment struct {
+	VendorPaymentID string `json:"vendor_payment_id"`
+	DraftCode       string `json:"draft_code"`
+	Approved        bool   `json:"approved"`
+	Settled         string `json:"settled"`
+}
+
+// pending renders payments as "draft code:settled[ approved],..." so it compares at once.
+func pending(payments []pendingPayment) string {
+	parts := make([]string, 0, len(payments))
+	for _, p := range payments {
+		part := p.DraftCode + ":" + p.Settled
+		if p.Approved {
+			part += " approved"
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, ",")
 }
 
 func (p paying) listOpenBills(t *testing.T, v vendor, date string) []openBillRow {
@@ -349,4 +373,83 @@ func TestAVendorPaymentDoesNotPayFromAnInactiveCashAccount(t *testing.T) {
 
 	wantRefusal(t, vendorPayments.transition(t, p.srv.URL, p.admin, "submit", draft.ID, draft.Version),
 		"cash_account_id: Rekening Kas/Bank BCA nonaktif")
+}
+
+// pendingOf renders what is left of each bill a payment names and who else is about to pay it.
+func (p paying) pendingOf(t *testing.T, id string) string {
+	t.Helper()
+	parts := []string{}
+	for _, a := range decodeInto[vendorPayment](t, vendorPayments.mustGet(t, p.srv.URL, p.admin, id)).Allocations {
+		if a.PendingPayments == nil {
+			t.Fatalf("pending_payments of %s is absent, want a list", a.Bill.VendorBillNumber)
+		}
+		outstanding := "-"
+		if a.Outstanding != nil {
+			outstanding = *a.Outstanding
+		}
+		parts = append(parts, outstanding+" ["+pending(a.PendingPayments)+"]")
+	}
+	return strings.Join(parts, "; ")
+}
+
+func TestAVendorPaymentIsToldOfTheOtherDiajukanPaymentsOfItsBills(t *testing.T) {
+	p := newPaying(t)
+	grantUser(t, p.Pool, "pimpinan@jsm.co.id", map[string][]string{"Pimpinan uji": {"vendor_payment.read", "vendor_payment.approve"}})
+	head := loginAs(t, p.srv.URL, "pimpinan@jsm.co.id")
+	bill := p.bill(t, p.v, "INV-1", "2026-03-10", "2026-04-09", "1000000")
+	opening := p.postedOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "LAMA-7", "2025-11-20", "2025-12-20", "500000"))
+	old := opening.Lines[0].ID
+	settled := p.bill(t, p.v, "INV-2", "2026-03-10", "2026-05-09", "2000000")
+	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-12", vendorAllocation(settled.ID, "300000")))
+	voided := p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-13", vendorAllocation(settled.ID, "100000")))
+	vendorPayments.mustVoid(t, p.srv.URL, p.admin, voided.ID, voided.Version, "2026-03-14", "Salah bayar")
+	requireApproval(t, p.srv.URL, p.admin, "VENDOR_PAYMENT")
+	p.createPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-15", vendorAllocation(bill.ID, "900000")))
+	body := vendorPaymentBody(p.v, p.bank, "2026-03-31",
+		vendorAllocation(bill.ID, "1000000"), oldBillAllocation(old, "500000"), vendorAllocation(settled.ID, "1700000"))
+	first := p.createPayment(t, body)
+	if got, want := p.pendingOf(t, first.ID), "1000000 []; 500000 []; 1700000 []"; got != want {
+		t.Errorf("pending of the only payment = %q, want %q (a Draf, a POSTED and a VOIDED payment are not told)", got, want)
+	}
+	first = decodeInto[vendorPayment](t, vendorPayments.mustTransition(t, p.srv.URL, p.admin, "submit", first.ID, first.Version))
+
+	second := p.createPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-31",
+		vendorAllocation(bill.ID, "250000"), oldBillAllocation(old, "500000")))
+
+	open := func() string {
+		out := ""
+		for _, b := range p.listOpenBills(t, p.v, "2026-03-31") {
+			if b.PendingPayments == nil {
+				t.Fatalf("pending_payments of %s is absent, want a list", b.VendorBillNumber)
+			}
+			out += b.VendorBillNumber + " [" + pending(b.PendingPayments) + "]; "
+		}
+		return out
+	}
+	want := "LAMA-7 [" + first.DraftCode + ":500000]; INV-1 [" + first.DraftCode + ":1000000]; INV-2 [" + first.DraftCode + ":1700000]; "
+	if got := open(); got != want {
+		t.Errorf("open bills = %q, want %q", got, want)
+	}
+	told := "1000000 [" + first.DraftCode + ":1000000]; 500000 [" + first.DraftCode + ":500000]"
+	if got := p.pendingOf(t, second.ID); got != told {
+		t.Errorf("pending of the second = %q, want %q", got, told)
+	}
+
+	// Approving the first and submitting the second are told, never refused.
+	first = decodeInto[vendorPayment](t, vendorPayments.mustTransition(t, p.srv.URL, head, "approve", first.ID, first.Version))
+	second = decodeInto[vendorPayment](t, vendorPayments.mustTransition(t, p.srv.URL, p.admin, "submit", second.ID, second.Version))
+	told = "1000000 [" + first.DraftCode + ":1000000 approved]; 500000 [" + first.DraftCode + ":500000 approved]"
+	if got := p.pendingOf(t, second.ID); got != told {
+		t.Errorf("pending of the submitted second = %q, want %q", got, told)
+	}
+	vendorPayments.mustTransition(t, p.srv.URL, head, "approve", second.ID, second.Version)
+	want = "1000000 [" + second.DraftCode + ":250000 approved]; 500000 [" + second.DraftCode + ":500000 approved]; 1700000 []"
+	if got := p.pendingOf(t, first.ID); got != want {
+		t.Errorf("pending of the first = %q, want %q (itself is not told)", got, want)
+	}
+
+	vendorPayments.mustTransition(t, p.srv.URL, p.admin, "post", first.ID, first.Version)
+	if got, want := p.pendingOf(t, first.ID), "- []; - []; - []"; got != want {
+		t.Errorf("pending of a POSTED payment = %q, want %q", got, want)
+	}
 }

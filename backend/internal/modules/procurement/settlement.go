@@ -50,6 +50,18 @@ type OpenBill struct {
 	// Discount is the early payment discount (Potongan) the bill's frozen Payment Term gives on the date
 	// asked: its percent of Outstanding up to the last discount day after the bill date, else 0.
 	Discount decimal.Decimal
+	// PendingPayments are the SUBMITTED payments already naming the bill.
+	PendingPayments []PendingPayment
+}
+
+// PendingPayment is a SUBMITTED Vendor Payment's claim on a bill: nothing is settled until it is
+// posted, but paying the bill again meanwhile would pay it twice.
+type PendingPayment struct {
+	VendorPaymentID uuid.UUID
+	DraftCode       string
+	Approved        bool
+	// Settled is its Tunai and Potongan for the bill.
+	Settled decimal.Decimal
 }
 
 // Settlement is what is left of a POSTED bill (Sisa) and the POSTED Vendor Payments that settled
@@ -75,6 +87,7 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	var (
 		rows     []store.ListOpenBillsRow
 		currency finance.Currency
+		pending  map[uuid.UUID][]PendingPayment
 	)
 	// One snapshot, so the bills and the currency they round in are of the same moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -85,6 +98,13 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 		currency = documentCurrency.Currency
 		if rows, err = s.q.WithTx(tx).ListOpenBills(ctx, store.ListOpenBillsParams{VendorID: vendorID, AsOf: asOf}); err != nil {
 			return fmt.Errorf("list open bills: %w", err)
+		}
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		if pending, err = pendingPayments(ctx, s.q.WithTx(tx), uuid.Nil, ids); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -101,10 +121,29 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 		bills = append(bills, OpenBill{
 			Kind: BillKind(row.Kind), ID: row.ID, Number: row.Number, VendorBillNumber: row.VendorBillNumber, BillDate: row.BillDate,
 			PostingDate: row.PostingDate, DueDate: row.DueDate, Total: row.Total, Outstanding: row.Outstanding,
-			Discount: finance.EarlyPaymentDiscountOn(row.Outstanding, percent, row.TermDiscountDays, row.BillDate, asOf, currency),
+			Discount:        finance.EarlyPaymentDiscountOn(row.Outstanding, percent, row.TermDiscountDays, row.BillDate, asOf, currency),
+			PendingPayments: pending[row.ID],
 		})
 	}
 	return bills, nil
+}
+
+// pendingPayments is what every SUBMITTED payment other than excludedID is about to settle of each
+// of the bills ids, in the order of their draft codes.
+func pendingPayments(
+	ctx context.Context, q *store.Queries, excludedID uuid.UUID, ids []uuid.UUID,
+) (map[uuid.UUID][]PendingPayment, error) {
+	rows, err := q.PendingPaymentsOfBills(ctx, store.PendingPaymentsOfBillsParams{ExcludedDocumentID: excludedID, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("read the payments waiting on the bills: %w", err)
+	}
+	pending := map[uuid.UUID][]PendingPayment{}
+	for _, r := range rows {
+		pending[r.BillID] = append(pending[r.BillID], PendingPayment{
+			VendorPaymentID: r.VendorPaymentID, DraftCode: r.DraftCode, Approved: r.Approved, Settled: r.Settled,
+		})
+	}
+	return pending, nil
 }
 
 // billReductions is what every document other than excludedID takes off each of the bills ids, POSTED or

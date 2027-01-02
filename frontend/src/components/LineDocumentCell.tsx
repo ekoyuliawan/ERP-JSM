@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { messages } from '../lib/messages';
 import { FormField } from './FormField';
+import styles from './LineDocumentCell.module.css';
 import { ReadValue } from './ReadValue';
 
 interface LineDocumentCellProps<Values extends FieldValues, Name extends FieldPath<Values>> {
@@ -18,6 +20,8 @@ interface LineDocumentCellProps<Values extends FieldValues, Name extends FieldPa
   title: string;
   /** More about the document, only said to a screen reader. */
   details?: { id: string; text: string };
+  /** What else is seen of it, beside what it is shown as, on the row's one line. */
+  beside?: ReactNode;
 }
 
 /** The document of a row, which a server error on its line is told on. */
@@ -30,6 +34,7 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
   shown,
   title,
   details,
+  beside,
 }: LineDocumentCellProps<Values, Name>) {
   const named = messages.documentForm.inLine(label, line);
   const hidden = details !== undefined && (
@@ -37,12 +42,23 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
       {details.text}
     </span>
   );
+  const row = (value: ReactNode) =>
+    beside === undefined ? (
+      value
+    ) : (
+      <div className={styles.row}>
+        {value}
+        {beside}
+      </div>
+    );
   if (name === undefined) {
     return (
       <>
-        <ReadValue aria-label={named} title={title} aria-describedby={details?.id}>
-          {shown}
-        </ReadValue>
+        {row(
+          <ReadValue aria-label={named} title={title} aria-describedby={details?.id}>
+            {shown}
+          </ReadValue>,
+        )}
         {hidden}
       </>
     );
@@ -56,16 +72,18 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
         return (
           <>
             {/* Focusable, so an error the server puts on the document can focus it. */}
-            <ReadValue
-              ref={field.ref}
-              tabIndex={-1}
-              aria-label={named}
-              title={title}
-              aria-invalid={describedBy['aria-invalid']}
-              aria-describedby={description === '' ? undefined : description}
-            >
-              {shown}
-            </ReadValue>
+            {row(
+              <ReadValue
+                ref={field.ref}
+                tabIndex={-1}
+                aria-label={named}
+                title={title}
+                aria-invalid={describedBy['aria-invalid']}
+                aria-describedby={description === '' ? undefined : description}
+              >
+                {shown}
+              </ReadValue>,
+            )}
             {hidden}
           </>
         );

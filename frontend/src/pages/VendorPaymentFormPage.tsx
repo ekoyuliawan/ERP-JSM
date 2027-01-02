@@ -20,6 +20,7 @@ import { HeaderField, HeaderFields, HeaderPair } from '../components/HeaderField
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LineWarnings } from '../components/LineWarnings';
+import { BillBeside } from '../components/BillBeside';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
@@ -51,6 +52,7 @@ import {
   sumAmounts,
 } from '../lib/money';
 import { openStanding } from '../lib/openStanding';
+import { pendingMark, pendingWarning } from '../lib/pendingPayments';
 import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   apBills,
@@ -261,12 +263,24 @@ function useLine(control: Control<VendorPaymentValues>, index: number) {
 function BillNameOf({
   form,
   idPrefix,
+  row,
   no,
   number,
   dueDate,
   index,
 }: CellProps & { number: string; dueDate: string; index: number | undefined }) {
   const due = dueDate === '' ? '' : `${text.dueDateLabel} ${formatDate(dueDate)}`;
+  const bill = row.candidate?.bill;
+  // An old bill is already named by the Vendor's own number.
+  const vendorNumber = bill?.kind === 'OPENING_PAYABLE' ? undefined : bill?.vendor_bill_number;
+  const mark = pendingMark(bill?.pending_payments ?? []);
+  const said = [
+    due,
+    vendorNumber === undefined ? '' : `${text.billNumberLabel} ${vendorNumber}`,
+    mark ?? '',
+  ]
+    .filter((part) => part !== '')
+    .join(', ');
   return (
     <LineDocumentCell
       control={form.control}
@@ -276,7 +290,10 @@ function BillNameOf({
       line={no}
       shown={number}
       title={`${number}, ${due}`}
-      details={{ id: `${idPrefix}-bill-${String(no)}-details`, text: due }}
+      details={{ id: `${idPrefix}-bill-${String(no)}-details`, text: said }}
+      beside={
+        bill === undefined ? undefined : <BillBeside vendorNumber={vendorNumber} mark={mark} />
+      }
     />
   );
 }
@@ -423,6 +440,16 @@ function VendorLineWarnings({
 }: CellShared & { row: BillRow; index: number }) {
   const line = useLine(form.control, index);
   const bill = row.candidate?.bill;
+  // Another Diajukan payment of the bill: paying it here too may pay it twice.
+  const paidElsewhere =
+    bill === undefined
+      ? null
+      : pendingWarning(
+          bill.pending_payments,
+          bill.outstanding,
+          sumAmounts([discountOf(line), parseAmount(line.cash) ?? '0']),
+          currency.minor_unit,
+        );
   // The bill's term discount on this date, once the line's Tunai pay it off.
   const termDiscount = bill && expectedDiscount(bill, line);
   return (
@@ -432,6 +459,7 @@ function VendorLineWarnings({
         termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
           : text.discountDiffers(formatAmount(termDiscount, currency.minor_unit)),
+        paidElsewhere,
       ]}
     />
   );

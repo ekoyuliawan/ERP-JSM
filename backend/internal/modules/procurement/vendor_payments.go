@@ -120,6 +120,11 @@ type VendorPaymentAllocation struct {
 	Discount decimal.Decimal
 	// Settled (Dilunasi) is Cash + Discount.
 	Settled decimal.Decimal
+	// Outstanding is what POSTED payments have left of the bill now; nil once the payment is POSTED
+	// or VOIDED, as is PendingPayments then empty.
+	Outstanding *decimal.Decimal
+	// PendingPayments are the other SUBMITTED payments naming the bill.
+	PendingPayments []PendingPayment
 }
 
 // VendorPaymentFilter keeps the Vendor Payments matching every field set; nil fields keep all. Date
@@ -393,6 +398,36 @@ func billIDOf(a store.ListVendorPaymentAllocationsRow) uuid.UUID {
 	return *a.ApBillID
 }
 
+// billStanding is how a bill stands for a payment not posted yet.
+type billStanding struct {
+	outstanding decimal.Decimal
+	pending     []PendingPayment
+}
+
+// billStandings is how each bill the allocations name stands for the payment paymentID.
+func billStandings(
+	ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListVendorPaymentAllocationsRow,
+) (map[uuid.UUID]billStanding, error) {
+	ids := make([]uuid.UUID, 0, len(allocations))
+	for _, a := range allocations {
+		ids = append(ids, billIDOf(a))
+	}
+	reductions, err := billReductions(ctx, q, paymentID, ids...)
+	if err != nil {
+		return nil, err
+	}
+	pending, err := pendingPayments(ctx, q, paymentID, ids)
+	if err != nil {
+		return nil, err
+	}
+	standings := make(map[uuid.UUID]billStanding, len(allocations))
+	for _, a := range allocations {
+		id := billIDOf(a)
+		standings[id] = billStanding{outstanding: a.BillTotal.Sub(finance.PostedTotal(reductions[id])), pending: pending[id]}
+	}
+	return standings, nil
+}
+
 // checkFee is what the Biaya transfer of a draft must satisfy to be saved at all: what any
 // transfer fee must, and Tunai to go with it.
 func (s *service) checkFee(ctx context.Context, tx pgx.Tx, draft *VendorPaymentDraft, currency finance.Currency) ([]core.FieldError, error) {
@@ -432,6 +467,7 @@ func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, e
 		row      store.GetVendorPaymentRow
 		rows     []store.ListVendorPaymentAllocationsRow
 		required bool
+		standing map[uuid.UUID]billStanding
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "vendor payment", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
@@ -449,6 +485,11 @@ func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, e
 		}
 		if rows, err = q.ListVendorPaymentAllocations(ctx, id); err != nil {
 			return none, fmt.Errorf("read vendor payment allocations: %w", err)
+		}
+		if status := finance.DocumentStatus(row.Status); status == finance.DocumentDraft || status == finance.DocumentSubmitted {
+			if standing, err = billStandings(ctx, q, id, rows); err != nil {
+				return none, err
+			}
 		}
 		return vendorPaymentTrailRecord(row), nil
 	})
@@ -474,14 +515,18 @@ func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, e
 		if a.BillKind != nil {
 			kind = BillKind(*a.BillKind)
 		}
-		allocations = append(allocations, VendorPaymentAllocation{
+		allocation := VendorPaymentAllocation{
 			LineNo: a.LineNo,
 			Bill: PaymentBillRef{
 				Kind: kind, ID: billIDOf(a), DocumentID: a.DocumentID, Number: a.BillNumber,
 				VendorBillNumber: a.VendorBillNumber, PostingDate: a.PostingDate, DueDate: a.DueDate,
 			},
 			Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,
-		})
+		}
+		if of, ok := standing[billIDOf(a)]; ok {
+			allocation.Outstanding, allocation.PendingPayments = &of.outstanding, of.pending
+		}
+		allocations = append(allocations, allocation)
 		total, totalDiscount = total.Add(a.Cash), totalDiscount.Add(a.Discount)
 	}
 	fee, err := s.vendorPaymentFee(ctx, row)

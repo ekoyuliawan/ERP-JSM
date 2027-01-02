@@ -1,0 +1,32 @@
+/* A document's number and what is seen beside it, on the one line of its row. */
+.row {
+  display: flex;
+  gap: var(--ant-margin-xs);
+  align-items: center;
+  min-width: 0;
+  padding-inline-end: var(--ant-grid-cell-padding);
+}
+
+/* Beside the number the cell's own room at the end is the row's. */
+.row > output:first-child {
+  flex: none;
+  padding-inline-end: 0;
+}
+
+/* The other party's number is what gives way when the column is narrow. */
+.other {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ant-color-text-secondary);
+  font-weight: normal;
+}
+
+.row .mark {
+  display: flex;
+  flex: none;
+  gap: var(--ant-margin-xxs);
+  align-items: center;
+  font-size: var(--ant-font-size-sm);
+  font-weight: normal;
+  white-space: nowrap;
+}

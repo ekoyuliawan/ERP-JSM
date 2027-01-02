@@ -25,6 +25,7 @@ import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
 
 const text = messages.vendorPayments;
 const shared = messages.documentForm;
+const checks = messages.documentChecks;
 
 const formOptions: VendorPaymentFormOptions = {
   currency: idr,
@@ -47,6 +48,7 @@ const older: OpenBill = {
   total: '700000',
   outstanding: '400000',
   discount: '0',
+  pending_payments: [],
 };
 const newer: OpenBill = {
   kind: 'AP_BILL',
@@ -59,6 +61,7 @@ const newer: OpenBill = {
   total: '10900000',
   outstanding: '10900000',
   discount: '0',
+  pending_payments: [],
 };
 /** The same bill while its Termin still gives 2% off. */
 const discounted: OpenBill = { ...newer, discount: '218000' };
@@ -193,6 +196,7 @@ describe('Form Pembayaran Vendor', () => {
       total: '13320000',
       outstanding: '13320000',
       discount: '0',
+      pending_payments: [],
     };
     const sent: VendorPaymentInput[] = [];
     server.use(
@@ -447,6 +451,74 @@ describe('Form Pembayaran Vendor', () => {
     ]);
   });
 
+  it('menandai tagihan yang sudah ada di pembayaran lain, dan memperingatkan baris yang dicentang', async () => {
+    const claim = {
+      vendor_payment_id: '0190f1d2-0000-7000-8000-00000000b105',
+      draft_code: 'DRAFT-0005',
+      approved: true,
+      settled: '400000',
+    };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [{ ...older, pending_payments: [claim] }, newer]),
+    );
+    const user = await startPayment();
+    await screen.findByRole('checkbox', { name: text.pickLabel(older.number) });
+
+    const row = checkOf(older.number).closest('tr');
+    if (row === null) {
+      throw new Error('no row');
+    }
+    expect(row).toHaveTextContent(older.vendor_bill_number);
+    expect(row).toHaveTextContent(checks.alsoInOne('DRAFT-0005'));
+    expect(checkOf(newer.number).closest('tr')).toHaveTextContent(newer.vendor_bill_number);
+    expect(checkOf(newer.number).closest('tr')).not.toHaveTextContent('DRAFT-0005');
+
+    await user.click(checkOf(older.number));
+
+    const known = checks.alsoPaying([
+      checks.claim('DRAFT-0005', messages.sourceDocument('').approvedLabel, '400.000,00'),
+    ]);
+    expect(await screen.findByText(`${known} ${checks.overOutstanding}`)).toBeInTheDocument();
+    expect(billOf(1)).toHaveAccessibleDescription(
+      new RegExp(`${older.vendor_bill_number}.*${checks.alsoInOne('DRAFT-0005')}`),
+    );
+
+    // Less of its own: the two together no longer exceed what is left.
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '0');
+    await user.type(discountOf(1), '0');
+    expect(await screen.findByText(known)).toBeInTheDocument();
+  });
+
+  it('menyebut setiap pembayaran lain bila ada lebih dari satu', async () => {
+    const claim = (code: string, approved: boolean) => ({
+      vendor_payment_id: `0190f1d2-0000-7000-8000-0000000${code.slice(-4)}0`,
+      draft_code: code,
+      approved,
+      settled: '100000',
+    });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills(
+        [],
+        [{ ...newer, pending_payments: [claim('DRAFT-0005', true), claim('DRAFT-0006', false)] }],
+      ),
+    );
+    const user = await startPayment();
+    await checkAll(user);
+
+    expect(billOf(1).closest('tr')).toHaveTextContent(checks.alsoInMany(2));
+    const known = checks.alsoPaying([
+      checks.claim('DRAFT-0005', messages.sourceDocument('').approvedLabel, '100.000,00'),
+      checks.claim('DRAFT-0006', messages.documentStatus.SUBMITTED, '100.000,00'),
+    ]);
+    // Paid in full beside them.
+    expect(await screen.findByText(`${known} ${checks.overOutstanding}`)).toBeInTheDocument();
+  });
+
   it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {
     server.use(
       signedInAs(admin),
@@ -475,7 +547,9 @@ describe('Form Pembayaran Vendor', () => {
     await user.click(checkOf(older.number));
 
     const due = `${text.dueDateLabel} 12 Mar 2026`;
-    expect(billOf(1)).toHaveAccessibleDescription(due);
+    expect(billOf(1)).toHaveAccessibleDescription(
+      `${due}, ${text.billNumberLabel} ${older.vendor_bill_number}`,
+    );
     expect(billOf(1)).toHaveAttribute('title', `${older.number}, ${due}`);
     expect(checked()).toBe(1);
     expect(total()).toContain('400.000,00');

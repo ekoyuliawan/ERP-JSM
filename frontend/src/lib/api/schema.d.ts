@@ -6396,6 +6396,16 @@ export interface components {
       /** Format: date */
       due_date: string;
     };
+    /** @description Pembayaran Vendor lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat tagihan itu. Belum melunasi apa pun; diberitahukan agar tagihan tidak dibayar dua kali */
+    PendingVendorPayment: {
+      /** Format: uuid */
+      vendor_payment_id: string;
+      draft_code: string;
+      /** @description Sudah mendapat Persetujuan */
+      approved: boolean;
+      /** @description Tunai ditambah Potongan yang akan melunasi tagihan itu */
+      settled: components['schemas']['Decimal4'];
+    };
     VendorPaymentAllocation: {
       line_no: number;
       bill: components['schemas']['PaymentBillRef'];
@@ -6404,6 +6414,10 @@ export interface components {
       discount: components['schemas']['Decimal4'];
       /** @description Dilunasi, yaitu Tunai ditambah Potongan */
       settled: components['schemas']['Decimal4'];
+      /** @description Sisa tagihan sekarang, setelah semua pembayaran POSTED; hanya selama pembayaran ini DRAFT atau SUBMITTED */
+      outstanding?: components['schemas']['Decimal4'];
+      /** @description Pembayaran SUBMITTED lain yang memuat tagihan ini; kosong setelah pembayaran ini POSTED atau VOIDED */
+      pending_payments: components['schemas']['PendingVendorPayment'][];
     };
     /**
      * @description Jenis tagihan terbuka yang dilunasi sebuah alokasi
@@ -6545,6 +6559,8 @@ export interface components {
       outstanding: components['schemas']['Decimal4'];
       /** @description Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon, tanpa diskon, atau bagi Uang Muka Vendor */
       discount: components['schemas']['Decimal4'];
+      /** @description Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini */
+      pending_payments: components['schemas']['PendingVendorPayment'][];
     };
     OpenBillPage: {
       /** @description Jatuh tempo terlama lebih dulu */
