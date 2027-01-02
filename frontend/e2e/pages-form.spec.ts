@@ -238,10 +238,6 @@ test.describe('form dokumen', () => {
       await expect(kept).toBeInViewport({ ratio: 1 });
       expect(await kept.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-      await page.screenshot({
-        path: `../.scratch/ditolak-${String(width)}x${String(height)}.png`,
-        animations: 'disabled',
-      });
     });
   }
 
