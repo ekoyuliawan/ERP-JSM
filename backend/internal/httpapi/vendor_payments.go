@@ -116,7 +116,7 @@ func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsReq
 		return gen.OpenBill{
 			Kind: gen.BillKind(b.Kind), Id: b.ID, Number: b.Number, VendorBillNumber: b.VendorBillNumber, BillDate: openapi_types.Date{Time: b.BillDate},
 			PostingDate: openapi_types.Date{Time: b.PostingDate}, DueDate: openapi_types.Date{Time: b.DueDate},
-			Total: b.Total, Outstanding: b.Outstanding, Discount: b.Discount,
+			Total: b.Total, Outstanding: b.Outstanding, Discount: b.Discount, PendingPayments: toPendingPayments(b.PendingPayments),
 		}
 	})
 	return gen.ListOpenBills200JSONResponse{Items: items}, nil
@@ -230,6 +230,7 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 					PostingDate: openapi_types.Date{Time: a.Bill.PostingDate}, DueDate: openapi_types.Date{Time: a.Bill.DueDate},
 				},
 				Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,
+				Outstanding: a.Outstanding, PendingPayments: toPendingPayments(a.PendingPayments),
 			}
 		}),
 		TotalCash:     d.TotalCash,
@@ -247,4 +248,12 @@ func vendorPaymentFilter(ctx context.Context, p gen.ListVendorPaymentsParams) pr
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
+}
+
+func toPendingPayments(payments []procurement.PendingPayment) []gen.PendingVendorPayment {
+	return mapSlice(payments, func(p procurement.PendingPayment) gen.PendingVendorPayment {
+		return gen.PendingVendorPayment{
+			VendorPaymentId: p.VendorPaymentID, DraftCode: p.DraftCode, Approved: p.Approved, Settled: p.Settled,
+		}
+	})
 }

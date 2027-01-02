@@ -938,6 +938,7 @@ export const vendorPayment = documentFixtures<VendorPayment>({
         cash: '10900000',
         discount: '0',
         settled: '10900000',
+        pending_payments: [],
       },
     ],
     total_cash: '10900000',

@@ -62,6 +62,14 @@ export const vendorPayments = {
   discountTotalLabel: 'Total Potongan',
   settledTotalLabel: 'Total Dilunasi',
   outflowLabel: 'Keluar dari rekening',
+  /** Of a bill another Diajukan payment already names; each kind of payment words its own. */
+  claims: {
+    overOutstanding: 'Bersama pembayaran ini melebihi sisa tagihan.',
+    overOutstandingOf: (outstanding: string) =>
+      `Bersama pembayaran ini melebihi sisa tagihan ${outstanding}.`,
+    over: (bill: string) => `Tagihan ${bill} bisa dibayar melebihi sisa`,
+    alsoElsewhere: (bill: string) => `Tagihan ${bill} juga di pembayaran lain`,
+  },
   discountDiffers: (termDiscount: string) =>
     `Potongan berbeda dari diskon termin ${termDiscount} pada tanggal pembayaran`,
   feeAccountLabel: 'Akun biaya transfer',

@@ -23,7 +23,12 @@ export function openDocumentColumns<Candidate, Shared extends Listed<Candidate>,
   due,
   outstanding,
 }: {
-  name: { title: string; Cell: CellOf<Shared, Row>; count: (length: number) => string };
+  name: {
+    title: string;
+    Cell: CellOf<Shared, Row>;
+    count: (length: number) => string;
+    roomy?: boolean;
+  };
   due: { title: string; Cell: CellOf<Shared, Row> };
   outstanding: {
     title: string;
@@ -37,6 +42,7 @@ export function openDocumentColumns<Candidate, Shared extends Listed<Candidate>,
       key: 'name',
       title: name.title,
       holds: 'name',
+      roomy: name.roomy === true,
       Cell: name.Cell,
       Foot: ({ candidates, isListed }) => (isListed ? name.count(candidates.length) : null),
     },

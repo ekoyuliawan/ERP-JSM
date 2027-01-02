@@ -34,6 +34,13 @@ export const documentChecks = {
   depositTaxCode: (code: string) => `memakai ${code}.`,
   lineTaxCode: (code: string) => `Faktur ini memakai ${code}`,
   depositTaxEffect: 'DPP di Laporan PPN bisa keliru.',
+  // Of a document another Diajukan payment already names: told, never refused (#821).
+  alsoInOne: (code: string) => `Juga di ${code}`,
+  alsoInMany: (count: number) => `Juga di ${String(count)} pembayaran`,
+  alsoInLead: 'Juga ada di',
+  and: 'dan',
+  /** What follows the other payment's code. */
+  claimRest: (status: string, amount: string) => `(${status}) sebesar ${amount}`,
   periodOpen: (month: string) => `Periode ${month} terbuka`,
   npwpRecorded: 'NPWP Pelanggan lengkap',
   pending: 'Memeriksa harga, No. PO, dan uang muka…',

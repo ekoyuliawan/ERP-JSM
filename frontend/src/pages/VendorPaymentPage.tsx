@@ -3,7 +3,9 @@ import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
+import { type DocumentReview, noReview } from '../components/DocumentChecks';
 import { type DocumentTotal, DocumentTotals } from '../components/DocumentTotals';
+import { pendingNotes } from '../components/pendingNotes';
 import { PrintLink } from '../components/PrintLink';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineName, LineNumber, LineText, SheetFoot, SheetLines } from '../components/SheetLines';
@@ -35,9 +37,37 @@ export function VendorPaymentPage() {
         facts: paymentFacts,
         sheet: (payment) => <PaymentSheet payment={payment} />,
         useActions: usePaymentActions,
+        useReview: paymentReview,
       }}
     />
   );
+}
+
+/** What Perlu diperiksa says of a Diajukan payment: a bill another one is about to pay too. */
+function paymentReview(payment: VendorPayment): DocumentReview {
+  if (payment.status !== 'SUBMITTED') {
+    return noReview;
+  }
+  return {
+    passed: [],
+    notes: pendingNotes(
+      payment.allocations.map(({ bill, outstanding, settled, pending_payments }) => ({
+        key: bill.id,
+        name:
+          bill.kind === 'OPENING_PAYABLE'
+            ? text.oldBillName(bill.vendor_bill_number, bill.number)
+            : bill.number,
+        outstanding,
+        settled,
+        pending: pending_payments.map((other) => ({
+          ...other,
+          page: documentPage(vendorPayments, other.vendor_payment_id),
+        })),
+      })),
+      payment.currency.minor_unit,
+      text.claims,
+    ),
+  };
 }
 
 function usePaymentActions(payment: VendorPayment): DocumentActions {

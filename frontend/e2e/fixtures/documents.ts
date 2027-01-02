@@ -621,6 +621,7 @@ export const vendorPayment: Schemas['VendorPayment'] = {
     cash: '5450000',
     discount: '0',
     settled: '5450000',
+    pending_payments: [],
   })),
   total_cash: '10900000',
   total_discount: '0',

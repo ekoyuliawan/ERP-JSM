@@ -36,6 +36,17 @@ FROM prc_bill_reductions
 WHERE bill_id = ANY(@ids::uuid[]) AND document_id <> @excluded_document_id
 ORDER BY posted_at, document_id;
 
+-- name: PendingPaymentsOfBills :many
+-- What each SUBMITTED Vendor Payment other than excluded_document_id is about to take off each bill,
+-- approved or not. It reduces nothing until posted, and is told so a bill is not paid twice.
+SELECT COALESCE(a.ap_bill_id, a.opening_payable_line_id)::uuid AS bill_id, p.id AS vendor_payment_id, p.draft_code,
+       (p.approved_at IS NOT NULL)::boolean AS approved, (a.cash + a.discount)::numeric AS settled
+FROM prc_vendor_payment_allocations a
+JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
+WHERE p.status = 'SUBMITTED' AND p.id <> @excluded_document_id
+  AND (a.ap_bill_id = ANY(@ids::uuid[]) OR a.opening_payable_line_id = ANY(@ids::uuid[]))
+ORDER BY p.draft_code, p.id;
+
 -- name: ListOpenBills :many
 -- The POSTED Tagihan Vendor and old bills of a Vendor in the books on or before a date (a Tagihan from
 -- its posting date, an old bill from the date of its Saldo Awal Utang) that still owe something, oldest

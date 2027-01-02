@@ -58,8 +58,13 @@ function alignOf(holds: Holds): 'end' | undefined {
 }
 
 /** As wide as its columns need: less than that, it is scrolled sideways. */
-function leastWidth(columns: readonly { holds: Holds }[], widths: Record<Holds, string>): string {
-  const each = columns.map(({ holds }) => widths[holds]);
+function leastWidth(
+  columns: readonly { holds: Holds; roomy?: boolean }[],
+  widths: Record<Holds, string>,
+): string {
+  const each = columns.map(({ holds, roomy }) =>
+    roomy === true ? `(${widths[holds]} + 2 * var(--ant-margin-xl))` : widths[holds],
+  );
   return `calc(var(--ant-line-number-width) + ${each.join(' + ')})`;
 }
 
@@ -81,6 +86,8 @@ export interface PickColumn<Shared, Row> {
    * scrolled sideways, a date, an amount, or a deduction from an amount, which is smaller.
    */
   holds: Holds;
+  /** For a document column with something beside the number: it is never narrower than both need. */
+  roomy?: boolean;
   /** For what a row only shows: it stands on the colour of the heads. */
   reads?: boolean;
   Cell: FunctionComponent<Shared & { row: Row; no: number }>;

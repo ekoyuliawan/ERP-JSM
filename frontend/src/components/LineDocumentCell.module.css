@@ -1,0 +1,52 @@
+/* A document's number and what is seen beside it, on the one line of its row. */
+.row {
+  display: flex;
+  gap: var(--ant-margin-xs);
+  align-items: center;
+  min-width: 0;
+  padding-inline-end: var(--ant-grid-cell-padding);
+  overflow: hidden;
+}
+
+/* Measured by what stands in it, which gives way where it is narrow. */
+.cell {
+  container-type: inline-size;
+}
+
+/* Beside the number the cell's own room at the end is the row's. */
+.row > output:first-child {
+  flex: none;
+  padding-inline-end: 0;
+}
+
+/* The other party's number is what gives way when the column is narrow, down to a stub that still
+   shows it whole to whom points at it. */
+.other {
+  flex: 0 1 auto;
+  min-width: var(--ant-margin);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+}
+
+.row .mark {
+  display: flex;
+  flex: none;
+  gap: var(--ant-margin-xxs);
+  align-items: center;
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+  white-space: nowrap;
+}
+
+/* Where the words have no room the icon stands for them: they are still read out, and shown to whom
+   points at it. */
+@container (max-width: 359.98px) {
+  .said {
+    position: absolute;
+    overflow: hidden;
+    width: var(--ant-line-width);
+    height: var(--ant-line-width);
+    clip-path: inset(50%);
+  }
+}
