@@ -1940,6 +1940,9 @@ type APBillSettlement struct {
 	// Payments Pembayaran yang melunasinya, menurut urutan posting
 	Payments []APBillPayment `json:"payments"`
 
+	// PendingPayments Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini; tidak mengurangi `outstanding`
+	PendingPayments []PendingVendorPayment `json:"pending_payments"`
+
 	// Status Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
 	Status SettlementStatus `json:"status"`
 }
@@ -3523,9 +3526,12 @@ type Customer struct {
 // CustomerCredit Kredit Pelanggan seorang Pelanggan, dari sumber tertua
 type CustomerCredit struct {
 	// Available Σ tersedia semua sumber
-	Available Decimal4       `json:"available"`
-	Currency  Currency       `json:"currency"`
-	Sources   []CreditSource `json:"sources"`
+	Available Decimal4 `json:"available"`
+	Currency  Currency `json:"currency"`
+
+	// PendingRefunds Pengembalian Dana SUBMITTED milik Pelanggan itu, yang akan memakai kredit ini bila diposting; kosong tanpa customer_refund.read dan customer_refund.create
+	PendingRefunds []PendingCustomerRefund `json:"pending_refunds"`
+	Sources        []CreditSource          `json:"sources"`
 }
 
 // CustomerDeposit defines model for CustomerDeposit.
@@ -3804,6 +3810,12 @@ type CustomerPaymentAllocation struct {
 	Invoice PaymentInvoiceRef `json:"invoice"`
 	LineNo  int               `json:"line_no"`
 
+	// Outstanding Sisa faktur sekarang, setelah semua penerimaan dan Nota Kredit POSTED; hanya selama penerimaan ini DRAFT atau SUBMITTED
+	Outstanding *Decimal4 `json:"outstanding,omitempty"`
+
+	// PendingPayments Penerimaan SUBMITTED lain yang memuat faktur ini; kosong setelah penerimaan ini POSTED atau VOIDED
+	PendingPayments []PendingCustomerPayment `json:"pending_payments"`
+
 	// Pph23Withheld Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
@@ -3932,6 +3944,9 @@ type CustomerRefund struct {
 	// ApprovalState Keadaan persetujuan dokumen `SUBMITTED` yang jenisnya wajib disetujui (ADR 0026): `WAITING` menunggu disetujui, `APPROVED` sudah disetujui. Tidak ada bila jenisnya tidak wajib disetujui atau dokumennya bukan `SUBMITTED`.
 	ApprovalState *ApprovalState `json:"approval_state,omitempty"`
 
+	// AvailableCredit Kredit Pelanggan yang tersedia pada tanggal dokumen; hanya selama pengembalian ini DRAFT atau SUBMITTED
+	AvailableCredit *Decimal4 `json:"available_credit,omitempty"`
+
 	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	CashAccount CashMovementCashAccount `json:"cash_account"`
 
@@ -3950,8 +3965,11 @@ type CustomerRefund struct {
 	Notes        *string            `json:"notes,omitempty"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number *string `json:"number,omitempty"`
+
+	// PendingRefunds Pengembalian Dana SUBMITTED lain milik Pelanggan itu; kosong setelah pengembalian ini POSTED atau VOIDED
+	PendingRefunds []PendingCustomerRefund `json:"pending_refunds"`
+	Reference      *string                 `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -4998,6 +5016,9 @@ type OpenInvoice struct {
 	// Outstanding Sisa faktur setelah semua penerimaan POSTED
 	Outstanding Decimal4 `json:"outstanding"`
 
+	// PendingPayments Penerimaan Pelanggan SUBMITTED yang sudah memuat faktur ini
+	PendingPayments []PendingCustomerPayment `json:"pending_payments"`
+
 	// Total Nilai faktur
 	Total Decimal4 `json:"total"`
 }
@@ -5407,6 +5428,31 @@ type PaymentTermRef struct {
 	Id              openapi_types.UUID `json:"id"`
 	Name            string             `json:"name"`
 	NetDays         int                `json:"net_days"`
+}
+
+// PendingCustomerPayment Penerimaan Pelanggan lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat faktur itu. Belum melunasi apa pun; diberitahukan agar faktur tidak diterima dua kali
+type PendingCustomerPayment struct {
+	// Approved Sudah mendapat Persetujuan
+	Approved          bool               `json:"approved"`
+	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
+	DraftCode         string             `json:"draft_code"`
+
+	// Settled Dilunasi alokasi penerimaan itu pada faktur ini, bila kelak diposting
+	Settled Decimal4 `json:"settled"`
+}
+
+// PendingCustomerRefund Pengembalian Dana Pelanggan lain milik Pelanggan itu yang berstatus SUBMITTED, disetujui maupun belum. Belum memakai Kredit Pelanggan; diberitahukan agar kredit yang sama tidak dikembalikan dua kali
+type PendingCustomerRefund struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount Decimal4 `json:"amount"`
+
+	// Approved Sudah mendapat Persetujuan
+	Approved         bool               `json:"approved"`
+	CustomerRefundId openapi_types.UUID `json:"customer_refund_id"`
+	DraftCode        string             `json:"draft_code"`
 }
 
 // PendingDocument Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
@@ -6080,6 +6126,9 @@ type Settlement struct {
 
 	// Payments Penerimaan yang melunasinya, menurut urutan posting
 	Payments []SettlementPayment `json:"payments"`
+
+	// PendingPayments Penerimaan SUBMITTED yang sudah memuat faktur ini; tidak mengurangi `outstanding`
+	PendingPayments []PendingCustomerPayment `json:"pending_payments"`
 
 	// Status Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
 	Status SettlementStatus `json:"status"`

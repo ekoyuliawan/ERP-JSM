@@ -204,3 +204,11 @@ LEFT JOIN sls_customer_payments p ON p.id = u.source_payment_id
 LEFT JOIN sls_credit_notes n ON n.id = u.source_credit_note_id
 WHERE u.user_refund_id = @user_refund_id
 ORDER BY COALESCE(p.document_date, n.document_date), COALESCE(p.posted_at, n.posted_at), COALESCE(u.source_payment_id, u.source_credit_note_id);
+
+-- name: PendingRefundsOfCustomer :many
+-- The SUBMITTED Customer Refunds of a Customer other than excluded_document_id, approved or not. They
+-- draw no credit until posted, and are told so a credit is not paid back twice.
+SELECT id AS customer_refund_id, draft_code, (approved_at IS NOT NULL)::boolean AS approved, amount
+FROM sls_customer_refunds
+WHERE customer_id = @customer_id AND status = 'SUBMITTED' AND id <> @excluded_document_id
+ORDER BY draft_code, id;

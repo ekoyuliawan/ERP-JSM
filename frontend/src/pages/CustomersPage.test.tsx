@@ -101,7 +101,7 @@ function serveDebts(
 
 const serveCredit = (available: string) =>
   http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
-    response(200).json({ currency: idr, available, sources: [] }),
+    response(200).json({ currency: idr, available, sources: [], pending_refunds: [] }),
   );
 
 const formOptions = http.get('/api/v1/customers/form-options', ({ response }) =>
@@ -596,6 +596,7 @@ describe('Pelanggan', () => {
     const credit: CustomerCredit = {
       currency: idr,
       available: '450000',
+      pending_refunds: [],
       sources: [
         {
           kind: 'CUSTOMER_PAYMENT',
@@ -635,7 +636,9 @@ describe('Pelanggan', () => {
     server.use(
       http.get('/api/v1/customers/{customerId}/credit', ({ params, response }) =>
         response(200).json(
-          params.customerId === sinar.id ? credit : { currency: idr, available: '0', sources: [] },
+          params.customerId === sinar.id
+            ? credit
+            : { currency: idr, available: '0', sources: [], pending_refunds: [] },
         ),
       ),
     );
@@ -703,7 +706,7 @@ describe('Pelanggan', () => {
 
     server.use(
       http.get(credit, ({ response }) =>
-        response(200).json({ currency: idr, available: '0', sources: [] }),
+        response(200).json({ currency: idr, available: '0', sources: [], pending_refunds: [] }),
       ),
     );
     await user.click(within(dialog).getByRole('button', { name: messages.retry }));
@@ -902,7 +905,7 @@ describe('Halaman Pelanggan', () => {
   it('membuka Kredit Pelanggan dari Aksi lain', async () => {
     server.use(
       http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
-        response(200).json({ currency: idr, available: '0', sources: [] }),
+        response(200).json({ currency: idr, available: '0', sources: [], pending_refunds: [] }),
       ),
     );
     const { user } = await openCustomersAs();

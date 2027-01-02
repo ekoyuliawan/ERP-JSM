@@ -25,6 +25,8 @@ type CustomerCredit struct {
 	Available decimal.Decimal
 	// Sources are the POSTED Customer Payments that overpaid, oldest first, the order credit is used in.
 	Sources []CreditSource
+	// PendingRefunds are the SUBMITTED refunds about to draw the credit.
+	PendingRefunds []PendingRefund
 }
 
 // CreditSource is one POSTED Customer Payment's overpayment (Lebih bayar) or the part of one POSTED Credit
@@ -88,6 +90,7 @@ func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, 
 func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID, asOf *time.Time) (CustomerCredit, error) {
 	var (
 		sources  []CreditSource
+		pending  []PendingRefund
 		currency finance.Currency
 	)
 	// One snapshot, so the Customer, its sources and their uses are of the same moment.
@@ -103,13 +106,16 @@ func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID, asOf
 			return fmt.Errorf("customer credit currency: %w", err)
 		}
 		currency = documentCurrency.Currency
-		sources, err = creditSources(ctx, q, customerID, asOf)
+		if sources, err = creditSources(ctx, q, customerID, asOf); err != nil {
+			return err
+		}
+		pending, err = pendingRefunds(ctx, q, uuid.Nil, customerID)
 		return err
 	})
 	if err != nil {
 		return CustomerCredit{}, err
 	}
-	return CustomerCredit{Currency: currency, Available: totalAvailable(sources), Sources: sources}, nil
+	return CustomerCredit{Currency: currency, Available: totalAvailable(sources), Sources: sources, PendingRefunds: pending}, nil
 }
 
 func totalAvailable(sources []CreditSource) decimal.Decimal {

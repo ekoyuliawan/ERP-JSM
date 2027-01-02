@@ -182,6 +182,7 @@ func toAPBillSettlement(s *procurement.Settlement) *gen.APBillSettlement {
 				VendorPaymentId: p.VendorPaymentID, Number: p.Number, DocumentDate: openapi_types.Date{Time: p.DocumentDate}, Settled: p.Settled,
 			}
 		}),
+		PendingPayments: toPendingPayments(s.PendingPayments),
 	}
 }
 

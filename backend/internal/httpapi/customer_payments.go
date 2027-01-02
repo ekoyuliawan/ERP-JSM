@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
@@ -119,6 +120,7 @@ func (s *Server) ListOpenInvoices(ctx context.Context, request gen.ListOpenInvoi
 		items = append(items, gen.OpenInvoice{
 			Kind: gen.InvoiceKind(i.Kind), Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
 			DueDate: openapi_types.Date{Time: i.DueDate}, Total: i.Total, Outstanding: i.Outstanding, EstimatedPph23: i.EstimatedPPh23, Discount: i.Discount,
+			PendingPayments: toPendingReceipts(i.PendingPayments),
 		})
 	}
 	return gen.ListOpenInvoices200JSONResponse{Items: items}, nil
@@ -128,6 +130,10 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 	var asOf *time.Time
 	if request.Params.Date != nil {
 		asOf = &request.Params.Date.Time
+	}
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	credit, err := s.sales.CustomerCredit(ctx, request.CustomerId, asOf)
 	if err != nil {
@@ -144,7 +150,14 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 			Amount: source.Amount, Used: source.Used, Available: source.Available, Uses: uses,
 		})
 	}
-	return gen.GetCustomerCredit200JSONResponse{Currency: toCurrency(credit.Currency), Available: credit.Available, Sources: sources}, nil
+	// The uses above name posted refunds only; one not posted yet is told to who works with refunds.
+	var pending []sales.PendingRefund
+	if user.Can(core.Permission(gen.PermissionCustomerRefundRead)) || user.Can(core.Permission(gen.PermissionCustomerRefundCreate)) {
+		pending = credit.PendingRefunds
+	}
+	return gen.GetCustomerCredit200JSONResponse{
+		Currency: toCurrency(credit.Currency), Available: credit.Available, Sources: sources, PendingRefunds: toPendingRefunds(pending),
+	}, nil
 }
 
 func (s *Server) SubmitCustomerPayment(ctx context.Context, request gen.SubmitCustomerPaymentRequestObject) (gen.SubmitCustomerPaymentResponseObject, error) {
@@ -231,7 +244,10 @@ func toSettlement(s *sales.Settlement) *gen.Settlement {
 			CreditNoteId: n.CreditNoteID, Number: n.Number, DocumentDate: openapi_types.Date{Time: n.DocumentDate}, Total: n.Total, Reduction: n.Reduction,
 		})
 	}
-	return &gen.Settlement{Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status), Payments: payments, CreditNotes: creditNotes}
+	return &gen.Settlement{
+		Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status), Payments: payments, CreditNotes: creditNotes,
+		PendingPayments: toPendingReceipts(s.PendingPayments),
+	}
 }
 
 func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
@@ -244,6 +260,7 @@ func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
 				InvoiceDate: openapi_types.Date{Time: a.Invoice.InvoiceDate}, DueDate: openapi_types.Date{Time: a.Invoice.DueDate},
 			},
 			Cash: a.Cash, Discount: a.Discount, Pph23Withheld: a.PPh23Withheld, CreditUsed: a.CreditUsed, Settled: a.Settled,
+			Outstanding: a.Outstanding, PendingPayments: toPendingReceipts(a.PendingPayments),
 		})
 	}
 	return gen.CustomerPayment{
@@ -276,4 +293,12 @@ func customerPaymentFilter(ctx context.Context, p gen.ListCustomerPaymentsParams
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
+}
+
+func toPendingReceipts(payments []sales.PendingPayment) []gen.PendingCustomerPayment {
+	return mapSlice(payments, func(p sales.PendingPayment) gen.PendingCustomerPayment {
+		return gen.PendingCustomerPayment{
+			CustomerPaymentId: p.CustomerPaymentID, DraftCode: p.DraftCode, Approved: p.Approved, Settled: p.Settled,
+		}
+	})
 }

@@ -864,6 +864,7 @@ export const customerPayment = documentFixtures<CustomerPayment>({
         pph23_withheld: '0',
         credit_used: '0',
         settled: '600000',
+        pending_payments: [],
       },
       {
         line_no: 2,
@@ -879,6 +880,7 @@ export const customerPayment = documentFixtures<CustomerPayment>({
         pph23_withheld: '0',
         credit_used: '0',
         settled: '400000',
+        pending_payments: [],
       },
     ],
     total_settled: '1000000',
@@ -1045,6 +1047,7 @@ export const customerRefund = documentFixtures<CustomerRefund>({
     currency: idr,
     exchange_rate: '1',
     credit_sources: [],
+    pending_refunds: [],
     version: 3,
     trail: draftTrail('2026-12-10'),
   },

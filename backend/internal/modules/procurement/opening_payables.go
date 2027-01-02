@@ -325,6 +325,7 @@ func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable,
 		row      store.GetOpeningPayableRow
 		rows     []store.ListOpeningPayableLinesRow
 		paid     map[uuid.UUID][]finance.Reduction
+		pending  map[uuid.UUID][]PendingPayment
 		required bool
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "opening payable", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
@@ -348,6 +349,9 @@ func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable,
 			if paid, err = billReductions(ctx, q, uuid.Nil, openingLineIDs(rows)...); err != nil {
 				return none, fmt.Errorf("opening payable: %w", err)
 			}
+			if pending, err = pendingPayments(ctx, q, uuid.Nil, openingLineIDs(rows)); err != nil {
+				return none, fmt.Errorf("opening payable: %w", err)
+			}
 		}
 		return openingPayableTrailRecord(row), nil
 	})
@@ -363,6 +367,7 @@ func (s openingPayables) Get(ctx context.Context, id uuid.UUID) (OpeningPayable,
 		var settlement *Settlement
 		if row.Status == string(finance.DocumentPosted) {
 			value := settlementOf(l.OutstandingAmount, paid[l.ID])
+			value.PendingPayments = pending[l.ID]
 			settlement = &value
 		}
 		lines = append(lines, OpeningPayableLine{

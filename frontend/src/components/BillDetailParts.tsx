@@ -11,7 +11,7 @@ import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
 import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentSheet';
 import { RelatedDocuments } from './RelatedDocuments';
-import { PaidShare } from './Settlement';
+import { PaidShare, waitingEntries } from './Settlement';
 import { closingFacts, type SheetFact, SheetDetails } from './SheetDetails';
 import { LineNote, LineTax } from './SheetLines';
 import { SheetParty } from './SheetParty';
@@ -123,6 +123,14 @@ function Payments({ bill, text }: { bill: Bill; text: BillText }) {
         detail: formatDate(payment.document_date),
         value: formatAmount(payment.settled, minorUnit),
       }))}
+      waiting={waitingEntries(
+        (bill.settlement?.pending_payments ?? []).map((pending) => ({
+          ...pending,
+          id: pending.vendor_payment_id,
+        })),
+        vendorPayments,
+        minorUnit,
+      )}
     />
   );
 }

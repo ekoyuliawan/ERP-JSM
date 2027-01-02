@@ -16,6 +16,7 @@ const openInvoices: OpenInvoice[] = customerPayment
     outstanding: cash,
     estimated_pph23: '0',
     discount: '0',
+    pending_payments: [],
   }))
   .toSorted((a, b) => a.due_date.localeCompare(b.due_date) || a.number.localeCompare(b.number));
 

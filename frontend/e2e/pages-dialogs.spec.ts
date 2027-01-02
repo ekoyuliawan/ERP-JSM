@@ -78,7 +78,13 @@ const menuBox = (page: Page) => page.locator('.ant-dropdown-menu').first();
 
 const unpaid: Schemas['SalesInvoice'] = {
   ...posted,
-  settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+  settlement: {
+    outstanding: '13320000',
+    status: 'UNPAID',
+    payments: [],
+    credit_notes: [],
+    pending_payments: [],
+  },
 };
 const invoice = messages.sourceDocument(messages.salesInvoices.title);
 

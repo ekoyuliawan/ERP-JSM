@@ -41,12 +41,15 @@ export function RelatedDocuments({
   help,
   empty,
   entries,
+  waiting = [],
   foot,
 }: {
   title: string;
   help?: string;
   empty?: string;
   entries: readonly RelatedDocument[];
+  /** Under the entries or `empty`: those that do not count yet. */
+  waiting?: readonly RelatedDocument[];
   foot?: ReactNode;
 }) {
   return (
@@ -57,6 +60,13 @@ export function RelatedDocuments({
       ) : (
         <ul className={styles.entries}>
           {entries.map((entry) => (
+            <Entry key={entry.id} {...entry} />
+          ))}
+        </ul>
+      )}
+      {waiting.length > 0 && (
+        <ul className={`${styles.entries ?? ''} ${styles.waiting ?? ''}`}>
+          {waiting.map((entry) => (
             <Entry key={entry.id} {...entry} />
           ))}
         </ul>

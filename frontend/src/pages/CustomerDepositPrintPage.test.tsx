@@ -17,6 +17,7 @@ const unpaid: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 const posted = customerDeposit.posted({ settlement: unpaid, customer_reference: 'PO-77' });
 const paid = customerDeposit.posted({

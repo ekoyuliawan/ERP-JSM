@@ -11,14 +11,17 @@ interface BillBesideProps {
   mark: string | undefined;
 }
 
-/** Beside a bill's number on a row of a payment form. */
+/** Beside a bill's or invoice's number on a row of a payment form. */
 export function BillBeside({ vendorNumber, mark }: BillBesideProps) {
   return (
     <>
-      <span className={styles.other}>
-        {/* Shown whole to the keyboard on its row, and no stop of its own in the grid. */}
-        {vendorNumber !== undefined && <CutText whole={vendorNumber} placement="topLeft" />}
-      </span>
+      {/* Not drawn empty: it would keep its room, and push the mark out of a narrow column. */}
+      {vendorNumber !== undefined && (
+        <span className={styles.other}>
+          {/* Shown whole to the keyboard on its row, and no stop of its own in the grid. */}
+          <CutText whole={vendorNumber} placement="topLeft" />
+        </span>
+      )}
       {mark !== undefined && (
         <Typography.Text type="warning" className={styles.mark ?? ''} title={mark}>
           <WarningIcon aria-hidden weight="fill" />

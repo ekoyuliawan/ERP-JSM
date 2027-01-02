@@ -254,6 +254,8 @@ export const settlement = {
   noOldInvoicePayments:
     'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
   noOldBillPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan di dokumen ini.',
+  /** Beside a document still Diajukan, listed under the posted ones (#825). */
+  waiting: (status: string) => `${status}, belum diposting`,
   reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
   paidOf: (invoice: string, amount: string) => `${invoice}: ${amount}`,
 } as const;

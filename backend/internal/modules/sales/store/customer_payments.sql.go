@@ -590,6 +590,7 @@ SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.di
        COALESCE(i.number, l.invoice_number, '')::text AS invoice_number,
        COALESCE(i.invoice_date, l.invoice_date)::date AS invoice_date,
        COALESCE(i.due_date, l.due_date)::date AS due_date,
+       COALESCE(i.net_total, l.outstanding_amount)::numeric AS invoice_total,
        COALESCE(i.kind, 'OPENING_RECEIVABLE')::text AS invoice_kind
 FROM sls_customer_payment_allocations a
 LEFT JOIN sls_sales_invoices i ON i.id = a.sales_invoice_id
@@ -610,6 +611,7 @@ type ListCustomerPaymentAllocationsRow struct {
 	InvoiceNumber           string
 	InvoiceDate             time.Time
 	DueDate                 time.Time
+	InvoiceTotal            decimal.Decimal
 	InvoiceKind             string
 }
 
@@ -636,6 +638,7 @@ func (q *Queries) ListCustomerPaymentAllocations(ctx context.Context, customerPa
 			&i.InvoiceNumber,
 			&i.InvoiceDate,
 			&i.DueDate,
+			&i.InvoiceTotal,
 			&i.InvoiceKind,
 		); err != nil {
 			return nil, err
@@ -1153,6 +1156,59 @@ func (q *Queries) NextCustomerPaymentDraftNumber(ctx context.Context) (int64, er
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const pendingPaymentsOfInvoices = `-- name: PendingPaymentsOfInvoices :many
+SELECT COALESCE(a.sales_invoice_id, a.opening_receivable_line_id)::uuid AS invoice_id, p.id AS customer_payment_id,
+       p.draft_code, (p.approved_at IS NOT NULL)::boolean AS approved,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'SUBMITTED' AND p.id <> $1
+  AND (a.sales_invoice_id = ANY($2::uuid[]) OR a.opening_receivable_line_id = ANY($2::uuid[]))
+ORDER BY p.draft_code, p.id
+`
+
+type PendingPaymentsOfInvoicesParams struct {
+	ExcludedDocumentID uuid.UUID
+	Ids                []uuid.UUID
+}
+
+type PendingPaymentsOfInvoicesRow struct {
+	InvoiceID         uuid.UUID
+	CustomerPaymentID uuid.UUID
+	DraftCode         string
+	Approved          bool
+	Settled           decimal.Decimal
+}
+
+// What each SUBMITTED Customer Payment other than excluded_document_id is about to take off each
+// invoice, approved or not. It reduces nothing until posted, and is told so an invoice is not
+// received twice.
+func (q *Queries) PendingPaymentsOfInvoices(ctx context.Context, arg PendingPaymentsOfInvoicesParams) ([]PendingPaymentsOfInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, pendingPaymentsOfInvoices, arg.ExcludedDocumentID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingPaymentsOfInvoicesRow
+	for rows.Next() {
+		var i PendingPaymentsOfInvoicesRow
+		if err := rows.Scan(
+			&i.InvoiceID,
+			&i.CustomerPaymentID,
+			&i.DraftCode,
+			&i.Approved,
+			&i.Settled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const postCustomerPayment = `-- name: PostCustomerPayment :execrows

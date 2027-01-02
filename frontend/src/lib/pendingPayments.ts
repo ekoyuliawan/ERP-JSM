@@ -1,6 +1,7 @@
 /**
- * A bill that another Diajukan payment already names (#821). It is settled only once that payment
- * is posted, so the sum still reads as owed: whoever pays it again is told, never refused.
+ * A bill, invoice or credit that another Diajukan document already names (#821, #825). It is
+ * settled only once that one is posted, so the sum still reads as owed: whoever claims it again is
+ * told, never refused.
  */
 import { documentStanding } from './documentStatus';
 import { messages } from './messages';
@@ -23,6 +24,8 @@ export function overpays(outstanding: string, pending: readonly PendingClaim[], 
 
 /** What one kind of payment calls itself and what it pays. */
 export interface ClaimWords {
+  /** Before the other documents, where "Juga ada di" would not say what they are. */
+  lead?: string;
   overOutstanding: string;
   overOutstandingOf: (outstanding: string) => string;
   over: (name: string) => string;
@@ -38,13 +41,16 @@ export function claimRest(claim: PendingClaim, minorUnit: number): string {
   return text.claimRest(name, formatAmount(claim.settled, minorUnit));
 }
 
-/** What the row of a bill says beside its number; nothing while no other payment names it. */
-export function pendingMark(pending: readonly PendingClaim[]): string | undefined {
+/** What the row of a document says beside its number; nothing while no other payment names it. */
+export function pendingMark(
+  pending: readonly PendingClaim[],
+  many: (count: number) => string = text.alsoInMany,
+): string | undefined {
   const [first] = pending;
   if (first === undefined) {
     return undefined;
   }
-  return pending.length === 1 ? text.alsoInOne(first.draft_code) : text.alsoInMany(pending.length);
+  return pending.length === 1 ? text.alsoInOne(first.draft_code) : many(pending.length);
 }
 
 /** What is said under a checked row, where `own` is what the row would settle. */
@@ -59,6 +65,6 @@ export function pendingWarning(
     return null;
   }
   const claims = pending.map((claim) => `${claim.draft_code} ${claimRest(claim, minorUnit)}`);
-  const known = `${text.alsoInLead} ${claims.join(` ${text.and} `)}.`;
+  const known = `${words.lead ?? text.alsoInLead} ${claims.join(` ${text.and} `)}.`;
   return overpays(outstanding, pending, own) ? `${known} ${words.overOutstanding}` : known;
 }

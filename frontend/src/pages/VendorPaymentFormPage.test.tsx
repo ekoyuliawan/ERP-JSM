@@ -697,7 +697,7 @@ describe('Form Pembayaran Vendor', () => {
 
 describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
   const posted = apBill.posted({
-    settlement: { outstanding: '10900000', status: 'UNPAID', payments: [] },
+    settlement: { outstanding: '10900000', status: 'UNPAID', payments: [], pending_payments: [] },
   });
 
   async function openFrom(bills: readonly OpenBill[], bill = posted) {
@@ -746,7 +746,7 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
   it('mengatakan mengapa tagihan yang sudah lunas tidak diisikan', async () => {
     await openFrom([older], {
       ...posted,
-      settlement: { outstanding: '0', status: 'PAID', payments: [] },
+      settlement: { outstanding: '0', status: 'PAID', payments: [], pending_payments: [] },
     });
 
     expect(await screen.findByText(text.sourcePaid('TV/2026/03/0001'))).toBeInTheDocument();
@@ -757,7 +757,7 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
 describe('Pembayaran Vendor dibuka dari Uang Muka Vendor', () => {
   it('mengisi Vendor dan uang muka itu dengan sisanya, dan menautkan kembali', async () => {
     const posted = vendorDeposit.posted({
-      settlement: { outstanding: '10900000', status: 'UNPAID', payments: [] },
+      settlement: { outstanding: '10900000', status: 'UNPAID', payments: [], pending_payments: [] },
     });
     server.use(
       signedInAs(admin),

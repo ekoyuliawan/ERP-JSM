@@ -28,6 +28,7 @@ const cut: Settlement = {
   outstanding: '11080000',
   status: 'PARTIAL',
   payments: [],
+  pending_payments: [],
   credit_notes: [
     {
       credit_note_id: creditNoteId,
@@ -43,6 +44,7 @@ const untouched: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 
 function withCancelled(cancelled: string): Partial<SalesInvoice> {

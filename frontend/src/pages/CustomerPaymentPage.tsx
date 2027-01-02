@@ -2,8 +2,10 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
+import { type DocumentReview, noReview } from '../components/DocumentChecks';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { pendingNotes } from '../components/pendingNotes';
 import { PrintLink } from '../components/PrintLink';
 import { ReceiptRow } from '../components/ReceiptRow';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
@@ -68,9 +70,34 @@ export function CustomerPaymentPage() {
             />
           ),
         useActions: usePaymentActions,
+        useReview: paymentReview,
       }}
     />
   );
+}
+
+/** What Perlu diperiksa says of a Diajukan receipt: an invoice another one is about to settle too. */
+function paymentReview(payment: CustomerPayment): DocumentReview {
+  if (payment.status !== 'SUBMITTED') {
+    return noReview;
+  }
+  return {
+    passed: [],
+    notes: pendingNotes(
+      payment.allocations.map(({ invoice, outstanding, settled, pending_payments }) => ({
+        key: invoice.id,
+        name: invoice.number,
+        outstanding,
+        settled,
+        pending: pending_payments.map((other) => ({
+          ...other,
+          page: documentPage(customerPayments, other.customer_payment_id),
+        })),
+      })),
+      payment.currency.minor_unit,
+      text.claims,
+    ),
+  };
 }
 
 function usePaymentActions(payment: CustomerPayment): DocumentActions {

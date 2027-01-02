@@ -1,6 +1,16 @@
 import { count, creditSourceKind } from './shared.ts';
 
 export const customerRefunds = {
+  /** Of a Kredit Pelanggan another Diajukan refund is about to draw too. */
+  claims: {
+    lead: 'Pengembalian lain yang diajukan:',
+    overOutstanding: 'Bersama pengembalian ini melebihi Kredit Pelanggan.',
+    overOutstandingOf: (available: string) =>
+      `Bersama pengembalian ini melebihi Kredit Pelanggan ${available}.`,
+    over: (customer: string) =>
+      `Kredit Pelanggan ${customer} bisa dikembalikan melebihi yang tersedia`,
+    alsoElsewhere: (customer: string) => `Pelanggan ${customer} punya pengembalian lain`,
+  },
   title: 'Pengembalian Dana Pelanggan',
   /** One of its documents, after a count, such as "4 pengembalian dipilih". */
   noun: 'pengembalian',
