@@ -29,13 +29,15 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 		Check: func(context.Context, pgx.Tx, uuid.UUID, finance.CheckStage) (finance.DocumentCheck, error) {
 			return finance.DocumentCheck{}, nil
 		},
-		MarkSubmitted:  write,
-		MarkDraft:      func(context.Context, pgx.Tx, finance.ReturnedWrite) (int64, error) { return 1, nil },
-		MarkPosted:     func(context.Context, pgx.Tx, finance.PostedWrite) (int64, error) { return 1, nil },
-		MarkVoided:     func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) { return 1, nil },
-		MarkApproved:   write,
-		Delete:         write,
-		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil },
+		MarkSubmitted: write,
+		MarkDraft:     func(context.Context, pgx.Tx, finance.ReturnedWrite) (int64, error) { return 1, nil },
+		MarkPosted:    func(context.Context, pgx.Tx, finance.PostedWrite) (int64, error) { return 1, nil },
+		MarkVoided:    func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) { return 1, nil },
+		MarkApproved:  write,
+		Delete:        write,
+		CountDated: func(context.Context, pgx.Tx, finance.DocumentStatus, time.Time, time.Time) (int64, error) {
+			return 0, nil
+		},
 	}
 }
 
@@ -104,7 +106,7 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 			d.ErrNotFound = errors.New("dokumen uji tidak ditemukan")
 		})}, "ErrNotFound does not wrap core.ErrNotFound"},
 		{"no type", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Type = "" })}, "missing Type"},
-		{"no count of the submitted", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.CountSubmitted = nil })}, "missing CountSubmitted"},
+		{"no count by status", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.CountDated = nil })}, "missing CountDated"},
 		{"a control account", []finance.SourceDocument{without(func(d *finance.SourceDocument) {
 			d.ControlAccounts = []finance.AccountMappingCode{finance.AccountMappingARTrade}
 		})}, ""},

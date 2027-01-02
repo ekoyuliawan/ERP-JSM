@@ -64,8 +64,8 @@ func cashMovementDocument(s *service, kind cashMovementKind) SourceDocument {
 		Delete: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
 			return q.WithTx(tx).DeleteCashMovement(ctx, store.DeleteCashMovementParams{Kind: k, ID: w.ID, Version: w.Version})
 		},
-		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-			return q.WithTx(tx).CountPendingCashMovements(ctx, store.CountPendingCashMovementsParams{Kind: k, FromDate: from, ToDate: to})
+		CountDated: func(ctx context.Context, tx pgx.Tx, status DocumentStatus, from, to time.Time) (int64, error) {
+			return q.WithTx(tx).CountCashMovementsDated(ctx, store.CountCashMovementsDatedParams{Status: string(status), Kind: k, FromDate: from, ToDate: to})
 		},
 		CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void DocumentVoid) (VoidCheck, error) {
 			return s.checkCashMovementVoid(ctx, tx, kind, id, void)

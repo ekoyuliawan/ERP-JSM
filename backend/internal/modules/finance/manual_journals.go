@@ -355,8 +355,8 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 		Delete: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
 			return q.WithTx(tx).DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: w.ID, Version: w.Version})
 		},
-		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-			return q.WithTx(tx).CountPendingManualJournals(ctx, store.CountPendingManualJournalsParams{FromDate: from, ToDate: to})
+		CountDated: func(ctx context.Context, tx pgx.Tx, status DocumentStatus, from, to time.Time) (int64, error) {
+			return q.WithTx(tx).CountManualJournalsDated(ctx, store.CountManualJournalsDatedParams{Status: string(status), FromDate: from, ToDate: to})
 		},
 		CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void DocumentVoid) (VoidCheck, error) {
 			violations, err := reversedVoidViolations(ctx, q.WithTx(tx), id, void.Date)
