@@ -32,6 +32,7 @@ import {
 import { customerDeposit, journal, longAccount } from './fixtures/documents.ts';
 import { longDraft, worstDraft } from './fixtures/invoices.ts';
 import { bankAccount } from './fixtures/records.ts';
+import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import { responses } from './fixtures/responses.ts';
 import { asUsed } from './fixtures/asUsed.ts';
 import * as billForms from './fixtures/billForms.ts';
@@ -3259,18 +3260,21 @@ test.describe('isian baris', () => {
 });
 
 test.describe('isian kepala dengan data sepanjang data JSM', () => {
-  // A Rekening Kas/Bank of 12 letters, PPN12-PPH23, a Pusat Biaya of 19 letters and a Pelanggan
-  // of 25 (#720, #735). Once chosen, all but the Kode Pajak show their name, and their list the
-  // code before it.
+  // A Rekening Kas/Bank of 12 letters and a name of 30 capitals (#806), PPN12-PPH23, a Pusat Biaya
+  // of 19 letters and a Pelanggan of 25 (#720, #735). Once chosen, all but the Kode Pajak show their
+  // name, and their list the code before it.
+  const longBank = 'BANK ARTA SEJAHTERA DANA (888)';
   const chosenText =
-    /^(BCA Operasional|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
-  // The lists hold longer names since #778; the isian of a head do not yet (#806).
+    /^(BCA Operasional|BANK ARTA SEJAHTERA DANA \(888\)|Operasional Jakarta|PPN12-PPH23 — PPN 12%|PT Sinar Jaya Makmur Raya|PT Mitra Teknik Utama)$/;
+  // The lists hold a party of 31 letters since #778; the isian of a head do not yet.
   const inForms = {
     customer: 'PT Sinar Jaya Makmur Raya',
     vendor: 'PT Mitra Teknik Utama',
     billNumber: 'INV/MTU/2026/12/00123',
     paymentTerm: 'Net 30',
+    bank: longBank,
   };
+  const penerimaan = '/sales/customer-payments/$customerPaymentId/edit';
   const optionText = /MANDIRIGIRO1|PPN12-PPH23|OPS-JKT|SINAR —|MT-01 —/;
   const cut = (parts: Locator) =>
     parts.evaluateAll((all) =>
@@ -3316,7 +3320,11 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
 
       for (const width of [1280, 1366, 1440]) {
         await page.setViewportSize({ width, height: 650 });
-        await expect.poll(() => cut(chosen), { message: `lebar ${String(width)}px` }).toEqual([]);
+        // Below 1366px a Penerimaan cuts the longest Rekening, so its invoices keep their rows.
+        const allowed = route === penerimaan && width < 1366 ? [longBank] : [];
+        await expect
+          .poll(() => cut(chosen), { message: `lebar ${String(width)}px` })
+          .toEqual(allowed);
 
         const lists = head.locator('.ant-select', { has: shown });
         for (let at = 0; at < choices; at += 1) {
@@ -3330,6 +3338,92 @@ test.describe('isian kepala dengan data sepanjang data JSM', () => {
           await expect(options.first()).toBeHidden();
         }
       }
+    });
+  }
+
+  test('di 1280px Penerimaan tetap sebaris dengan rekening 30 huruf', async ({ page }) => {
+    const visit = visits.find((each) => each.route === penerimaan);
+    if (visit === undefined) {
+      throw new Error('tidak ada kunjungan Penerimaan Pelanggan');
+    }
+    const answers = Object.fromEntries(
+      Object.entries({ ...responses, ...visit.instead }).map(([path, body]) => [
+        path,
+        asUsed(path, body, inForms),
+      ]),
+    );
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await openAt(
+      page,
+      visit.path,
+      page.getByText(messages.documentForm.save, { exact: true }),
+      answers,
+    );
+    const head = page.locator('[data-header-fields]');
+    const chosen = head.locator('.ant-select-content', { hasText: longBank });
+    await expect(chosen).toBeVisible();
+    const notes = head.locator('button[aria-expanded]');
+    const top = async (part: Locator) => (await part.boundingBox())?.y ?? 0;
+    await expect.poll(async () => (await top(notes)) - (await top(chosen))).toBeLessThan(40);
+  });
+
+  for (const [path, list, answers] of [
+    ['/sales/customer-payments', '/api/v1/customer-payments/filter-options', { customers: [] }],
+    ['/cash-bank/reconciliations', '/api/v1/bank-reconciliations/form-options', {}],
+  ] as const) {
+    test(`rekening 30 huruf utuh di pilihan saringan ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 650 });
+      await openAt(page, path, page.getByRole('main'), {
+        ...reconciliationAnswers,
+        [list]: {
+          ...answers,
+          cash_accounts: [{ ...bankAccount, code: 'MANDIRIGIRO1', name: longBank }],
+        },
+      });
+      const name =
+        path === '/cash-bank/reconciliations'
+          ? messages.bankReconciliations.cashAccountLabel
+          : messages.customerPayments.cashAccountLabel;
+      const account = page.getByRole('combobox', { name });
+      if (path === '/sales/customer-payments') {
+        await page.getByRole('button', { name: messages.documentList.filter, exact: true }).click();
+      }
+      await account.click();
+      const options = page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
+        .filter({ hasText: longBank });
+      await expect(options).toBeVisible();
+      await expect.poll(() => cut(options)).toEqual([]);
+    });
+  }
+
+  for (const route of [
+    '/cash-bank/transfers/$cashTransferId/edit',
+    '/sales/customer-refunds/$customerRefundId/edit',
+  ]) {
+    test(`Catatan menyusul Referensi di baris kedua ${route}`, async ({ page }) => {
+      const visit = visits.find((each) => each.route === route);
+      if (visit === undefined) {
+        throw new Error(`tidak ada kunjungan ${route}`);
+      }
+      await page.setViewportSize({ width: 1366, height: 650 });
+      await openAt(
+        page,
+        visit.path,
+        page.getByText(messages.documentForm.save, { exact: true }),
+        visit.instead,
+      );
+      const head = page.locator('[data-header-fields]').nth(1);
+      const right = async (part: Locator) => {
+        const box = await part.boundingBox();
+        return (box?.x ?? 0) + (box?.width ?? 0);
+      };
+      const notes = head.locator('button[aria-expanded]');
+      await expect(notes).toBeVisible();
+      const reference = head.locator('[data-holds="number"]');
+      await expect
+        .poll(async () => ((await notes.boundingBox())?.x ?? 0) - (await right(reference)))
+        .toBeLessThan(24);
     });
   }
 

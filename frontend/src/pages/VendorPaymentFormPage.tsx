@@ -176,7 +176,7 @@ function DocumentHeader(props: PartProps) {
           idPrefix={idPrefix}
           text={text}
           beside={
-            <HeaderField holds="account">
+            <HeaderField holds="cashAccount">
               <RefSelect
                 control={control}
                 idPrefix={idPrefix}

@@ -4,10 +4,13 @@ import type { ReactNode } from 'react';
 import { InDateWidth } from '../lib/dateIsian';
 import styles from './HeaderFields.module.css';
 
-/** The fields of a form above its lines: beside each other, on as many lines as they need. */
-export function HeaderFields({ children }: { children: ReactNode }) {
+/**
+ * The fields of a form above its lines: beside each other, on as many lines as they need. A `short`
+ * line holds few of them, so what ends a full one, such as Catatan, stands right after them.
+ */
+export function HeaderFields({ children, short }: { children: ReactNode; short?: boolean }) {
   return (
-    <div className={styles.fields} data-header-fields>
+    <div className={styles.fields} data-header-fields data-short={short}>
       {children}
     </div>
   );
@@ -21,7 +24,10 @@ export function HeaderPair({ children }: { children: ReactNode }) {
 /**
  * One of them, as wide as what it holds:
  * - name: who or what, or a sentence, which takes what the others leave.
- * - account: a choice of the User's own, such as a Rekening Kas/Bank or an Akun.
+ * - account: a choice of the User's own, such as an Akun.
+ * - cashAccount: a Rekening Kas/Bank, wide enough for its name in capitals.
+ * - tightCashAccount: one beside a Pelanggan over a line grid. Below 1366px it is no wider than an
+ *   account, as the room would else come from the grid's rows (#806).
  * - number: a number or reference typed.
  * - billNumber: the number another party gave its bill, as long as 21 letters and digits.
  * - amount: 13 digits and the sen.
@@ -41,6 +47,8 @@ export function HeaderField({
   holds?:
     | 'name'
     | 'account'
+    | 'cashAccount'
+    | 'tightCashAccount'
     | 'number'
     | 'billNumber'
     | 'amount'

@@ -9,7 +9,7 @@ import {
 import { TotalFigure } from '../components/DocumentTotals';
 import { ChoiceSelect, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import { FormSection, HeaderField, HeaderFields, HeaderPair } from '../components/HeaderFields';
-import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { NominalHeaderLine } from '../components/MoneyHeaderFields';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
 import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
 import {
@@ -23,7 +23,6 @@ import {
   newCashTransferValues,
   transferFlows,
 } from '../lib/cashTransferForm';
-import { moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { formatAmount, parseAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
@@ -50,7 +49,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
   return (
     <>
       <HeaderFields>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -63,7 +62,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
             nameOnceChosen
           />
         </HeaderField>
-        <HeaderField holds="account">
+        <HeaderField holds="cashAccount">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -76,26 +75,13 @@ function TransferHeader({ form, options, currency }: PartProps) {
             nameOnceChosen
           />
         </HeaderField>
-        <MoneyHeaderFields
-          control={moneyHeaderControl(control)}
-          idPrefix={idPrefix}
-          text={text}
-          beside={
-            <HeaderField holds="amount">
-              <NumberInput
-                control={control}
-                idPrefix={idPrefix}
-                name="amount"
-                label={text.amountLabel}
-                id={`${idPrefix}-amount`}
-                required
-                width="100%"
-                format={format}
-              />
-            </HeaderField>
-          }
-        />
       </HeaderFields>
+      <NominalHeaderLine
+        control={control}
+        idPrefix={idPrefix}
+        text={text}
+        minorUnit={currency.minor_unit}
+      />
       <FormSection title={text.feeTitle} help={text.feeHelp}>
         <HeaderFields>
           <HeaderPair>
