@@ -1,4 +1,5 @@
-import { Button, Checkbox, Flex, Input, Typography, theme } from 'antd';
+import { Button, Checkbox, Flex, Input, type InputRef, Tooltip, Typography, theme } from 'antd';
+import { useRef, useState } from 'react';
 import { type Control, type FieldPath } from 'react-hook-form';
 
 import {
@@ -55,6 +56,14 @@ function TaxInput({
 }: TaxInputProps) {
   const { token } = theme.useToken();
   const format = (amount: string) => formatAmount(amount, minorUnit);
+  // An amount the isian cuts is said whole over it, as a cell of the lines says its own (#667). A
+  // tooltip, as the lane clips what is drawn out of it.
+  const input = useRef<InputRef>(null);
+  const [saysWhole, setSaysWhole] = useState(false);
+  const isCut = () => {
+    const element = input.current?.input;
+    return element !== null && element !== undefined && element.scrollWidth > element.clientWidth;
+  };
   return (
     <Flex align="start" gap={token.marginXS}>
       <Typography.Text type="secondary" style={{ lineHeight: `${String(token.controlHeight)}px` }}>
@@ -62,34 +71,49 @@ function TaxInput({
       </Typography.Text>
       <FormField control={control} name={name} idPrefix={idPrefix} ownOnly>
         {(field, describedBy) => (
-          <Input
-            ref={field.ref}
-            variant="outlined"
-            aria-label={named(label, line)}
-            // Outside the lines' own columns, with a box around it: 13 digits need a field's width.
-            style={{ width: 'var(--ant-field-amount-width)', textAlign: 'right' }}
-            inputMode="decimal"
-            value={held ?? format(computed)}
-            onChange={(event) => {
-              onType();
-              field.onChange(event);
+          <Tooltip
+            title={held ?? format(computed)}
+            placement="topRight"
+            trigger={['focus', 'hover']}
+            open={saysWhole}
+            onOpenChange={(open) => {
+              setSaysWhole(open && isCut());
             }}
-            onBlur={() => {
-              if (held === null) {
+          >
+            <Input
+              ref={(element) => {
+                input.current = element;
+                field.ref(element);
+              }}
+              variant="outlined"
+              aria-label={named(label, line)}
+              // Outside the lines' own columns, with a box around it: 13 digits need a field's width.
+              style={{ width: 'var(--ant-field-amount-width)', textAlign: 'right' }}
+              inputMode="decimal"
+              value={held ?? format(computed)}
+              onChange={(event) => {
+                onType();
+                // Typed in, what was said is no longer what it holds.
+                setSaysWhole(false);
+                field.onChange(event);
+              }}
+              onBlur={() => {
+                if (held === null) {
+                  field.onBlur();
+                  return;
+                }
+                const parsed = parseAmount(field.value);
+                // Left empty, or as worked out, it follows the computation again.
+                if (field.value.trim() === '' || (parsed !== null && parsed === computed)) {
+                  field.onChange(null);
+                } else if (parsed !== null) {
+                  field.onChange(format(parsed));
+                }
                 field.onBlur();
-                return;
-              }
-              const parsed = parseAmount(field.value);
-              // Left empty, or as worked out, it follows the computation again.
-              if (field.value.trim() === '' || (parsed !== null && parsed === computed)) {
-                field.onChange(null);
-              } else if (parsed !== null) {
-                field.onChange(format(parsed));
-              }
-              field.onBlur();
-            }}
-            {...describedBy}
-          />
+              }}
+              {...describedBy}
+            />
+          </Tooltip>
         )}
       </FormField>
     </Flex>
