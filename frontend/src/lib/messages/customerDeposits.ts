@@ -79,6 +79,10 @@ export const customerDeposits = {
   ...taxInvoiceText,
   taxInvoiceHelp:
     'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status uang muka; mencatat lagi mengganti yang sebelumnya.',
+  taxInvoiceLate: (date: string) =>
+    `Faktur Pajak dibuat sesudah bulan uang diterima (${date}). Bisa terkena denda 1% dari DPP.`,
+  taxInvoiceLapsed: (date: string) =>
+    `Faktur Pajak lewat 3 bulan dari uang diterima (${date}). Dianggap tidak dibuat, dan Pelanggan tidak bisa mengkreditkan PPN-nya.`,
   taxInvoiceConflict: 'Uang Muka Pelanggan berubah. Muat ulang halaman ini.',
   optionsFailed: 'Pilihan Pelanggan dan Kode Pajak gagal dimuat. Coba lagi beberapa saat lagi.',
   depositRemainingLabel: 'Sisa uang muka',

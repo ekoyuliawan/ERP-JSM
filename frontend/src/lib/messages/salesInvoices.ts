@@ -237,6 +237,10 @@ export const salesInvoices = {
   cancelledLine: (amount: string) => `dibatalkan ${amount}`,
   taxInvoiceHelp:
     'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
+  taxInvoiceLate: (date: string) =>
+    `Faktur Pajak dibuat sesudah bulan faktur (${date}). Bisa terkena denda 1% dari DPP.`,
+  taxInvoiceLapsed: (date: string) =>
+    `Faktur Pajak lewat 3 bulan dari tanggal faktur (${date}). Dianggap tidak dibuat, dan Pelanggan tidak bisa mengkreditkan PPN-nya.`,
   taxInvoiceConflict: 'Faktur Penjualan berubah. Muat ulang halaman ini.',
   optionsFailed:
     'Pilihan Pelanggan, Barang & Jasa, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',

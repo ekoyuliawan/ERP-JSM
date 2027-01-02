@@ -47,6 +47,7 @@ import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
+import type { TaxInvoiceLateness } from '../lib/taxInvoiceForm';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { servicePeriodText } from '../lib/servicePeriod';
@@ -104,6 +105,7 @@ export function SalesInvoicePage() {
               text={text}
               taxInvoice={invoice.tax_invoice}
               awaited={invoice.status === 'POSTED' && bearsPpn(invoice)}
+              lateness={invoice.status === 'VOIDED' ? undefined : invoiceLateness(invoice)}
             />
             {invoice.settlement !== undefined && (
               <SettlementCreditNotes
@@ -156,6 +158,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     text,
     record,
     awaits: bearsPpn(invoice),
+    lateness: invoiceLateness(invoice),
   });
   const creditNote = useCreditNoteAction(invoice);
   const copy = useCopyInvoiceAction(invoice);
@@ -180,6 +183,11 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     dialogs: taxInvoice.dialog,
     voidBlock: paidVoidBlock(invoice, creditNote),
   };
+}
+
+/** A Faktur Pajak is late counted from the invoice date, the only date of the service held. */
+function invoiceLateness(invoice: SalesInvoice): TaxInvoiceLateness {
+  return { since: invoice.invoice_date, late: text.taxInvoiceLate, lapsed: text.taxInvoiceLapsed };
 }
 
 function bearsPpn(invoice: SalesInvoice): boolean {

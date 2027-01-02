@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { FirstDrawing, useFirstDrawing } from '../hooks/useFirstDrawing';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { APBill, Permission, TaxInvoiceInput } from '../lib/api/client';
@@ -12,10 +13,13 @@ import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 import {
   asksFirstDate,
+  firstTaxInvoiceDate,
   type TaxInvoiceChange,
   type TaxInvoiceValues,
   taxInvoiceFields,
   taxInvoiceInput,
+  type TaxInvoiceLateness,
+  taxInvoiceLateWarning,
   taxInvoiceSchema,
 } from '../lib/taxInvoiceForm';
 import { DateField } from './DocumentFormFields';
@@ -24,7 +28,9 @@ import { FormDialog } from './FormDialog';
 import type { MoreAction } from './MoreActions';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
+import { SettledWarning } from './SettledWarning';
 import { SideSection } from './SideSection';
+import styles from './TaxInvoiceAction.module.css';
 import { TextField } from './TextField';
 
 const dateId = 'tax-invoice-date';
@@ -68,6 +74,8 @@ interface TaxInvoiceRecording {
   };
   /** Whether the document is waiting for one, so that recording it is the next step. */
   awaits: boolean;
+  /** Warns of a Faktur Pajak dated late; left out where the lateness is not JSM's. */
+  lateness?: TaxInvoiceLateness;
 }
 
 /**
@@ -77,7 +85,7 @@ interface TaxInvoiceRecording {
  */
 export function useTaxInvoiceAction(
   document: TaxInvoiceDocument,
-  { permission, text, record, awaits }: TaxInvoiceRecording,
+  { permission, text, record, awaits, lateness }: TaxInvoiceRecording,
 ): { more: MoreAction[]; button: ReactNode; dialog: ReactNode } {
   const me = useMe();
   const [open, setOpen] = useState(false);
@@ -95,6 +103,7 @@ export function useTaxInvoiceAction(
     dialog: document.status === 'POSTED' && open && (
       <TaxInvoiceDialog
         recorded={document.tax_invoice}
+        lateness={lateness}
         text={text}
         onSave={(input) => record.mutateAsync({ id: document.id, ...input })}
         pending={record.isPending}
@@ -115,14 +124,21 @@ export function TaxInvoiceRow({
   text,
   taxInvoice,
   awaited,
+  lateness,
 }: {
   text: TaxInvoiceText;
   taxInvoice: TaxInvoice;
   awaited: boolean;
+  /** As in useTaxInvoiceAction; left out also on a voided document. */
+  lateness?: TaxInvoiceLateness | undefined;
 }) {
   if (taxInvoice === undefined && !awaited) {
     return null;
   }
+  const warning =
+    taxInvoice === undefined || lateness === undefined
+      ? null
+      : taxInvoiceLateWarning(taxInvoice.first_date, lateness);
   return (
     <SideSection title={text.taxInvoiceColumn}>
       <div>{taxInvoice?.number ?? text.taxInvoiceMissing}</div>
@@ -139,6 +155,11 @@ export function TaxInvoiceRow({
               taxInvoice.recorded_by.name,
             )}
           </div>
+        </Typography.Text>
+      )}
+      {warning !== null && (
+        <Typography.Text type="warning">
+          <div>{warning}</div>
         </Typography.Text>
       )}
     </SideSection>
@@ -158,6 +179,7 @@ function TaxInvoiceButton({ label, onClick }: { label: string; onClick: () => vo
 
 interface TaxInvoiceDialogProps {
   recorded: TaxInvoice;
+  lateness: TaxInvoiceLateness | undefined;
   text: TaxInvoiceText;
   onSave: (input: TaxInvoiceInput) => Promise<unknown>;
   pending: boolean;
@@ -167,6 +189,7 @@ interface TaxInvoiceDialogProps {
 
 function TaxInvoiceDialog({
   recorded,
+  lateness,
   text,
   onSave,
   pending,
@@ -180,7 +203,15 @@ function TaxInvoiceDialog({
     mode: 'onTouched',
     defaultValues: { number: held, date: recorded?.date ?? '', first_date: '' },
   });
-  const [number] = useWatch({ control, name: ['number'] });
+  const [number, date, first_date] = useWatch({ control, name: ['number', 'date', 'first_date'] });
+  const warning =
+    lateness === undefined
+      ? null
+      : taxInvoiceLateWarning(
+          firstTaxInvoiceDate({ number, date, first_date }, recorded),
+          lateness,
+        );
+  const isFirstDrawing = useFirstDrawing();
   const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -244,6 +275,14 @@ function TaxInvoiceDialog({
                 required={number.trim() !== held}
                 id={`${dateId}-first`}
               />
+            )}
+            {lateness !== undefined && (
+              <div className={styles.lateness}>
+                {/* One that holds as the dialog opens is there at once, and moves nothing. */}
+                <FirstDrawing value={isFirstDrawing}>
+                  <SettledWarning type="warning" message={warning} />
+                </FirstDrawing>
+              </div>
             )}
             <DialogButtons>
               <Button onClick={close}>{text.cancelTaxInvoice}</Button>

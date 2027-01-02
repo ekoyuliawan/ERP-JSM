@@ -1,0 +1,4 @@
+/* Room before the buttons, only once there are words: an empty warning takes none. */
+.lateness:has(> :not(:empty)) {
+  margin-block-end: 16px;
+}

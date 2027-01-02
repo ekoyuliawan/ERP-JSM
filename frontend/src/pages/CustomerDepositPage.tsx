@@ -29,6 +29,7 @@ import type { VoidBlock } from '../components/VoidBlockedDialog';
 import { useRecordCustomerDepositTaxInvoice } from '../hooks/useCustomerDeposits';
 import type { CustomerDeposit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import type { TaxInvoiceLateness } from '../lib/taxInvoiceForm';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
@@ -70,6 +71,7 @@ export function CustomerDepositPage() {
               text={text}
               taxInvoice={deposit.tax_invoice}
               awaited={deposit.status === 'POSTED' && bearsPpn(deposit)}
+              lateness={deposit.status === 'VOIDED' ? undefined : depositLateness(deposit)}
             />
             <Uses deposit={deposit} />
             <InvoiceHandoversOfInvoice invoice={deposit} />
@@ -111,6 +113,17 @@ function DepositSettlement({ deposit }: { deposit: CustomerDeposit }) {
   );
 }
 
+/** A Faktur Pajak of an Uang Muka is late counted from the day money first came in. */
+function depositLateness({ settlement }: CustomerDeposit): TaxInvoiceLateness {
+  const received = settlement?.payments.map((payment) => payment.document_date) ?? [];
+  return {
+    // API dates sort as text.
+    since: received.toSorted()[0],
+    late: text.taxInvoiceLate,
+    lapsed: text.taxInvoiceLapsed,
+  };
+}
+
 function bearsPpn(deposit: CustomerDeposit): boolean {
   return isPositive(deposit.ppn_amount ?? '0');
 }
@@ -122,6 +135,7 @@ function useDepositActions(deposit: CustomerDeposit): DocumentActions {
     text,
     record,
     awaits: bearsPpn(deposit),
+    lateness: depositLateness(deposit),
   });
   return {
     more: taxInvoice.more,
