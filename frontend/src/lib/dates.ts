@@ -16,6 +16,15 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+/** The API date `months` after `date`; the last day of that month where it has no such day. */
+export function addMonths(date: string, months: number): string {
+  const { year, month, day } = dateParts(date);
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)))
+    .toISOString()
+    .slice(0, 10);
+}
+
 /** The first day of the month after `date`, e.g. 2027-01-01 after 2026-12-31. */
 export function firstOfNextMonth(date: string): string {
   const { year, month } = dateParts(date);

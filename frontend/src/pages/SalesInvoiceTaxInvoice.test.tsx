@@ -405,3 +405,116 @@ describe('Faktur Pajak Pengganti', () => {
     });
   });
 });
+
+describe('Peringatan Faktur Pajak terlambat', () => {
+  const recordedOn = (date: string, firstDate = date) => ({
+    ...taxInvoice,
+    date,
+    first_date: firstDate,
+  });
+  const warnings = (date: string) => [
+    text.taxInvoiceLate(formatDate(date)),
+    text.taxInvoiceLapsed(formatDate(date)),
+  ];
+  const region = () => screen.getByRole('region', { name: text.taxInvoiceColumn });
+
+  it.each([
+    ['tanggal faktur itu sendiri', '2026-03-10', '2026-03-10', undefined],
+    ['lebih awal', '2026-03-10', '2026-02-27', undefined],
+    ['hari terakhir bulan itu', '2026-03-10', '2026-03-31', undefined],
+    ['tanggal 1 bulan berikutnya', '2026-03-31', '2026-04-01', 0],
+    ['tepat 3 bulan', '2026-03-10', '2026-06-10', 0],
+    ['3 bulan lebih sehari', '2026-03-10', '2026-06-11', 1],
+    ['akhir Februari sesudah 30 November', '2026-11-30', '2027-02-28', 0],
+    ['1 Maret sesudah 30 November', '2026-11-30', '2027-03-01', 1],
+  ])('di halaman: %s', async (_, invoiceDate, date, level) => {
+    await openDetail(
+      salesInvoice.posted({ invoice_date: invoiceDate, tax_invoice: recordedOn(date) }),
+    );
+
+    warnings(invoiceDate).forEach((warning, i) => {
+      if (i === level) {
+        expect(region()).toHaveTextContent(warning);
+      } else {
+        expect(region()).not.toHaveTextContent(warning);
+      }
+    });
+  });
+
+  it('memakai tanggal Faktur Pajak yang diganti, bukan tanggal Penggantinya', async () => {
+    await openDetail(
+      salesInvoice.posted({
+        tax_invoice: { ...recordedOn('2026-07-01', '2026-03-12'), number: replacement },
+      }),
+    );
+
+    warnings('2026-03-10').forEach((warning) => {
+      expect(region()).not.toHaveTextContent(warning);
+    });
+  });
+
+  it('tidak memperingatkan faktur yang di-void', async () => {
+    await openDetail(salesInvoice.voided({ tax_invoice: recordedOn('2026-07-01') }));
+
+    warnings('2026-03-10').forEach((warning) => {
+      expect(region()).not.toHaveTextContent(warning);
+    });
+  });
+
+  it('memperingatkan di dialog tanpa menahan Simpan, lalu tetap menyebutnya di halaman', async () => {
+    let sent: unknown;
+    server.use(
+      http.put(
+        '/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice',
+        async ({ request, response }) => {
+          sent = await request.json();
+          return response(200).json(salesInvoice.posted({ tax_invoice: recordedOn('2026-04-01') }));
+        },
+      ),
+    );
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '1/4/2026');
+
+    const warning = text.taxInvoiceLate(formatDate('2026-03-10'));
+    expect(await within(dialog).findByText(warning, {}, { timeout: 3000 })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    await waitFor(() => {
+      expect(sent).toEqual({ number, date: '2026-04-01' });
+    });
+    await waitFor(() => {
+      expect(region()).toHaveTextContent(warning);
+    });
+  });
+
+  it('sudah memperingatkan begitu dialog dibuka atas tanggal yang terlambat', async () => {
+    const user = await openDetail(salesInvoice.posted({ tax_invoice: recordedOn('2026-07-01') }));
+
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByText(text.taxInvoiceLapsed(formatDate('2026-03-10'))),
+    ).toBeInTheDocument();
+  });
+
+  it('di dialog Pengganti menilai tanggal yang diganti, dan diam selama belum diisi', async () => {
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), replacement);
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '1/7/2026');
+    const warning = text.taxInvoiceLapsed(formatDate('2026-03-10'));
+    const firstDate = within(dialog).getByLabelText(text.taxInvoiceFirstDateLabel);
+    expect(within(dialog).queryByText(warning)).not.toBeInTheDocument();
+
+    await typeDate(user, firstDate, '1/7/2026');
+    expect(await within(dialog).findByText(warning, {}, { timeout: 3000 })).toBeInTheDocument();
+
+    await user.clear(firstDate);
+    await typeDate(user, firstDate, '12/3/2026');
+    await waitFor(() => {
+      expect(within(dialog).queryByText(warning)).not.toBeInTheDocument();
+    });
+  });
+});

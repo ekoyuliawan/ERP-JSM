@@ -452,6 +452,61 @@ test.describe('detail dokumen', () => {
     await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
   });
 
+  test('peringatan Faktur Pajak lewat 3 bulan terbaca di panel dan di dialognya', async ({
+    page,
+  }) => {
+    const late: Schemas['SalesInvoice'] = {
+      ...posted,
+      tax_invoice: {
+        number: '04002600000012345',
+        date: '2027-01-02',
+        first_date: '2027-01-02',
+        recorded_at: '2027-01-02T03:00:00Z',
+        recorded_by: user,
+      },
+    };
+    const invoiced = new Date(posted.invoice_date).toLocaleDateString('id-ID', {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
+    const warning = messages.salesInvoices.taxInvoiceLapsed(invoiced);
+    await openInvoice(page, posted, 1366);
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await answer(page, { [`/api/v1/sales-invoices/${posted.id}`]: late });
+    await page.reload();
+    await expect(
+      page.getByRole('region', { name: messages.salesInvoices.taxInvoiceColumn }),
+    ).toContainText(warning);
+
+    await openMenu(page);
+    await chooseFromMenu(page, messages.salesInvoices.recordTaxInvoice);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+    const said = dialog.getByText(warning);
+    await expect(said).toBeInViewport({ ratio: 1 });
+    // There as the dialog opens: nothing under it moves a second later.
+    const save = dialog.getByRole('button', { name: messages.salesInvoices.saveTaxInvoice });
+    const before = await save.boundingBox();
+    await page.clock.runFor(2_000);
+    expect(await save.boundingBox()).toEqual(before);
+    const words = await said.boundingBox();
+    const field = await dialog.getByLabel(messages.salesInvoices.taxInvoiceDateLabel).boundingBox();
+    if (words === null || field === null || before === null) {
+      throw new Error('no box');
+    }
+    expect(words.y - field.y - field.height).toBeGreaterThanOrEqual(4);
+    expect(before.y - words.y - words.height).toBeGreaterThanOrEqual(8);
+
+    // The tallest it gets: a Pengganti asks a second date, in the lowest window.
+    await dialog.getByLabel(messages.salesInvoices.taxInvoiceNumberLabel).fill('04012600000067890');
+    const replaced = dialog.getByLabel(messages.salesInvoices.taxInvoiceFirstDateLabel);
+    await replaced.fill('2/1/2027');
+    await replaced.press('Tab');
+    await page.clock.runFor(2_000);
+    await expect(said).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+  });
+
   // The acceptance of #521: a common Faktur is read without scrolling.
   test('faktur 3 baris dengan Entri Jurnal terbaca utuh di 1440 x 900', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -127,3 +127,18 @@ describe('Catat Faktur Pajak pada Tagihan Vendor', () => {
     expect(screen.queryByText(text.taxInvoiceColumn)).not.toBeInTheDocument();
   });
 });
+
+describe('Faktur Pajak Vendor yang terlambat', () => {
+  it('tidak diperingatkan: keterlambatannya milik Vendor', async () => {
+    const user = await openDetail(
+      apBill.posted({
+        tax_invoice: { ...taxInvoice, date: '2026-12-01', first_date: '2026-12-01' },
+      }),
+    );
+    expect(fact(text.taxInvoiceColumn)).not.toHaveTextContent(/denda|tidak dibuat/);
+
+    await chooseAction(user, text.recordTaxInvoice);
+    const dialog = await screen.findByRole('dialog', { name: text.recordTaxInvoice });
+    expect(dialog).not.toHaveTextContent(/denda|tidak dibuat/);
+  });
+});

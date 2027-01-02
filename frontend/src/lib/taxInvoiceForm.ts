@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { TaxInvoiceInput } from './api/client';
-import { isBefore, isDate, requiredDate } from './dates';
+import { addMonths, formatDate, isBefore, isDate, requiredDate } from './dates';
 import { messages } from './messages';
 
 const text = messages.salesInvoices;
@@ -38,6 +38,54 @@ function firstDateProblem(values: TaxInvoiceValues, recorded: string): string | 
     return messages.date.unreadable;
   }
   return isBefore(date, firstDate) ? text.taxInvoiceFirstDateAfter : undefined;
+}
+
+/**
+ * The date of the first Faktur Pajak of what the dialog holds, which is what lateness is judged
+ * by; "" while it is not known. A Pengganti leaves it to the Faktur Pajak it replaces: typed, or
+ * kept by the document, whose number is `recorded.number`.
+ */
+export function firstTaxInvoiceDate(
+  values: TaxInvoiceValues,
+  recorded: { number: string; first_date: string } | undefined,
+): string {
+  const number = values.number.trim();
+  // Until the number is whole, it may yet be a Pengganti, whose own date counts for nothing here.
+  if (!taxInvoiceNumberPattern.test(number)) {
+    return '';
+  }
+  if (!isPengganti(number)) {
+    return values.date;
+  }
+  const held = recorded?.number ?? '';
+  if (asksFirstDate(number, held) && (values.first_date !== '' || number !== held)) {
+    return values.first_date;
+  }
+  return recorded?.first_date ?? '';
+}
+
+/** What a kind of document says about its Faktur Pajak dated late, given the date judged by. */
+export interface TaxInvoiceLateness {
+  /** The invoice date, or the day the money was first received; undefined while there is none. */
+  since: string | undefined;
+  late: (since: string) => string;
+  lapsed: (since: string) => string;
+}
+
+/**
+ * The warning for a first Faktur Pajak dated `firstDate`, null for none. Within the month of
+ * `since` it may be a Faktur Pajak gabungan, dated up to the end of that month; more than three
+ * months after, it counts as not made.
+ */
+export function taxInvoiceLateWarning(
+  firstDate: string,
+  { since, late, lapsed }: TaxInvoiceLateness,
+): string | null {
+  if (since === undefined || !isDate(firstDate) || firstDate.slice(0, 7) <= since.slice(0, 7)) {
+    return null;
+  }
+  const words = isBefore(addMonths(since, 3), firstDate) ? lapsed : late;
+  return words(formatDate(since));
 }
 
 export function taxInvoiceSchema(recorded: string) {

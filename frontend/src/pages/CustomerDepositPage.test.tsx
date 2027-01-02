@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { CustomerDeposit, Settlement } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { customerDeposits, cycleText } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
@@ -223,5 +224,57 @@ describe('Uang Muka Pelanggan yang PPN-nya dipungut Pelanggan', () => {
 
     expect(screen.queryByText(text.ppnCollectedLabel)).not.toBeInTheDocument();
     expect(screen.queryByText(text.netTotalLabel)).not.toBeInTheDocument();
+  });
+});
+
+describe('Peringatan Faktur Pajak uang muka yang terlambat', () => {
+  const recordedOn = (date: string) => ({
+    number: '04002600000012345',
+    date,
+    first_date: date,
+    recorded_at: '2026-06-01T03:00:00Z',
+    recorded_by: { id: admin.id, email: admin.email, name: admin.name },
+  });
+  const twice: Settlement = {
+    ...received,
+    payments: ['2026-04-05', '2026-03-20'].map((document_date, i) => ({
+      customer_payment_id: `0190f1d2-0000-7000-8000-00000000b10${String(i + 2)}`,
+      number: `BKM/2026/0${String(4 - i)}/0002`,
+      document_date,
+      settled: '6660000',
+    })),
+  };
+  const region = () => screen.getByRole('region', { name: text.taxInvoiceColumn });
+
+  it('membandingkannya dengan Penerimaan yang paling awal', async () => {
+    open(customerDeposit.posted({ settlement: twice, tax_invoice: recordedOn('2026-04-02') }));
+    await screen.findByRole('region', { name: text.taxInvoiceColumn });
+
+    expect(region()).toHaveTextContent(text.taxInvoiceLate(formatDate('2026-03-20')));
+  });
+
+  it('memperingatkan di dialog sesudah 3 bulan dari uang diterima', async () => {
+    const user = userEvent.setup();
+    open(customerDeposit.posted({ settlement: received }));
+    await screen.findByText(messages.settlement.status.PAID);
+    await chooseAction(user, text.recordTaxInvoice);
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), '01000000000000001');
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '21/6/2026');
+
+    expect(
+      await within(dialog).findByText(
+        text.taxInvoiceLapsed(formatDate('2026-03-20')),
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('diam selama uang muka belum diterima', async () => {
+    open(customerDeposit.posted({ settlement: unpaid, tax_invoice: recordedOn('2026-09-01') }));
+    await screen.findByRole('region', { name: text.taxInvoiceColumn });
+
+    expect(region()).not.toHaveTextContent(/denda|tidak dibuat/);
   });
 });
