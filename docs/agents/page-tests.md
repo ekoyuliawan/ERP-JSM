@@ -14,7 +14,7 @@
 
 ## Write them
 
-- The clock stands still. The first focus of a form and the router's scroll wait on a timer: `page.clock.runFor(1_000)` before you test either.
+- The clock stands still. The router's scroll waits on a timer: `page.clock.runFor(1_000)` before you test it. The first focus of a form does not (#839).
 - A click on a dialog or menu that just opened can miss, because the box is still growing (#723). Wait for the animation. For a click that got lost in CI, read its `box` in `trace.zip` of the artifact `playwright-report-<n>` before you run anything again.
 - A tooltip on its way out still counts as visible, so `toBeVisible` passes just before it is gone (red once in CI on #817). That it stays open is asked of its trigger: `toHaveAccessibleDescription`.
 - A list loading again refuses clicks under its spinner: wait until `.ant-spin-spinning` is gone.

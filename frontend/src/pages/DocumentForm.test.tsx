@@ -2,7 +2,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type {
   CashMovementFormOptions,
@@ -1490,6 +1490,40 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
     await arrive(choices);
 
     expect(module).toHaveFocus();
+  });
+
+  // A timer between the look at where the User is and the focus took it back from Bantuan (#839).
+  it('tidak merebut fokus dari Bantuan yang dibuka begitu form tampil', async () => {
+    const choices = serveHeld();
+    const user = userEvent.setup();
+    await followCreateLink(user);
+    const { setTimeout: start } = window;
+    const waiting: (() => void)[] = [];
+    const held = vi.spyOn(window, 'setTimeout').mockImplementation(((
+      run: () => void,
+      wait?: number,
+    ) => {
+      if (wait === undefined) {
+        waiting.push(run);
+        return 0;
+      }
+      return start(run, wait);
+    }) as typeof window.setTimeout);
+    onTestFinished(() => {
+      held.mockRestore();
+    });
+
+    await arrive(choices);
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+    const help = screen.getByRole('complementary', { name: messages.help.title });
+    expect(help).toHaveFocus();
+    act(() => {
+      waiting.forEach((run) => {
+        run();
+      });
+    });
+
+    expect(help).toHaveFocus();
   });
 
   it('memulai di isian kosong pertama pada form yang dibuka lewat tautan dengan Enter', async () => {
