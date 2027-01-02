@@ -232,6 +232,19 @@ export function LineNote({ figure, children }: { figure?: boolean; children: Rea
   return <div className={figure === true ? styles.figureNote : styles.note}>{children}</div>;
 }
 
+/**
+ * A figure under the main value of the table's last column, which asks for no width of its own:
+ * where it is wider it stands out to the left, over the second row of the column before it, which
+ * must have none. Its label then takes no room from the line's name.
+ */
+export function LineSpill({ children }: { children: React.ReactNode }) {
+  return (
+    <div className={`${styles.figureNote ?? ''} ${styles.spill ?? ''}`}>
+      <span>{children}</span>
+    </div>
+  );
+}
+
 /** Under the lines: what the document says in words and its other facts, then its totals. */
 export function SheetFoot({
   notes,
