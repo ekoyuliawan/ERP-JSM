@@ -7639,6 +7639,12 @@ type WithholdingCertificatePage struct {
 
 	// Total Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini
 	Total int `json:"total"`
+
+	// TotalAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalAmount Decimal4 `json:"total_amount"`
 }
 
 // WithholdingCertificatePayment defines model for WithholdingCertificatePayment.

@@ -150,6 +150,8 @@ function serve(initial: WithholdingCertificate[]): {
       return response(200).json({
         items,
         total: items.length,
+        // Of every page, which the rows of this one do not add up to.
+        total_amount: '9000000.5',
         currency: { code: 'IDR', minor_unit: 2 },
       });
     }),
@@ -270,6 +272,18 @@ describe('Bukti Potong', () => {
     expect(done.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
     expect(done.getByText('0001234-26')).toBeInTheDocument();
     expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('menjumlahkan PPh 23 semua halaman di kaki daftar, seperti dihitung server', async () => {
+    await openAs();
+    await screen.findByText(text.total(4));
+
+    // The one sum and the box that holds the sums read alike.
+    expect(
+      screen.getAllByText(
+        amountText(`${messages.documentList.totals} ${text.amountLabel} 9.000.000,50`),
+      ),
+    ).not.toHaveLength(0);
   });
 
   it('menyebut Bukti Potongnya pada kotak centang tiap baris', async () => {
@@ -818,6 +832,7 @@ describe('Bukti Potong', () => {
         return response(200).json({
           items,
           total: items.length,
+          total_amount: '0',
           currency: { code: 'IDR', minor_unit: 2 },
         });
       }),
@@ -854,6 +869,7 @@ describe('Bukti Potong', () => {
           return response(200).json({
             items: written() === 0 ? [write.item] : [],
             total: written() === 0 ? 51 : 50,
+            total_amount: '0',
             currency: { code: 'IDR', minor_unit: 2 },
           });
         }),
@@ -1133,6 +1149,7 @@ describe('Daftar Bukti Potong yang sedang atau gagal dimuat', () => {
         return response(200).json({
           items: [],
           total: 0,
+          total_amount: '0',
           currency: { code: 'IDR', minor_unit: 2 },
         });
       }),

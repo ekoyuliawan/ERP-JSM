@@ -35,6 +35,7 @@ export const certificates: Schemas['WithholdingCertificatePage'] = {
     previous_numbers: [],
   })),
   total: 2,
+  total_amount: '480000',
   currency: idr,
 };
 

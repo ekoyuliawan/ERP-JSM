@@ -97,7 +97,7 @@ func (s *Server) ListWithholdingCertificates(ctx context.Context, request gen.Li
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListWithholdingCertificates200JSONResponse{Items: toWithholdingCertificates(page.Items, customers), Total: int(page.Total), Currency: toCurrency(page.Currency)}, nil
+	return gen.ListWithholdingCertificates200JSONResponse{Items: toWithholdingCertificates(page.Items, customers), Total: int(page.Total), TotalAmount: page.TotalAmount, Currency: toCurrency(page.Currency)}, nil
 }
 
 func (s *Server) GetWithholdingCertificateFilterOptions(ctx context.Context, _ gen.GetWithholdingCertificateFilterOptionsRequestObject) (gen.GetWithholdingCertificateFilterOptionsResponseObject, error) {

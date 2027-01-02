@@ -97,10 +97,24 @@ func TestPostingACustomerPaymentMakesOnePendingCertificatePerPPh23AllocationAndV
 		t.Errorf("second certificate kind = %s, want OPENING_RECEIVABLE", c.Invoice.Kind)
 	}
 
+	if got := w.certificateTotal(t, ""); got != "260000" {
+		t.Errorf("total PPh 23 = %s, want 260000", got)
+	}
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-04-02", "Salah input")
+	if got := w.certificateTotal(t, ""); got != "0" {
+		t.Errorf("total PPh 23 after the void = %s, want 0", got)
+	}
 	if got := w.certificates(t, url.Values{}); len(got) != 0 {
 		t.Errorf("certificates after the void = %s, want none: the PENDING ones go with the payment", summaries(got))
 	}
+}
+
+// certificateTotal is the PPh 23 the list adds up over every page of what `query` finds.
+func (w world) certificateTotal(t *testing.T, query string) string {
+	t.Helper()
+	return decodeInto[struct {
+		TotalAmount string `json:"total_amount"`
+	}](t, w.mustOK(t, call(t, http.MethodGet, w.srv.URL+withholdingCertificates+"?"+query, nil, w.admin))).TotalAmount
 }
 
 func (w world) receiveCertificates(t *testing.T, cookie *http.Cookie, number, date string, certificates ...withholdingCertificate) response {
@@ -313,6 +327,15 @@ func TestUnreceivedBuktiPotongAreAgedPerCustomerFromTheDayTheMoneyCameAndListedP
 	}](t, w.mustOK(t, page)); p.Currency.Code != "IDR" || len(p.Items) != 2 || p.Total != 6 || p.Items[0].WithheldDate != "2026-03-01" {
 		t.Errorf("second page of two = %d items of %d from %s, want 2 of 6 starting 2026-03-01: oldest receipt first", len(p.Items), p.Total, p.Items[0].WithheldDate)
 	}
+	// Over every page of what the filters leave, not the rows of this one.
+	for query, want := range map[string]string{
+		"page_size=2&page=2": "6300000", "status=PENDING&page_size=1": "5500000",
+		"customer_id=" + other.ID: "1600000", "date_from=2026-03-01&date_to=2026-03-16": "1400000",
+	} {
+		if got := w.certificateTotal(t, query); got != want {
+			t.Errorf("total PPh 23 of %s = %s, want %s", query, got, want)
+		}
+	}
 	for _, query := range []string{"status=DONE", "date_from=2026-04-01&date_to=2026-03-01"} {
 		if res := call(t, http.MethodGet, w.srv.URL+withholdingCertificates+"?"+query, nil, w.admin); res.status != http.StatusUnprocessableEntity {
 			t.Errorf("list with %s: status %d, want 422", query, res.status)
@@ -478,5 +501,8 @@ func TestTheBuktiPotongListIsSearchedByItsDocumentsItsCustomerAndItsAmount(t *te
 	}](t, call(t, http.MethodGet, w.srv.URL+withholdingCertificates+"?page_size=1&search=sinar", nil, w.admin))
 	if found.Total != 2 {
 		t.Errorf("total = %d, want 2", found.Total)
+	}
+	if got := w.certificateTotal(t, "page_size=1&search=sinar"); got != "500000" {
+		t.Errorf("total PPh 23 of SINAR found = %s, want 500000", got)
 	}
 }

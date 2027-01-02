@@ -482,6 +482,14 @@ function WithholdingCertificates() {
             onSearch({ search: typed, page: 1 }, true);
           },
         }}
+        sums={
+          query.data === undefined || query.data.total === 0 || !rangeValid
+            ? undefined
+            : {
+                counted: text.total(query.data.total),
+                amounts: { amount: formatAmount(query.data.total_amount, minorUnit) },
+              }
+        }
         range={range}
         valid={rangeValid}
         filters={
