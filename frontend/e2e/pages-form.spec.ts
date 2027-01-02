@@ -2078,6 +2078,8 @@ test.describe('form Tagihan Vendor', () => {
         await page.clock.runFor(1_000);
         await page.mouse.move(0, 0);
         await page.clock.runFor(1_000);
+        // Asked of the isian: a tooltip on its way out still counts as visible.
+        await expect(amount).toHaveAccessibleDescription(/9\.999\.999\.999\.999\.999,00/);
         await expect(said).toBeVisible();
         await amount.press('Escape');
         await page.clock.runFor(1_000);

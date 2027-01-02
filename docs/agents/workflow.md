@@ -23,6 +23,7 @@ The skills this workflow uses are copied, unchanged, into `.claude/skills` (sour
 - **A PR that conflicts with `origin/main`**, or **two open tickets to compare**: `docs/agents/parallel-tickets.md`.
 - **A bug or flaky test**: `/diagnosing-bugs` until one command goes **red** on it, then fix it as a ticket.
 - **An issue that arrived raw** (a bug report or request nobody grilled): `/triage`. Never triage tickets `/to-tickets` filed; they are agent-ready already.
+- **The Project moves to another Claude account**: `docs/agents/move-account.md`.
 - **A Slice with no ticket left for an agent** (every sub-issue closed, or only `ready-for-human` ones open, which leave the spec open too): before anything else is planned, walk its cycle through the screens (`docs/agents/screen-walkthrough.md`), then `/retro` over the Slice's sessions and those of the fixes that walk led to, then `/improve-codebase-architecture` on the modules the Slice touched, then `/grill-with-docs` for the next Slice. It reads the sessions themselves (in a Project, the threads' transcripts through `list_threads` and `list_events`; a long page lands in a file, to query with a script). It starts by checking that the previous retro's incidents stayed fixed, and its PR brings two statuses up to date: the Status line of the Slice's ADRs, and **Checklist paritas** in `docs/research/accurate-ux.md`. A ticket that went sideways gets `/retro` in its own session first.
 
 `/implement-spec` is not used here: its parallel implementers can't stop to ask the user when a ticket leaves a decision open.
