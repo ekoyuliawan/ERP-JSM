@@ -359,6 +359,34 @@
   padding: var(--ant-margin-xs) var(--ant-page-padding) 0;
 }
 
+/* The row the keyboard is on, as a list marks it. */
+.box tbody tr:has([data-row-stop]:focus-visible) > td {
+  background: var(--ant-color-primary-bg);
+}
+
+/* Where the page itself scrolls, clear of the bar that stands over its end. */
+@media screen and (max-width: 1023.98px) {
+  .box tbody tr:has([data-row-stop]),
+  .box tbody [data-row-stop] {
+    scroll-margin-block: calc(var(--ant-list-foot-height) * 2);
+  }
+}
+
+/* The keys of a sheet's rows, shown from the width a list shows its own. */
+.keys {
+  display: none;
+}
+
+@media screen and (min-width: 1024px) {
+  .keys {
+    display: block;
+    flex: none;
+    padding: var(--ant-padding-xxs) var(--ant-page-padding);
+    background: var(--ant-color-bg-layout);
+    border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  }
+}
+
 /* What heads a part of a statement, or sums it up, is set apart from its lines. */
 .box tbody tr.band > td {
   background: var(--ant-color-bg-layout);

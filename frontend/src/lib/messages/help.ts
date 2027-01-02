@@ -188,6 +188,11 @@ export const help = {
         'Selisihnya harus 0. Centang baris yang sudah ada di rekening koran, dan periksa saldo rekening koran.',
     },
     {
+      question: 'Banyak baris yang harus dicocokkan?',
+      answer:
+        'Kotak di kepala kolom Cocok mencocokkan semua baris yang tampil. Shift lalu klik mencocokkan dari baris yang terakhir diklik sampai baris itu.',
+    },
+    {
       question: 'Ada baris yang belum tampil di rekening koran?',
       answer: 'Biarkan tidak dicentang. Baris itu terbawa ke rekonsiliasi berikutnya.',
     },
@@ -277,5 +282,13 @@ export const shortcuts = {
     openHint: 'buka',
     select: 'Pilih dokumennya',
     selectHint: 'pilih',
+  },
+  reconciliationRows: {
+    title: 'Di baris Rekonsiliasi Bank',
+    tick: 'Cocokkan baris atau lepas',
+    range: 'Cocokkan atau lepas dari baris terakhir diklik sampai baris ini',
+    // Beside the keys at the foot of the table, after them.
+    tickHint: 'cocokkan',
+    rangeHint: 'rentang',
   },
 } as const;

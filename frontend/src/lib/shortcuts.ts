@@ -176,6 +176,24 @@ export const selectingListShortcuts: typeof listShortcuts = {
   hints: [...listShortcuts.hints, { keys: 'Spasi', does: text.rows.selectHint }],
 };
 
+/** The keys of the lines of a Rekonsiliasi Bank being ticked: its list, and the hints under them. */
+export const reconciliationShortcuts: typeof listShortcuts = {
+  list: {
+    title: text.reconciliationRows.title,
+    shortcuts: [
+      { keys: ['↑', '↓'], does: text.rows.move },
+      { keys: ['Home', 'End'], does: text.rows.ends },
+      { keys: [text.form.spaceKey], does: text.reconciliationRows.tick },
+      { keys: ['Shift Klik'], does: text.reconciliationRows.range },
+    ],
+  },
+  hints: [
+    { keys: '↑↓', does: text.rows.moveHint },
+    { keys: text.form.spaceKey, does: text.reconciliationRows.tickHint },
+    { keys: 'Shift Klik', does: text.reconciliationRows.rangeHint },
+  ],
+};
+
 /** Where Ctrl P opens the page's own print rather than printing the screen. */
 export const printShortcuts: ShortcutList = {
   title: text.print.title,

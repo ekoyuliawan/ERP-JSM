@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { reconciliationShortcuts } from '../lib/shortcuts';
 import { admin, bankReconciliationReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
@@ -358,9 +359,11 @@ describe('Rekonsiliasi Bank', () => {
   // The radio itself is not under the pointer: its label, the tab, is.
   const tabLabel = (name: string) => screen.getByText(name, { selector: 'label span' });
   const tabText = (name: string) => lineTab(name).closest('label')?.textContent;
+  // The boxes of the rows, under the one in the column's head.
   const shownTicks = () =>
     within(screen.getByRole('table', { name: text.linesTitle }))
       .queryAllByRole('checkbox')
+      .filter((box) => box.closest('tbody') !== null)
       .map((box) => box.getAttribute('aria-label'));
   const bar = () => screen.getByRole('group', { name: messages.documentForm.barLabel });
   const searchBox = () => screen.getByRole('searchbox', { name: text.searchLabel });
@@ -1037,5 +1040,168 @@ describe('Rekonsiliasi Bank yang belum disimpan', () => {
     leave(router, '/sales/customers');
 
     await expectLeftWithoutQuestion();
+  });
+});
+
+describe('Rekonsiliasi Bank: banyak baris sekaligus', () => {
+  /** Five Penerimaan of 1.000 each, none ticked. */
+  const five: BankReconciliation = {
+    ...draft,
+    lines: [1, 2, 3, 4, 5].map((n) =>
+      line(`0190f1d2-0000-7000-8000-000000c002${String(n).padStart(2, '0')}`, {
+        entry_date: '2026-03-02',
+        source_number: `JV/2026/03/010${String(n)}`,
+        description: n % 2 === 0 ? 'Bunga' : 'Setoran',
+        side: 'DEBIT',
+        amount: '1000',
+      }),
+    ),
+  };
+  const box = (n: number) => tickBox(`JV/2026/03/010${String(n)}`, '1.000,00');
+  const ticks = () => [1, 2, 3, 4, 5].filter((n) => box(n).matches(':checked'));
+  const head = (count: number) => screen.getByRole('checkbox', { name: text.tickShown(count) });
+  const tab = (name: string) => screen.getByText(name, { selector: 'label span' });
+  // Searched on Enter at once, not after the pause that follows typing.
+  const searchFor = async (user: ReturnType<typeof userEvent.setup>, word: string) => {
+    const search = screen.getByRole('searchbox', { name: text.searchLabel });
+    await user.clear(search);
+    await user.type(search, `${word}{Enter}`);
+  };
+  const shiftClick = async (user: ReturnType<typeof userEvent.setup>, element: HTMLElement) => {
+    await user.keyboard('{Shift>}');
+    await user.click(element);
+    await user.keyboard('{/Shift}');
+  };
+
+  it('mencocokkan yang tampil saja dari kotak kepala, menurut tab dan kata cari', async () => {
+    const { user } = await openReconciliationAs();
+    await user.click(tab(text.views.unmatched));
+    await searchFor(user, 'Sewa');
+
+    await user.click(head(2));
+
+    // Still shown, as a line ticked by hand is, until a tab is chosen again.
+    expect(tickBox('JV/2026/03/0002', '1.000.000,00')).toBeChecked();
+    expect(tickBox('JV/2026/03/0002', '500.000,50')).toBeChecked();
+    expect(head(2)).toBeChecked();
+    // Only the Setoran of 2.000.000 is left in transit.
+    expect(summary(text.differenceLabel)).toBe('2.500.000,50');
+    await searchFor(user, '');
+    await user.click(tab(text.views.all));
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: text.save })).toBeEnabled();
+  });
+
+  it('setengah tercentang bila sebagian sudah cocok, mencentang semua, lalu melepas semua', async () => {
+    const { user } = await openReconciliationAs(admin, five);
+    expect(head(5)).not.toBeChecked();
+    expect(head(5)).not.toBePartiallyChecked();
+
+    await user.click(box(2));
+    expect(head(5)).toBePartiallyChecked();
+
+    await user.click(head(5));
+    expect(ticks()).toEqual([1, 2, 3, 4, 5]);
+    expect(head(5)).toBeChecked();
+
+    await user.click(head(5));
+    expect(ticks()).toEqual([]);
+    expect(head(5)).not.toBeChecked();
+  });
+
+  it('mencentang rentang dengan Shift, mengikuti keadaan baru baris yang diklik', async () => {
+    const { user } = await openReconciliationAs(admin, five);
+    // No click before it, so only the line itself.
+    await shiftClick(user, box(2));
+    expect(ticks()).toEqual([2]);
+
+    await shiftClick(user, box(4));
+    expect(ticks()).toEqual([2, 3, 4]);
+
+    // From the line last clicked, 4, to 3: unticked as 3 became.
+    await shiftClick(user, box(3));
+    expect(ticks()).toEqual([2]);
+  });
+
+  it('menghitung rentang menurut baris yang tampil, dan hanya baris itu bila awalnya tidak tampil', async () => {
+    const { user } = await openReconciliationAs(admin, five);
+    await user.click(box(1));
+    await searchFor(user, 'Setoran');
+
+    await shiftClick(user, box(5));
+    await searchFor(user, '');
+    // 2 and 4 were not shown, so they are left as they were.
+    expect(ticks()).toEqual([1, 3, 5]);
+
+    await searchFor(user, 'Bunga');
+    await shiftClick(user, box(4));
+    await searchFor(user, '');
+    expect(ticks()).toEqual([1, 3, 4, 5]);
+  });
+
+  it('berpindah baris dengan panah, mencentang dengan Spasi, dan satu perhentian Tab', async () => {
+    const { user } = await openReconciliationAs(admin, five);
+
+    // ↓ on a page just opened goes to the first line.
+    await user.keyboard('{ArrowDown}');
+    expect(box(1)).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(box(3)).toHaveFocus();
+    await user.keyboard(' ');
+    expect(ticks()).toEqual([3]);
+    await user.keyboard('{ArrowUp}');
+    expect(box(2)).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(box(5)).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(box(1)).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByRole('table', { name: text.linesTitle })).not.toContainElement(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    );
+  });
+
+  it('menyebut kuncinya di kaki tabel dan di Bantuan', async () => {
+    const { user } = await openReconciliationAs(admin, five);
+
+    for (const { does } of reconciliationShortcuts.hints) {
+      expect(screen.getByText(does)).toBeInTheDocument();
+    }
+    await user.keyboard('?');
+    const panel = screen.getByRole('complementary', { name: messages.help.title });
+    expect(within(panel).getByText(reconciliationShortcuts.list.title)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['tanpa izin mengubah', bankReconciliationReader, draft],
+    ['sesudah Selesai', admin, completed],
+  ])('mematikan kotak kepala %s, tanpa petunjuk kunci', async (_, me, reconciliation) => {
+    await openReconciliationAs(me, reconciliation);
+
+    expect(head(3)).toBeDisabled();
+    expect(
+      screen.queryByText(reconciliationShortcuts.hints[0]?.does ?? ''),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mematikan kotak kepala selagi menyimpan', async () => {
+    const held = deferred();
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ ...balancedDraft, version: 2 });
+      }),
+    );
+    await user.click(head(3));
+
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(head(3)).toBeDisabled();
+    held.resolve();
+    await waitFor(() => {
+      expect(head(3)).toBeEnabled();
+    });
   });
 });

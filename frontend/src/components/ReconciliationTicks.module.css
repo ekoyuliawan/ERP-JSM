@@ -1,0 +1,12 @@
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+}
+
+/* Nothing on paper can be pressed: the column keeps its name alone. */
+@media print {
+  .head .box {
+    display: none;
+  }
+}

@@ -195,6 +195,36 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       await expect(tabs).toBeHidden();
     });
 
+    test(`kotak kepala dan Shift klik rekonsiliasi mencocokkan banyak baris pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, `/cash-bank/reconciliations/${reconciliation.id}`, width);
+      const rows = page.locator('#baris tbody').getByRole('checkbox');
+      const ticked = page.locator('#baris tbody').getByRole('checkbox', { checked: true });
+      const all = await rows.count();
+      const head = page.getByRole('checkbox', { name: text.tickShown(all) });
+
+      await head.check();
+      await expect(ticked).toHaveCount(all);
+      await head.uncheck();
+      await expect(ticked).toHaveCount(0);
+
+      await rows.nth(1).click();
+      await rows.nth(4).click({ modifiers: ['Shift'] });
+      await expect(ticked).toHaveCount(4);
+      // A Shift click on a box drags no words with it.
+      expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
+
+      await page.emulateMedia({ media: 'print' });
+      await expect(head).toBeHidden();
+      await expect(
+        page.getByRole('columnheader', { name: text.tickedColumn, exact: false }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(messages.shortcuts.reconciliationRows.rangeHint, { exact: true }),
+      ).toBeHidden();
+    });
+
     test(`judul rekonsiliasi yang panjang tidak tertimpa isiannya pada ${String(width)}px`, async ({
       page,
     }) => {

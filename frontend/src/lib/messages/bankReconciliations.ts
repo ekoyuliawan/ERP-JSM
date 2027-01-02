@@ -40,6 +40,7 @@ export const bankReconciliations = {
   receiptColumn: 'Penerimaan',
   paymentColumn: 'Pengeluaran',
   tickLine: (number: string, amount: string) => `Centang ${number} ${amount}`,
+  tickShown: (total: number) => `Cocokkan ${count(total)} baris yang tampil`,
   searchLabel: 'Cari baris',
   searchPlaceholder: 'Nomor, keterangan, jumlah',
   /** Names the tabs that narrow the lines, and what each shows. */

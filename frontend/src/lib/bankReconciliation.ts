@@ -131,3 +131,20 @@ export function orderedTicks(
 export function sameTicks(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((id) => b.has(id));
 }
+
+/**
+ * The lines one click on a line's box sets: that line, or every line shown from `from`, the one
+ * last clicked, to it. Given with Shift only; a `from` no longer shown leaves that line alone.
+ */
+export function linesClicked(
+  shown: readonly string[],
+  from: string | undefined,
+  clicked: string,
+): readonly string[] {
+  const start = from === undefined ? -1 : shown.indexOf(from);
+  const end = shown.indexOf(clicked);
+  if (start === -1 || end === -1) {
+    return [clicked];
+  }
+  return shown.slice(Math.min(start, end), Math.max(start, end) + 1);
+}

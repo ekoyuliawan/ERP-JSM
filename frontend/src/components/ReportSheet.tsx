@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 
+import { useFirstRowKey } from '../hooks/useFirstRowKey';
+import { RowStopContext, useRowStops } from '../hooks/useRowStops';
 import { useScrollBox } from '../hooks/useScrollBox';
 import { workScrollerId } from '../lib/pageScroller';
+import type { KeyHint } from '../lib/shortcuts';
+import { KeyHints } from './KeyHints';
 import styles from './ReportSheet.module.css';
 import { ReportSheetContext } from './reportSheetContext';
 
@@ -57,6 +61,11 @@ interface ReportSheetProps {
   foot?: ReactNode;
   /** The final total stands at the end of the window also over few rows. */
   footAtEnd?: boolean;
+  /**
+   * The rows the arrows move among, by id, where each row has a control carrying `useRowStop`: the
+   * table is then one stop of the Tab key.
+   */
+  rows?: readonly string[] | undefined;
   children: ReactNode;
 }
 
@@ -64,8 +73,11 @@ interface ReportSheetProps {
  * The table of a report on screen: only this scrolls, under its column heads and above its final
  * total, and every table in it keeps a row to one line.
  */
-export function ReportSheet({ label, foot, footAtEnd = false, children }: ReportSheetProps) {
+export function ReportSheet({ label, foot, footAtEnd = false, rows, children }: ReportSheetProps) {
   const box = useScrollBox(label);
+  // Held here, so that moving the focus draws again only what reads the stop, not the table.
+  const { stop, ...stops } = useRowStops(rows ?? []);
+  useFirstRowKey(workScrollerId, stop !== undefined);
   return (
     <ReportSheetContext value>
       <div
@@ -73,10 +85,22 @@ export function ReportSheet({ label, foot, footAtEnd = false, children }: Report
         id={workScrollerId}
         data-scroll-restoration-id={workScrollerId}
         className={footAtEnd ? tallBox : styles.box}
+        {...(rows !== undefined && stops)}
       >
-        <div className={styles.content}>{children}</div>
+        <div className={styles.content}>
+          <RowStopContext value={stop}>{children}</RowStopContext>
+        </div>
       </div>
       {foot}
     </ReportSheetContext>
+  );
+}
+
+/** The keys that work on a sheet's rows, at the foot of its table where the window has room. */
+export function SheetKeys({ hints }: { hints: readonly KeyHint[] }) {
+  return (
+    <div className={styles.keys}>
+      <KeyHints hints={hints} />
+    </div>
   );
 }

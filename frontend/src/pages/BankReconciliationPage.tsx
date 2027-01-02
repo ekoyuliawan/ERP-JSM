@@ -2,7 +2,6 @@ import { getRouteApi } from '@tanstack/react-router';
 import {
   Alert,
   Button,
-  Checkbox,
   ConfigProvider,
   Input,
   Space,
@@ -16,6 +15,7 @@ import { useState } from 'react';
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
 import { QueueTabs } from '../components/ListBar';
+import { LineTick, ShownTick } from '../components/ReconciliationTicks';
 import { ListSearch } from '../components/ListSearch';
 import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
 import { ListNotices } from '../components/MasterList';
@@ -27,14 +27,14 @@ import { RequiredMark } from '../components/RequiredMark';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
-import { heldClass, ReportSheet } from '../components/ReportSheet';
+import { heldClass, ReportSheet, SheetKeys } from '../components/ReportSheet';
 import { SheetFigure } from '../components/SheetFigure';
 import { FigureGroup, stripFieldClass, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
-import { usePageHelp } from '../hooks/useScreenShortcuts';
+import { usePageHelp, useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -47,6 +47,7 @@ import {
   figuresOf,
   isLineFound,
   type LineView,
+  linesClicked,
   lineViews,
   orderedTicks,
   parseSignedAmount,
@@ -59,6 +60,7 @@ import { messages } from '../lib/messages';
 import { formatAmount, subtractAmounts } from '../lib/money';
 import { scrollWorkToTop } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
+import { reconciliationShortcuts } from '../lib/shortcuts';
 import { listBarTheme } from '../theme';
 
 const text = messages.bankReconciliations;
@@ -133,6 +135,9 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const [editedBalance, setEditedBalance] = useState<string>();
   const ticked = editedTicks ?? tickedIdsOf(reconciliation.lines);
   const [word, setWord] = useState('');
+  // Where a click with Shift starts from.
+  const [lastClicked, setLastClicked] = useState<string>();
+  useScreenShortcuts(editable ? reconciliationShortcuts.list : undefined);
   // A button that widens or clears the search leaves with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);
   // A line ticked or unticked stays on screen until a tab is chosen again, so no row moves under
@@ -242,29 +247,46 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'wrong';
   const difference = figures === undefined ? '' : format(figures.difference);
 
+  const shownIds = shown.map(({ id }) => id);
+  const tick = (ids: readonly string[], on: boolean) => {
+    // Each stays on screen until a tab is chosen again, however it was ticked.
+    setView(({ tab, touched }) => ({ tab, touched: new Set([...touched, ...ids]) }));
+    setEditedTicks((current) => {
+      const next = new Set(current ?? ticked);
+      for (const id of ids) {
+        if (on) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
+  };
+
   const columns: TableColumnsType<BankReconciliationLine> = [
     {
-      title: text.tickedColumn,
+      title: (
+        <ShownTick
+          total={shown.length}
+          matched={shownIds.filter((id) => ticked.has(id)).length}
+          disabled={!editable || change.isPending}
+          onChange={(on) => {
+            tick(shownIds, on);
+          }}
+        />
+      ),
       key: 'ticked',
       width: 80,
       render: (_, { id, source_number, amount }) => (
-        <Checkbox
-          // Where ↓ goes from the search.
-          data-row-stop={id}
-          aria-label={text.tickLine(source_number, format(amount))}
+        <LineTick
+          id={id}
+          label={text.tickLine(source_number, format(amount))}
           checked={ticked.has(id)}
           disabled={!editable || change.isPending}
-          onChange={(event) => {
-            setView(({ tab, touched }) => ({ tab, touched: new Set(touched).add(id) }));
-            setEditedTicks((current) => {
-              const next = new Set(current ?? ticked);
-              if (event.target.checked) {
-                next.add(id);
-              } else {
-                next.delete(id);
-              }
-              return next;
-            });
+          onChange={(on, withShift) => {
+            tick(linesClicked(shownIds, withShift ? lastClicked : undefined, id), on);
+            setLastClicked(id);
           }}
         />
       ),
@@ -477,7 +499,11 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           />
         </PageBar>
       </ConfigProvider>
-      <ReportSheet label={text.linesTitle}>
+      <ReportSheet
+        label={text.linesTitle}
+        rows={editable ? shownIds : undefined}
+        foot={editable && <SheetKeys hints={reconciliationShortcuts.hints} />}
+      >
         <Table<BankReconciliationLine>
           aria-label={text.linesTitle}
           rowKey="id"
