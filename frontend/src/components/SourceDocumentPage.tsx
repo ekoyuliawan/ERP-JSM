@@ -527,10 +527,14 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     </>
   );
 
+  // An action of the document's own does not call `start`, so what a step before it was refused
+  // for goes once the action is through: a success message and a failure never show together.
+  const ownDone = outcome?.mutation.isSuccess === true;
   // The head of an arranged page stays on screen however far down the page is, so the page scrolls
   // to why an action failed.
-  const refusal =
-    remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error;
+  const refusal = ownDone
+    ? undefined
+    : (remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error);
 
   const notices = (
     <Notices failure={refusal ?? undefined}>
@@ -564,7 +568,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         />
       )}
       <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
-        {remove.error !== null &&
+        {!ownDone &&
+          remove.error !== null &&
           (refusalAlert(remove.error, conflictOf(remove.variables), {
             marginBottom: token.marginMD,
           }) ?? (
@@ -575,7 +580,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               title={text.deleteFailed}
             />
           ))}
-        {transitions.map(({ mutation, rejected, failed }) => (
+        {(ownDone ? [] : transitions).map(({ mutation, rejected, failed }) => (
           <TransitionErrors
             key={rejected}
             error={mutation.error}

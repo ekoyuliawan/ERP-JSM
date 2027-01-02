@@ -7,12 +7,15 @@ import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { Dialog, DialogButtons } from './Dialog';
 import { FailureMessage } from './FailureMessage';
+import { PostingRecap, type RecapRow } from './PostingRecap';
 import { refusalAlert } from './RefusalAlert';
 
 const text = messages.manualJournals;
 
 interface RemoveReversalMarkDialogProps {
   number: string;
+  /** What is read back of the journal, as its number alone does not tell which it is. */
+  rows: readonly RecapRow[];
   /** Removes the mark; the dialog closes once it resolves and shows why if it rejects. */
   onRemove: () => Promise<unknown>;
   pending: boolean;
@@ -23,6 +26,7 @@ interface RemoveReversalMarkDialogProps {
 /** Asks before the mark Perlu dibalik is removed, which cannot be set again. */
 export function RemoveReversalMarkDialog({
   number,
+  rows,
   onRemove,
   pending,
   error,
@@ -62,7 +66,7 @@ export function RemoveReversalMarkDialog({
       destroyOnHidden
     >
       <div ref={focusCancel}>
-        <p>{text.removeMarkHelp}</p>
+        <PostingRecap rows={rows} help={text.removeMarkHelp} />
         <FailureMessage failure={error ?? undefined} mayFocus={mayFocus}>
           {error !== null &&
             (refusalAlert(error, text.removeMarkConflict, style) ?? (
@@ -73,8 +77,9 @@ export function RemoveReversalMarkDialog({
           <Button onClick={close}>
             {refused ? messages.sourceDocument('').close : messages.sourceDocument('').cancel}
           </Button>
+          {/* Red, as every step that cannot be undone. */}
           {!refused && (
-            <Button type="primary" loading={pending} onClick={() => void confirm()}>
+            <Button type="primary" danger loading={pending} onClick={() => void confirm()}>
               {text.removeMarkConfirm}
             </Button>
           )}

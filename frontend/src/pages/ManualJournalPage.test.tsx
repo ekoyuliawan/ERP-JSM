@@ -8,7 +8,7 @@ import { messages } from '../lib/messages';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
 import { admin, manualJournalReviewer, permissionDenied, signedInAs, without } from '../test/auth';
-import { chooseAction, moreActions } from '../test/cycle';
+import { chooseAction, confirmPosting, moreActions } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { bpo, cash, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -241,6 +241,10 @@ describe('Hapus tanda Perlu dibalik', () => {
     const dialog = await ask(user);
 
     expect(within(dialog).getByText(text.removeMarkHelp)).toBeInTheDocument();
+    // Which journal is meant, as the number alone does not tell.
+    for (const value of [formatDate('2026-12-10'), 'Gaji Desember', '1.500.000,50']) {
+      expect(within(dialog).getByText(value)).toBeInTheDocument();
+    }
     const cancel = within(dialog).getByRole('button', { name: cycle.cancel });
     await waitFor(() => {
       expect(cancel).toHaveFocus();
@@ -301,6 +305,46 @@ describe('Hapus tanda Perlu dibalik', () => {
       within(dialog).queryByRole('button', { name: text.removeMarkConfirm }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(text.markRemovedDone)).not.toBeInTheDocument();
+  });
+
+  it('tidak membiarkan kegagalan sebelumnya di samping pesan berhasil', async () => {
+    const journals = [manualJournal.submitted({ reverse_next_month: true })];
+    server.use(
+      http.post('/api/v1/manual-journals/{manualJournalId}/post', ({ response }) => {
+        // Someone else posted it first.
+        journals.push(marked());
+        return response.untyped(
+          Response.json(
+            { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+            { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        );
+      }),
+      http.post(
+        '/api/v1/manual-journals/{manualJournalId}/remove-reversal-mark',
+        ({ response }) => {
+          journals.push(removed());
+          return response(200).json(removed());
+        },
+      ),
+    );
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
+        response(200).json(journals.at(-1) ?? marked()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${documentId}`);
+    await confirmPosting(user);
+    await screen.findByText(cycle.conflictReloaded);
+    await screen.findByRole('heading', { name: cycle.detailTitle('JV/2026/12/0001') });
+
+    const dialog = await ask(user);
+    await user.click(within(dialog).getByRole('button', { name: text.removeMarkConfirm }));
+
+    await screen.findByText(text.markRemovedDone);
+    expect(screen.queryByText(cycle.conflictReloaded)).not.toBeInTheDocument();
   });
 
   it('menyebut kegagalan dan bisa dicoba lagi', async () => {

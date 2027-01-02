@@ -4323,7 +4323,7 @@ export interface paths {
     put?: never;
     /**
      * Menghapus tanda Perlu dibalik bulan berikutnya dari Jurnal Umum yang Belum dibalik
-     * @description Hapus tanda: hanya untuk jurnal yang Belum dibalik (POSTED, bertanda, tanpa pembalikan POSTED). Jurnal keluar dari antrean Belum dibalik dan peringatan Tutup periode, dan tanda tidak dapat dipasang lagi. Buku Besar, `version`, dan Jejak Dokumen tidak berubah, jadi tetap boleh walaupun Periode Fiskal jurnalnya sudah ditutup. Siapa dan kapan dicatat di `reversal_mark_removed_by` dan `reversal_mark_removed_at`.
+     * @description Hapus tanda: hanya untuk jurnal yang Belum dibalik (POSTED, bertanda, tanpa pembalikan POSTED). Jurnal keluar dari antrean Belum dibalik dan peringatan Tutup periode, dan tanda tidak dapat dipasang lagi. Buku Besar, `version`, dan `trail` tidak berubah, jadi tetap boleh walaupun Periode Fiskal jurnalnya sudah ditutup. Siapa dan kapan dicatat di `reversal_mark_removed_by` dan `reversal_mark_removed_at`, dan halaman detail menambahkannya ke Jejak Dokumen.
      */
     post: operations['removeManualJournalReversalMark'];
     delete?: never;

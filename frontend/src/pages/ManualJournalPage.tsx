@@ -26,7 +26,7 @@ import type { ManualJournal, ManualJournalLine, ManualJournalLink } from '../lib
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { compareAmounts, shownAmount, subtractAmounts } from '../lib/money';
+import { compareAmounts, formatAmount, shownAmount, subtractAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { documentPage, manualJournals } from '../lib/sourceDocuments';
 
@@ -106,6 +106,7 @@ function useJournalActions(journal: ManualJournal): DocumentActions {
             {
               key: 'remove-mark',
               label: text.removeMark,
+              danger: true,
               onSelect: () => {
                 removeMark.reset();
                 setUnmarking(true);
@@ -128,6 +129,14 @@ function useJournalActions(journal: ManualJournal): DocumentActions {
         {unmarking && (
           <RemoveReversalMarkDialog
             number={codeOf(journal)}
+            rows={[
+              { label: text.dateLabel, value: formatDate(journal.journal_date) },
+              { label: text.descriptionLabel, value: journal.description },
+              {
+                label: text.totalDebitLabel,
+                value: formatAmount(journal.total_debit, journal.currency.minor_unit),
+              },
+            ]}
             onRemove={() => removeMark.mutateAsync()}
             pending={removeMark.isPending}
             error={removeMark.error}
