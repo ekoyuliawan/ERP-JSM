@@ -12,8 +12,12 @@
   white-space: nowrap;
 }
 
-/* A head longer than what stands under it takes two lines, within the height of the row of heads
-   (`folds`). */
+/* A head longer than what stands under it takes two lines (`folds`). The row of heads is then a
+   little taller, so that neither line stands against its edge. */
+.scroller .table thead th:has(.folding) {
+  padding-block: calc(var(--ant-padding-xxs) / 2);
+}
+
 .scroller .table thead .folding {
   display: inline-block;
   width: min-content;
@@ -203,6 +207,10 @@
     overflow-y: auto;
     /* A row the keyboard goes to stops clear of the column heads. */
     scroll-padding-block-start: var(--ant-list-head-height);
+  }
+
+  .scroller:has(.folding) {
+    scroll-padding-block-start: calc(var(--ant-list-head-height) + var(--ant-padding-xxs));
   }
 
   .scroller .table thead th {
