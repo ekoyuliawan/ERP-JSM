@@ -218,11 +218,11 @@ UPDATE sls_customer_payments SET
     version                   = version + 1
 WHERE id = @id AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedCustomerPayments :one
--- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountCustomerPaymentsDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM sls_customer_payments
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: LockSalesInvoicesToSettle :many
 -- The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or

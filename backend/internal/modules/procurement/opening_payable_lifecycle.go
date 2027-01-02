@@ -74,8 +74,8 @@ func OpeningPayableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteOpeningPayable(ctx, store.DeleteOpeningPayableParams{ID: w.ID, Version: w.Version})
 			},
-			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedOpeningPayables(ctx, store.CountSubmittedOpeningPayablesParams{FromDate: from, ToDate: to})
+			CountDated: func(ctx context.Context, tx pgx.Tx, status finance.DocumentStatus, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountOpeningPayablesDated(ctx, store.CountOpeningPayablesDatedParams{Status: string(status), FromDate: from, ToDate: to})
 			},
 		}
 	}

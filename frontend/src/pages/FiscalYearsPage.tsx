@@ -14,8 +14,8 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd';
-import { Link, getRouteApi } from '@tanstack/react-router';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { Link, getRouteApi, linkOptions } from '@tanstack/react-router';
+import { type CSSProperties, type ReactNode, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
@@ -82,7 +82,13 @@ import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
 import { Controller } from '../lib/formController';
 import { unreversedBefore } from '../lib/manualJournalSearch';
 import { messages } from '../lib/messages';
-import { documentPermission, manualJournals, sourceDocuments } from '../lib/sourceDocuments';
+import {
+  type Destination,
+  type SourceDocumentAdapter,
+  documentPermission,
+  manualJournals,
+  sourceDocuments,
+} from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
@@ -132,6 +138,12 @@ function FiscalYearsContent() {
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { sentFrom, mayFocus } = useActionFocus();
+  // Only the next period to close is ever asked about, and only by whoever may close it.
+  useCloseWarnings(
+    me.data !== undefined && can(me.data, 'fiscal_period.update')
+      ? query.data?.closable_period_id
+      : undefined,
+  );
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -311,7 +323,7 @@ function PendingDocumentLinks({
           <Link
             key={document_type}
             className={wholeClass}
-            {...document.routes.submittedBetween(period.start_date, period.end_date)}
+            {...document.routes.datedBetween('SUBMITTED', period.start_date, period.end_date)}
           >
             {words}
           </Link>
@@ -325,44 +337,124 @@ function PendingDocumentLinks({
   );
 }
 
-/** What each kind of warning says, and the list that holds what it counts. */
-function warningText(period: FiscalPeriod) {
-  return {
-    UNREVERSED_JOURNALS: {
-      said: (total: number) => text.unreversed(total, formatDate(period.start_date)),
-      readBy: documentPermission(manualJournals, 'read'),
-      list: (
-        <Link
-          to="/finance/manual-journals"
-          search={{ page: 1, status: 'all', ...unreversedBefore(period.start_date) }}
-        >
-          {text.seeUnreversed}
-        </Link>
-      ),
-    },
-  } satisfies Record<FiscalPeriodCloseWarning['kind'], unknown>;
+/** One warning as a sentence, and the list that holds what it counts. */
+interface WarningLine {
+  said: string;
+  document: SourceDocumentAdapter;
+  list: Destination | undefined;
+}
+
+function warningLine(
+  period: FiscalPeriod,
+  { kind, document_type, count }: FiscalPeriodCloseWarning,
+): WarningLine | undefined {
+  if (kind === 'UNREVERSED_JOURNALS') {
+    return {
+      said: text.unreversed(count, formatDate(period.start_date)),
+      document: manualJournals,
+      list: linkOptions({
+        to: '/finance/manual-journals',
+        search: { page: 1, status: 'all', ...unreversedBefore(period.start_date) },
+      }),
+    };
+  }
+  // Every other kind counts one kind of document.
+  if (document_type === undefined) {
+    return undefined;
+  }
+  const document = sourceDocuments[document_type];
+  const { datedBetween, awaitingTaxInvoiceBetween } = document.routes;
+  const { start_date: from, end_date: to } = period;
+  switch (kind) {
+    case 'SUBMITTED_DOCUMENTS':
+      return {
+        said: text.submittedCounted(count, document.label),
+        document,
+        list: datedBetween('SUBMITTED', from, to),
+      };
+    case 'DRAFT_DOCUMENTS':
+      return {
+        said: text.draftCounted(count, document.label),
+        document,
+        list: datedBetween('DRAFT', from, to),
+      };
+    case 'MISSING_TAX_INVOICES':
+      return {
+        said: text.taxInvoiceCounted(count, document.label),
+        document,
+        list: awaitingTaxInvoiceBetween?.(from, to),
+      };
+  }
+}
+
+/** The warnings of one weight, under the sentence that says what they mean for the close. */
+function WarningList({
+  type,
+  title,
+  period,
+  warnings,
+}: {
+  type: 'error' | 'warning';
+  title: string;
+  period: FiscalPeriod;
+  warnings: FiscalPeriodCloseWarning[];
+}) {
+  const { token } = theme.useToken();
+  const me = useMe();
+  const titleId = useId();
+  if (warnings.length === 0) {
+    return null;
+  }
+  return (
+    <Alert
+      type={type}
+      showIcon
+      style={{ marginTop: token.marginSM }}
+      title={<span id={titleId}>{title}</span>}
+      description={
+        <ul aria-labelledby={titleId} style={{ margin: 0, paddingInlineStart: token.marginMD }}>
+          {warnings.map((warning) => {
+            const line = warningLine(period, warning);
+            if (line === undefined) {
+              return null;
+            }
+            const { said, document, list } = line;
+            // No link to a list the User would be refused; the line still counts them.
+            const read =
+              me.data !== undefined && can(me.data, documentPermission(document, 'read'));
+            return (
+              <li key={said} style={{ marginTop: token.marginXXS }}>
+                {read && list !== undefined ? <Link {...list}>{said}</Link> : said}
+              </li>
+            );
+          })}
+        </ul>
+      }
+    />
+  );
 }
 
 /**
- * What is worth knowing before closing period. It holds nothing back: the answer can be given while
- * it loads, and when it cannot be read.
+ * What is worth knowing before closing period. It holds nothing back by itself: the answer can be
+ * given while it loads, and when it cannot be read.
  */
 function CloseWarnings({ period }: { period: FiscalPeriod }) {
   const { token } = theme.useToken();
-  const me = useMe();
   const query = useCloseWarnings(period.id);
-  const said = warningText(period);
-  // Each answer stands as high as a warning of two lines, so the buttons do not move under the
-  // pointer when it arrives.
-  const room = { minHeight: token.controlHeight * 2 };
+  // Also while loading again after a failure, so Coba lagi stays on screen.
+  const failed = query.isError || (query.errorUpdateCount > 0 && query.data === undefined);
+  const warnings = query.data?.warnings ?? [];
+  const holding = warnings.filter(({ kind }) => kind === 'SUBMITTED_DOCUMENTS');
+  const others = warnings.filter(({ kind }) => kind !== 'SUBMITTED_DOCUMENTS');
+  const alone = { marginTop: token.marginSM };
   return (
-    <div role="status" style={{ marginTop: token.marginSM }}>
-      {query.isError ? (
+    <div role="status">
+      {failed ? (
         <Alert
           type="warning"
           showIcon
-          style={room}
-          title={text.unreversedFailed}
+          style={alone}
+          title={text.checkFailed}
           action={
             <Button size="small" loading={query.isFetching} onClick={() => void query.refetch()}>
               {text.retry}
@@ -370,25 +462,14 @@ function CloseWarnings({ period }: { period: FiscalPeriod }) {
           }
         />
       ) : query.data === undefined ? (
-        <Alert type="info" showIcon style={room} title={text.checkingUnreversed} />
-      ) : query.data.warnings.length === 0 ? (
-        <Alert type="info" showIcon style={room} title={text.noUnreversed} />
+        <Alert type="info" showIcon style={alone} title={text.checking} />
+      ) : warnings.length === 0 ? (
+        <Alert type="info" showIcon style={alone} title={text.nothingToCheck} />
       ) : (
-        query.data.warnings.map(({ kind, count }) => (
-          <Alert
-            key={kind}
-            type="warning"
-            showIcon
-            style={room}
-            // The link goes with the sentence: the box stays as low as the room kept for it.
-            title={
-              <>
-                {said[kind].said(count)}{' '}
-                {me.data !== undefined && can(me.data, said[kind].readBy) && said[kind].list}
-              </>
-            }
-          />
-        ))
+        <>
+          <WarningList type="error" title={text.holdsClose} period={period} warnings={holding} />
+          <WarningList type="warning" title={text.checkFirst} period={period} warnings={others} />
+        </>
       )}
     </div>
   );

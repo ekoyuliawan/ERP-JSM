@@ -184,11 +184,11 @@ UPDATE sls_customer_refunds SET
     version                   = version + 1
 WHERE id = @id AND version = @version AND status = 'POSTED';
 
--- name: CountSubmittedCustomerRefunds :one
--- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+-- name: CountCustomerRefundsDated :one
+-- What closing a Fiscal Period asks about: those in one status dated in it.
 SELECT count(*)
 FROM sls_customer_refunds
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+WHERE status = @status AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: DeleteCreditUsesOfRefund :exec
 -- A Void of the refund that drew the credit gives it back.
