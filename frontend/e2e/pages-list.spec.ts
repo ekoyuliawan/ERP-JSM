@@ -1871,6 +1871,22 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     });
   }
 
+  // What the User hid stays hidden: paper brings back only what the window left out (#814).
+  test('Ctrl P tidak mencetak kolom yang disembunyikan pengguna', async ({ page }) => {
+    const column = messages.apBills.billNumberLabel;
+    await openList(page, '/purchasing/bills', 1280);
+    await page.getByRole('button', { name: messages.documentList.view }).click();
+    await page.getByRole('checkbox', { name: column }).uncheck();
+    await page.keyboard.press('Escape');
+
+    const pdf = await page.pdf({ format: 'A4', margin: sheetMargin });
+
+    const paper = (await sheetsOf(pdf)).join('').replaceAll(/\s/g, '');
+    expect(paper).not.toContain(column.replaceAll(/\s/g, ''));
+    // The one the window left out is there.
+    expect(paper).toContain(messages.apBills.taxInvoiceColumn.replaceAll(/\s/g, ''));
+  });
+
   // Columns that come back make rows grow, which once cost a report its last ones (#645).
   test('Ctrl P daftar panjang dari jendela sempit memuat baris terakhirnya', async ({ page }) => {
     const list = asUsed('/api/v1/ap-bills', responses['/api/v1/ap-bills']) as {

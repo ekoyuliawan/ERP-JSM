@@ -304,7 +304,7 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(text, minorUnit, all, shown, figures?.parties.length === 0)}
+      columns={columns(text, minorUnit, printed, shown, figures?.parties.length === 0)}
       dataSource={figures === undefined ? undefined : rowsOf(figures.parties, text)}
       loading={loading}
       emptyText={text.empty}
