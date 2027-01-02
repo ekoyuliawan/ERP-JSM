@@ -15,7 +15,11 @@ interface CutTextProps {
   children?: ReactNode;
   /** For a row the keyboard cannot rest on: the text is a Tab stop while it is cut. */
   focusable?: boolean;
-  /** The whole says more than the row does, so the pointer is shown it also while nothing is cut. */
+  /**
+   * The whole says more than the row does, so the pointer is shown it also while nothing is cut,
+   * and it is what readers are given and paper prints. With `focusable`, the text is then a Tab
+   * stop also while nothing is cut.
+   */
   more?: boolean;
   /** Cut at the start: of a document's number, the end is what tells it from the next. */
   keepsEnd?: boolean;
@@ -46,9 +50,11 @@ export function CutText({
   );
   // Readers are given the `.said` text instead of the row's. What is hidden from them cannot hold the
   // focus, so the stop then stands around both.
-  const hidden = more === true && !beside;
+  const hidden = more === true;
   const stop =
-    cut || (focusable && beside) ? { tabIndex: 0, 'data-own-words': true as const } : undefined;
+    cut || (focusable && (beside || hidden))
+      ? { tabIndex: 0, 'data-own-words': true as const }
+      : undefined;
   // A table on paper may then keep each word in one piece (ListTable).
   const words = {
     ...(wordsFit(whole) && { 'data-short-words': true as const }),
@@ -75,29 +81,20 @@ export function CutText({
       </span>
     </Tooltip>
   );
-  if (beside) {
-    return (
-      <span className={styles.more}>
-        {shown}
-        <span className={styles.said}>
-          {rest.map((each, index) => (
-            <span key={index} className={styles.saidLine}>
-              {each}
-            </span>
-          ))}
-        </span>
-      </span>
-    );
-  }
-  if (!more) {
+  if (!beside && !hidden) {
     return shown;
   }
   // What the row leaves out is still read out, and printed.
   return (
-    <span className={styles.more} {...stop}>
+    <span className={styles.more} {...(hidden && stop)}>
       {shown}
-      <span className={styles.said} {...words}>
-        {whole}
+      <span className={styles.said} {...(hidden && words)}>
+        {hidden && <span className={styles.saidLine}>{whole}</span>}
+        {rest.map((each, index) => (
+          <span key={index} className={styles.saidLine}>
+            {each}
+          </span>
+        ))}
       </span>
     </span>
   );

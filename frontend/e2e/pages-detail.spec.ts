@@ -841,9 +841,9 @@ test.describe('detail dokumen', () => {
       const said = await note.boundingBox();
       expect((said?.x ?? 0) - (ppn?.x ?? 0) - (ppn?.width ?? 0)).toBeGreaterThanOrEqual(16);
       if (width === 1366) {
-        expect(
-          await cutBy(sheet.getByText(`JSA-PAM-01 — ${itemName}`, { exact: true })),
-        ).toBeLessThanOrEqual(0);
+        expect(await cutBy(sheet.getByText(itemName, { exact: true }).first())).toBeLessThanOrEqual(
+          0,
+        );
       }
     });
   }
@@ -1396,6 +1396,29 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     });
   }
 
+  // #834: a name as ordinary as the company's own is whole beside every column. Its code comes on
+  // hover, by keyboard, and on paper, as on the board, where a code beside it had no room.
+  test('nama Barang/Jasa 35 huruf utuh pada 1366px, kodenya tetap bisa dibaca', async ({
+    page,
+  }) => {
+    await opened(page, faktur);
+    const row = sheet(page).locator('tbody > tr[data-row-key]').first();
+    const shown = row.getByText(name, { exact: true }).first();
+
+    await expect(shown).toBeInViewport();
+    expect(await shown.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await shown.hover();
+    await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    // The first stop of its row, reached from the row itself.
+    await row.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
+    await page.emulateMedia({ media: 'print' });
+    await expect(row.getByText(`JSA-PAM-02 — ${name}`, { exact: true })).toBeInViewport();
+  });
+
   test('Deskripsi yang sama dengan nama tidak ditulis dua kali, dan Akun tetap bisa dibaca', async ({
     page,
   }) => {
@@ -1406,10 +1429,14 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     // Line 1: the Akun stands in the second row, in place of the Deskripsi. Without its label, so
     // the Akun itself is read in a narrow column.
     await expect(rows.nth(0).getByText(`4101 — ${akun.name}`, { exact: true })).toBeInViewport();
-    await expect(rows.nth(0).getByText(name, { exact: true })).not.toBeInViewport({ ratio: 0.5 });
+    // The name stands once on screen: the other is the Deskripsi, kept for paper.
+    await expect(rows.nth(0).getByText(name, { exact: true })).toHaveCount(2);
+    await expect(rows.nth(0).getByText(name, { exact: true }).last()).not.toBeInViewport({
+      ratio: 0.5,
+    });
     // Line 2: the Deskripsi stands there, and the Akun comes with the name.
     await expect(rows.nth(1).getByText(other, { exact: true })).toBeInViewport();
-    await rows.nth(1).getByText(`JSA-PAM-02 — ${name}`, { exact: true }).hover();
+    await rows.nth(1).getByText(name, { exact: true }).hover();
     await expect(page.getByRole('tooltip')).toContainText(account);
     // By keyboard too.
     await page.mouse.move(0, 0);

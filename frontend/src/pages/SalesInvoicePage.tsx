@@ -358,7 +358,8 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
 
 /**
  * A line's Barang/Jasa over its Deskripsi, or over its Akun where the Deskripsi only says the name
- * again; the Akun then comes with the name.
+ * again; the Akun then comes with the name. The row says the name, as on the board: its code comes
+ * with the name whole, which leaves the name its room (#834).
  */
 function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   const { item, description, revenue_account: revenue } = line;
@@ -371,7 +372,13 @@ function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   const other = description !== '' && !repeats;
   return (
     <LineName>
-      <LineText text={name} also={other && account !== undefined ? [account] : undefined} />
+      <LineText
+        text={name}
+        also={other && account !== undefined ? [account] : undefined}
+        more={item !== undefined}
+      >
+        {item?.name ?? name}
+      </LineText>
       {/* Paper has the Deskripsi of every line. */}
       {repeats && <PaperOnly>{description}</PaperOnly>}
       {other && <LineText row="second" text={description} />}
