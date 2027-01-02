@@ -44,8 +44,8 @@
   display: flex;
   /* Its lines are cut to the room beside the figures, so nothing said here turns the bar to
      another row, which would move it under the User and take it from the lines (#642, #773). The
-     room it asks for, in which a warning reads whole, is the same whatever it says. */
-  flex: 1 1 calc(var(--ant-field-name-width) + var(--ant-field-date-width));
+     room it asks for, that of a short sentence, is the same whatever it says. */
+  flex: 1 1 var(--ant-field-name-width);
   /* The mark is of the first line, not of the lines together. */
   align-items: flex-start;
   gap: var(--ant-margin-xs);

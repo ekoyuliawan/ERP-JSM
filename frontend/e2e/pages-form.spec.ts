@@ -376,6 +376,17 @@ test.describe('form dokumen', () => {
     await expect(cell).not.toHaveAttribute('data-whole');
   });
 
+  // What is said of a form stands beside its figures while there is room for a short sentence: a
+  // second row would move the figures down and take two rows of lines (#773).
+  for (const width of [1200, 1280]) {
+    test(`bilah bawah setinggi satu tingkat pada ${String(width)} × 900`, async ({ page }) => {
+      await openForm(page, width);
+
+      const { height } = (await bar(page).boundingBox()) ?? { height: Number.NaN };
+      expect(height).toBeLessThanOrEqual(64);
+    });
+  }
+
   // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
