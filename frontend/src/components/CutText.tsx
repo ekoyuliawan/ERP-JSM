@@ -17,10 +17,11 @@ interface CutTextProps {
   focusable?: boolean;
   /**
    * The whole says more than the row does, so the pointer is shown it also while nothing is cut,
-   * and it is what readers are given and paper prints. With `focusable`, the text is then a Tab
-   * stop also while nothing is cut.
+   * and it is what readers are given and paper prints. `stop`: what it says more is worth a Tab
+   * stop of a `focusable` text also while nothing is cut, and is shown for that stop alone, not for
+   * its row.
    */
-  more?: boolean;
+  more?: boolean | 'stop';
   /** Cut at the start: of a document's number, the end is what tells it from the next. */
   keepsEnd?: boolean;
   /**
@@ -44,15 +45,17 @@ export function CutText({
 }: CutTextProps) {
   const rest = also ?? [];
   const beside = rest.length > 0;
+  const says = more !== undefined && more !== false;
   const { ref, cut, open, onOpenChange } = useCutText(
     focusable ? whole : undefined,
-    more === true || beside,
+    says || beside,
+    more === 'stop' && !beside,
   );
   // Readers are given the `.said` text instead of the row's. What is hidden from them cannot hold the
   // focus, so the stop then stands around both.
-  const hidden = more === true;
+  const hidden = says;
   const stop =
-    cut || (focusable && (beside || hidden))
+    cut || (focusable && (beside || more === 'stop'))
       ? { tabIndex: 0, 'data-own-words': true as const }
       : undefined;
   // A table on paper may then keep each word in one piece (ListTable).

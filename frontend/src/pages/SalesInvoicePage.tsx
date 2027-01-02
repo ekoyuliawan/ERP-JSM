@@ -363,7 +363,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
  */
 function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   const { item, description, revenue_account: revenue } = line;
-  const name = item === undefined ? '–' : shared.refLabel(item.code, item.name);
+  const label = item === undefined ? '–' : shared.refLabel(item.code, item.name);
   const account =
     revenue === undefined
       ? undefined
@@ -373,11 +373,11 @@ function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   return (
     <LineName>
       <LineText
-        text={name}
+        text={label}
         also={other && account !== undefined ? [account] : undefined}
-        more={item !== undefined}
+        more={item === undefined ? false : 'stop'}
       >
-        {item?.name ?? name}
+        {item?.name ?? label}
       </LineText>
       {/* Paper has the Deskripsi of every line. */}
       {repeats && <PaperOnly>{description}</PaperOnly>}

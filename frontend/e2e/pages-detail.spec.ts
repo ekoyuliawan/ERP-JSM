@@ -1411,8 +1411,14 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
     await page.mouse.move(0, 0);
     await expect(page.getByRole('tooltip')).toBeHidden();
-    // The first stop of its row, reached from the row itself.
+    // A row the keyboard is sent to opens nothing for a name that is whole.
     await row.focus();
+    await expect(row).toBeFocused();
+    // Longer than the keyboard must rest on a row before the row's cut texts are shown.
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('tooltip').filter({ hasText: 'JSA-PAM-02' })).toHaveCount(0);
+    // The name is the one stop among the row's words; its Akun below, not cut, is none.
+    await expect(row.getByRole('cell').nth(1).locator('[tabindex="0"]')).toHaveCount(1);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
     await page.emulateMedia({ media: 'print' });
