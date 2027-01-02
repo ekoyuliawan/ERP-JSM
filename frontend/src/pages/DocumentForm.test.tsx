@@ -1497,7 +1497,7 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
     const choices = serveHeld();
     const user = userEvent.setup();
     await followCreateLink(user);
-    const { setTimeout: start } = window;
+    const start = setTimeout.bind(window);
     const waiting: (() => void)[] = [];
     vi.stubGlobal('setTimeout', (run: () => void, wait?: number) => {
       if (wait === undefined) {
