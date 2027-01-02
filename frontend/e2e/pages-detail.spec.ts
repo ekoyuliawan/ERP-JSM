@@ -1396,34 +1396,66 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     });
   }
 
-  // #834: a name as ordinary as the company's own is whole beside every column. Its code comes on
-  // hover, by keyboard, and on paper, as on the board, where a code beside it had no room.
-  test('nama Barang/Jasa 35 huruf utuh pada 1366px, kodenya tetap bisa dibaca', async ({
+  // #834: a name as ordinary as the company's own is whole beside every column, and its code is in
+  // sight under it, as people match a line by it.
+  test('nama Barang/Jasa 35 huruf utuh pada 1366px, dengan kodenya selalu terlihat', async ({
     page,
   }) => {
     await opened(page, faktur);
-    const row = sheet(page).locator('tbody > tr[data-row-key]').first();
-    const shown = row.getByText(name, { exact: true }).first();
+    const rows = sheet(page).locator('tbody > tr[data-row-key]');
 
-    await expect(shown).toBeInViewport();
-    expect(await shown.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    await shown.hover();
-    await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
-    await page.mouse.move(0, 0);
-    await expect(page.getByRole('tooltip')).toBeHidden();
-    // A row the keyboard is sent to opens nothing for a name that is whole.
-    await row.focus();
-    await expect(row).toBeFocused();
-    // Longer than the keyboard must rest on a row before the row's cut texts are shown.
-    await page.waitForTimeout(500);
-    await expect(page.getByRole('tooltip').filter({ hasText: 'JSA-PAM-02' })).toHaveCount(0);
-    // The name is the one stop among the row's words; its Akun below, not cut, is none.
-    await expect(row.getByRole('cell').nth(1).locator('[tabindex="0"]')).toHaveCount(1);
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('tooltip')).toHaveText(`JSA-PAM-02 — ${name}`);
+    for (const row of [rows.nth(0), rows.nth(1)]) {
+      const shown = row.getByText(name, { exact: true }).first();
+      await expect(shown).toBeInViewport();
+      expect(await shown.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(row.getByText('JSA-PAM-02', { exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    // The Deskripsi beside the code is whole, under Kuantitas and Harga satuan, and stops before
+    // what the row says of its Kode Pajak.
+    const description = rows.nth(1).getByText(other, { exact: true });
+    const words = await description.boundingBox();
+    const beside = await rows.nth(1).getByRole('cell').nth(4).boundingBox();
+    expect((words?.x ?? 0) + (words?.width ?? 0)).toBeLessThanOrEqual(beside?.x ?? 0);
+    await expect(description).toBeInViewport({ ratio: 1 });
+    // Also while the pointer gives the row's cells their colour.
+    await rows.nth(1).getByRole('cell').first().hover();
+    expect(
+      await description.evaluate((el) => {
+        const { right, top, height } = el.getBoundingClientRect();
+        const found = document.elementFromPoint(right - 1, top + height / 2);
+        // What is drawn there is the line's own text, not a cell over it.
+        return found !== null && found.closest('td')?.contains(el) === true;
+      }),
+    ).toBe(true);
     await page.emulateMedia({ media: 'print' });
-    await expect(row.getByText(`JSA-PAM-02 — ${name}`, { exact: true })).toBeInViewport();
+    await expect(rows.nth(1).getByText('JSA-PAM-02', { exact: true })).toBeInViewport({ ratio: 1 });
   });
+
+  for (const width of [1200, 1366]) {
+    test(`Deskripsi panjang di baris kedua berhenti sebelum Kode Pajak pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const long = `${other}, ${other}, ${other}`;
+      await opened(
+        page,
+        {
+          ...faktur,
+          body: {
+            ...invoice,
+            lines: invoice.lines.map((each) => ({ ...each, description: long })),
+          },
+        },
+        { width, height: 650 },
+      );
+      const row = sheet(page).locator('tbody > tr[data-row-key]').first();
+
+      const text = row.getByText(long, { exact: true }).first();
+      const edge = await text.evaluate((el) => el.parentElement?.getBoundingClientRect().right);
+      // The Kode Pajak's words start 8px inside their cell, 16px from these at the least.
+      const beside = await row.getByRole('cell').nth(4).boundingBox();
+      expect((beside?.x ?? 0) - (edge ?? 0)).toBeGreaterThanOrEqual(8);
+    });
+  }
 
   test('Deskripsi yang sama dengan nama tidak ditulis dua kali, dan Akun tetap bisa dibaca', async ({
     page,
@@ -1442,7 +1474,7 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     });
     // Line 2: the Deskripsi stands there, and the Akun comes with the name.
     await expect(rows.nth(1).getByText(other, { exact: true })).toBeInViewport();
-    await rows.nth(1).getByText(name, { exact: true }).hover();
+    await rows.nth(1).getByText(name, { exact: true }).first().hover();
     await expect(page.getByRole('tooltip')).toContainText(account);
     // By keyboard too.
     await page.mouse.move(0, 0);

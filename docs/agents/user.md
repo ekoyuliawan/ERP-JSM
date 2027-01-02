@@ -13,7 +13,7 @@ What the user asked for, mostly after something went wrong. `CLAUDE.md` routes h
 ## Deciding
 
 - **A screen or a number that misleads** (Total 0,00 on a Draf) is fixed without asking, and reported with the reason (1 January 2027).
-- **Before offering a choice, look for the answer they already gave**: the project's memory, the ADRs, the issue. A new option that undoes an earlier decision says so, with the date of that decision and what changed since. #781 was offered as if it were new, and they chose against their own rule of the day before.
+- **Before offering a choice, look for the answer they already gave**: the project's memory, the ADRs, the issue. A new option that undoes an earlier decision says so, with the date of that decision and what changed since. #781 was offered as if it were new, and they chose against their own rule of the day before. Changing what an earlier decision or issue set needs its reason traced first, also a display choice; where none is recorded, say so (#834, 2 January 2027).
 - **A rule of accounting, tax or the business is theirs.** When nobody can confirm it, **A decision nobody at JSM can confirm** in `docs/agents/workflow.md` says how to recommend one.
 - Questions come all at once, each with a suggested answer, and the work that does not depend on them goes on. Questions for the Finance team are collected and passed on through the user.
 - Approve and Posting stay one document at a time (ADR 0026). #781 is looked at again only after the staff trial.

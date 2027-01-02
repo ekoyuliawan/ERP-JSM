@@ -49,6 +49,17 @@
   overflow-wrap: normal;
 }
 
+/* As far as the titles of the two columns after it are wide at the least, less the room kept
+   before the next column's words. Over their cells, also while the row has its own colour. */
+.reach > * {
+  position: relative;
+  z-index: 1;
+  /* As wide as its words, so nothing opens over the blank beside them. */
+  width: fit-content;
+  max-width: calc(100% + var(--ant-margin-xxl) * 3);
+  margin-inline-end: calc(var(--ant-margin-xxl) * -3);
+}
+
 .number,
 .kept {
   font-weight: var(--ant-font-weight-strong);
@@ -108,7 +119,8 @@
 }
 
 .figureNote,
-.code {
+.code,
+.itemCode {
   white-space: nowrap;
 }
 
@@ -223,6 +235,17 @@
   /* A sheet with margins is narrower than any screen: the name gives way, so Jumlah stays on it. */
   .name {
     min-width: 0;
+  }
+
+  .reach > * {
+    width: auto;
+    max-width: none;
+    margin-inline-end: 0;
+  }
+
+  .itemCode {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .first,

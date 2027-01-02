@@ -26,7 +26,7 @@
 
 1. At most one yellow button, the next step. Purple marks what is chosen or focused, and links; green, orange and red mark a state.
 2. A list, a report and a form with lines are as tall as the window from 1024px: only the table scrolls, under its column heads and above its totals. Nothing covers the row in focus.
-3. A row of a table is one line of text: 36px, and 30px where the window is at most 760px high. A long name ends in an ellipsis and is whole on hover and on focus; an amount is never cut or broken, and its column holds 13 digits.
+3. A row of a table is one line of text: 36px, and 30px where the window is at most 760px high. A long name ends in an ellipsis and is whole on hover and on focus; an amount is never cut or broken, and its column holds 13 digits. A code people match a line by, such as the Barang/Jasa code of a Faktur, is on screen in the second row under the name, never on hover or paper alone; where that row needs more room it runs under the empty second rows of the columns after it, and no row gets taller (2 January 2027, #834: the user left it to best practice).
 4. What a User chose, such as a hidden column, wins over what the width of the window would hide, and the control that shows the choice shows what is true.
 5. The bar at the foot of a form wraps instead of pushing its buttons out, tried with 13 digits from 1024 to 1440px.
 6. Nothing moves or flashes under the pointer or the focus: a control and all around it keep their size and place while pointed at, focused and pressed, and what belongs to the active line of a table has a fixed place outside the rows. A border AntD draws on hover counts: take it away for `:hover` too.

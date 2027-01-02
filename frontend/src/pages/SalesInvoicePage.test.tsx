@@ -184,7 +184,8 @@ describe('Detail Faktur Penjualan', () => {
     ).toBeInTheDocument();
 
     const service = within(lineRow('Jasa Outsourcing Maret'));
-    expect(service.getByText('JASA — Jasa Outsourcing')).toBeInTheDocument();
+    expect(service.getByText('Jasa Outsourcing')).toBeInTheDocument();
+    expect(service.getByText('JASA')).toBeInTheDocument();
     expect(service.getByText('2,5')).toBeInTheDocument();
     expect(service.getByText('Orang')).toBeInTheDocument();
     expect(service.getByText(amountText('100.001,00'))).toBeInTheDocument();

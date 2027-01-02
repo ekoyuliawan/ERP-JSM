@@ -13,10 +13,8 @@ const rest = 150;
  * `data-own-words` shows its own words, so the row's other texts stay shut while it has the focus.
  *
  * `measured` also tells whether that text is cut now, for one that takes the focus only then.
- * `more` shows it also while nothing is cut; with `ownOnly`, for the pointer and its own stop
- * alone.
  */
-export function useCutText(measured?: string, more = false, ownOnly = false) {
+export function useCutText(measured?: string, more = false) {
   const text = useRef<HTMLElement>(null);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -47,9 +45,8 @@ export function useCutText(measured?: string, more = false, ownOnly = false) {
       };
       const enter = ({ target }: FocusEvent) => {
         if (
+          (more || element.scrollWidth > element.clientWidth) &&
           target instanceof Element &&
-          (element.scrollWidth > element.clientWidth ||
-            (more && (!ownOnly || target.hasAttribute('data-own-words')))) &&
           target.matches(':focus-visible') &&
           (target.contains(element) || !target.hasAttribute('data-own-words'))
         ) {
@@ -76,7 +73,7 @@ export function useCutText(measured?: string, more = false, ownOnly = false) {
       };
       // Attached anew for other words: a box of the same size tells a ResizeObserver nothing.
     },
-    [measured, more, ownOnly],
+    [measured, more],
   );
 
   return {
