@@ -381,6 +381,57 @@ func (q *Queries) LockOpeningBills(ctx context.Context, ids []uuid.UUID) ([]Lock
 	return items, nil
 }
 
+const pendingPaymentsOfBills = `-- name: PendingPaymentsOfBills :many
+SELECT COALESCE(a.ap_bill_id, a.opening_payable_line_id)::uuid AS bill_id, p.id AS vendor_payment_id, p.draft_code,
+       (p.approved_at IS NOT NULL)::boolean AS approved, (a.cash + a.discount)::numeric AS settled
+FROM prc_vendor_payment_allocations a
+JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
+WHERE p.status = 'SUBMITTED' AND p.id <> $1
+  AND (a.ap_bill_id = ANY($2::uuid[]) OR a.opening_payable_line_id = ANY($2::uuid[]))
+ORDER BY p.draft_code, p.id
+`
+
+type PendingPaymentsOfBillsParams struct {
+	ExcludedDocumentID uuid.UUID
+	Ids                []uuid.UUID
+}
+
+type PendingPaymentsOfBillsRow struct {
+	BillID          uuid.UUID
+	VendorPaymentID uuid.UUID
+	DraftCode       string
+	Approved        bool
+	Settled         decimal.Decimal
+}
+
+// What each SUBMITTED Vendor Payment other than excluded_document_id is about to take off each bill,
+// approved or not. It reduces nothing until posted, and is told so a bill is not paid twice.
+func (q *Queries) PendingPaymentsOfBills(ctx context.Context, arg PendingPaymentsOfBillsParams) ([]PendingPaymentsOfBillsRow, error) {
+	rows, err := q.db.Query(ctx, pendingPaymentsOfBills, arg.ExcludedDocumentID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingPaymentsOfBillsRow
+	for rows.Next() {
+		var i PendingPaymentsOfBillsRow
+		if err := rows.Scan(
+			&i.BillID,
+			&i.VendorPaymentID,
+			&i.DraftCode,
+			&i.Approved,
+			&i.Settled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reductionsOfBills = `-- name: ReductionsOfBills :many
 SELECT bill_id, document_id, number, document_date, void_date, amount
 FROM prc_bill_reductions

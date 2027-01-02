@@ -4917,8 +4917,11 @@ type OpenBill struct {
 	Number string `json:"number"`
 
 	// Outstanding Sisa setelah semua pembayaran POSTED
-	Outstanding Decimal4           `json:"outstanding"`
-	PostingDate openapi_types.Date `json:"posting_date"`
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// PendingPayments Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini
+	PendingPayments []PendingVendorPayment `json:"pending_payments"`
+	PostingDate     openapi_types.Date     `json:"posting_date"`
 
 	// Total Utang ke Vendor
 	Total            Decimal4 `json:"total"`
@@ -5412,6 +5415,17 @@ type PendingDocument struct {
 
 	// DocumentType Jenis Dokumen Sumber
 	DocumentType SourceDocumentType `json:"document_type"`
+}
+
+// PendingVendorPayment Pembayaran Vendor lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat tagihan itu. Belum melunasi apa pun; diberitahukan agar tagihan tidak dibayar dua kali
+type PendingVendorPayment struct {
+	// Approved Sudah mendapat Persetujuan
+	Approved  bool   `json:"approved"`
+	DraftCode string `json:"draft_code"`
+
+	// Settled Tunai ditambah Potongan yang akan melunasi tagihan itu
+	Settled         Decimal4           `json:"settled"`
+	VendorPaymentId openapi_types.UUID `json:"vendor_payment_id"`
 }
 
 // Permission Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
@@ -7415,6 +7429,12 @@ type VendorPaymentAllocation struct {
 	// Discount Potongan
 	Discount Decimal4 `json:"discount"`
 	LineNo   int      `json:"line_no"`
+
+	// Outstanding Sisa tagihan sekarang, setelah semua pembayaran POSTED; hanya selama pembayaran ini DRAFT atau SUBMITTED
+	Outstanding *Decimal4 `json:"outstanding,omitempty"`
+
+	// PendingPayments Pembayaran SUBMITTED lain yang memuat tagihan ini; kosong setelah pembayaran ini POSTED atau VOIDED
+	PendingPayments []PendingVendorPayment `json:"pending_payments"`
 
 	// Settled Dilunasi, yaitu Tunai ditambah Potongan
 	Settled Decimal4 `json:"settled"`

@@ -13406,10 +13406,28 @@ components:
         due_date:
           type: string
           format: date
+    PendingVendorPayment:
+      description: Pembayaran Vendor lain yang berstatus SUBMITTED, disetujui maupun belum, dan sudah memuat tagihan itu. Belum melunasi apa pun; diberitahukan agar tagihan tidak dibayar dua kali
+      type: object
+      additionalProperties: false
+      required: [vendor_payment_id, draft_code, approved, settled]
+      properties:
+        vendor_payment_id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        approved:
+          description: Sudah mendapat Persetujuan
+          type: boolean
+        settled:
+          description: Tunai ditambah Potongan yang akan melunasi tagihan itu
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
     VendorPaymentAllocation:
       type: object
       additionalProperties: false
-      required: [line_no, bill, cash, discount, settled]
+      required: [line_no, bill, cash, discount, settled, pending_payments]
       properties:
         line_no:
           type: integer
@@ -13425,6 +13443,15 @@ components:
           description: Dilunasi, yaitu Tunai ditambah Potongan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa tagihan sekarang, setelah semua pembayaran POSTED; hanya selama pembayaran ini DRAFT atau SUBMITTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pending_payments:
+          description: Pembayaran SUBMITTED lain yang memuat tagihan ini; kosong setelah pembayaran ini POSTED atau VOIDED
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingVendorPayment"
     BillKind:
       description: Jenis tagihan terbuka yang dilunasi sebuah alokasi
       type: string
@@ -13646,7 +13673,7 @@ components:
       description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED, Uang Muka Vendor POSTED, atau satu baris Saldo Awal Utang POSTED yang masih bersisa
       type: object
       additionalProperties: false
-      required: [kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount]
+      required: [kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount, pending_payments]
       properties:
         kind:
           $ref: "#/components/schemas/BillKind"
@@ -13680,6 +13707,11 @@ components:
           description: Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon, tanpa diskon, atau bagi Uang Muka Vendor
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        pending_payments:
+          description: Pembayaran Vendor SUBMITTED yang sudah memuat tagihan ini
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingVendorPayment"
     OpenBillPage:
       type: object
       additionalProperties: false
