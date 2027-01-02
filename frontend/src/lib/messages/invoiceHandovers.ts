@@ -71,7 +71,7 @@ export const invoiceHandovers = {
   receivedLabel: 'Penerimaan dicatat',
   cancelledLabel: 'Dibatalkan',
   cancelReason: (reason: string) => `Alasan: ${reason}`,
-  trailTitle: 'Riwayat',
+  trailTitle: 'Jejak Dokumen',
   recordReceipt: 'Catat penerimaan',
   correctReceipt: 'Koreksi penerimaan',
   receiptTitle: (number: string) => `Catat penerimaan ${number}`,

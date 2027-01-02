@@ -84,8 +84,19 @@ export function useFittedColumns<Row>(
 
     // One pixel over, so a part of one does not draw an ellipsis.
     const sized = columns.map((column, index) => {
-      if (column.width !== 'amount' || column.words === undefined) {
+      if (column.words === undefined) {
         return column;
+      }
+      if (column.width !== 'amount') {
+        if (column.lends === undefined) {
+          return column;
+        }
+        // A width of its kind that no longer holds its words, as where a reader widens the spacing
+        // of letters, gives way: the table scrolls sideways rather than cut them (#780).
+        const before =
+          index === 0 ? Math.max(padding(index), pagePadding + token.paddingXXS) : padding(index);
+        const need = Math.ceil(longest(column) + before + 1);
+        return need > columnWidth(widths, column) ? { ...column, fitted: need } : column;
       }
       const total = sum.get(column.key);
       const need = Math.max(

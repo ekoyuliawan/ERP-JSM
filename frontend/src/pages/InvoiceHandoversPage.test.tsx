@@ -45,6 +45,24 @@ describe('Daftar Tanda Terima Faktur', () => {
     expect(screen.getByText('17 Mar 2026')).toBeInTheDocument();
   });
 
+  it('mencoret Total Tanda Terima yang dibatalkan', async () => {
+    serve();
+    server.use(
+      http.get('/api/v1/invoice-handovers', ({ response }) =>
+        response(200).json({
+          items: [handoverSummary({ status: 'CANCELLED' })],
+          total: 1,
+          summary: noHandoverSummary,
+        }),
+      ),
+    );
+    renderApp('/sales/invoice-handovers');
+
+    await screen.findByText(text.status.CANCELLED);
+    const total = screen.getByRole('cell', { name: /,00$/ });
+    expect(total.querySelector('del')).toHaveTextContent(total.textContent);
+  });
+
   it('menyaring menurut Pelanggan dan status', async () => {
     const user = userEvent.setup();
     const asked = serve();

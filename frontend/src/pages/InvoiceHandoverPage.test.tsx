@@ -96,10 +96,10 @@ describe('Rincian Tanda Terima Faktur', () => {
     expect(screen.getByText(text.voidedInvoice)).toBeInTheDocument();
   });
 
-  it('menulis Riwayat sebagai nama langkah, waktunya, lalu nama Usernya', async () => {
+  it('menulis Jejak Dokumen sebagai nama langkah, waktunya, lalu nama Usernya', async () => {
     await open(receivedHandover());
 
-    const trail = within(screen.getByRole('region', { name: text.trailTitle }));
+    const trail = within(screen.getByRole('region', { name: 'Jejak Dokumen' }));
     expect(trail.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
       `${text.createdLabel}${formatDateTime('2026-03-15T02:00:00Z')}${admin.name}`,
       `${text.receivedLabel}${formatDateTime('2026-03-17T03:00:00Z')}${admin.name}`,

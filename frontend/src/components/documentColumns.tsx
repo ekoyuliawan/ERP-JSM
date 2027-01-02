@@ -173,7 +173,7 @@ export function dateColumn<Row>(
   };
 }
 
-/** An amount of a document's list; a Dibatalkan Source Document's is struck through. */
+/** An amount of a document's list; a Dibatalkan document's is struck through. */
 export function amountColumn<Row extends { status: string; currency: { minor_unit: number } }>(
   key: string,
   title: string,
@@ -191,7 +191,8 @@ export function amountColumn<Row extends { status: string; currency: { minor_uni
     render: (row) => (
       <Amount
         shown={formatAmount(of(row), row.currency.minor_unit)}
-        struck={row.status === 'VOIDED'}
+        // A Source Document is voided, a Tanda Terima cancelled: both read Dibatalkan.
+        struck={row.status === 'VOIDED' || row.status === 'CANCELLED'}
       />
     ),
   };

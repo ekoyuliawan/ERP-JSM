@@ -1770,6 +1770,30 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
       )
       .then((cut) => [...new Set(cut.filter(words))]);
 
+  // WCAG 1.4.12: a reader may widen the spacing of letters and words. The table then scrolls
+  // sideways, but which row it is and where it stands are still read whole (#780).
+  for (const route of ['/sales/invoices', '/sales/invoice-handovers', '/finance/manual-journals']) {
+    test(`Kode dan status ${route} utuh saat jarak huruf dilebarkan`, async ({ page }) => {
+      await openList(page, route, 1366);
+      await page.addStyleTag({
+        content:
+          '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+      });
+      const states: readonly string[] = [
+        ...Object.values(messages.documentStatus),
+        ...Object.values(messages.settlement.status),
+        ...Object.values(messages.invoiceHandovers.status),
+        messages.documentForm.incompleteLabel,
+      ];
+      await expect
+        .poll(() =>
+          cutAmong(page, (text) => states.includes(text) || /^(DRAFT-|[A-Z]+\/)/.test(text)),
+        )
+        .toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
   // Faktur Penjualan is not among them at 1280px: its Faktur Pajak stays there (board Daftar-1280).
   for (const [route, narrow] of [
     ['/sales/invoices', [1200, 1024]],

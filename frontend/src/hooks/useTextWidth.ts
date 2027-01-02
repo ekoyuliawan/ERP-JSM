@@ -4,6 +4,21 @@ import { textWidth } from '../lib/textWidth';
 
 let faces = 0;
 
+/**
+ * Words set as the page sets them, whose box grows when a reader widens the spacing of letters or
+ * words (WCAG 1.4.12).
+ */
+function spacingProbe() {
+  const probe = document.createElement('span');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.whiteSpace = 'pre';
+  probe.textContent = 'a b c d e f g h';
+  document.body.append(probe);
+  return probe;
+}
+
 function subscribe(changed: () => void) {
   // jsdom has no fonts to wait for.
   const fonts = 'fonts' in document ? document.fonts : undefined;
@@ -12,12 +27,27 @@ function subscribe(changed: () => void) {
     changed();
   };
   fonts?.addEventListener('loadingdone', arrived);
+  const probe = spacingProbe();
+  let width: number | undefined;
+  const spacing = new ResizeObserver(([entry]) => {
+    const now = entry?.contentRect.width;
+    // Its first report is of the width it starts with.
+    if (width !== undefined && now !== width) {
+      arrived();
+    }
+    width = now;
+  });
+  spacing.observe(probe);
   return () => {
     fonts?.removeEventListener('loadingdone', arrived);
+    spacing.disconnect();
+    probe.remove();
   };
 }
 
-/** Changes when a font arrives, after which words measured in its stead are measured again. */
+/**
+ * Changes when a font arrives or the spacing of text changes, after which words are measured again.
+ */
 export function useFontsArrived(): number {
   return useSyncExternalStore(subscribe, () => faces);
 }

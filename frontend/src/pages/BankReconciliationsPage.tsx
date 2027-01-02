@@ -48,14 +48,16 @@ function columns(minorUnit: number): ListColumn<BankReconciliationSummary>[] {
       key: 'cash-account',
       title: text.cashAccountLabel,
       width: 'name',
+      words: ({ cash_account }) => cash_account.name,
+      weight: 'strong',
       render: ({ id, cash_account, statement_date }) => (
         <RowLink
           id={id}
           to={detail({ id })}
-          label={text.openLabel(cash_account.code, formatDate(statement_date))}
+          label={text.openLabel(cash_account.name, formatDate(statement_date))}
         >
           <CutText whole={messages.documentForm.refLabel(cash_account.code, cash_account.name)}>
-            {cash_account.code}
+            {cash_account.name}
           </CutText>
         </RowLink>
       ),
@@ -80,6 +82,10 @@ function columns(minorUnit: number): ListColumn<BankReconciliationSummary>[] {
       key: 'status',
       title: text.statusLabel,
       width: 'status',
+      words: ({ status }) => text.status[status],
+      weight: 'medium',
+      mark: true,
+      lends: true,
       render: ({ status }) => <BankReconciliationStatusLabel status={status} />,
     },
     nameColumn('completed-by', text.completedByLabel, ({ completed_by }) => completed_by?.name),
