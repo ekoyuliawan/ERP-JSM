@@ -2,7 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { NumberInput, RefSelect } from '../components/DocumentFormFields';
+import { RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentPartProps,
@@ -11,7 +11,7 @@ import {
 import { DocumentTotals } from '../components/DocumentTotals';
 import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
 import { LoadFailed } from '../components/LoadFailed';
-import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { NominalHeaderLine } from '../components/MoneyHeaderFields';
 import { NominalTotal } from '../components/NominalTotal';
 import { SettledWarning } from '../components/SettledWarning';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
@@ -30,7 +30,7 @@ import {
   customerRefundValues,
   newCustomerRefundValues,
 } from '../lib/customerRefundForm';
-import { moneyHeaderControl, nominalControl } from '../lib/documentForm';
+import { nominalControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
 import { customerRefunds } from '../lib/sourceDocuments';
@@ -73,29 +73,12 @@ function RefundHeader({ form, options, currency }: PartProps) {
           />
         </HeaderField>
       </HeaderFields>
-      {/* Who and from which Rekening have a line of their own: a Rekening wide enough for its name
-          left Catatan alone on a second one (#806). */}
-      <HeaderFields short>
-        <MoneyHeaderFields
-          control={moneyHeaderControl(control)}
-          idPrefix={idPrefix}
-          text={text}
-          beside={
-            <HeaderField holds="amount">
-              <NumberInput
-                control={control}
-                idPrefix={idPrefix}
-                name="amount"
-                label={text.amountLabel}
-                id={`${idPrefix}-amount`}
-                required
-                width="100%"
-                format={(amount) => formatAmount(amount, currency.minor_unit)}
-              />
-            </HeaderField>
-          }
-        />
-      </HeaderFields>
+      <NominalHeaderLine
+        control={control}
+        idPrefix={idPrefix}
+        text={text}
+        minorUnit={currency.minor_unit}
+      />
       <HeaderNote>{text.help}</HeaderNote>
     </>
   );

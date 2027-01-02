@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
 import type { Control } from 'react-hook-form';
 
-import type { MoneyHeaderValues } from '../lib/documentForm';
-import { DateField } from './DocumentFormFields';
-import { HeaderField } from './HeaderFields';
+import {
+  type MoneyHeaderValues,
+  moneyHeaderControl,
+  type NominalValues,
+  nominalControl,
+} from '../lib/documentForm';
+import { formatAmount } from '../lib/money';
+import { DateField, NumberInput } from './DocumentFormFields';
+import { HeaderField, HeaderFields } from './HeaderFields';
 import { NotesField } from './NotesField';
 import { TextField } from './TextField';
 
@@ -44,5 +50,46 @@ export function MoneyHeaderFields({ control, idPrefix, text, beside }: MoneyHead
       </HeaderField>
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </>
+  );
+}
+
+/**
+ * The MoneyHeaderFields of a document of one Nominal, on a line of their own under its choices: one
+ * of them a Rekening Kas/Bank wide enough for its name, which left Catatan alone on a second line
+ * (#806).
+ */
+export function NominalHeaderLine<Values extends MoneyHeaderValues & NominalValues>({
+  control,
+  idPrefix,
+  text,
+  minorUnit,
+}: {
+  control: Control<Values>;
+  idPrefix: string;
+  text: MoneyHeaderFieldsProps['text'] & { amountLabel: string };
+  minorUnit: number;
+}) {
+  return (
+    <HeaderFields short>
+      <MoneyHeaderFields
+        control={moneyHeaderControl(control)}
+        idPrefix={idPrefix}
+        text={text}
+        beside={
+          <HeaderField holds="amount">
+            <NumberInput
+              control={nominalControl(control)}
+              idPrefix={idPrefix}
+              name="amount"
+              label={text.amountLabel}
+              id={`${idPrefix}-amount`}
+              required
+              width="100%"
+              format={(amount) => formatAmount(amount, minorUnit)}
+            />
+          </HeaderField>
+        }
+      />
+    </HeaderFields>
   );
 }
