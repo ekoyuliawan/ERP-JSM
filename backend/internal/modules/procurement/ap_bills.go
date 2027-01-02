@@ -740,6 +740,11 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 				return none, fmt.Errorf("ap bill: %w", err)
 			}
 			settled := settlementOf(netPayable(row, row.TotalPph23), reductions[id])
+			pending, err := pendingPayments(ctx, q, uuid.Nil, []uuid.UUID{id})
+			if err != nil {
+				return none, fmt.Errorf("ap bill: %w", err)
+			}
+			settled.PendingPayments = pending[id]
 			settlement = &settled
 			if s.doc.deposit {
 				left, err := depositBalanceOf(ctx, q, id, row.Subtotal)

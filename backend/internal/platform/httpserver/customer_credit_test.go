@@ -29,6 +29,8 @@ type customerCredit struct {
 	Currency  currency       `json:"currency"`
 	Available string         `json:"available"`
 	Sources   []creditSource `json:"sources"`
+	// PendingRefunds are the Diajukan refunds about to draw the credit.
+	PendingRefunds []pendingRefund `json:"pending_refunds"`
 }
 
 func (w world) customerCredit(t *testing.T, c customer) customerCredit {

@@ -191,7 +191,7 @@ func toCashTransferSummary(d finance.CashTransferSummary) gen.CashTransferSummar
 // cashTransferFilter is what the list and its export keep.
 func cashTransferFilter(ctx context.Context, p gen.ListCashTransfersParams) finance.CashTransferFilter {
 	return finance.CashTransferFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, cashTransferSteps),
 		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

@@ -537,7 +537,13 @@ test.describe('detail dokumen', () => {
   }) => {
     const unpaid: Schemas['SalesInvoice'] = {
       ...worstOf(posted),
-      settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+      settlement: {
+        outstanding: '13320000',
+        status: 'UNPAID',
+        payments: [],
+        credit_notes: [],
+        pending_payments: [],
+      },
     };
     const path = `/api/v1/sales-invoices/${posted.id}`;
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -722,45 +728,162 @@ test.describe('detail dokumen', () => {
     });
   }
 
-  // The journal under the lines says the name too: cut, it read as far as half a word.
-  for (const width of [1200, 1366]) {
-    test(`Entri Jurnal menulis Pusat Biaya utuh pada ${String(width)}px`, async ({ page }) => {
-      const centre = {
-        id: '0190f1d2-0000-7000-8000-00000000c010',
-        code: 'OPS-JKT',
-        name: 'Operasional Jakarta',
-      };
-      const entry = posted.trail.journal_entry;
-      await openAsGiven(
-        page,
-        {
-          ...posted,
-          trail: {
-            ...posted.trail,
-            ...(entry && {
-              journal_entry: {
-                ...entry,
-                lines: entry.lines.map((each) => ({ ...each, cost_center: centre })),
-              },
-            }),
+  // #823: the journal is read right before Posting, so the Akun takes its room first.
+  const akunName = 'Beban Gaji dan Tunjangan Petugas Pengamanan A';
+  const centre = {
+    id: '0190f1d2-0000-7000-8000-00000000c010',
+    code: 'KMN-CKG',
+    name: 'Keamanan Cakung',
+  };
+  const memo = 'Pengamanan gudang Cakung, April 2027';
+  /** `posted` whose journal names a Pusat Biaya and a memo on every line, in 13 digits. */
+  const journalled = (name = akunName): Schemas['SalesInvoice'] => {
+    const entry = posted.trail.journal_entry;
+    return {
+      ...posted,
+      trail: {
+        ...posted.trail,
+        ...(entry && {
+          journal_entry: {
+            ...entry,
+            lines: entry.lines.map((each) => ({
+              ...each,
+              account: account('6110', name),
+              cost_center: centre,
+              memo,
+              amount_tx: huge,
+              amount_base: huge,
+            })),
           },
-        },
-        width,
-      );
-      const cell = page
-        .getByRole('region', { name: messages.sourceDocument('').journalEntryTitle })
-        .getByText('OPS-JKT — Operasional Jakarta')
-        .first();
-      await expect(cell).toBeVisible();
-      expect(
-        await cell.evaluate((el) => {
-          const column = el.closest('td');
-          return column ? column.scrollWidth - column.clientWidth : undefined;
         }),
-      ).toBeLessThanOrEqual(0);
-      expect((await clippedText(page)).filter((words) => words.startsWith('OPS-JKT'))).toEqual([]);
+      },
+    };
+  };
+  const journalRegion = (page: Page) =>
+    page.getByRole('region', { name: messages.sourceDocument('').journalEntryTitle });
+  const cutBy = (text: Locator) => text.evaluate((el) => el.scrollWidth - el.clientWidth);
+  const tallest = (rows: Locator) =>
+    rows.evaluateAll((all) => Math.max(...all.map((row) => row.getBoundingClientRect().height)));
+
+  for (const width of [1366, 1440]) {
+    test(`Entri Jurnal menulis nama Akun utuh dan Pusat Biaya sebagai kode pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      expect(akunName).toHaveLength(45);
+      await openAsGiven(page, journalled(), width);
+      const journal = journalRegion(page);
+      const name = journal.getByText(`6110 — ${akunName}`, { exact: true }).first();
+      await expect(name).toBeVisible();
+
+      expect(await cutBy(name)).toBeLessThanOrEqual(0);
+      expect(await tallest(journal.locator('tbody > tr[data-row-key]'))).toBeLessThanOrEqual(52);
+      const code = journal.getByText(centre.code, { exact: true }).first();
+      await code.focus();
+      await expect(page.getByRole('tooltip')).toHaveText(`${centre.code} — ${centre.name}`);
+      expect((await clippedText(page)).filter((words) => words.includes('9.999'))).toEqual([]);
     });
   }
+
+  test('keterangan jurnal yang tidak kebagian 88px tidak digambar, dan ikut nama Akun', async ({
+    page,
+  }) => {
+    const name = `${akunName} dan Kebersihan Gedung Kantor Pusat`;
+    await openAsGiven(page, journalled(name), 1200);
+    const journal = journalRegion(page);
+    await expect(journal.getByRole('table').first()).toBeVisible();
+
+    // Only read out: no box of it is drawn in the row.
+    await expect(journal.getByText(memo, { exact: true }).first()).not.toBeInViewport({
+      ratio: 0.5,
+    });
+    await journal.getByText(`6110 — ${name}`, { exact: true }).first().hover();
+    await expect(page.getByRole('tooltip')).toContainText(memo);
+  });
+
+  test('keterangan jurnal memakai sisa ruang nama Akun yang pendek', async ({ page }) => {
+    await openAsGiven(page, journalled('Kas'), 1366);
+    const text = journalRegion(page).getByText(memo, { exact: true }).first();
+
+    await expect(text).toBeInViewport({ ratio: 1 });
+    expect((await text.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(88);
+  });
+
+  // #823: its cancelled value stands under the amount, not in a column that took the name's room.
+  const itemName = 'Jasa Tenaga Pengamanan';
+  const creditNoted = (amount: string, cancelledValue: string): Schemas['SalesInvoice'] => ({
+    ...thirteenDigits,
+    lines: thirteenDigits.lines.map((each) => ({
+      ...each,
+      item: { ...line.item, code: 'JSA-PAM-01', name: itemName },
+      quantity: '10',
+      unit: 'Orang/Bulan',
+      unit_price: amount,
+      amount,
+      dpp_amount: amount,
+      ppn_amount: '7177500',
+      cancelled: cancelledValue,
+    })),
+  });
+  const cancelled = 'dibatalkan 6.525.000,00';
+
+  for (const width of [1200, 1280, 1366]) {
+    test(`faktur ber-Nota Kredit muat di kartunya pada ${String(width)}px`, async ({ page }) => {
+      expect(`JSA-PAM-01 — ${itemName}`).toHaveLength(35);
+      await openAsGiven(page, creditNoted('65250000', '6525000'), width);
+      const note = page.getByText(cancelled);
+      await expect(note).toBeVisible();
+
+      const sheet = page.locator('[data-sheet-lines]').first();
+      expect(
+        await sheet
+          .getByRole('table')
+          .last()
+          .evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)),
+      ).toBeLessThanOrEqual(1);
+      expect(await tallest(sheet.locator('tbody > tr[data-row-key]'))).toBeLessThanOrEqual(52);
+      expect((await clippedText(page)).filter((words) => words.includes('.000'))).toEqual([]);
+      // Where it stands out of Jumlah it is over nothing: 16px at least from the next figure.
+      const ppn = await sheet.getByText('7.177.500,00').first().boundingBox();
+      const said = await note.boundingBox();
+      expect((said?.x ?? 0) - (ppn?.x ?? 0) - (ppn?.width ?? 0)).toBeGreaterThanOrEqual(16);
+      if (width === 1366) {
+        expect(await cutBy(sheet.getByText(itemName, { exact: true }).first())).toBeLessThanOrEqual(
+          0,
+        );
+      }
+    });
+  }
+
+  test('nilai dibatalkan 13 digit terbaca utuh pada 1366px', async ({ page }) => {
+    await openAsGiven(page, {
+      ...thirteenDigits,
+      lines: thirteenDigits.lines.map((each) => ({ ...each, cancelled: huge })),
+    });
+
+    await expect(page.getByText('dibatalkan 9.999.999.999.999,00')).toBeInViewport({ ratio: 1 });
+    expect(
+      await page
+        .locator('[data-sheet-lines]')
+        .first()
+        .getByRole('table')
+        .last()
+        .evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)),
+    ).toBeLessThanOrEqual(1);
+    expect((await clippedText(page)).filter((words) => words.includes('9.999'))).toEqual([]);
+  });
+
+  test('kertas memuat Pusat Biaya, keterangan jurnal, dan nilai dibatalkan', async ({ page }) => {
+    const { lines: noted } = creditNoted('65250000', '6525000');
+    await openAsGiven(page, { ...journalled(), lines: noted }, 1366);
+    await expect(journalRegion(page).getByRole('table').first()).toBeVisible();
+
+    const paper = (await sheetsOf(await page.pdf({ format: 'A4' }))).join('\n');
+    const words = paper.replaceAll(/\s+/g, '');
+
+    for (const what of [centre.code, centre.name, memo, cancelled]) {
+      expect(words).toContain(what.replaceAll(/\s+/g, ''));
+    }
+  });
 
   // The same shape at every width: the time beside the step's name, the User under it.
   for (const width of [1280, 1366, 1920]) {
@@ -1279,6 +1402,67 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     });
   }
 
+  // #834: a name as ordinary as the company's own is whole beside every column, and its code is in
+  // sight under it, as people match a line by it.
+  test('nama Barang/Jasa 35 huruf utuh pada 1366px, dengan kodenya selalu terlihat', async ({
+    page,
+  }) => {
+    await opened(page, faktur);
+    const rows = sheet(page).locator('tbody > tr[data-row-key]');
+
+    for (const row of [rows.nth(0), rows.nth(1)]) {
+      const shown = row.getByText(name, { exact: true }).first();
+      await expect(shown).toBeInViewport();
+      expect(await shown.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(row.getByText('JSA-PAM-02', { exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    // The Deskripsi beside the code is whole, under Kuantitas and Harga satuan, and stops before
+    // what the row says of its Kode Pajak.
+    const description = rows.nth(1).getByText(other, { exact: true });
+    const words = await description.boundingBox();
+    const beside = await rows.nth(1).getByRole('cell').nth(4).boundingBox();
+    expect((words?.x ?? 0) + (words?.width ?? 0)).toBeLessThanOrEqual(beside?.x ?? 0);
+    await expect(description).toBeInViewport({ ratio: 1 });
+    // Also while the pointer gives the row's cells their colour.
+    await rows.nth(1).getByRole('cell').first().hover();
+    expect(
+      await description.evaluate((el) => {
+        const { right, top, height } = el.getBoundingClientRect();
+        const found = document.elementFromPoint(right - 1, top + height / 2);
+        // What is drawn there is the line's own text, not a cell over it.
+        return found !== null && found.closest('td')?.contains(el) === true;
+      }),
+    ).toBe(true);
+    await page.emulateMedia({ media: 'print' });
+    await expect(rows.nth(1).getByText('JSA-PAM-02', { exact: true })).toBeInViewport({ ratio: 1 });
+  });
+
+  for (const width of [1200, 1366]) {
+    test(`Deskripsi panjang di baris kedua berhenti sebelum Kode Pajak pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const long = `${other}, ${other}, ${other}`;
+      await opened(
+        page,
+        {
+          ...faktur,
+          body: {
+            ...invoice,
+            lines: invoice.lines.map((each) => ({ ...each, description: long })),
+          },
+        },
+        { width, height: 650 },
+      );
+      const row = sheet(page).locator('tbody > tr[data-row-key]').first();
+
+      const text = row.getByText(long, { exact: true }).first();
+      const edge = await text.evaluate((el) => el.parentElement?.getBoundingClientRect().right);
+      // The Kode Pajak's words start 8px inside their cell, 16px from these at the least.
+      const beside = await row.getByRole('cell').nth(4).boundingBox();
+      expect((beside?.x ?? 0) - (edge ?? 0)).toBeGreaterThanOrEqual(8);
+    });
+  }
+
   test('Deskripsi yang sama dengan nama tidak ditulis dua kali, dan Akun tetap bisa dibaca', async ({
     page,
   }) => {
@@ -1289,10 +1473,14 @@ test.describe('baris detail paling banyak dua baris teks', () => {
     // Line 1: the Akun stands in the second row, in place of the Deskripsi. Without its label, so
     // the Akun itself is read in a narrow column.
     await expect(rows.nth(0).getByText(`4101 — ${akun.name}`, { exact: true })).toBeInViewport();
-    await expect(rows.nth(0).getByText(name, { exact: true })).not.toBeInViewport({ ratio: 0.5 });
+    // The name stands once on screen: the other is the Deskripsi, kept for paper.
+    await expect(rows.nth(0).getByText(name, { exact: true })).toHaveCount(2);
+    await expect(rows.nth(0).getByText(name, { exact: true }).last()).not.toBeInViewport({
+      ratio: 0.5,
+    });
     // Line 2: the Deskripsi stands there, and the Akun comes with the name.
     await expect(rows.nth(1).getByText(other, { exact: true })).toBeInViewport();
-    await rows.nth(1).getByText(`JSA-PAM-02 — ${name}`, { exact: true }).hover();
+    await rows.nth(1).getByText(name, { exact: true }).first().hover();
     await expect(page.getByRole('tooltip')).toContainText(account);
     // By keyboard too.
     await page.mouse.move(0, 0);

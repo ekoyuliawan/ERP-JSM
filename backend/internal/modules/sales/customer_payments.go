@@ -111,6 +111,11 @@ type PaymentAllocation struct {
 	CreditUsed    decimal.Decimal
 	// Settled (Dilunasi) is Cash + Discount + PPh23Withheld + CreditUsed.
 	Settled decimal.Decimal
+	// Outstanding is what POSTED documents have left of the invoice now. Once the payment is POSTED or
+	// VOIDED it is nil and PendingPayments is empty.
+	Outstanding *decimal.Decimal
+	// PendingPayments are the other SUBMITTED payments naming the invoice.
+	PendingPayments []PendingPayment
 }
 
 // partyDocumentSortKeys are what the lists of a Customer's money documents sort by.
@@ -192,6 +197,8 @@ type OpenInvoice struct {
 	// the date asked: its percent of Outstanding up to the last discount day, and 0 after it, for an
 	// invoice whose term has no discount, and for an old invoice.
 	Discount decimal.Decimal
+	// PendingPayments are the SUBMITTED payments already naming the invoice.
+	PendingPayments []PendingPayment
 }
 
 // CustomerPayments are the Penerimaan Pelanggan, as Service gives them out. Submit moves a DRAFT to
@@ -428,12 +435,54 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 	return fields, nil
 }
 
+// invoiceStanding is how an invoice stands for a payment not posted yet.
+type invoiceStanding struct {
+	outstanding decimal.Decimal
+	pending     []PendingPayment
+}
+
+// allocationInvoiceID is the invoice an allocation names, a Sales Invoice or an old invoice.
+func allocationInvoiceID(a store.ListCustomerPaymentAllocationsRow) uuid.UUID {
+	if a.SalesInvoiceID != nil {
+		return *a.SalesInvoiceID
+	}
+	if a.OpeningReceivableLineID != nil {
+		return *a.OpeningReceivableLineID
+	}
+	return uuid.Nil
+}
+
+// invoiceStandings is how each invoice the allocations name stands for the payment paymentID.
+func invoiceStandings(
+	ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListCustomerPaymentAllocationsRow,
+) (map[uuid.UUID]invoiceStanding, error) {
+	ids := make([]uuid.UUID, 0, len(allocations))
+	for _, a := range allocations {
+		ids = append(ids, allocationInvoiceID(a))
+	}
+	reductions, err := invoiceReductions(ctx, q, paymentID, ids...)
+	if err != nil {
+		return nil, err
+	}
+	pending, err := pendingPayments(ctx, q, paymentID, ids...)
+	if err != nil {
+		return nil, err
+	}
+	standings := make(map[uuid.UUID]invoiceStanding, len(allocations))
+	for _, a := range allocations {
+		id := allocationInvoiceID(a)
+		standings[id] = invoiceStanding{outstanding: a.InvoiceTotal.Sub(finance.PostedTotal(reductions[id])), pending: pending[id]}
+	}
+	return standings, nil
+}
+
 // Get reads one with its allocations; ErrCustomerPaymentNotFound if none.
 func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPayment, error) {
 	var (
 		row      store.GetCustomerPaymentRow
 		rows     []store.ListCustomerPaymentAllocationsRow
 		required bool
+		standing map[uuid.UUID]invoiceStanding
 	)
 	trail, err := s.readWithTrail(ctx, "customer payment", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -449,6 +498,11 @@ func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPaymen
 		}
 		if rows, err = q.ListCustomerPaymentAllocations(ctx, id); err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read customer payment allocations: %w", err)
+		}
+		if status := finance.DocumentStatus(row.Status); status == finance.DocumentDraft || status == finance.DocumentSubmitted {
+			if standing, err = invoiceStandings(ctx, q, id, rows); err != nil {
+				return finance.DocumentTrailRecord{}, err
+			}
 		}
 		return paymentTrailRecord(row), nil
 	})
@@ -470,16 +524,15 @@ func (s customerPayments) Get(ctx context.Context, id uuid.UUID) (CustomerPaymen
 	allocations := make([]PaymentAllocation, 0, len(rows))
 	total, cash := decimal.Zero, decimal.Zero
 	for _, a := range rows {
-		invoice := InvoiceRef{Kind: InvoiceKind(a.InvoiceKind), Number: a.InvoiceNumber, InvoiceDate: a.InvoiceDate, DueDate: a.DueDate}
-		if a.SalesInvoiceID != nil {
-			invoice.ID = *a.SalesInvoiceID
-		} else if a.OpeningReceivableLineID != nil {
-			invoice.ID = *a.OpeningReceivableLineID
-		}
-		allocations = append(allocations, PaymentAllocation{
+		invoice := InvoiceRef{Kind: InvoiceKind(a.InvoiceKind), ID: allocationInvoiceID(a), Number: a.InvoiceNumber, InvoiceDate: a.InvoiceDate, DueDate: a.DueDate}
+		allocation := PaymentAllocation{
 			LineNo: a.LineNo, Invoice: invoice, Cash: a.Cash, Discount: a.Discount, PPh23Withheld: a.Pph23Withheld,
 			CreditUsed: a.CreditUsed, Settled: a.Settled,
-		})
+		}
+		if found, ok := standing[invoice.ID]; ok {
+			allocation.Outstanding, allocation.PendingPayments = &found.outstanding, found.pending
+		}
+		allocations = append(allocations, allocation)
 		total = total.Add(a.Settled)
 		cash = cash.Add(a.Cash)
 	}
@@ -635,6 +688,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		customer store.GetCustomerRow
 		currency finance.Currency
 		lines    []store.ListLinesOfSalesInvoicesRow
+		pending  map[uuid.UUID][]PendingPayment
 	)
 	// One snapshot, so the invoices, what payments settled of them and their lines are of one moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -645,6 +699,13 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		}
 		if rows, err = q.ListOpenInvoices(ctx, store.ListOpenInvoicesParams{CustomerID: customerID, AsOf: asOf}); err != nil {
 			return fmt.Errorf("list open invoices: %w", err)
+		}
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		if pending, err = pendingPayments(ctx, q, uuid.Nil, ids...); err != nil {
+			return err
 		}
 		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
 		if err != nil {
@@ -671,6 +732,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		invoice := OpenInvoice{
 			Kind: InvoiceKind(r.Kind), ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, DueDate: r.DueDate,
 			Total: r.Total, Outstanding: r.Outstanding, Discount: finance.EarlyPaymentDiscountOn(r.Outstanding, r.TermDiscountPercent, r.TermDiscountDays, r.InvoiceDate, asOf, currency),
+			PendingPayments: pending[r.ID],
 		}
 		if customer.WithholdsPph23 {
 			estimate := r.EstimatedPph23

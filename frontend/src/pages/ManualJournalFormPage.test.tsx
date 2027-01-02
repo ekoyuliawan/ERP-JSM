@@ -837,9 +837,10 @@ describe('Detail Jurnal Umum', () => {
     if (salaryRow === null || cashRow === null) {
       throw new Error('no journal entry lines');
     }
-    expect(
-      within(salaryRow).getByText(shared.refLabel('BPO', 'Business Process')),
-    ).toBeInTheDocument();
+    // The Pusat Biaya as its code, with its name read out beside it.
+    // The memo reads like that code.
+    expect(within(salaryRow).getAllByText('BPO')).toHaveLength(2);
+    expect(within(salaryRow).getByText('Business Process')).toBeInTheDocument();
     expect(within(salaryRow).getByText(amountText('1.500.000,50'))).toBeInTheDocument();
     expect(within(cashRow).getByText(amountText('1.500.000,50'))).toBeInTheDocument();
     // Each Account opens its General Ledger on the entry's date.

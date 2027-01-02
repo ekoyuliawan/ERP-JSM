@@ -27,6 +27,7 @@ export function LineText({
   also,
   row = 'first',
   more,
+  reaches = false,
   children = text,
 }: {
   text: string;
@@ -36,11 +37,21 @@ export function LineText({
   row?: 'first' | 'second' | 'number';
   /** `text` says more than the row does, such as the label of an Akun. */
   more?: boolean;
+  /**
+   * The second row runs on under the two columns after the name, which must have nothing there,
+   * such as Kuantitas and Harga satuan.
+   */
+  reaches?: boolean;
   /** What stands in the row, when it is more than the text or shorter. */
   children?: React.ReactNode;
 }) {
   return (
-    <div className={{ first: styles.first, second: styles.second, number: styles.kept }[row]}>
+    <div
+      className={`${{ first: styles.first, second: styles.second, number: styles.kept }[row] ?? ''} ${
+        reaches ? (styles.reach ?? '') : ''
+      }`}
+      {...(reaches && { 'data-reaches': '' })}
+    >
       <CutText
         whole={text}
         also={also}
@@ -57,6 +68,11 @@ export function LineText({
 /** A document's number as the first row of a LineName: on one line, and never cut. */
 export function LineNumber({ children }: { children: React.ReactNode }) {
   return <div className={styles.number}>{children}</div>;
+}
+
+/** The code of what a line is about, before the words under its name: never broken. */
+export function LineItemCode({ children }: { children: React.ReactNode }) {
+  return <span className={styles.itemCode}>{children}</span>;
 }
 
 /** A line's Account, with what the line says about itself under it. */
@@ -230,6 +246,19 @@ export function PaperOnly({ children }: { children: React.ReactNode }) {
 /** What a cell says under its main value, small. A `figure` is never broken over two lines. */
 export function LineNote({ figure, children }: { figure?: boolean; children: React.ReactNode }) {
   return <div className={figure === true ? styles.figureNote : styles.note}>{children}</div>;
+}
+
+/**
+ * A figure under the main value of the table's last column, which asks for no width of its own:
+ * where it is wider it stands out to the left, over the second row of the column before it, which
+ * must have none. Its label then takes no room from the line's name.
+ */
+export function LineSpill({ children }: { children: React.ReactNode }) {
+  return (
+    <div className={`${styles.figureNote ?? ''} ${styles.spill ?? ''}`}>
+      <span>{children}</span>
+    </div>
+  );
 }
 
 /** Under the lines: what the document says in words and its other facts, then its totals. */

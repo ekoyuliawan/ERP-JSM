@@ -505,6 +505,7 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		row      store.GetSalesInvoiceRow
 		rows     []store.ListSalesInvoiceLinesRow
 		reduced  map[uuid.UUID][]finance.Reduction
+		pending  map[uuid.UUID][]PendingPayment
 		cuts     []store.ListSalesInvoiceCreditNotesRow
 		toCancel []store.ListInvoiceLinesToCancelRow
 		deposits []store.ListSalesInvoiceDepositsRow
@@ -541,6 +542,9 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 			if reduced, err = invoiceReductions(ctx, q, uuid.Nil, id); err != nil {
 				return finance.DocumentTrailRecord{}, err
 			}
+			if pending, err = pendingPayments(ctx, q, uuid.Nil, id); err != nil {
+				return finance.DocumentTrailRecord{}, err
+			}
 			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
 			}
@@ -573,6 +577,9 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		return SalesInvoice{}, err
 	}
 	settlement := invoiceSettlement(row, reduced[id], cuts)
+	if settlement != nil {
+		settlement.PendingPayments = pending[id]
+	}
 	estimated := invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency)
 	if estimated != nil {
 		estimated = new(afterDeposit(*estimated, row.TotalDepositPph23))

@@ -59,6 +59,7 @@ type apBillSettlement struct {
 		Number          string `json:"number"`
 		Settled         string `json:"settled"`
 	} `json:"payments"`
+	PendingPayments []pendingPayment `json:"pending_payments"`
 }
 
 // summary renders s as "outstanding status number:settled,..." so it compares at once.
@@ -456,5 +457,37 @@ func TestAVendorPaymentIsToldOfTheOtherDiajukanPaymentsOfItsBills(t *testing.T) 
 	vendorPayments.mustVoid(t, p.srv.URL, p.admin, posted.ID, posted.Version, "2026-03-31", "Salah bayar")
 	if got, want := p.pendingOf(t, first.ID), "- []; - []; - []"; got != want {
 		t.Errorf("pending of a VOIDED payment = %q, want %q", got, want)
+	}
+}
+
+func TestAPostedBillTellsTheDiajukanPaymentsThatNameIt(t *testing.T) {
+	p := newPaying(t)
+	bill := p.bill(t, p.v, "INV-1", "2026-03-10", "2026-04-09", "1000000")
+	opening := p.postedOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "LAMA-7", "2025-11-20", "2025-12-20", "500000"))
+	draft := p.createPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-31",
+		vendorAllocation(bill.ID, "400000"), oldBillAllocation(opening.Lines[0].ID, "500000")))
+	standing := func() (string, string) {
+		of := func(s *apBillSettlement) string {
+			if s.PendingPayments == nil {
+				return "absent"
+			}
+			return s.summary() + "| " + pending(s.PendingPayments)
+		}
+		billed := decodeInto[struct {
+			Settlement *apBillSettlement `json:"settlement"`
+		}](t, apBills.mustGet(t, p.srv.URL, p.admin, bill.ID)).Settlement
+		old := decodeInto[openingPayable](t, openingPayables.mustGet(t, p.srv.URL, p.admin, opening.ID)).Lines[0].Settlement
+		return of(billed), of(old)
+	}
+	if billed, old := standing(); billed != "1000000 UNPAID | " || old != "500000 UNPAID | " {
+		t.Errorf("standings with a Draf = %q, %q, want nothing told", billed, old)
+	}
+	vendorPayments.mustTransition(t, p.srv.URL, p.admin, "submit", draft.ID, draft.Version)
+	billed, old := standing()
+	if want := "1000000 UNPAID | " + draft.DraftCode + ":400000"; billed != want {
+		t.Errorf("bill standing = %q, want %q", billed, want)
+	}
+	if want := "500000 UNPAID | " + draft.DraftCode + ":500000"; old != want {
+		t.Errorf("old bill standing = %q, want %q", old, want)
 	}
 }

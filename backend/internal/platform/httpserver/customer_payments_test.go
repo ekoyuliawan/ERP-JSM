@@ -30,6 +30,9 @@ type allocation struct {
 	PPh23Withheld string     `json:"pph23_withheld"`
 	CreditUsed    string     `json:"credit_used"`
 	Settled       string     `json:"settled"`
+	// Outstanding and PendingPayments are told only while the payment is not posted.
+	Outstanding     *string          `json:"outstanding"`
+	PendingPayments []pendingReceipt `json:"pending_payments"`
 }
 
 type customerPayment struct {
@@ -70,6 +73,7 @@ type settlement struct {
 		Total        string `json:"total"`
 		Reduction    string `json:"reduction"`
 	} `json:"credit_notes"`
+	PendingPayments []pendingReceipt `json:"pending_payments"`
 }
 
 type openInvoice struct {
@@ -83,7 +87,33 @@ type openInvoice struct {
 	// EstimatedPPh23 is what is left of the invoice's estimated PPh 23 (Perkiraan PPh 23).
 	EstimatedPPh23 string `json:"estimated_pph23"`
 	// Discount is the early payment discount (Diskon pelunasan) the invoice's frozen term gives on the date asked.
-	Discount string `json:"discount"`
+	Discount        string           `json:"discount"`
+	PendingPayments []pendingReceipt `json:"pending_payments"`
+}
+
+// pendingReceipt is another Diajukan Penerimaan Pelanggan that names an invoice.
+type pendingReceipt struct {
+	CustomerPaymentID string `json:"customer_payment_id"`
+	DraftCode         string `json:"draft_code"`
+	Approved          bool   `json:"approved"`
+	Settled           string `json:"settled"`
+}
+
+// receipts renders pending receipts as "draft code:settled[ approved],..." so it compares at once;
+// "absent" where the list is missing.
+func receipts(payments []pendingReceipt) string {
+	if payments == nil {
+		return "absent"
+	}
+	parts := make([]string, 0, len(payments))
+	for _, p := range payments {
+		part := p.DraftCode + ":" + p.Settled
+		if p.Approved {
+			part += " approved"
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, ",")
 }
 
 // summary renders s as "outstanding status number:settled, ..." so it compares at once.
@@ -762,5 +792,93 @@ func TestCustomerPaymentFormAndFilterOptionsOfferWhatEachReaderMayChoose(t *test
 	}
 	if status, _, _ := codes("gudang@jsm.co.id", "/filter-options"); status != http.StatusForbidden {
 		t.Errorf("filter options without customer_payment.read: status %d, want 403", status)
+	}
+}
+
+// receiptStandings renders what is left of each invoice a payment names and who else is about to settle it.
+func (w world) receiptStandings(t *testing.T, id string) string {
+	t.Helper()
+	parts := []string{}
+	for _, a := range decodeInto[customerPayment](t, customerPayments.mustGet(t, w.srv.URL, w.admin, id)).Allocations {
+		outstanding := "-"
+		if a.Outstanding != nil {
+			outstanding = *a.Outstanding
+		}
+		parts = append(parts, outstanding+" ["+receipts(a.PendingPayments)+"]")
+	}
+	return strings.Join(parts, "; ")
+}
+
+func TestACustomerPaymentIsToldOfTheOtherDiajukanPaymentsOfItsInvoices(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	grantUser(t, w.Pool, "pimpinan@jsm.co.id", map[string][]string{"Pimpinan uji": {"customer_payment.read", "customer_payment.approve"}})
+	head := loginAs(t, w.srv.URL, "pimpinan@jsm.co.id")
+	old := w.postedOldInvoices(t, openingLine(w.sinar, "FP/2025/0117", "2025-12-01", "2025-12-31", "500000", "0"))
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	partly := w.postedPlainInvoice(t, "2026-03-11", "2000000")
+	w.postedReceipt(t, bank, "2026-03-12", "300000", invoiceAllocation(partly, "300000"))
+	voided := w.postedReceipt(t, bank, "2026-03-13", "100000", invoiceAllocation(partly, "100000"))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, voided.ID, voided.Version, "2026-03-14", "Salah input")
+	requireApproval(t, w.srv.URL, w.admin, "CUSTOMER_PAYMENT")
+	create := func(cashReceived string, allocations ...map[string]any) customerPayment {
+		return decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+			paymentBody(w.sinar, bank, "2026-03-31", cashReceived, allocations...)))
+	}
+	oldAllocation := paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "500000")
+	create("900000", invoiceAllocation(invoice, "900000"))
+	first := create("3200000", invoiceAllocation(invoice, "1000000"), oldAllocation, invoiceAllocation(partly, "1700000"))
+	if got, want := w.receiptStandings(t, first.ID), "1000000 []; 500000 []; 1700000 []"; got != want {
+		t.Errorf("standings of the only payment = %q, want %q (a Draf, a POSTED and a VOIDED payment are not told)", got, want)
+	}
+	first = decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, w.admin, "submit", first.ID, first.Version))
+	second := create("750000", invoiceAllocation(invoice, "250000"), oldAllocation)
+
+	open := func() string {
+		out := ""
+		for _, i := range w.openInvoices(t, w.sinar, "2026-03-31") {
+			out += i.Outstanding + " [" + receipts(i.PendingPayments) + "]; "
+		}
+		return out
+	}
+	one := func(amount string) string { return " [" + first.DraftCode + ":" + amount + "]; " }
+	if got, want := open(), "500000"+one("500000")+"1000000"+one("1000000")+"1700000"+one("1700000"); got != want {
+		t.Errorf("open invoices = %q, want %q", got, want)
+	}
+	told := "1000000 [" + first.DraftCode + ":1000000]; 500000 [" + first.DraftCode + ":500000]"
+	if got := w.receiptStandings(t, second.ID); got != told {
+		t.Errorf("standings of the second = %q, want %q", got, told)
+	}
+
+	// Approving the first and submitting the second are told, never refused.
+	first = decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, head, "approve", first.ID, first.Version))
+	second = decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, w.admin, "submit", second.ID, second.Version))
+	told = "1000000 [" + first.DraftCode + ":1000000 approved]; 500000 [" + first.DraftCode + ":500000 approved]"
+	if got := w.receiptStandings(t, second.ID); got != told {
+		t.Errorf("standings of the submitted second = %q, want %q", got, told)
+	}
+
+	// The invoice's own page tells both, and what is left of it does not move.
+	both := first.DraftCode + ":1000000 approved," + second.DraftCode + ":250000"
+	standing := w.invoiceSettlement(t, invoice)
+	if got := standing.summary() + "| " + receipts(standing.PendingPayments); got != "1000000 UNPAID | "+both {
+		t.Errorf("invoice settlement = %q, want %q", got, "1000000 UNPAID | "+both)
+	}
+	both = first.DraftCode + ":500000 approved," + second.DraftCode + ":500000"
+	if got := receipts(w.oldInvoiceSettlement(t, old, 1).PendingPayments); got != both {
+		t.Errorf("old invoice pending = %q, want %q", got, both)
+	}
+
+	customerPayments.mustTransition(t, w.srv.URL, w.admin, "post", first.ID, first.Version)
+	if got, want := w.receiptStandings(t, first.ID), "- []; - []; - []"; got != want {
+		t.Errorf("standings of a POSTED payment = %q, want %q", got, want)
+	}
+	if got, want := receipts(w.invoiceSettlement(t, invoice).PendingPayments), second.DraftCode+":250000"; got != want {
+		t.Errorf("invoice pending after posting the first = %q, want %q", got, want)
+	}
+	posted := decodeInto[customerPayment](t, customerPayments.mustGet(t, w.srv.URL, w.admin, first.ID))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-03-31", "Salah input")
+	if got, want := w.receiptStandings(t, first.ID), "- []; - []; - []"; got != want {
+		t.Errorf("standings of a VOIDED payment = %q, want %q", got, want)
 	}
 }

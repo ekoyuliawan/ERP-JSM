@@ -49,8 +49,13 @@ type CustomerRefund struct {
 	ExchangeRate  decimal.Decimal
 	// CreditSources are the sources of Customer Credit a POSTED refund drew, oldest first.
 	CreditSources []RefundCreditSource
-	Version       int32
-	Trail         finance.DocumentTrail
+	// AvailableCredit is the Customer Credit available on the refund's date now. Once the refund is
+	// POSTED or VOIDED it is nil and PendingRefunds is empty.
+	AvailableCredit *decimal.Decimal
+	// PendingRefunds are the other SUBMITTED refunds of the Customer.
+	PendingRefunds []PendingRefund
+	Version        int32
+	Trail          finance.DocumentTrail
 }
 
 // RefundCreditSource is the part of one source's credit (a Customer Payment's overpayment or a Credit
@@ -61,6 +66,28 @@ type RefundCreditSource struct {
 	DocumentID uuid.UUID
 	Number     string
 	Amount     decimal.Decimal
+}
+
+// PendingRefund is a SUBMITTED Customer Refund's claim on its Customer's credit: nothing is drawn until
+// it is posted, but paying the credit back again meanwhile would pay it twice.
+type PendingRefund struct {
+	CustomerRefundID uuid.UUID
+	DraftCode        string
+	Approved         bool
+	Amount           decimal.Decimal
+}
+
+// pendingRefunds are the SUBMITTED refunds of a Customer other than excludedID, by their draft codes.
+func pendingRefunds(ctx context.Context, q *store.Queries, excludedID, customerID uuid.UUID) ([]PendingRefund, error) {
+	rows, err := q.PendingRefundsOfCustomer(ctx, store.PendingRefundsOfCustomerParams{CustomerID: customerID, ExcludedDocumentID: excludedID})
+	if err != nil {
+		return nil, fmt.Errorf("read the refunds waiting on the customer's credit: %w", err)
+	}
+	pending := make([]PendingRefund, 0, len(rows))
+	for _, r := range rows {
+		pending = append(pending, PendingRefund{CustomerRefundID: r.CustomerRefundID, DraftCode: r.DraftCode, Approved: r.Approved, Amount: r.Amount})
+	}
+	return pending, nil
 }
 
 // CustomerRefundFilter keeps the Customer Refunds matching every field set; nil fields keep all.
@@ -241,9 +268,11 @@ func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.
 // Get reads one; ErrCustomerRefundNotFound when there is none.
 func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund, error) {
 	var (
-		row      store.GetCustomerRefundRow
-		draws    []store.ListCreditDrawnByRefundRow
-		required bool
+		row       store.GetCustomerRefundRow
+		draws     []store.ListCreditDrawnByRefundRow
+		required  bool
+		available *decimal.Decimal
+		pending   []PendingRefund
 	)
 	trail, err := s.readWithTrail(ctx, "customer refund", func(tx pgx.Tx, q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -259,6 +288,16 @@ func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund,
 		}
 		if draws, err = q.ListCreditDrawnByRefund(ctx, &id); err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read the credit drawn by customer refund: %w", err)
+		}
+		if status := finance.DocumentStatus(row.Status); status == finance.DocumentDraft || status == finance.DocumentSubmitted {
+			sources, err := creditSources(ctx, q, row.CustomerID, &row.DocumentDate)
+			if err != nil {
+				return finance.DocumentTrailRecord{}, err
+			}
+			available = new(totalAvailable(sources))
+			if pending, err = pendingRefunds(ctx, q, id, row.CustomerID); err != nil {
+				return finance.DocumentTrailRecord{}, err
+			}
 		}
 		return refundTrailRecord(row), nil
 	})
@@ -286,7 +325,7 @@ func (s customerRefunds) Get(ctx context.Context, id uuid.UUID) (CustomerRefund,
 		Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Amount: row.Amount,
 		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
-		CreditSources: sources, Version: row.Version, Trail: trail,
+		CreditSources: sources, AvailableCredit: available, PendingRefunds: pending, Version: row.Version, Trail: trail,
 	}, nil
 }
 

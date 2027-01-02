@@ -304,7 +304,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 }
 
 func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInvoicesRequestObject) (gen.ListSalesInvoicesResponseObject, error) {
-	page, err := listInvoices(ctx, s.sales.SalesInvoices(), request.Params)
+	page, err := listInvoices(ctx, s.sales.SalesInvoices(), salesInvoiceSteps, request.Params)
 	if err != nil {
 		return nil, err
 	}
@@ -312,12 +312,12 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 }
 
 // listInvoices is one page of a kind of bill to a Customer; both kinds ask and answer alike.
-func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.ListSalesInvoicesParams) (gen.SalesInvoicePage, error) {
+func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, steps stepPermissions, params gen.ListSalesInvoicesParams) (gen.SalesInvoicePage, error) {
 	window, err := pageOf(params.Page, params.PageSize)
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
 	}
-	filter := salesInvoiceFilter(ctx, params)
+	filter := salesInvoiceFilter(ctx, params, steps)
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
@@ -424,9 +424,9 @@ func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvo
 }
 
 // salesInvoiceFilter is what the list and its export keep.
-func salesInvoiceFilter(ctx context.Context, p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
+func salesInvoiceFilter(ctx context.Context, p gen.ListSalesInvoicesParams, steps stepPermissions) sales.SalesInvoiceFilter {
 	return sales.SalesInvoiceFilter{
-		Own:                ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:                ownFilterOf(ctx, p.Mine, p.Returned, steps),
 		CustomerID:         p.CustomerId,
 		Status:             documentStatusOf(p.Status),
 		InvoiceDateFrom:    dateOf(p.InvoiceDateFrom),

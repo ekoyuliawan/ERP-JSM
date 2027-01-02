@@ -127,7 +127,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 
 // exportInvoices writes the list of a kind of bill to a Customer; both kinds are listed alike but
 // for their words.
-func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.ListSalesInvoicesParams, ids *gen.ExportIds, title, noun, dateLabel, dateHeading string) (xlsxResponse, error) {
+func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments, steps stepPermissions, params gen.ListSalesInvoicesParams, ids *gen.ExportIds, title, noun, dateLabel, dateHeading string) (xlsxResponse, error) {
 	period, filters := listNarrowing{
 		dateLabel: dateLabel, from: params.InvoiceDateFrom, to: params.InvoiceDateTo,
 		dueFrom: params.DueDateFrom, dueTo: params.DueDateTo,
@@ -166,7 +166,7 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 		id:     func(i row) uuid.UUID { return i.ID },
 		voided: func(i row) bool { return i.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := docs.List(ctx, salesInvoiceFilter(ctx, params), window)
+			page, err := docs.List(ctx, salesInvoiceFilter(ctx, params, steps), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -177,7 +177,7 @@ func (s *Server) ExportSalesInvoices(ctx context.Context, request gen.ExportSale
 	if err != nil {
 		return nil, err
 	}
-	file, err := s.exportInvoices(ctx, s.sales.SalesInvoices(), params, request.Params.Ids, "Faktur Penjualan", "faktur", "Tanggal faktur", "Tanggal")
+	file, err := s.exportInvoices(ctx, s.sales.SalesInvoices(), salesInvoiceSteps, params, request.Params.Ids, "Faktur Penjualan", "faktur", "Tanggal faktur", "Tanggal")
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (s *Server) ExportCustomerDeposits(ctx context.Context, request gen.ExportC
 	if err != nil {
 		return nil, err
 	}
-	file, err := s.exportInvoices(ctx, s.sales.CustomerDeposits(), params, request.Params.Ids, "Uang Muka Pelanggan", "uang muka", "Tanggal uang muka", "Tanggal uang muka")
+	file, err := s.exportInvoices(ctx, s.sales.CustomerDeposits(), customerDepositSteps, params, request.Params.Ids, "Uang Muka Pelanggan", "uang muka", "Tanggal uang muka", "Tanggal uang muka")
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,7 @@ func (s *Server) ExportCustomerDeposits(ctx context.Context, request gen.ExportC
 
 // exportBills writes the list of Tagihan Vendor or Uang Muka Vendor, which differ only in whose
 // documents they hold (ADR 0021).
-func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments, params gen.ListAPBillsParams, ids *gen.ExportIds, title, noun string) (xlsxResponse, error) {
+func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments, steps stepPermissions, params gen.ListAPBillsParams, ids *gen.ExportIds, title, noun string) (xlsxResponse, error) {
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal pembukuan", from: params.PostingDateFrom, to: params.PostingDateTo,
 		dueFrom: params.DueDateFrom, dueTo: params.DueDateTo,
@@ -237,7 +237,7 @@ func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments
 		id:     func(b row) uuid.UUID { return b.ID },
 		voided: func(b row) bool { return b.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := docs.List(ctx, apBillFilter(ctx, params), window)
+			page, err := docs.List(ctx, apBillFilter(ctx, params, steps), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -248,7 +248,7 @@ func (s *Server) ExportAPBills(ctx context.Context, request gen.ExportAPBillsReq
 	if err != nil {
 		return nil, err
 	}
-	file, err := s.exportBills(ctx, s.procurement.APBills(), params, request.Params.Ids, "Tagihan Vendor", "tagihan")
+	file, err := s.exportBills(ctx, s.procurement.APBills(), apBillSteps, params, request.Params.Ids, "Tagihan Vendor", "tagihan")
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (s *Server) ExportVendorDeposits(ctx context.Context, request gen.ExportVen
 	if err != nil {
 		return nil, err
 	}
-	file, err := s.exportBills(ctx, s.procurement.VendorDeposits(), params, request.Params.Ids, "Uang Muka Vendor", "uang muka")
+	file, err := s.exportBills(ctx, s.procurement.VendorDeposits(), vendorDepositSteps, params, request.Params.Ids, "Uang Muka Vendor", "uang muka")
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +320,7 @@ func (s *Server) exportCashMovements(ctx context.Context, kind cashMovementKindA
 		id:     func(m row) uuid.UUID { return m.ID },
 		voided: func(m row) bool { return m.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := kind.book.List(ctx, cashMovementFilter(ctx, params), window)
+			page, err := kind.book.List(ctx, cashMovementFilter(ctx, params, kind.queueSteps), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})

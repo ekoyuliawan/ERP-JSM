@@ -130,6 +130,14 @@ describe('Detail Tagihan Vendor', () => {
               settled: '4000000',
             },
           ],
+          pending_payments: [
+            {
+              vendor_payment_id: '0190f1d2-0000-7000-8000-00000000b105',
+              draft_code: 'DRAFT-0005',
+              approved: false,
+              settled: '6900000',
+            },
+          ],
         },
       }),
     );
@@ -140,6 +148,14 @@ describe('Detail Tagihan Vendor', () => {
     const link = aside().getByRole('link', { name: /PV\/BCA\/2026\/03\/0001/ });
     expect(link).toHaveAttribute('href', `/purchasing/payments/${paymentId}`);
     expect(aside().getByText(amountText('4.000.000,00'))).toBeInTheDocument();
+    const waiting = aside().getByRole('link', { name: 'DRAFT-0005' });
+    expect(waiting).toHaveAttribute(
+      'href',
+      '/purchasing/payments/0190f1d2-0000-7000-8000-00000000b105',
+    );
+    expect(waiting.closest('li')).toHaveTextContent(
+      `${messages.settlement.waiting(messages.documentStatus.SUBMITTED)}6.900.000,00`,
+    );
     const pay = head().getByRole('link', { name: messages.vendorPayments.createFromBill });
     expect(pay).toHaveAttribute('href', `/purchasing/payments/new?ap_bill_id=${apBill.draft().id}`);
   });
@@ -154,6 +170,7 @@ describe('Detail Tagihan Vendor', () => {
           outstanding: '6900000',
           status: 'PARTIAL',
           payments: [{ ...payment, document_date: '2026-03-20', settled: '4000000' }],
+          pending_payments: [],
         },
       }),
     );
@@ -178,7 +195,7 @@ describe('Detail Tagihan Vendor', () => {
       without(admin, 'vendor_payment.create'),
     ],
   ])('tidak menawarkan Buat Pembayaran bila %s', async (_, standing, me) => {
-    open(apBill.posted({ settlement: { ...standing, payments: [] } }), me);
+    open(apBill.posted({ settlement: { ...standing, payments: [], pending_payments: [] } }), me);
     await screen.findByRole('heading', { name: cycle.detailTitle('TV/2026/03/0001') });
 
     expect(aside().getByText(text.noPayments)).toBeInTheDocument();

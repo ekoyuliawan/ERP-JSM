@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import type { BankReconciliation, BankReconciliationLine } from '../lib/api/client';
+import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, bankReconciliationReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
@@ -76,6 +76,19 @@ const draft: BankReconciliation = {
   version: 1,
   updated_at: '2026-12-01T03:00:00Z',
   updated_by: { id: admin.id, email: admin.email, name: admin.name },
+};
+
+/** The same Draf with what the bank shows ticked and saved: nothing differs. */
+const balancedDraft: BankReconciliation = {
+  ...draft,
+  difference: '0',
+  lines: [{ ...deposit, is_ticked: true }, { ...rent, is_ticked: true }, cheque],
+};
+
+/** Cash staff: they tick and save, and someone else completes. */
+const bankStaff: Me = {
+  ...bankReconciliationReader,
+  permissions: ['bank_reconciliation.read', 'bank_reconciliation.create'],
 };
 
 const completed: BankReconciliation = {
@@ -182,6 +195,43 @@ describe('Rekonsiliasi Bank', () => {
     await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
     await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
     expect(complete()).toHaveClass('ant-btn-primary');
+  });
+
+  it('menyebut di kaki apakah tersimpan dan siapa yang menyelesaikan, dan mengumumkannya sesudah Simpan', async () => {
+    const { user } = await openReconciliationAs(bankStaff);
+    const bar = within(screen.getByRole('group', { name: messages.documentForm.barLabel }));
+    // On the page before its words, so that they are read out when they arrive.
+    const announced = bar.getByRole('status');
+    expect(announced).toHaveTextContent(text.differenceHelp);
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({ ...balancedDraft, version: 2 }),
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    expect(bar.getByRole('alert')).toHaveTextContent(text.unsaved);
+    expect(announced).toBeEmptyDOMElement();
+
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await waitFor(() => {
+      expect(announced).toHaveTextContent(text.savedAwaitingCompletion);
+    });
+    expect(bar.queryByText(text.unsaved)).not.toBeInTheDocument();
+    expect(bar.queryByText(text.differenceHelp)).not.toBeInTheDocument();
+  });
+
+  it('mengatakan Rekonsiliasi berselisih 0 siap diselesaikan kepada yang boleh Selesai', async () => {
+    const { user } = await openReconciliationAs(admin, balancedDraft);
+    const bar = within(screen.getByRole('group', { name: messages.documentForm.barLabel }));
+
+    expect(bar.getByRole('status')).toHaveTextContent(text.readyToComplete);
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    expect(bar.getByRole('alert')).toHaveTextContent(text.unsaved);
+    expect(bar.queryByText(text.readyToComplete)).not.toBeInTheDocument();
   });
 
   it('menghitung ulang selisih saat saldo rekening koran diubah', async () => {

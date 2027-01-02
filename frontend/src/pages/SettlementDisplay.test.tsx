@@ -30,12 +30,14 @@ const partial: Settlement = {
     },
   ],
   credit_notes: [],
+  pending_payments: [],
 };
 const unpaid: Settlement = {
   outstanding: '377502.79',
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 
 function serveInvoice(invoice: ReturnType<typeof salesInvoice.posted>) {
@@ -44,7 +46,37 @@ function serveInvoice(invoice: ReturnType<typeof salesInvoice.posted>) {
   );
 }
 
+/** Another receipt still Diajukan that names the invoice. */
+const waiting = (settled: string, approved = true) => ({
+  customer_payment_id: '0190f1d2-0000-7000-8000-00000000f105',
+  draft_code: 'DRAFT-0005',
+  approved,
+  settled,
+});
+
 describe('Pelunasan Faktur Penjualan', () => {
+  it('menyebut penerimaan yang masih diajukan di bawah yang diposting, dengan tautan dan statusnya', async () => {
+    const settlement: Settlement = { ...unpaid, pending_payments: [waiting('377502.79')] };
+    server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement })));
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+
+    const section = within(screen.getByRole('region', { name: messages.customerPayments.title }));
+    expect(section.getByText(text.noPayments)).toBeInTheDocument();
+    const link = section.getByRole('link', { name: 'DRAFT-0005' });
+    expect(link).toHaveAttribute(
+      'href',
+      '/sales/customer-payments/0190f1d2-0000-7000-8000-00000000f105',
+    );
+    expect(link.closest('li')).toHaveTextContent(
+      `${text.waiting(messages.sourceDocument('').approvedLabel)}377.502,79`,
+    );
+    // What is left does not move for it.
+    expect(screen.getByRole('group', { name: text.outstandingLabel })).toHaveTextContent(
+      '377.502,79',
+    );
+  });
+
   it('menampilkan sisa, status, dan Penerimaan Pelanggan yang melunasinya sebagai tautan', async () => {
     server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement: partial })));
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
@@ -334,6 +366,18 @@ describe('Pelunasan Saldo Awal Piutang', () => {
     expect(entries.map((entry) => entry.textContent)).toEqual([
       'PP/BCA/2026/03/000131 Mar 2026150.000,50INV-2025/0412: 100.000,00FP-0099: 50.000,50',
     ]);
+  });
+
+  it('menyebut sekali penerimaan yang masih diajukan, dengan bagian tiap faktur lama', async () => {
+    await openPosted([
+      { ...unpaid, pending_payments: [waiting('100000', false)] },
+      { ...unpaid, pending_payments: [waiting('50000.5', false)] },
+    ]);
+
+    expect(receipts().getByText(text.noOldInvoicePayments)).toBeInTheDocument();
+    expect(receipts().getByRole('listitem').textContent).toBe(
+      `DRAFT-0005${text.waiting(messages.documentStatus.SUBMITTED)}150.000,50INV-2025/0412: 100.000,00FP-0099: 50.000,50`,
+    );
   });
 
   it('menulis bahwa belum ada penerimaan bila tidak satu faktur lama pun dilunasi', async () => {

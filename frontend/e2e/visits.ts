@@ -47,6 +47,7 @@ import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
+import { big, receiptClaims, refundClaims, vendorClaims } from './fixtures/invoiceForms.ts';
 import {
   crowdedReview,
   long as longInvoice,
@@ -134,7 +135,12 @@ const formAnswers = {
     cash_accounts: [bankAccount],
   },
   '/api/v1/customer-payments/open-invoices': { items: [] },
-  [`/api/v1/customers/${customer.id}/credit`]: { currency: idr, available: '0', sources: [] },
+  [`/api/v1/customers/${customer.id}/credit`]: {
+    currency: idr,
+    available: '0',
+    sources: [],
+    pending_refunds: [],
+  },
   '/api/v1/customer-refunds/form-options': {
     currency: idr,
     customers: [customer],
@@ -206,7 +212,18 @@ const crowdedFormAnswers = {
   ...formAnswers,
   '/api/v1/credit-notes/invoice-lines': cancellable(worstOf(note)),
   '/api/v1/sales-invoices/last-prices': widestLastPrices,
+  [`/api/v1/customers/${customer.id}/credit`]: {
+    currency: idr,
+    available: big,
+    sources: [],
+    pending_refunds: refundClaims,
+  },
 };
+
+/** An unpaid document two other Diajukan receipts name (#825), and a bill two payments name (#821). */
+const unpaid = { outstanding: big, status: 'UNPAID', payments: [] };
+const claimedReceivable = { ...unpaid, credit_notes: [], pending_payments: receiptClaims };
+const claimedBill = { ...unpaid, pending_payments: vendorClaims };
 
 const documents = [
   {
@@ -216,33 +233,52 @@ const documents = [
     document: draft,
     // Its detail on an ordinary day is a posted Faktur; `document` is a Draf.
     shown: posted,
+    claimed: { settlement: claimedReceivable },
   },
   {
     at: '/sales/deposits',
     api: 'customer-deposits',
     param: 'customerDepositId',
     document: customerDeposit,
+    claimed: { settlement: claimedReceivable },
   },
   {
     at: '/sales/opening-receivables',
     api: 'opening-receivables',
     param: 'openingReceivableId',
     document: opening,
+    claimed: {
+      lines: worstOf(opening).lines.map((each) => ({ ...each, settlement: claimedReceivable })),
+    },
   },
   {
     at: '/sales/customer-payments',
     api: 'customer-payments',
     param: 'customerPaymentId',
     document: payment,
+    claimed: {
+      allocations: worstOf(payment).allocations.map((each) => ({
+        ...each,
+        outstanding: big,
+        pending_payments: receiptClaims,
+      })),
+    },
   },
   {
     at: '/sales/customer-refunds',
     api: 'customer-refunds',
     param: 'customerRefundId',
     document: refund,
+    claimed: { available_credit: big, pending_refunds: refundClaims },
   },
   { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
-  { at: '/purchasing/bills', api: 'ap-bills', param: 'apBillId', document: apBill },
+  {
+    at: '/purchasing/bills',
+    api: 'ap-bills',
+    param: 'apBillId',
+    document: apBill,
+    claimed: { settlement: claimedBill },
+  },
   {
     at: '/purchasing/deposits',
     api: 'vendor-deposits',
@@ -297,22 +333,34 @@ const receipted: Partial<Record<string, (document: object) => object>> = {
     const { total } = document as Schemas['SalesInvoice'];
     return {
       total_after_credit_notes: total,
-      settlement: { outstanding: total, status: 'UNPAID', payments: [], credit_notes: [] },
+      settlement: {
+        outstanding: total,
+        status: 'UNPAID',
+        payments: [],
+        credit_notes: [],
+        pending_payments: [],
+      },
     };
   },
   customerDepositId: (document) => {
     const { total } = document as Schemas['CustomerDeposit'];
     return {
-      settlement: { outstanding: total, status: 'UNPAID', payments: [], credit_notes: [] },
+      settlement: {
+        outstanding: total,
+        status: 'UNPAID',
+        payments: [],
+        credit_notes: [],
+        pending_payments: [],
+      },
     };
   },
   customerPaymentId: () => ({}),
 };
 
-function documentVisits({ at, api, param, document, shown }: (typeof documents)[number]) {
+function documentVisits({ at, api, param, document, shown, claimed }: (typeof documents)[number]) {
   const detail = `${at}/$${param}`;
   const draftId = `${document.id.slice(0, -3)}f${document.id.slice(-2)}`;
-  const postedOne = { ...worstOf(document), id: document.id, status: 'POSTED' };
+  const postedOne = { ...worstOf(document), ...claimed, id: document.id, status: 'POSTED' };
   const asDraft = { id: draftId, status: 'DRAFT', number: undefined };
   const listed = `/api/v1/${api}`;
   const visits: Visit[] = [
@@ -1023,7 +1071,13 @@ function collectedVisits(): Visit[] {
     ...deposit,
     status: 'POSTED',
     number: customerDeposit.number,
-    settlement: { outstanding: '12000000', status: 'UNPAID', payments: [], credit_notes: [] },
+    settlement: {
+      outstanding: '12000000',
+      status: 'UNPAID',
+      payments: [],
+      credit_notes: [],
+      pending_payments: [],
+    },
     trail: { ...customerDeposit.trail, journal_entry: collectedEntry('UMP/2026/03/0001') },
   };
   const taken: Schemas['OpenCustomerDeposit'] = {

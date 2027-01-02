@@ -3,6 +3,7 @@ import { Button, Table, type TableColumnsType } from 'antd';
 import { type ReactNode, useId, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useCrowded } from '../hooks/useCrowded';
 import { usePrinting } from '../hooks/usePrinting';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -12,7 +13,7 @@ import { can } from '../lib/permissions';
 import { Amount } from './Amount';
 import { CutText } from './CutText';
 import styles from './JournalEntryCard.module.css';
-import { SheetLines } from './SheetLines';
+import { LineCostCenter, SheetLines } from './SheetLines';
 
 const text = messages.journalEntry;
 
@@ -164,6 +165,43 @@ export function JournalEntryCard({
   );
 }
 
+/**
+ * A line's Akun, whose name takes the room it needs first, with its memo in what is left. A memo
+ * left less than a few words of room is not drawn: it then comes with the name, as shown whole on
+ * hover and focus, read out, and printed.
+ */
+function AccountCell({
+  name,
+  memo,
+  to,
+}: {
+  name: string;
+  memo: string | undefined;
+  /** For a User who reads the Buku Besar. */
+  to?: ReturnType<typeof ledgerOf>;
+}) {
+  const { ref, crowded } = useCrowded();
+  const also = crowded && memo !== undefined ? [memo] : undefined;
+  return (
+    <div className={styles.account}>
+      {to === undefined ? (
+        <span className={styles.name}>
+          <CutText whole={name} also={also} focusable />
+        </span>
+      ) : (
+        <Link {...to} className={styles.name}>
+          <CutText whole={name} also={also} />
+        </Link>
+      )}
+      {memo !== undefined && (
+        <span ref={ref} className={styles.memo}>
+          {!crowded && <CutText whole={memo} focusable />}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function columns(
   entry: Pick<JournalEntry, 'entry_date' | 'lines'>,
   minorUnit: number,
@@ -173,43 +211,21 @@ function columns(
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account, memo }) => {
-        const name = text.refLabel(account.code, account.name);
-        return (
-          <div className={styles.account}>
-            {reads ? (
-              <Link {...ledgerOf(account, entry.entry_date)} className={styles.name}>
-                <CutText whole={name} />
-              </Link>
-            ) : (
-              <span className={styles.name}>
-                <CutText whole={name} focusable />
-              </span>
-            )}
-            {memo !== undefined && (
-              <span className={styles.memo}>
-                <CutText whole={memo} focusable />
-              </span>
-            )}
-          </div>
-        );
-      },
+      render: (_, { account, memo }) => (
+        <AccountCell
+          name={text.refLabel(account.code, account.name)}
+          memo={memo}
+          {...(reads && { to: ledgerOf(account, entry.entry_date) })}
+        />
+      ),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
-      // A share of the card while a line names one: a wide card then has room for the name on one line.
-      width: entry.lines.some(({ cost_center }) => cost_center !== undefined)
-        ? '28%'
-        : 'var(--ant-short-name-width)',
-      // Where the share is too narrow for it, the name turns to a next line: none of it is hidden.
+      width: 'var(--ant-short-name-width)',
       render: (_, { cost_center: center }) =>
-        center === undefined ? (
-          '–'
-        ) : (
-          <span className={styles.wrapped}>{text.refLabel(center.code, center.name)}</span>
-        ),
+        center === undefined ? '–' : <LineCostCenter costCenter={center} />,
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
       title: text.side[side],

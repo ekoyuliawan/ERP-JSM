@@ -289,12 +289,16 @@ export function measureRoom(): Finding[] {
     return new DOMRect(left, box.top, width, box.height);
   };
 
-  // Whatever in a cell is seen: its words, its controls, its icons.
+  // Whatever in a cell is seen: its words, its controls, its icons. Not what `data-reaches` says
+  // runs on under the next columns by design (SheetLines), on a line they leave empty: those are
+  // not two columns side by side, and words drawn over words are still found (`timpa`).
   const controls =
     'svg, .ant-checkbox, .ant-radio, .ant-btn, .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-select-outlined, .ant-picker';
   const contentOf = (cell: Element, fragments: Fragment[]) => {
     const parts = [
-      ...fragments.filter(({ holder }) => cell.contains(holder)),
+      ...fragments.filter(
+        ({ holder }) => cell.contains(holder) && holder.closest('[data-reaches]') === null,
+      ),
       ...[...cell.querySelectorAll(controls)].filter(shown).flatMap((control) => {
         const drawn =
           control.matches('svg, .ant-checkbox, .ant-radio') || anyEdge(control)
@@ -338,6 +342,24 @@ export function measureRoom(): Finding[] {
           ...entry,
           content: shown(entry.cell) ? contentOf(entry.cell, fragments) : undefined,
         }));
+        // What reaches on keeps the room of two columns from the next words on its own line.
+        const inRow = fragments.filter(({ holder }) => row.contains(holder));
+        for (const reaching of inRow.filter(({ holder }) => holder.closest('[data-reaches]'))) {
+          const own = reaching.holder.closest('td');
+          for (const next of inRow) {
+            if (
+              own?.contains(next.holder) === true ||
+              next.left < reaching.left ||
+              Math.min(next.bottom, reaching.bottom) <= Math.max(next.top, reaching.top)
+            ) {
+              continue;
+            }
+            const gap = next.left - reaching.right;
+            if (gap < least.column - tolerance) {
+              report('kolom', `${signatureOf(table)}: ${signatureOf(reaching.holder)}`, gap, table);
+            }
+          }
+        }
         cells.forEach(({ content, at }, index) => {
           const next = cells.at(index + 1);
           if (content === undefined || !next?.content) {

@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -167,6 +168,78 @@ func TestOnesOwnSubmissionLeavesTheQueueOfAStepOneMayNotTake(t *testing.T) {
 			wantQueued("approved, posting one's own allowed", "SUBMITTED", "submitted", true, true)
 			forbidOwnPosting(t, url, w.admin, true)
 			wantQueued("approved, posting one's own forbidden", "SUBMITTED", "submitted", false, true)
+		})
+	}
+}
+
+// Who takes neither step of a document reads both queues whole, their own submission with it; who
+// takes either one still has it left out (#824).
+func TestOwnSubmissionLeavesTheQueuesOnlyOfWhoApprovesOrPostsIt(t *testing.T) {
+	w := newWorld(t)
+	url := w.srv.URL
+	permissions := everyApproval()
+	for _, kind := range documentKinds {
+		permissions = append(permissions, kind.resource+".post")
+	}
+	grantUser(t, w.Pool, "lain@jsm.co.id", map[string][]string{"Penyetuju dan pemosting": permissions})
+	other := loginAs(t, url, "lain@jsm.co.id")
+
+	for _, kind := range documentKinds {
+		t.Run(kind.name, func(t *testing.T) {
+			client := kind.client
+			body := kind.draft(t, w)
+			t.Cleanup(func() {
+				requireApproval(t, url, w.admin)
+				forbidOwnPosting(t, url, w.admin, false)
+			})
+			requireApproval(t, url, w.admin, strings.ToUpper(kind.resource))
+			forbidOwnPosting(t, url, w.admin, true)
+			created := decodeInto[struct {
+				ID        string `json:"id"`
+				DraftCode string `json:"draft_code"`
+				Version   int    `json:"version"`
+			}](t, client.mustCreate(t, url, w.admin, body))
+			version := created.Version
+
+			for _, submitter := range []struct {
+				who, step string
+				seesOwn   bool
+			}{
+				{who: "pengaju", seesOwn: true},
+				{who: "penyetuju", step: "approve"},
+				{who: "pemosting", step: "post"},
+			} {
+				// Only this kind's Permissions, so another kind's cannot stand in for them.
+				holds := []string{kind.resource + ".read", kind.resource + ".submit"}
+				if submitter.step != "" {
+					holds = append(holds, kind.resource+"."+submitter.step)
+				}
+				email := submitter.who + "." + kind.resource + "@jsm.co.id"
+				grantUser(t, w.Pool, email, map[string][]string{submitter.who + " " + kind.resource: holds})
+				cookie := loginAs(t, url, email)
+				wantQueued := func(queue, counted string) {
+					t.Helper()
+					listed := queuedOf(t, url, cookie, client, "?queue="+queue)
+					count := queuedOf(t, url, cookie, client, "").Summary.Queues[counted]
+					if listed.holds(created.ID) != submitter.seesOwn || count != listed.Total {
+						t.Errorf("%s, %s: in the queue %v (want %v), counted %d, listed %d",
+							submitter.who, queue, listed.holds(created.ID), submitter.seesOwn, count, listed.Total)
+					}
+					rows := mustExportList(t, url, cookie, string(client), "?queue="+queue).tableRows(t)
+					exported := slices.ContainsFunc(rows, func(row []string) bool { return slices.Contains(row, created.DraftCode) })
+					if exported != submitter.seesOwn {
+						t.Errorf("%s, %s: exported %v, want %v", submitter.who, queue, exported, submitter.seesOwn)
+					}
+				}
+
+				submitted := approvalOf(t, client.mustTransition(t, url, cookie, "submit", created.ID, version))
+				wantQueued("AWAITING_APPROVAL", "awaiting_approval")
+				approved := approvalOf(t, client.mustTransition(t, url, other, "approve", created.ID, submitted.Version))
+				wantQueued("SUBMITTED", "submitted")
+				returned := approvalOf(t, client.must(t, http.StatusOK, "return",
+					client.returnToDraft(t, url, other, created.ID, approved.Version, "Salah harga")))
+				version = returned.Version
+			}
 		})
 	}
 }

@@ -42,6 +42,10 @@ function Payments({ document }: { document: OpeningPayable }) {
           ...payment,
           id: payment.vendor_payment_id,
         })),
+        waiting: (line.settlement?.pending_payments ?? []).map((pending) => ({
+          ...pending,
+          id: pending.vendor_payment_id,
+        })),
       }))}
     />
   );

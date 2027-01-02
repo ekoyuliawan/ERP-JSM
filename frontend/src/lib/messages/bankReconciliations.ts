@@ -60,6 +60,9 @@ export const bankReconciliations = {
   statementPerBooksLabel: 'Saldo rekening koran menurut buku',
   differenceLabel: 'Selisih',
   differenceHelp: 'Selesai hanya dapat dijalankan bila selisih 0.',
+  savedAwaitingCompletion:
+    'Tersimpan, selisih 0. Selesai dijalankan oleh User yang berizin, misalnya Akuntan.',
+  readyToComplete: 'Selisih 0. Rekonsiliasi siap diselesaikan.',
   save: 'Simpan',
   complete: 'Selesai',
   reopen: 'Buka kembali',

@@ -1,5 +1,4 @@
 import {
-  cancelledValueLabel,
   collectedPpnText,
   count,
   customerBillText,
@@ -234,7 +233,8 @@ export const salesInvoices = {
   billedNpwpLabel: 'NPWP',
   billedNitkuLabel: 'NITKU',
   ...taxInvoiceText,
-  cancelledLabel: cancelledValueLabel,
+  /** Under a line's Jumlah, what Nota Kredit have cancelled of it. */
+  cancelledLine: (amount: string) => `dibatalkan ${amount}`,
   taxInvoiceHelp:
     'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
   taxInvoiceConflict: 'Faktur Penjualan berubah. Muat ulang halaman ini.',
@@ -254,6 +254,8 @@ export const settlement = {
   noOldInvoicePayments:
     'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
   noOldBillPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan di dokumen ini.',
+  /** Beside a document still Diajukan, listed under the posted ones (#825). */
+  waiting: (status: string) => `${status}, belum diposting`,
   reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
   paidOf: (invoice: string, amount: string) => `${invoice}: ${amount}`,
 } as const;

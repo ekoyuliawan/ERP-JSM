@@ -88,7 +88,7 @@ describe('Detail Uang Muka Vendor', () => {
 
   it('menawarkan Buat Pembayaran selama belum lunas', async () => {
     const posted = vendorDeposit.posted({
-      settlement: { outstanding: '10900000', status: 'UNPAID', payments: [] },
+      settlement: { outstanding: '10900000', status: 'UNPAID', payments: [], pending_payments: [] },
     });
     open(posted);
 
@@ -104,6 +104,7 @@ describe('Detail Uang Muka Vendor', () => {
         settlement: {
           outstanding: '0',
           status: 'PAID',
+          pending_payments: [],
           payments: [
             {
               vendor_payment_id: payment,

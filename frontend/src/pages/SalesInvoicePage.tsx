@@ -24,8 +24,10 @@ import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineCode,
   LineCostCenter,
+  LineItemCode,
   LineName,
   LineNote,
+  LineSpill,
   LineText,
   PaperOnly,
   SheetFoot,
@@ -280,10 +282,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
     <>
       <SheetLines<SalesInvoiceLine>
         rowKey="line_no"
-        columns={lineColumns(
-          invoice.currency.minor_unit,
-          invoice.lines.some((line) => isPositive(line.cancelled)),
-        )}
+        columns={lineColumns(invoice.currency.minor_unit)}
         dataSource={invoice.lines}
       />
       {invoice.deposits.length > 0 && (
@@ -359,49 +358,60 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
 }
 
 /**
- * A line's Barang/Jasa over its Deskripsi, or over its Akun where the Deskripsi only says the name
- * again; the Akun then comes with the name.
+ * A line's Barang/Jasa, and under it its code, always in sight as people match a line by it (#834),
+ * with the Deskripsi, or with the Akun where the Deskripsi only says the name again; the Akun then
+ * comes with the name. That second row reaches under Kuantitas and Harga satuan, so the code does
+ * not leave the words beside it less room, and no row gets taller.
  */
 function InvoiceLineName({ line }: { line: SalesInvoiceLine }) {
   const { item, description, revenue_account: revenue } = line;
-  const name = item === undefined ? '–' : shared.refLabel(item.code, item.name);
   const account =
     revenue === undefined
       ? undefined
       : `${text.revenueAccountLabel}: ${shared.refLabel(revenue.code, revenue.name)}`;
   const repeats = description === item?.name;
   const other = description !== '' && !repeats;
+  const coded = (words: string) => (item === undefined ? words : `${item.code} · ${words}`);
+  const shown = (words: string) => (
+    <>
+      {item !== undefined && (
+        <>
+          <LineItemCode>{item.code}</LineItemCode>
+          {' · '}
+        </>
+      )}
+      <span>{words}</span>
+    </>
+  );
   return (
     <LineName>
-      <LineText text={name} also={other && account !== undefined ? [account] : undefined} />
+      <LineText
+        text={item?.name ?? '–'}
+        also={other && account !== undefined ? [account] : undefined}
+      />
       {/* Paper has the Deskripsi of every line. */}
       {repeats && <PaperOnly>{description}</PaperOnly>}
-      {other && <LineText row="second" text={description} />}
+      {other && (
+        <LineText row="second" text={coded(description)} reaches>
+          {shown(description)}
+        </LineText>
+      )}
       {/* Without its label, so the Akun itself is read in a narrow column. */}
       {!other && account !== undefined && revenue !== undefined && (
-        <LineText row="second" text={account} more>
-          {shared.refLabel(revenue.code, revenue.name)}
+        <LineText row="second" text={coded(account)} more reaches>
+          {shown(shared.refLabel(revenue.code, revenue.name))}
         </LineText>
+      )}
+      {!other && account === undefined && item !== undefined && (
+        <LineText row="second" text={item.code} />
       )}
       {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
     </LineName>
   );
 }
 
-/** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
-function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
+function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   const money = (amount: string | undefined) => <Amount shown={shownAmount(amount, minorUnit)} />;
-  const cancelledColumn: TableColumnsType<SalesInvoiceLine> = cancelled
-    ? [
-        {
-          title: text.cancelledLabel,
-          key: 'cancelled',
-          align: 'right',
-          fixed: 'end',
-          render: (_, line) => money(line.cancelled),
-        },
-      ]
-    : [];
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -443,9 +453,17 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       key: 'amount',
       align: 'right',
       fixed: 'end',
-      render: (_, line) => money(line.amount),
+      // Under the amount, what a Nota Kredit cancelled of it: a column of its own would take the
+      // room of the line's name (#823).
+      render: (_, line) => (
+        <>
+          {money(line.amount)}
+          {isPositive(line.cancelled) && (
+            <LineSpill>{text.cancelledLine(formatAmount(line.cancelled, minorUnit))}</LineSpill>
+          )}
+        </>
+      ),
     },
-    ...cancelledColumn,
   ];
 }
 

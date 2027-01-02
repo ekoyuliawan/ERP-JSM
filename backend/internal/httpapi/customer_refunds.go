@@ -154,14 +154,21 @@ func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Amount: d.Amount, Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
 		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, CreditSources: sources,
+		AvailableCredit: d.AvailableCredit, PendingRefunds: toPendingRefunds(d.PendingRefunds),
 		Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
 	}
+}
+
+func toPendingRefunds(refunds []sales.PendingRefund) []gen.PendingCustomerRefund {
+	return mapSlice(refunds, func(r sales.PendingRefund) gen.PendingCustomerRefund {
+		return gen.PendingCustomerRefund{CustomerRefundId: r.CustomerRefundID, DraftCode: r.DraftCode, Approved: r.Approved, Amount: r.Amount}
+	})
 }
 
 // customerRefundFilter is what the list and its export keep.
 func customerRefundFilter(ctx context.Context, p gen.ListCustomerRefundsParams) sales.CustomerRefundFilter {
 	return sales.CustomerRefundFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, customerRefundSteps),
 		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

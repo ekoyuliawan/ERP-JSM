@@ -216,7 +216,7 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 // creditNoteFilter is what the list and its export keep.
 func creditNoteFilter(ctx context.Context, p gen.ListCreditNotesParams) sales.CreditNoteFilter {
 	return sales.CreditNoteFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, creditNoteSteps),
 		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

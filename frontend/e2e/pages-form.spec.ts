@@ -18,6 +18,8 @@ import {
   scrolledDown,
 } from './browser.ts';
 import {
+  account,
+  costCenterRef,
   customer,
   type Schemas,
   draft,
@@ -196,6 +198,46 @@ test.describe('form dokumen', () => {
       for (const [index, { item }] of draftLines.entries()) {
         await expect(rows(page).nth(index).getByTitle(item.name)).not.toHaveCount(0);
       }
+    });
+  }
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [1024, 650],
+  ] as const) {
+    // With only the count in the bar, the Draf the server kept was made a second time (#771).
+    test(`sesudah Ajukan ditolak karena satu isian, Draf yang tersimpan disebut utuh pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await openForm(page, width, worstDraft.id, height);
+      await page.route(`**/api/v1/sales-invoices/${worstDraft.id}`, (route) =>
+        route.request().method() === 'PUT'
+          ? route.fulfill({ json: { ...worstDraft, version: worstDraft.version + 1 } })
+          : route.fallback(),
+      );
+      await page.route(`**/api/v1/sales-invoices/${worstDraft.id}/submit`, (route) =>
+        route.fulfill({
+          status: 422,
+          json: {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'lines.0.item_id', message: 'belum punya Akun Pendapatan' }],
+          },
+        }),
+      );
+
+      await bar(page).getByRole('button', { name: shared.saveAndSubmit, exact: true }).click();
+
+      await expect(bar(page).getByRole('alert')).toHaveText(shared.errorCount(1));
+      const kept = bar(page)
+        .getByRole('status')
+        .filter({ hasText: shared.submitRefused(worstDraft.draft_code) });
+      await expect(kept).toBeInViewport({ ratio: 1 });
+      expect(await kept.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
   }
 
@@ -526,8 +568,6 @@ test.describe('form dokumen', () => {
       page,
     }) => {
       await openForm(page, width, longDraft.id, height);
-      // The form takes its first focus through a timer, which the held clock keeps.
-      await page.clock.runFor(1_000);
       const quantity = page.getByRole('textbox', {
         name: shared.inLine(text.quantityLabel, 40),
         exact: true,
@@ -704,7 +744,7 @@ test.describe('form dokumen', () => {
         }
         await expect(notes).toHaveCount(1);
         const beside = page.locator('form button[aria-expanded] + div [data-holds]');
-        // The form takes the focus through a timer as it opens, which would take it back.
+        // The form takes the focus as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
 
@@ -900,7 +940,7 @@ test.describe('form dokumen', () => {
         },
       },
     );
-    // The form takes the focus through a timer once it is on screen.
+    // The form takes the focus once it is on screen.
     await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
     const cell = rows(page).nth(1).getByRole('cell').nth(1);
     await page
@@ -1116,7 +1156,7 @@ test.describe('form dokumen', () => {
       page.getByText(shared.save, { exact: true }),
       { ...asWriter, '/api/v1/sales-invoices/last-prices': invoices.widestLastPrices },
     );
-    // The form takes the focus through a timer once it is on screen.
+    // The form takes the focus once it is on screen.
     await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
     const price = page.getByRole('textbox', {
       name: shared.inLine(text.unitPriceLabel, 1),
@@ -1512,7 +1552,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
     const notes = page.getByLabel(text.notesLabel);
     const before = await notes.inputValue();
-    // The form takes the focus through a timer once it is on screen; ahead of it, that would
+    // The form takes the focus once it is on screen; ahead of it, that would
     // take the focus back from Catatan.
     await expect(page.getByRole('combobox', { name: text.cashAccountLabel })).toBeFocused();
     await page.getByLabel(text.referenceLabel).focus();
@@ -1972,9 +2012,6 @@ test.describe('form Tagihan Vendor', () => {
       page.getByText(shared.save, { exact: true }),
       billForms.instead,
     );
-    // The form puts the cursor in Vendor on opening, through timers the fixed clock holds back:
-    // run them now, so that none takes the focus from a check half way.
-    await page.clock.runFor(1_000);
   };
 
   // A Faktur Pajak Pengganti adds an isian with the longest name of the header (#543).
@@ -3815,4 +3852,160 @@ test.describe('form yang lapang', () => {
       }
     });
   }
+});
+
+// A line's column is narrow and its choices say what tells them apart only at their end (#822).
+test.describe('daftar pilihan di baris form', () => {
+  const shared = messages.documentForm;
+  const clerk: Schemas['Me'] = {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'ap_bill.create',
+      'cash_receipt.create',
+      'sales_invoice.create',
+    ],
+  };
+  // Longer than any list is wide, so it turns to a second line.
+  const endless =
+    'Beban Pemeliharaan Kendaraan Operasional dan Alat Berat Gudang Cabang Balikpapan';
+  const accounts = [
+    account('1113', 'Bank BCA Tabungan Bisnis'),
+    account('6110', 'Beban Gaji dan Tunjangan Tenaga Pengamanan'),
+    account('6120', 'Beban Gaji dan Tunjangan Petugas Kebersihan'),
+    account('6130', endless),
+    account('7102', 'Pendapatan Bunga Jasa Giro'),
+  ];
+  const taxCodes = [
+    {
+      ...formOptions.tax_codes[0],
+      code: 'PPN12-PPH23',
+      name: 'PPN 12% DPP 11/12 dan PPh 23 2%',
+    },
+  ];
+  const costCenters = [
+    { ...costCenterRef, code: 'OPS-BPN', name: 'Operasional Cabang Balikpapan' },
+  ];
+  const items = [
+    { code: 'JSA-PAM-01', name: 'Jasa Tenaga Pengamanan Shift 12 Jam' },
+    { code: 'JSA-PAM-02', name: 'Jasa Tenaga Pengamanan Gudang dan Kantor Lama' },
+    { code: 'JSA-PAM-03', name: endless },
+  ].map((item, index) => ({
+    ...formOptions.items[0],
+    ...item,
+    id: `0190f1d2-0000-7000-8000-0000000e100${String(index)}`,
+    unit: 'Orang/Bulan',
+  }));
+  const instead = {
+    '/api/v1/me': clerk,
+    '/api/v1/sales-invoices/last-prices': invoices.widestLastPrices,
+    '/api/v1/sales-invoices/form-options': {
+      ...formOptions,
+      items: [...formOptions.items, ...items],
+      tax_codes: taxCodes,
+      cost_centers: costCenters,
+    },
+    '/api/v1/ap-bills/form-options': {
+      ...billForms.options,
+      accounts,
+      tax_codes: [{ ...taxCodes[0], pph23_rate: '0.02' }],
+      cost_centers: costCenters,
+    },
+    '/api/v1/cash-receipts/form-options': {
+      currency: idr,
+      cash_accounts: [bankAccount],
+      accounts,
+      cost_centers: costCenters,
+    },
+  };
+
+  const list = (page: Page) => page.locator('.ant-select-dropdown:visible');
+  /** The texts of the open list cut short, by their own box. */
+  const cut = (page: Page) =>
+    list(page).evaluate((popup) =>
+      [...popup.querySelectorAll('*')]
+        .filter(
+          (element) =>
+            [...element.childNodes].some(
+              (node) => node instanceof Text && node.data.trim() !== '',
+            ) &&
+            getComputedStyle(element).overflowX !== 'visible' &&
+            element.scrollWidth > element.clientWidth,
+        )
+        .map((element) => element.textContent),
+    );
+  /** How far the open list stands inside the nearest edge of the window; negative when past one. */
+  const margin = (page: Page) =>
+    list(page).evaluate((popup) => {
+      const box = popup.getBoundingClientRect();
+      return Math.min(
+        box.left,
+        box.top,
+        document.documentElement.clientWidth - box.right,
+        document.documentElement.clientHeight - box.bottom,
+      );
+    });
+  const open = async (page: Page, field: string) => {
+    await page.keyboard.press('Escape');
+    await expect(list(page)).toHaveCount(0);
+    const combobox = page.getByRole('combobox', { name: shared.inLine(field, 1), exact: true });
+    await combobox.click();
+    await expect(list(page)).toHaveCount(1);
+    await expect(list(page).locator('.ant-select-item-option')).not.toHaveCount(0);
+  };
+
+  const forms = [
+    ['/purchasing/bills/new', ['Akun', 'Kode Pajak', 'Pusat Biaya']],
+    ['/cash-bank/receipts/new', ['Akun', 'Pusat Biaya']],
+    ['/sales/invoices/new', ['Barang/Jasa', 'Kode Pajak', 'Pusat Biaya']],
+    // With a Pelanggan, whose last prices widen the list of Barang/Jasa.
+    [`/sales/invoices/${draft.id}/edit`, ['Barang/Jasa']],
+  ] as const;
+
+  for (const [width, height] of [
+    [1024, 640],
+    [1366, 650],
+  ] as const) {
+    for (const [path, fields] of forms) {
+      test(`pilihan utuh dan di dalam jendela: ${path} pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
+        await page.clock.runFor(1_000);
+
+        for (const field of fields) {
+          await open(page, field);
+          // It grows into place first.
+          await expect.poll(() => margin(page), field).toBeGreaterThanOrEqual(8);
+          expect(await cut(page), field).toEqual([]);
+          if (field === 'Barang/Jasa') {
+            // The longest of the names JSM sells by stays on one line.
+            const usual = list(page).locator('.ant-select-item-option', {
+              hasText: 'Shift 12 Jam',
+            });
+            expect((await usual.boundingBox())?.height).toBeLessThan(40);
+          }
+        }
+      });
+    }
+  }
+
+  test('Enter mengambil Akun yang katanya berawalan ketikan', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(
+      page,
+      '/cash-bank/receipts/new',
+      page.getByText(shared.save, { exact: true }),
+      instead,
+    );
+    await page.clock.runFor(1_000);
+    const field = page.getByRole('combobox', { name: shared.inLine('Akun', 1), exact: true });
+
+    await field.focus();
+    await field.pressSequentially('bunga');
+    await field.press('Enter');
+
+    await expect(field).toHaveAccessibleDescription(/^7102 — Pendapatan Bunga Jasa Giro/);
+  });
 });

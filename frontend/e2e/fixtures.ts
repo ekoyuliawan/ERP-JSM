@@ -177,6 +177,7 @@ export const settlement: Schemas['Settlement'] = {
     },
   ],
   credit_notes: [],
+  pending_payments: [],
 };
 
 export const posted: Schemas['SalesInvoice'] = {

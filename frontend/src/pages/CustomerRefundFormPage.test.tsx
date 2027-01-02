@@ -26,6 +26,7 @@ import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 const text = messages.customerRefunds;
 const shared = messages.documentForm;
 const cycle = cycleText(customerRefunds);
+const checks = messages.documentChecks;
 const formOptions: CustomerRefundFormOptions = {
   currency: idr,
   customers: [budi, sinar],
@@ -48,6 +49,7 @@ function serveRefund(current: CustomerRefund) {
 const sinarCredit: CustomerCredit = {
   currency: idr,
   available: '400000',
+  pending_refunds: [],
   sources: [
     {
       kind: 'CUSTOMER_PAYMENT',
@@ -63,18 +65,23 @@ const sinarCredit: CustomerCredit = {
 };
 
 /** The credit a refund dated `date` can draw: the sources dated no later than it. */
-function serveCredit(asked: string[] = []) {
+function serveCredit(asked: string[] = [], pending: CustomerCredit['pending_refunds'] = []) {
   return http.get('/api/v1/customers/{customerId}/credit', ({ params, request, response }) => {
     const date = new URL(request.url).searchParams.get('date');
     asked.push(`${params.customerId}@${date ?? ''}`);
     if (params.customerId !== sinar.id) {
-      return response(200).json({ currency: idr, available: '0', sources: [] });
+      return response(200).json({
+        currency: idr,
+        available: '0',
+        sources: [],
+        pending_refunds: [],
+      });
     }
     const sources = sinarCredit.sources.filter(
       (source) => date === null || source.document_date <= date,
     );
     const available = sumAmounts(sources.map((source) => source.available));
-    return response(200).json({ ...sinarCredit, available, sources });
+    return response(200).json({ ...sinarCredit, available, sources, pending_refunds: pending });
   });
 }
 
@@ -110,6 +117,32 @@ function figure(label: string): string | null {
 }
 
 describe('Form Pengembalian Dana Pelanggan', () => {
+  it('memberi tahu pengembalian lain yang diajukan, dan bahwa bersama melebihi Kredit Pelanggan', async () => {
+    const pending = [
+      {
+        customer_refund_id: '0190f1d2-0000-7000-8000-00000000f305',
+        draft_code: 'DRAFT-0005',
+        approved: false,
+        amount: '300000',
+      },
+    ];
+    server.use(signedInAs(admin), serveOptions, serveCredit([], pending));
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('button', { name: shared.save });
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    const known = `${text.claims.lead} DRAFT-0005 ${checks.claimRest(messages.documentStatus.SUBMITTED, '300.000,00')}.`;
+    expect(await screen.findByText(known)).toBeInTheDocument();
+
+    await typeInto(user, text.amountLabel, '100001');
+    expect(await screen.findByText(`${known} ${text.claims.overOutstanding}`)).toBeInTheDocument();
+    // Told, never refused: the bar does not hold Ajukan back for it.
+    await choose(user, text.cashAccountLabel, shared.refLabel(bcaRef.code, bcaRef.name));
+    expect(screen.queryByText(shared.notSubmittable)).not.toBeInTheDocument();
+  });
+
   it('menaruh Nominal sebagai total di bilah bawah, dan menandai isian wajib', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = userEvent.setup();

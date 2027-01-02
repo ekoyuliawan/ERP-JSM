@@ -10,7 +10,6 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
-import { amountText } from '../test/amount';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
@@ -29,6 +28,7 @@ const cut: Settlement = {
   outstanding: '11080000',
   status: 'PARTIAL',
   payments: [],
+  pending_payments: [],
   credit_notes: [
     {
       credit_note_id: creditNoteId,
@@ -44,6 +44,7 @@ const untouched: Settlement = {
   status: 'UNPAID',
   payments: [],
   credit_notes: [],
+  pending_payments: [],
 };
 
 function withCancelled(cancelled: string): Partial<SalesInvoice> {
@@ -82,18 +83,13 @@ describe('Faktur Penjualan dan Nota Kredit yang merujuknya', () => {
       messages.settlement.reducedInvoice('1.240.000,00'),
     );
 
-    expect(
-      screen.getByRole('columnheader', { name: messages.salesInvoices.cancelledLabel }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(amountText('2.000.000,00'))).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /dibatalkan 2\.000\.000,00$/ })).toBeInTheDocument();
   });
 
-  it('tidak menambah kolom dan daftar Nota Kredit selama belum ada yang diposting', async () => {
+  it('tidak menambah nilai dibatalkan dan daftar Nota Kredit selama belum ada yang diposting', async () => {
     await openInvoice(salesInvoice.posted({ ...withCancelled('0'), settlement: untouched }));
 
-    expect(
-      screen.queryByRole('columnheader', { name: messages.salesInvoices.cancelledLabel }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/^dibatalkan /)).not.toBeInTheDocument();
     const section = within(screen.getByRole('region', { name: text.title }));
     expect(section.getByText(messages.settlement.noCreditNotes)).toBeInTheDocument();
   });

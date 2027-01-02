@@ -194,6 +194,7 @@ export const payment: Schemas['CustomerPayment'] = {
     pph23_withheld: '0',
     credit_used: '0',
     settled: '49710000',
+    pending_payments: [],
   })),
   total_settled: '99420000',
   overpayment: '71750',
@@ -242,6 +243,7 @@ export const refund: Schemas['CustomerRefund'] = {
   document_date: '2026-03-21',
   amount: '4450000',
   reference: 'TRF-RFD-001',
+  pending_refunds: [],
   credit_sources: [
     {
       kind: 'CREDIT_NOTE',
@@ -284,6 +286,7 @@ export const oldPayable: Schemas['OpeningPayable'] = {
     settlement: {
       outstanding: '3320000',
       status: 'PARTIAL',
+      pending_payments: [],
       payments: [
         {
           vendor_payment_id: '0190f1d2-0000-7000-8000-0000000f0002',
@@ -592,7 +595,13 @@ export const customerDeposit: Schemas['CustomerDeposit'] = {
     npwp: '0012345678901000',
     billing_address: 'Jl. Gatot Subroto 1, Jakarta',
   },
-  settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+  settlement: {
+    outstanding: '13320000',
+    status: 'UNPAID',
+    payments: [],
+    credit_notes: [],
+    pending_payments: [],
+  },
 };
 
 export const vendorPayment: Schemas['VendorPayment'] = {

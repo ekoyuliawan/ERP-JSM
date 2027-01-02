@@ -33,6 +33,7 @@ import {
 import { nominalControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
+import { pendingWarning } from '../lib/pendingPayments';
 import { customerRefunds } from '../lib/sourceDocuments';
 
 const text = messages.customerRefunds;
@@ -104,9 +105,9 @@ function useRefundCredit({ form }: PartProps) {
   const amount = useWatch({ control, name: 'amount' });
   const credit = useCustomerCredit(customerId, date);
   const available = credit.data?.available;
-  const left =
-    available === undefined ? undefined : subtractAmounts(available, parseAmount(amount) ?? '0');
-  return { customerId, credit, available, left };
+  const own = parseAmount(amount) ?? '0';
+  const left = available === undefined ? undefined : subtractAmounts(available, own);
+  return { customerId, credit, available, left, own };
 }
 
 function useRefundStanding(props: PartProps) {
@@ -121,10 +122,21 @@ function useRefundStanding(props: PartProps) {
  */
 function CreditTotals(props: PartProps) {
   const { currency } = props;
-  const { customerId, credit, available, left } = useRefundCredit(props);
+  const { customerId, credit, available, left, own } = useRefundCredit(props);
   // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
   const failure = useLoadFailure(credit);
   const format = (value: string) => formatAmount(value, currency.minor_unit);
+  // Other Diajukan refunds of the Pelanggan: together with this one they may pay the credit twice.
+  const refundedElsewhere =
+    credit.data === undefined
+      ? null
+      : pendingWarning(
+          credit.data.pending_refunds.map((other) => ({ ...other, settled: other.amount })),
+          credit.data.available,
+          own,
+          currency.minor_unit,
+          text.claims,
+        );
   const rows =
     available === undefined || left === undefined
       ? []
@@ -153,6 +165,7 @@ function CreditTotals(props: PartProps) {
               : null
           }
         />
+        <SettledWarning type="warning" message={refundedElsewhere} />
       </DocumentTotals>
     </>
   );

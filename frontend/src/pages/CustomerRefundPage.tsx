@@ -1,7 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
 
+import { type DocumentReview, noReview } from '../components/DocumentChecks';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { pendingNotes } from '../components/pendingNotes';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { SheetFoot } from '../components/SheetLines';
@@ -43,9 +45,37 @@ export function CustomerRefundPage() {
         facts: refundFacts,
         sheet: (refund) => <RefundSheet refund={refund} />,
         related: (refund) => <CreditSources refund={refund} />,
+        useReview: refundReview,
       }}
     />
   );
+}
+
+/** What Perlu diperiksa says of a Diajukan refund: others about to pay the same credit back. */
+function refundReview(refund: CustomerRefund): DocumentReview {
+  if (refund.status !== 'SUBMITTED') {
+    return noReview;
+  }
+  return {
+    passed: [],
+    notes: pendingNotes(
+      [
+        {
+          key: 'credit',
+          name: refund.customer.code,
+          outstanding: refund.available_credit,
+          settled: refund.amount,
+          pending: refund.pending_refunds.map((other) => ({
+            ...other,
+            settled: other.amount,
+            page: documentPage(customerRefunds, other.customer_refund_id),
+          })),
+        },
+      ],
+      refund.currency.minor_unit,
+      text.claims,
+    ),
+  };
 }
 
 function refundFacts(refund: CustomerRefund): DocumentFacts {
