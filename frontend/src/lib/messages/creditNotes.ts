@@ -77,6 +77,9 @@ export const creditNotes = {
   notDraft: 'Hanya Nota Kredit berstatus Draf yang dapat diubah.',
   optionsFailed: 'Pilihan Faktur Penjualan gagal dimuat. Coba lagi beberapa saat lagi.',
   buyerNoteIncomplete: 'Nota pembatalan belum lengkap',
+  /** On the form, in place of buyerNoteMissing: one sentence of what may follow (#773). */
+  buyerNoteMayFollow:
+    'Nomor dan tanggal nota pembatalan boleh menyusul; Posting menunggu keduanya.',
   buyerNoteIncompleteHelp:
     'Nota Kredit atas faktur ber-PPN baru dapat diposting setelah ini lengkap. Boleh diajukan lebih dulu.',
   /** Under the reasons the journal preview gives, while the Nota Kredit waits for its Approval. */

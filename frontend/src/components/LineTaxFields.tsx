@@ -135,7 +135,7 @@ function TaxDifference({
       />
       {isChanged && (
         <Button type="link" size="small" aria-label={named(restoreLabel, line)} onClick={onRestore}>
-          {restoreLabel}
+          {text.restore}
         </Button>
       )}
     </Flex>
@@ -187,15 +187,15 @@ export function LineTaxFields({
   const showsPpn = computed !== null && bears.ppn;
   const showsPph23 = computed !== null && bears.pph23;
   const warnsIndividual = isIndividual && compareAmounts(withheld, '0') > 0;
-  // Two things said of the taxes do not fit beside the isian: the lane takes a line more for them.
+  // All three things that can be said of the taxes take the lane a line more.
   const isCrowded =
-    [
-      showsPpn && differsFrom(held.ppn, computed.ppn),
-      showsPph23 && differsFrom(held.pph23, computed.pph23),
-      warnsIndividual,
-    ].filter(Boolean).length > 1;
-  // What is typed comes first, then what differs from the computation: beside it where there is
-  // room, so the taxes of a line take one row.
+    showsPpn &&
+    differsFrom(held.ppn, computed.ppn) &&
+    showsPph23 &&
+    differsFrom(held.pph23, computed.pph23) &&
+    warnsIndividual;
+  // What is typed comes first, then what differs from the computation: beside it from 1680px, and
+  // in a lane below that on a line of its own (LineGrid.module.css).
   return (
     <Flex
       align="center"
@@ -254,7 +254,12 @@ export function LineTaxFields({
           />
         )}
       </Flex>
-      <Flex align="center" gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`} wrap>
+      <Flex
+        align="center"
+        gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`}
+        wrap
+        data-tax-said
+      >
         {showsPpn && (
           <TaxDifference
             held={held.ppn}

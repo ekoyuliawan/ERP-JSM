@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography } from 'antd';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { Typography, theme } from 'antd';
 import { useCallback, useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -11,7 +12,6 @@ import {
   DocumentFormPage,
   type PickPartProps,
 } from '../components/DocumentFormPage';
-import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
@@ -136,6 +136,7 @@ function ChosenInvoice(props: PartProps) {
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
 function BuyerNoteGaps(props: PartProps) {
+  const { token } = theme.useToken();
   const { control } = props.form;
   const [invoiceId, document_date, buyer_note_number, buyer_note_date] = useWatch({
     control,
@@ -144,10 +145,20 @@ function BuyerNoteGaps(props: PartProps) {
   // A Draf whose invoice has nothing left to cancel still names it: its tax comes with the Draf.
   const { offered, held } = invoiceOf(props, invoiceId);
   const tax = offered?.tax ?? held?.invoice_tax;
+  const gaps = buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date });
+  if (gaps.length === 0) {
+    return null;
+  }
   return (
-    <BuyerNoteWarning
-      gaps={buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date })}
-    />
+    <HeaderNote>
+      <WarningIcon
+        role="img"
+        aria-label={text.buyerNoteIncomplete}
+        weight="fill"
+        color={token.colorWarning}
+      />{' '}
+      {gaps.map((gap) => (gap === text.buyerNoteMissing ? text.buyerNoteMayFollow : gap)).join(' ')}
+    </HeaderNote>
   );
 }
 

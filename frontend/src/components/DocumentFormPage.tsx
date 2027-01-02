@@ -233,6 +233,8 @@ export interface Standing {
   said?: string;
   /** Keeps the form from being ready. */
   blocks: boolean;
+  /** Marks `said` as a warning, which takes the line under what is still to be filled in. */
+  warns?: boolean;
   /**
    * What is still to be filled in before Ajukan, such as "Baris 5 belum lengkap". The Draf is saved
    * without it, and the bar says both once nothing else is in the way.
@@ -1325,30 +1327,41 @@ function DocumentBar<
     refusedDraft === undefined;
   // Said only where Simpan would take the Draf as it stands.
   const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
-  // Once it is saved there is no need to say that it can be.
-  const notes =
-    lacking === undefined || savedNote !== undefined
-      ? standing?.notes
-      : [text.draftStillSaves, ...(standing?.notes ?? [])];
   // "Belum lengkap" alone says nothing the count of isian has not.
   const named = standing?.lacking
     ?.split('; ')
     .filter((part) => part !== text.incompleteLabel)
     .join('; ');
+  // First what is still to be filled in, or that it is ready: the bar cuts the end of its line
+  // where there is no room (#773).
+  const readiness = isReady
+    ? [canSubmit ? text.readyToSubmit : text.readyToSave]
+    : !isValid
+      ? [holdsWrong ? text.notSubmittable : text.incomplete]
+      : lacking !== undefined
+        ? [lacking]
+        : standing?.said === undefined && refusedDraft === undefined
+          ? [lacksLines ? text.noLines : text.notSubmittable]
+          : [];
+  // A warning said after something else on the first line would be cut there, so it has the line
+  // under it.
+  const warnsUnder =
+    standing?.warns === true &&
+    readiness.length > 0 &&
+    savedNote === undefined &&
+    (standing.notes?.length ?? 0) === 0;
   const said = [
+    ...readiness,
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
-    ...(standing?.said === undefined ? [] : [standing.said]),
+    ...(standing?.said === undefined || warnsUnder ? [] : [standing.said]),
     ...(refusedDraft === undefined ? [] : [text.submitRefused(refusedDraft)]),
-    ...(isReady
-      ? [canSubmit ? text.readyToSubmit : text.readyToSave]
-      : !isValid
-        ? [holdsWrong ? text.notSubmittable : text.incomplete]
-        : lacking !== undefined
-          ? [lacking]
-          : standing?.said === undefined && refusedDraft === undefined
-            ? [lacksLines ? text.noLines : text.notSubmittable]
-            : []),
   ];
+  // Said only where there is no warning, which the line under the first has no room beside. Once it
+  // is saved there is no need to say that it can be.
+  const draftNote =
+    lacking === undefined || savedNote !== undefined ? undefined : [text.draftStillSaves];
+  const warning = warnsUnder && standing.said !== undefined ? [standing.said] : undefined;
+  const notes = (standing?.notes?.length ?? 0) > 0 ? standing?.notes : (warning ?? draftNote);
   return (
     <FormBar
       errorCount={errorCount}

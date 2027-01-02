@@ -153,7 +153,7 @@ function lacks({ description, lines }: ManualJournalValues): string {
 function sides({ lines }: ManualJournalValues) {
   const { debit, heavier } = lineTotals(lines);
   if (heavier !== null) {
-    return { said: text.heavier(text.side[heavier]), blocks: true };
+    return { said: text.heavier(text.side[heavier]), blocks: true, warns: true };
   }
   return debit === '0'
     ? { said: text.unbalanced, blocks: true }
@@ -207,10 +207,11 @@ function NewManualJournalCopy({ sourceId }: { sourceId: string }) {
       values={(journal, options) => manualJournalCopy(journal, options, day).values}
       filled
       notice={(journal, options) => {
-        const { changes, emptied } = manualJournalCopy(journal, options, day);
+        const { summary, changes, emptied } = manualJournalCopy(journal, options, day);
         return (
           <CopyNotice
             title={text.copiedFrom(journal.number ?? journal.draft_code)}
+            summary={summary}
             changes={changes}
             emptiedTitle={text.copiedEmptied}
             emptied={emptied}

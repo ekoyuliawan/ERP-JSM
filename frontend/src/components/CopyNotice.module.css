@@ -1,0 +1,28 @@
+/* One line, however long the number and what follows it: the rest is under Rincian. */
+.notice :global(.ant-alert-section) {
+  min-width: 0;
+}
+
+/* Rincian stands in it as high as it is, not as high as a line of text around it. */
+.notice :global(.ant-alert-actions) {
+  display: flex;
+}
+
+.notice :global(.ant-alert-actions .ant-btn) {
+  height: auto;
+  padding-block: 0;
+}
+
+.line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details {
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 0;
+}

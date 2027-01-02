@@ -111,3 +111,14 @@
 .figures .lead .digits {
   font-size: var(--ant-font-size-xl);
 }
+
+/* A short window gives the lines what its bar can spare (#773). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  .figures .label {
+    line-height: calc(var(--ant-font-size-sm) + var(--ant-padding-xxs) - var(--ant-line-width));
+  }
+
+  .figures .amount {
+    line-height: calc(var(--ant-font-size-xl) + 2 * var(--ant-line-width));
+  }
+}
