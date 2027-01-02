@@ -82,6 +82,7 @@ import {
 import { shortFormQuery, shortHeadTheme } from '../theme';
 import { HeldRefs } from './DocumentFormFields';
 import styles from './DocumentFormPage.module.css';
+import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { ErrorSteps, type FormMistake } from './ErrorSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
@@ -1098,7 +1099,23 @@ function DocumentForm<
   const { isDirty, isValid: checkedValid } = form.formState;
   const isValid = isDirty ? checkedValid : schema.safeParse(form.getValues()).success;
   return (
-    <Page title={title} fill>
+    <Page
+      title={title}
+      // Where the document stands, as its own page says it; a new one stands nowhere yet.
+      note={
+        current !== undefined && (
+          // In the colour of text, as on the document's own page, not that of a note.
+          <Typography.Text>
+            <DocumentStatusLabel
+              status={current.status}
+              approval={current.approval_state}
+              returned={current.trail.returned_by !== undefined}
+            />
+          </Typography.Text>
+        )
+      }
+      fill
+    >
       {saved?.status === 'DRAFT' && changedDocument === undefined && (
         <ReturnedBanner trail={saved.trail} banner />
       )}

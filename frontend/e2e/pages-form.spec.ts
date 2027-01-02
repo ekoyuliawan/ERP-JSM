@@ -1288,6 +1288,43 @@ test.describe('form dokumen', () => {
     await expect(page.getByLabel(text.customerReferenceLabel)).toBeFocused();
   });
 
+  test('bilah judul form ubah memasang lencana status, form baru tidak', async ({ page }) => {
+    const usual = billForms.usualBill;
+    const head = page.getByRole('heading', { level: 1 }).locator('..');
+    const returned = {
+      ...usual,
+      trail: {
+        ...usual.trail,
+        returned_at: usual.trail.updated_at,
+        returned_by: usual.trail.updated_by,
+        return_reason: 'Harga belum sesuai PO.',
+      },
+    };
+    for (const [document, said] of [
+      [usual, messages.documentStatus.DRAFT],
+      [returned, messages.sourceDocument('').returnedLabel],
+    ] as const) {
+      await openAt(
+        page,
+        `/purchasing/bills/${usual.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        { ...billForms.usual, [`/api/v1/ap-bills/${usual.id}`]: document },
+      );
+
+      await expect(head.locator('[data-status="DRAFT"]')).toHaveText(said);
+    }
+
+    await openAt(
+      page,
+      '/purchasing/bills/new',
+      page.getByText(shared.save, { exact: true }),
+      billForms.usual,
+    );
+
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(head.locator('[data-status]')).toHaveCount(0);
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openForm(page, 1200);
     await expect(page).toHaveScreenshot('form.png', { animations: 'disabled' });
@@ -2011,6 +2048,66 @@ test.describe('form Tagihan Vendor', () => {
       await openForm(page, width);
 
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+  }
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 650],
+  ] as const) {
+    test(`PPN dan PPh 23 16 digit disebut utuh saat dipakai atau disorot pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openUsual(page, width, height);
+
+      for (const label of [text.ppnLabel, text.pph23Label]) {
+        const amount = cell(page, label, 1);
+        const said = page.getByRole('tooltip', { name: '9.999.999.999.999.999,00' });
+        await amount.fill('9999999999999999');
+        // Typed in, nothing is said over what is being typed.
+        await expect(said).toBeHidden();
+        await amount.press('Tab');
+        await page.mouse.move(0, 0);
+        await page.clock.runFor(1_000);
+
+        await amount.focus();
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
+        // The pointer passing over does not take it from an isian still in use; Escape does.
+        await amount.hover();
+        await page.clock.runFor(1_000);
+        await page.mouse.move(0, 0);
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
+        await amount.press('Escape');
+        await page.clock.runFor(1_000);
+        await expect(said).toBeHidden();
+        await amount.blur();
+        await page.clock.runFor(1_000);
+        await amount.focus();
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
+        await amount.blur();
+        await page.clock.runFor(1_000);
+        await expect(said).toBeHidden();
+
+        await amount.hover();
+        await page.clock.runFor(1_000);
+        await expect(said).toBeVisible();
+        await page.mouse.move(0, 0);
+        await page.clock.runFor(1_000);
+        await expect(said).toBeHidden();
+
+        // 13 digits fit the isian, which then says nothing more.
+        await amount.fill('9999999999999');
+        await amount.blur();
+        await page.clock.runFor(1_000);
+        await amount.focus();
+        await page.clock.runFor(1_000);
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+        await amount.blur();
+        await page.clock.runFor(1_000);
+      }
     });
   }
 

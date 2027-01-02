@@ -47,7 +47,8 @@ export function Page({
   children,
 }: PageProps) {
   const heading =
-    note === undefined ? (
+    // False is what `note={isKnown && …}` gives while there is nothing to say.
+    note === undefined || note === false ? (
       <h1 className={styles.title}>{title}</h1>
     ) : (
       <div className={styles.named}>
