@@ -166,7 +166,7 @@ func toOpeningPayable(d procurement.OpeningPayable) gen.OpeningPayable {
 // openingPayableFilter is what the list and its export keep.
 func openingPayableFilter(ctx context.Context, p gen.ListOpeningPayablesParams) procurement.OpeningPayableFilter {
 	return procurement.OpeningPayableFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, openingPayableSteps),
 		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

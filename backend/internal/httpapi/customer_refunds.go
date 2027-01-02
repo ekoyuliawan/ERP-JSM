@@ -161,7 +161,7 @@ func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
 // customerRefundFilter is what the list and its export keep.
 func customerRefundFilter(ctx context.Context, p gen.ListCustomerRefundsParams) sales.CustomerRefundFilter {
 	return sales.CustomerRefundFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, customerRefundSteps),
 		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

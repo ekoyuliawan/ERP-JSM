@@ -7,6 +7,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -141,14 +142,39 @@ func documentStatusOf(status *gen.DocumentStatus) *finance.DocumentStatus {
 	return &s
 }
 
-// ownFilterOf is what `mine` and `returned` keep of a list. A request with no Session never
-// reaches a handler; should one, "mine" keeps nothing rather than everyone's.
-func ownFilterOf(ctx context.Context, mine, returned *bool) finance.OwnFilter {
+// stepPermissions are the Permissions of the two steps a Diajukan document waits for.
+type stepPermissions struct{ approve, post gen.Permission }
+
+var (
+	manualJournalSteps     = stepPermissions{gen.PermissionManualJournalApprove, gen.PermissionManualJournalPost}
+	salesInvoiceSteps      = stepPermissions{gen.PermissionSalesInvoiceApprove, gen.PermissionSalesInvoicePost}
+	customerDepositSteps   = stepPermissions{gen.PermissionCustomerDepositApprove, gen.PermissionCustomerDepositPost}
+	customerPaymentSteps   = stepPermissions{gen.PermissionCustomerPaymentApprove, gen.PermissionCustomerPaymentPost}
+	customerRefundSteps    = stepPermissions{gen.PermissionCustomerRefundApprove, gen.PermissionCustomerRefundPost}
+	creditNoteSteps        = stepPermissions{gen.PermissionCreditNoteApprove, gen.PermissionCreditNotePost}
+	openingReceivableSteps = stepPermissions{gen.PermissionOpeningReceivableApprove, gen.PermissionOpeningReceivablePost}
+	apBillSteps            = stepPermissions{gen.PermissionAPBillApprove, gen.PermissionAPBillPost}
+	vendorDepositSteps     = stepPermissions{gen.PermissionVendorDepositApprove, gen.PermissionVendorDepositPost}
+	vendorPaymentSteps     = stepPermissions{gen.PermissionVendorPaymentApprove, gen.PermissionVendorPaymentPost}
+	openingPayableSteps    = stepPermissions{gen.PermissionOpeningPayableApprove, gen.PermissionOpeningPayablePost}
+	cashDisbursementSteps  = stepPermissions{gen.PermissionCashDisbursementApprove, gen.PermissionCashDisbursementPost}
+	cashReceiptSteps       = stepPermissions{gen.PermissionCashReceiptApprove, gen.PermissionCashReceiptPost}
+	cashTransferSteps      = stepPermissions{gen.PermissionCashTransferApprove, gen.PermissionCashTransferPost}
+)
+
+// ownFilterOf is what `mine` and `returned` keep of a list, and who its queues leave their own
+// submission out for: only a User who takes one of the kind's steps. To anyone else a queue that
+// left it out would say nothing waits (#824). A request with no Session never reaches a handler;
+// should one, "mine" keeps nothing rather than everyone's.
+func ownFilterOf(ctx context.Context, mine, returned *bool, steps stepPermissions) finance.OwnFilter {
 	user, err := currentUser(ctx)
 	if err != nil {
 		user.ID = uuid.Nil
 	}
-	own := finance.OwnFilter{Returned: returned != nil && *returned, Viewer: user.ID}
+	own := finance.OwnFilter{Returned: returned != nil && *returned}
+	if user.Can(core.Permission(steps.approve)) || user.Can(core.Permission(steps.post)) {
+		own.Viewer = user.ID
+	}
 	if mine != nil && *mine {
 		own.CreatedBy = &user.ID
 	}

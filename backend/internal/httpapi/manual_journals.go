@@ -331,7 +331,7 @@ func textOrEmpty(s *string) string {
 // manualJournalFilter is what the list and its export keep.
 func manualJournalFilter(ctx context.Context, p gen.ListManualJournalsParams) finance.ManualJournalFilter {
 	return finance.ManualJournalFilter{
-		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned, manualJournalSteps),
 		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

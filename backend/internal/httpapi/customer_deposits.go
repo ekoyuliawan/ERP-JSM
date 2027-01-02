@@ -15,7 +15,7 @@ import (
 // of sales_invoices.go and only map its one line to and from the single value of the wire.
 
 func (s *Server) ListCustomerDeposits(ctx context.Context, request gen.ListCustomerDepositsRequestObject) (gen.ListCustomerDepositsResponseObject, error) {
-	page, err := listInvoices(ctx, s.sales.CustomerDeposits(), gen.ListSalesInvoicesParams(request.Params))
+	page, err := listInvoices(ctx, s.sales.CustomerDeposits(), customerDepositSteps, gen.ListSalesInvoicesParams(request.Params))
 	if err != nil {
 		return nil, err
 	}

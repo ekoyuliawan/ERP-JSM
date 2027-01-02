@@ -28,7 +28,7 @@ type OwnFilter struct {
 	CreatedBy *uuid.UUID
 	Returned  bool
 	// Viewer is who reads the list: the queue of a step they may not take on their own submission
-	// leaves it out. uuid.Nil leaves nothing out.
+	// leaves it out. uuid.Nil leaves nothing out, as for a reader who takes neither step at all.
 	Viewer uuid.UUID
 }
 
