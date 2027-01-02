@@ -11,7 +11,8 @@ import { useListCellPadding, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useFittedColumns } from '../hooks/useFittedColumns';
+import { useColumnNeed, useFittedColumns } from '../hooks/useFittedColumns';
+import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
 import { listNameLeast, windowQueries } from '../theme';
 import { messages } from '../lib/messages';
@@ -178,6 +179,9 @@ export function ListPage<Row extends { id: string }>({
     [columns, tight],
   );
   const sorted = sort?.value.replace(/^-/, '');
+  const [rowsBox, scrollbar, boxWidth] = useScrollbarRoom();
+  const pageRows = valid ? listRows(query) : undefined;
+  const need = useColumnNeed(roomed, valid ? query : undefined, sums?.amounts);
   const view = useListView(
     list,
     sharingNameRoom(roomed).map(({ yields, ...column }) => ({
@@ -190,6 +194,7 @@ export function ListPage<Row extends { id: string }>({
         (sorted === undefined || column.sortKey !== sorted) && { yields }),
     })),
     selection === undefined ? 0 : widths.check,
+    { inside: boxWidth, outside: boxWidth + scrollbar, need },
   );
   const shownKeys = columns.flatMap(({ key }) => (view.shows(key) ? [key] : [])).join(' ');
   const { cramped } = view;
@@ -200,11 +205,8 @@ export function ListPage<Row extends { id: string }>({
     const party = shown.some(({ width, always }) => width === 'name' && always === true);
     return sharingNameRoom(shown, cramped && party ? listNameLeast : 0);
   }, [roomed, shownKeys, cramped]);
-  const {
-    columns: fittedColumns,
-    boxRef: rowsBox,
-    scrollbar,
-  } = useFittedColumns(shownColumns, valid ? listRows(query) : undefined, {
+  const fittedColumns = useFittedColumns(shownColumns, pageRows, {
+    boxWidth,
     sums: sums?.amounts,
     beside: selection === undefined ? 0 : widths.check,
   });
