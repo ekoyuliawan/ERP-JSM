@@ -345,3 +345,14 @@ export async function openAt(
   await expect(shown).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
+
+/**
+ * Presses a choice of the menu that is open. AntD gives a menu the focus three frames after it
+ * opens, even when a choice has closed it by then: pressed sooner, which a hand never is, the focus
+ * is taken from where the choice put it and goes with the menu (#801).
+ */
+export async function chooseFromMenu(page: Page, name: string) {
+  // The menu itself, or its first choice.
+  await expect(page.locator('[role="menu"]:focus-within')).toHaveCount(1);
+  await page.getByRole('menuitem', { name }).click();
+}
