@@ -10,6 +10,8 @@ export interface ListRange {
   from: { id: string; label: string; value: string };
   to: { id: string; label: string; value: string };
   onChange: (change: { from?: string; to?: string }) => void;
+  /** False where the list always has a range, so Semua tanggal would lift nothing. */
+  liftable?: boolean;
 }
 
 interface ListRangeFilterProps {

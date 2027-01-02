@@ -13,6 +13,8 @@ interface SelectionBarProps {
   chosen: string;
   /** Their Total as formatAmount writes it. */
   total: string;
+  /** What `total` adds up, where that is not the documents' Total. */
+  totalLabel?: string;
   /** What can be done to them. */
   children: ReactNode;
   onClear: () => void;
@@ -21,12 +23,19 @@ interface SelectionBarProps {
 }
 
 /** Over a list's table while rows are chosen, in place of its queues and filters. */
-export function SelectionBar({ chosen, total, children, onClear, focusTo }: SelectionBarProps) {
+export function SelectionBar({
+  chosen,
+  total,
+  totalLabel = text.chosenTotal,
+  children,
+  onClear,
+  focusTo,
+}: SelectionBarProps) {
   const keepFocus = useKeepFocusInPage(focusTo);
   return (
     <div ref={keepFocus} role="region" aria-label={text.selectionActions} className={styles.bar}>
       <Typography.Text>
-        <strong>{chosen}</strong>, {text.chosenTotal} <Amount shown={total} />
+        <strong>{chosen}</strong>, {totalLabel} <Amount shown={total} />
       </Typography.Text>
       {children}
       <Button type="link" className={styles.clear ?? ''} onClick={onClear}>

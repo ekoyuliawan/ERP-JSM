@@ -291,6 +291,10 @@ func TestTheCorrectedBuktiPotongOfSeveralCertificatesOfOneCustomerIsReceivedAtOn
 			t.Errorf("certificate = %+v, want 100000 RECEIVED as BP-NEW dated 2026-04-05 with BP-OLD dated 2026-03-20 kept as history", c)
 		}
 	}
+	// A search finds them by the Bukti Potong the correction replaced, which the row still shows.
+	if got := w.certificates(t, url.Values{"search": {"bp-old"}}); len(got) != 2 {
+		t.Errorf("search for the replaced Bukti Potong = %s, want both certificates", summaries(got))
+	}
 	certificatesAreRejected(t, w.receiveCorrection(t, "BP-X", "2026-04-06", waiting[0]), "certificate_ids", "Menunggu pembetulan")
 }
 

@@ -89,10 +89,30 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
       observer.disconnect();
     };
   }, []);
-  const place = useRef<HTMLDivElement>(null);
+  const place = useRef<HTMLDivElement | null>(null);
+  const placed = useCallback((element: HTMLDivElement | null) => {
+    place.current = element;
+    // Its form, which has a box where the fields beside it share that of the Termin.
+    const form = element?.closest('form');
+    if (element === null || form === null || form === undefined) {
+      return undefined;
+    }
+    // On a line of its own it has no name of a field to stand level with (#780).
+    const watch = new ResizeObserver(() => {
+      const before = element.previousElementSibling?.getBoundingClientRect();
+      element.toggleAttribute(
+        'data-alone',
+        before !== undefined && element.getBoundingClientRect().top >= before.bottom,
+      );
+    });
+    watch.observe(form);
+    return () => {
+      watch.disconnect();
+    };
+  }, []);
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className={styles.place} ref={place}>
+    <div className={styles.place} ref={placed}>
       <Button
         ref={button}
         danger={isInvalid}

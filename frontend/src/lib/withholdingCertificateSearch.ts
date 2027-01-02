@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { WithholdingCertificateStatus } from './api/client';
 import type { operations } from './api/schema';
-import { dateBound, rangesValid } from './documentSearch';
+import { dateBound, rangesValid, searchWord } from './documentSearch';
 import { today } from './dates';
 
 // The URL search of the Bukti Potong page: the list's filters and page, and the date the ages of
@@ -27,6 +27,7 @@ export const withholdingCertificateSearchSchema = z.object({
   page: z.number().int().min(1).default(1).catch(1),
   status: z.enum(withholdingCertificateStatusFilters).default('all').catch('all'),
   customer_id: optionalId,
+  search: searchWord,
   date_from: dateBound,
   date_to: dateBound,
   as_of: dateBound,
@@ -39,6 +40,7 @@ export const withholdingCertificateSearchDefaults: WithholdingCertificateSearch 
   page: 1,
   status: 'all',
   customer_id: '',
+  search: '',
   date_from: '',
   date_to: '',
   as_of: '',
@@ -50,6 +52,7 @@ export interface WithholdingCertificateQuery {
   page_size: number;
   status?: WithholdingCertificateStatus;
   customer_id?: string;
+  search?: string;
   date_from?: string;
   date_to?: string;
 }
@@ -57,13 +60,16 @@ export interface WithholdingCertificateQuery {
 export function withholdingCertificateQuery(
   search: WithholdingCertificateSearch,
 ): WithholdingCertificateQuery {
+  // A search reads every date.
+  const word = search.search.trim();
   return {
     page: search.page,
     page_size: withholdingCertificatePageSize,
     ...(search.status === 'all' ? {} : { status: search.status }),
     ...(search.customer_id === '' ? {} : { customer_id: search.customer_id }),
-    ...(search.date_from === '' ? {} : { date_from: search.date_from }),
-    ...(search.date_to === '' ? {} : { date_to: search.date_to }),
+    ...(word !== '' || search.date_from === '' ? {} : { date_from: search.date_from }),
+    ...(word !== '' || search.date_to === '' ? {} : { date_to: search.date_to }),
+    ...(word === '' ? {} : { search: word }),
   };
 }
 
@@ -77,9 +83,9 @@ export function isWithholdingFiltered(search: WithholdingCertificateSearch): boo
   );
 }
 
-/** Whether the range of dates ends on or after it starts. */
+/** Whether the range of dates ends on or after it starts, or a search reads every date. */
 export function isWithholdingRangeValid(search: WithholdingCertificateSearch): boolean {
-  return rangesValid(search, [{ from: 'date_from', to: 'date_to' }]);
+  return search.search.trim() !== '' || rangesValid(search, [{ from: 'date_from', to: 'date_to' }]);
 }
 
 /** The printed report takes only its date, none of the list's filters. */

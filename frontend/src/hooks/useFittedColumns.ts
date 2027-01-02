@@ -1,9 +1,9 @@
 import { theme } from 'antd';
 import { useMemo } from 'react';
 
-import { columnWidth, type ListColumn } from '../components/documentColumns';
+import { columnWidth, foldedTitle, type ListColumn } from '../components/documentColumns';
 import { textWidth } from '../lib/textWidth';
-import { iconGap, listNameLeast, listNameMost, pagePadding } from '../theme';
+import { iconGap, listCodeMost, listNameLeast, listNameMost, pagePadding } from '../theme';
 import { useListCellPadding, useListWidths } from './useContentTheme';
 import { useFontsArrived } from './useTextWidth';
 
@@ -65,11 +65,15 @@ function useColumnMeasure<Row>() {
       leading: (padding: number) => Math.max(padding, pagePadding + token.paddingXXS),
       // A heading is drawn heavier when the rows stand in its order, beside the mark of it. Neither
       // weight is the wider one of every word: "NPWP" is a pixel wider in the lighter.
-      heading: ({ title, sortKey }: ListColumn<Row>) =>
-        Math.max(
-          textWidth(title, font(500, token.fontSizeSM)),
-          textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)),
-        ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap),
+      heading: ({ title, sortKey, folds }: ListColumn<Row>) => {
+        const lines = folds ? foldedTitle(title).split(' ').join('\n') : title;
+        return (
+          Math.max(
+            textWidth(lines, font(500, token.fontSizeSM)),
+            textWidth(lines, font(token.fontWeightStrong, token.fontSizeSM)),
+          ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap)
+        );
+      },
       longest: (column: ListColumn<Row>, rows: readonly Row[]) =>
         textWidth(
           rows.map((row) => column.words?.(row) ?? '').join('\n'),
@@ -85,6 +89,13 @@ function useColumnMeasure<Row>() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a font that arrived draws anew
   }, [widths, cellPadding, token, fontsArrived]);
 }
+
+/**
+ * What a column that lends takes to hold `words` with the room `beside` them, one pixel over; not
+ * past what a Kode may grow to, as the User's own text may be of any length.
+ */
+const widened = (words: number, beside: number) =>
+  Math.min(Math.ceil(words + beside + 1), listCodeMost);
 
 /** A party keeps room for a name of 25 letters, however short those of this page (#711). */
 const partyLeast = ({ always, width }: { always?: true; width: string }) =>
@@ -129,7 +140,10 @@ export function useColumnNeed<Row>(
       }
       if (column.lends !== undefined) {
         const beside = index === 0 ? measure.leading(padding) : padding;
-        return Math.min(own, Math.max(words, heading) + beside + 1);
+        return Math.max(
+          widened(words, beside),
+          Math.min(own, Math.max(words, heading) + beside + 1),
+        );
       }
       return Math.max(
         Math.max(Math.min(words, listNameMost), heading) + padding + 1,
@@ -171,8 +185,18 @@ export function useFittedColumns<Row>(
 
     // One pixel over, so a part of one does not draw an ellipsis.
     const sized = columns.map((column, index) => {
-      if (column.width !== 'amount' || column.words === undefined) {
+      if (column.words === undefined) {
         return column;
+      }
+      if (column.width !== 'amount') {
+        if (column.lends === undefined) {
+          return column;
+        }
+        // A width of its kind that no longer holds its words, as where a reader widens the spacing
+        // of letters, gives way: the table scrolls sideways rather than cut them (#780).
+        const before = index === 0 ? measure.leading(padding(index)) : padding(index);
+        const need = widened(longest(column), before);
+        return need > columnWidth(widths, column) ? { ...column, fitted: need } : column;
       }
       const need = Math.max(longest(column), measure.sum(sum.get(column.key)), heading(column));
       // 13 digits, with the room the page keeps after the last column.

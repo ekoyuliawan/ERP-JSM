@@ -13,10 +13,12 @@ import {
   warehouseStaff,
   withholdingCertificateReader,
 } from '../test/auth';
+import { amountText } from '../test/amount';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { openDates, openFilters } from '../test/filters';
 import { expectFocusedMessage } from '../test/focus';
 import { kopLines, linkSearch, pageRule } from '../test/print';
 import { menuEntry, pagesWithoutData } from '../test/menu';
@@ -218,7 +220,7 @@ async function openAs(me = admin, items = [first, second, other, received]) {
 }
 
 function row(invoiceNumber: string): HTMLElement {
-  const tr = screen.getByText(invoiceNumber, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(invoiceNumber).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${invoiceNumber}`);
   }
@@ -262,7 +264,7 @@ describe('Bukti Potong', () => {
     expect(pending.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(pending.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
     expect(pending.getByText('PP/BCA/2026/03/0001')).toBeInTheDocument();
-    expect(pending.getByText('35.000,50')).toBeInTheDocument();
+    expect(pending.getByText(amountText('35.000,50'))).toBeInTheDocument();
     expect(pending.getByText(text.statuses.PENDING)).toBeInTheDocument();
     const done = within(row('INV/2026/02/0009'));
     expect(done.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
@@ -286,7 +288,9 @@ describe('Bukti Potong', () => {
       }),
     ).toBeInTheDocument();
     // The box that takes the whole page keeps its own name.
-    expect(screen.getByRole('checkbox', { name: 'Pilih halaman saat ini' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: messages.documentList.selectPage }),
+    ).toBeInTheDocument();
   });
 
   it('menampilkan Bukti Potong yang Menunggu pembetulan dengan nomor lamanya, dan menyaringnya', async () => {
@@ -296,8 +300,9 @@ describe('Bukti Potong', () => {
     const waits = within(row('INV/2026/03/0005'));
     expect(waits.getByText(text.statuses.CORRECTION_PENDING)).toBeInTheDocument();
     expect(waits.getByText('BP-001')).toBeInTheDocument();
-    expect(waits.getByText('100.000,00')).toBeInTheDocument();
+    expect(waits.getByText(amountText('100.000,00'))).toBeInTheDocument();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.statuses.CORRECTION_PENDING);
     await waitFor(() => {
       expect(served.lists.at(-1)?.get('status')).toBe('CORRECTION_PENDING');
@@ -310,14 +315,14 @@ describe('Bukti Potong', () => {
 
     // Only what waits for a correction takes a corrected Bukti Potong, and only what is Belum diterima takes a first one.
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
-    expect(screen.getByRole('button', { name: text.receiveCorrection })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.receiveCorrection })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: text.receive })).toBeEnabled();
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
     await user.click(within(row('INV/2026/03/0005')).getByRole('checkbox'));
     // The ticked row shows its Pelanggan whole after a rest. The dialog opened next is still named
     // by its own title, with that tooltip in the page (#785).
     await screen.findByRole('tooltip');
-    expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.receiveCorrection }));
 
     const dialog = await screen.findByRole('dialog', { name: text.receiveCorrectionTitle });
@@ -344,8 +349,10 @@ describe('Bukti Potong', () => {
   it('menyaring per status, Pelanggan, dan rentang tanggal, dan menolak rentang terbalik', async () => {
     const { user, served } = await openAs();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.statuses.RECEIVED);
     await chooseOption(user, document.body, text.customerLabel, refLabel('SINAR', 'PT Sinar Jaya'));
+    await openDates(user, text.dateRangeLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/2/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '1/3/2026');
 
@@ -369,6 +376,7 @@ describe('Bukti Potong', () => {
     vi.setSystemTime(new Date(2026, 3, 16, 14, 30));
     const { user, served } = await openAs();
 
+    await openDates(user, text.dateRangeLabel);
     await user.click(
       within(screen.getByRole('group', { name: text.dateRangeLabel })).getByRole('button', {
         name: messages.documentForm.thisMonth,
@@ -389,16 +397,19 @@ describe('Bukti Potong', () => {
       expect(region).toHaveTextContent(text.total(4));
     });
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.statuses.RECEIVED);
     await waitFor(() => {
       expect(region).toHaveTextContent(text.total(1));
     });
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.statuses.CORRECTION_PENDING);
     await waitFor(() => {
       expect(region).toHaveTextContent(text.emptyFiltered);
     });
 
+    await openDates(user, text.dateRangeLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/2/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '1/1/2026');
     expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
@@ -410,10 +421,11 @@ describe('Bukti Potong', () => {
     const { user, served } = await openAs(admin, [first, second, received]);
     await screen.findByText(text.total(3));
 
-    expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
+    // The actions come with the rows they act on, as in the other lists.
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
     await user.click(within(row('INV/2026/03/0002')).getByRole('checkbox'));
-    expect(screen.getByText(text.selectedCount(2))).toBeInTheDocument();
+    expect(screen.getByText(messages.documentList.chosen(2, text.noun))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.receive }));
 
     const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
@@ -440,22 +452,30 @@ describe('Bukti Potong', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     const now = within(
-      await screen
-        .findByText('INV/2026/03/0002', { selector: 'td' })
-        .then(() => row('INV/2026/03/0002')),
+      await screen.findByText('INV/2026/03/0002').then(() => row('INV/2026/03/0002')),
     );
     expect(await now.findAllByText('0009876-26')).toHaveLength(1);
     expect(now.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
-    expect(screen.queryByText(text.selectedCount(2))).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.documentList.chosen(2, text.noun))).not.toBeInTheDocument();
   });
 
-  it('menampilkan alasan server di dialog bila Bukti Potong terpilih milik beberapa Pelanggan', async () => {
+  it('tidak menawarkan penerimaan untuk Bukti Potong beberapa Pelanggan', async () => {
+    const { user } = await openAs();
+    await screen.findByText(text.total(4));
+
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('FP/2025/0117')).getByRole('checkbox'));
+
+    expect(screen.getByText(text.oneCustomer)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alasan server di dialog bila penerimaan ditolak', async () => {
     const { user } = await openAs();
     server.use(refusal('receive', 'semua Bukti Potong harus dipotong oleh satu Pelanggan'));
     await screen.findByText(text.total(4));
 
     await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
-    await user.click(within(row('FP/2025/0117')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.receive }));
     const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
     await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
@@ -566,7 +586,9 @@ describe('Bukti Potong', () => {
     await finish();
 
     await waitFor(() => {
-      expect(screen.queryByText(text.selectedCount(1))).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(messages.documentList.chosen(1, text.noun)),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -645,6 +667,7 @@ describe('Bukti Potong', () => {
     {
       way: 'mengganti saringan',
       moveOn: async (user: UserEvent) => {
+        await openFilters(user);
         await chooseOption(user, document.body, text.statusLabel, text.statuses.PENDING);
       },
     },
@@ -703,30 +726,31 @@ describe('Bukti Potong', () => {
     await expectFocusedMessage('Semua Bukti Potong harus Diterima');
   });
 
-  it('hanya membatalkan penerimaan bila semua yang dicentang Diterima', async () => {
+  it('hanya menawarkan aksi yang diterima untuk yang dicentang', async () => {
     const { user } = await openAs(admin, [first, waiting, received]);
     await screen.findByText(text.total(3));
     const tick = (invoice: string) => user.click(within(row(invoice)).getByRole('checkbox'));
-    const cancelButton = () => screen.getByRole('button', { name: text.cancelReceipt });
+    const offered = () =>
+      [text.cancelReceipt, text.receiveCorrection, text.receive].filter(
+        (name) => screen.queryByRole('button', { name }) !== null,
+      );
 
-    // Why the three buttons are off.
-    expect(screen.getByText(text.tickFirst)).toBeInTheDocument();
     await tick('INV/2026/03/0001');
-    expect(screen.queryByText(text.tickFirst)).not.toBeInTheDocument();
-    expect(cancelButton()).toBeDisabled();
+    expect(offered()).toEqual([text.receive]);
+    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
+
+    // Mixed, there is nothing the server takes, and why is said.
+    await tick('INV/2026/02/0009');
+    expect(offered()).toEqual([]);
+    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+
+    await tick('INV/2026/03/0001');
+    expect(offered()).toEqual([text.cancelReceipt]);
     expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
 
     await tick('INV/2026/02/0009');
-    expect(cancelButton()).toBeDisabled();
-    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
-
-    await tick('INV/2026/03/0001');
-    expect(cancelButton()).toBeEnabled();
-    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
-
     await tick('INV/2026/03/0005');
-    expect(cancelButton()).toBeDisabled();
-    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+    expect(offered()).toEqual([text.receiveCorrection]);
   });
 
   /** The three writes of the page, each with the Bukti Potong it takes and what the User does. */
@@ -846,11 +870,47 @@ describe('Bukti Potong', () => {
     },
   );
 
+  it('mencari di semua tanggal, dan mengatakan rentangnya tidak dipakai', async () => {
+    const { user, served } = await openAs();
+    await screen.findByText(text.total(4));
+    await openDates(user, text.dateRangeLabel);
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/2/2026');
+    await waitFor(() => {
+      expect(served.lists.at(-1)?.get('date_from')).toBe('2026-02-01');
+    });
+
+    await user.type(
+      screen.getByRole('searchbox', { name: messages.documentList.searchLabel(text.title) }),
+      ' INV/2026/03 {Enter}',
+    );
+
+    await waitFor(() => {
+      expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({
+        page: '1',
+        page_size: '50',
+        search: 'INV/2026/03',
+      });
+    });
+    expect(screen.getByText(messages.documentList.datesIgnored)).toBeInTheDocument();
+  });
+
+  it('membuka Penerimaan dari nomornya hanya bagi yang boleh melihatnya', async () => {
+    const { router } = await openAs(admin, [first]);
+    await screen.findByText(text.total(1));
+    expect(screen.getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/sales/customer-payments/${first.customer_payment.id}`,
+    );
+    expect(router.state.location.pathname).toBe('/sales/withholding-certificates');
+  });
+
   it('hanya menampilkan daftar kepada pembaca tanpa izin ubah: tanpa pilihan dan aksi', async () => {
     await openAs(withholdingCertificateReader);
     await screen.findByText(text.total(4));
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    // Without the permission to read a Penerimaan its number is not a link to a 403.
+    expect(screen.queryByRole('link', { name: 'PP/BCA/2026/03/0001' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.cancelReceipt })).not.toBeInTheDocument();
   });
@@ -869,14 +929,16 @@ describe('Bukti Potong', () => {
 describe('Bukti Potong belum diterima', () => {
   it('berdiri di tabnya sendiri, yang alamatnya dipakai tautan Beranda', async () => {
     const { user, router } = await openAs();
-    const tabs = within(screen.getByRole('radiogroup', { name: text.views }));
+    // Each view draws the tabs anew.
+    const tabs = () => within(screen.getByRole('radiogroup', { name: text.views }));
     expect(screen.queryByRole('region', { name: text.reportTitle })).not.toBeInTheDocument();
 
-    await user.click(tabs.getByText(text.reportView));
+    await user.click(tabs().getByText(text.reportView));
 
     expect(await screen.findByRole('region', { name: text.reportTitle })).toBeInTheDocument();
     expect(router.state.location.hash).toBe('belum-diterima');
     expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: text.reportView })).toHaveFocus();
 
     // Another date keeps the tab.
     await typeDate(user, screen.getByLabelText(text.reportAsOfLabel), '15/4/2026');
@@ -885,10 +947,12 @@ describe('Bukti Potong belum diterima', () => {
     });
     expect(router.state.location.hash).toBe('belum-diterima');
 
-    await user.click(tabs.getByText(text.listView));
+    await user.click(tabs().getByText(text.listView));
 
     expect(screen.queryByRole('region', { name: text.reportTitle })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: text.receive })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: text.title })).toBeInTheDocument();
+    // The tabs of the report left with it; the focus is on the one chosen.
+    expect(screen.getByRole('radio', { name: text.listView })).toHaveFocus();
   });
 
   it('menampilkan umur per Pelanggan dengan total, dan menghitung ulang untuk tanggal lain', async () => {
@@ -1047,15 +1111,17 @@ describe('Daftar Bukti Potong yang sedang atau gagal dimuat', () => {
   );
 
   function expectHeaderAndFilters() {
+    const list = messages.documentList;
     expect(screen.getByRole('heading', { name: text.title })).toBeInTheDocument();
-    for (const name of [text.cancelReceipt, text.receiveCorrection, text.receive]) {
+    expect(
+      screen.getByRole('searchbox', { name: list.searchLabel(text.title) }),
+    ).toBeInTheDocument();
+    for (const name of [list.filter, list.view]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
-    for (const name of [text.customerLabel, text.statusLabel]) {
-      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
-    }
-    expect(screen.getByLabelText(text.dateFromLabel)).toBeInTheDocument();
-    expect(screen.getByLabelText(text.dateToLabel)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${text.dateRangeLabel}: `) }),
+    ).toBeInTheDocument();
   }
 
   it('tidak mengaku kosong selama muat pertama', async () => {
@@ -1104,9 +1170,11 @@ describe('Daftar Bukti Potong yang sedang atau gagal dimuat', () => {
     await screen.findByText(text.total(1));
 
     server.use(broken);
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.statuses.PENDING);
     await screen.findByText(text.loadFailed);
     // Back to a filter already loaded: its rows show at once, and reloading them fails.
+    await openFilters(user);
     await chooseOption(user, document.body, text.statusLabel, text.allStatuses);
 
     await waitFor(() => {

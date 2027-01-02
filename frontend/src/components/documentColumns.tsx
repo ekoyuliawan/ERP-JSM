@@ -27,6 +27,8 @@ export interface ListColumn<Row> {
   keepsName?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** Its heading takes two lines, so that a column of short words stays narrow (foldedTitle). */
+  folds?: true;
   /**
    * Stays at the end of a table wider than its page. Only for what can be done to a row: paper
    * leaves such a column out.
@@ -69,16 +71,20 @@ export function columnWidth(
   return fitted ?? Math.max(widths[width], least);
 }
 
+/** A heading with its lines broken at the spaces it may break at: the last two words hold on. */
+export const foldedTitle = (title: string) =>
+  title.split(' ').length > 2 ? title.replace(/ (\S+)$/, '\u00a0$1') : title;
+
 type ColumnOptions = Pick<
   ListColumn<never>,
-  'always' | 'keepsName' | 'least' | 'yields' | 'sortKey' | 'sortsDownFirst'
+  'always' | 'keepsName' | 'least' | 'yields' | 'folds' | 'sortKey' | 'sortsDownFirst'
 >;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
 /** A number longer than this may break on paper, or it leaves the names no room. */
 const unbrokenMost = 35;
 
-const nothing = (
+export const nothing = (
   <Typography.Text type="secondary" aria-hidden>
     –
   </Typography.Text>
@@ -135,7 +141,7 @@ export function refColumn<Row>(
   key: string,
   title: string,
   of: (row: Row) => { code: string; name: string },
-  options: ColumnOptions = {},
+  { readsCode = false, ...options }: ColumnOptions & { readsCode?: boolean } = {},
 ): ListColumn<Row> {
   return {
     key,
@@ -145,7 +151,12 @@ export function refColumn<Row>(
     words: (row) => of(row).name,
     render: (row) => {
       const { code, name } = of(row);
-      return <CutText whole={messages.documentForm.refLabel(code, name)}>{name}</CutText>;
+      return (
+        // `readsCode`: the code is read out and printed with the name too (#751).
+        <CutText whole={messages.documentForm.refLabel(code, name)} more={readsCode}>
+          {name}
+        </CutText>
+      );
     },
   };
 }
@@ -175,7 +186,7 @@ export function dateColumn<Row>(
   };
 }
 
-/** An amount of a document's list; a Dibatalkan Source Document's is struck through. */
+/** An amount of a document's list; a Dibatalkan document's is struck through. */
 export function amountColumn<Row extends { status: string; currency: { minor_unit: number } }>(
   key: string,
   title: string,
@@ -193,7 +204,8 @@ export function amountColumn<Row extends { status: string; currency: { minor_uni
     render: (row) => (
       <Amount
         shown={formatAmount(of(row), row.currency.minor_unit)}
-        struck={row.status === 'VOIDED'}
+        // A Source Document is voided, a Tanda Terima cancelled: both read Dibatalkan.
+        struck={row.status === 'VOIDED' || row.status === 'CANCELLED'}
       />
     ),
   };

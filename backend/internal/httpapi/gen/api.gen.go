@@ -7755,6 +7755,9 @@ type WithholdingPostingDateTo = openapi_types.Date
 // WithholdingRecorded defines model for WithholdingRecorded.
 type WithholdingRecorded = bool
 
+// WithholdingSearch defines model for WithholdingSearch.
+type WithholdingSearch = string
+
 // WithholdingVendorId defines model for WithholdingVendorId.
 type WithholdingVendorId = openapi_types.UUID
 
@@ -9010,6 +9013,9 @@ type ExportVendorWithholdingsParams struct {
 
 	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
 	PostingDateTo *WithholdingPostingDateTo `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// Search Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama
+	Search *WithholdingSearch `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // DeleteRoleParams defines parameters for DeleteRole.
@@ -9373,6 +9379,9 @@ type ListVendorWithholdingsParams struct {
 
 	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
 	PostingDateTo *WithholdingPostingDateTo `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// Search Hanya baris yang nomor tagihannya, nama atau kode Vendornya, NPWP, atau nomor Bukti Potongnya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Dasar PPh 23 atau PPh 23-nya persis sama
+	Search *WithholdingSearch `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // ListVendorsParams defines parameters for ListVendors.
@@ -9412,6 +9421,9 @@ type ListWithholdingCertificatesParams struct {
 
 	// DateTo Tanggal penerimaan uang paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
 	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya Bukti Potong yang nomor Bukti Potongnya (juga yang sudah diganti), nomor Penerimaan Pelanggan atau fakturnya, atau nama atau kode Pelanggannya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang jumlah PPh 23-nya persis sama
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // UpdateAccountMappingJSONRequestBody defines body for UpdateAccountMapping for application/json ContentType.
@@ -22235,6 +22247,19 @@ func (siw *ServerInterfaceWrapper) ExportVendorWithholdings(w http.ResponseWrite
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportVendorWithholdings(w, r, params)
 	}))
@@ -25018,6 +25043,19 @@ func (siw *ServerInterfaceWrapper) ListVendorWithholdings(w http.ResponseWriter,
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVendorWithholdings(w, r, params)
 	}))
@@ -25305,6 +25343,19 @@ func (siw *ServerInterfaceWrapper) ListWithholdingCertificates(w http.ResponseWr
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
 		}
 		return
 	}

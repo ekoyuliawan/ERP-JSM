@@ -54,25 +54,37 @@ func (q *Queries) GetAPBillWithholdingNumber(ctx context.Context, arg GetAPBillW
 }
 
 const listVendorWithholdings = `-- name: ListVendorWithholdings :many
-SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
-       greatest(
-           (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
-           - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
-              JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
-              WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
-           0)::numeric AS base,
-       (b.total_pph23 - b.total_deposit_pph23)::numeric AS net_pph23,
-       b.withholding_certificate_number, b.withholding_certificate_date
-FROM prc_ap_bills b
-JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
-  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
-  AND ($3::boolean IS NULL
-       OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
-  AND ($4::date IS NULL OR b.posting_date >= $4::date)
-  AND ($5::date IS NULL OR b.posting_date <= $5::date)
-ORDER BY v.code, b.posting_date, b.number, b.id
-LIMIT $7::integer OFFSET $6::bigint
+SELECT w.id, w.kind, w.number, w.vendor_id, w.vendor_code, w.vendor_name, w.vendor_npwp, w.posting_date,
+       w.base, w.net_pph23, w.withholding_certificate_number, w.withholding_certificate_date
+FROM (
+    SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
+           greatest(
+               (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
+               - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
+                  JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
+                  WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
+               0)::numeric AS base,
+           (b.total_pph23 - b.total_deposit_pph23)::numeric AS net_pph23,
+           b.withholding_certificate_number, b.withholding_certificate_date
+    FROM prc_ap_bills b
+    JOIN prc_vendors v ON v.id = b.vendor_id
+    WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
+      AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+      AND ($3::boolean IS NULL
+           OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
+      AND ($4::date IS NULL OR b.posting_date >= $4::date)
+      AND ($5::date IS NULL OR b.posting_date <= $5::date)
+) w
+WHERE ($6::text IS NULL
+       OR w.number ILIKE $6::text
+       OR w.vendor_name ILIKE $6::text
+       OR w.vendor_code ILIKE $6::text
+       OR w.vendor_npwp ILIKE $6::text
+       OR w.withholding_certificate_number ILIKE $6::text
+       OR w.base = $7::numeric
+       OR w.net_pph23 = $7::numeric)
+ORDER BY w.vendor_code, w.posting_date, w.number, w.id
+LIMIT $9::integer OFFSET $8::bigint
 `
 
 type ListVendorWithholdingsParams struct {
@@ -81,6 +93,8 @@ type ListVendorWithholdingsParams struct {
 	Recorded        *bool
 	PostingDateFrom *time.Time
 	PostingDateTo   *time.Time
+	SearchPattern   *string
+	SearchAmount    decimal.NullDecimal
 	PageOffset      int64
 	PageSize        int32
 }
@@ -110,6 +124,8 @@ func (q *Queries) ListVendorWithholdings(ctx context.Context, arg ListVendorWith
 		arg.Recorded,
 		arg.PostingDateFrom,
 		arg.PostingDateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -230,20 +246,35 @@ func (q *Queries) RecordAPBillWithholdingCertificates(ctx context.Context, arg R
 
 const totalVendorWithholdings = `-- name: TotalVendorWithholdings :one
 SELECT count(*) AS rows,
-       coalesce(sum(greatest(
-           (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
-           - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
-              JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
-              WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
-           0)), 0)::numeric AS base,
-       coalesce(sum(b.total_pph23 - b.total_deposit_pph23), 0)::numeric AS pph23
-FROM prc_ap_bills b
-WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
-  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
-  AND ($3::boolean IS NULL
-       OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
-  AND ($4::date IS NULL OR b.posting_date >= $4::date)
-  AND ($5::date IS NULL OR b.posting_date <= $5::date)
+       coalesce(sum(w.base), 0)::numeric AS base,
+       coalesce(sum(w.net_pph23), 0)::numeric AS pph23
+FROM (
+    SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
+           greatest(
+               (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
+               - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
+                  JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
+                  WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
+               0)::numeric AS base,
+           (b.total_pph23 - b.total_deposit_pph23)::numeric AS net_pph23,
+           b.withholding_certificate_number, b.withholding_certificate_date
+    FROM prc_ap_bills b
+    JOIN prc_vendors v ON v.id = b.vendor_id
+    WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
+      AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+      AND ($3::boolean IS NULL
+           OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
+      AND ($4::date IS NULL OR b.posting_date >= $4::date)
+      AND ($5::date IS NULL OR b.posting_date <= $5::date)
+) w
+WHERE ($6::text IS NULL
+       OR w.number ILIKE $6::text
+       OR w.vendor_name ILIKE $6::text
+       OR w.vendor_code ILIKE $6::text
+       OR w.vendor_npwp ILIKE $6::text
+       OR w.withholding_certificate_number ILIKE $6::text
+       OR w.base = $7::numeric
+       OR w.net_pph23 = $7::numeric)
 `
 
 type TotalVendorWithholdingsParams struct {
@@ -252,6 +283,8 @@ type TotalVendorWithholdingsParams struct {
 	Recorded        *bool
 	PostingDateFrom *time.Time
 	PostingDateTo   *time.Time
+	SearchPattern   *string
+	SearchAmount    decimal.NullDecimal
 }
 
 type TotalVendorWithholdingsRow struct {
@@ -268,6 +301,8 @@ func (q *Queries) TotalVendorWithholdings(ctx context.Context, arg TotalVendorWi
 		arg.Recorded,
 		arg.PostingDateFrom,
 		arg.PostingDateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
 	)
 	var i TotalVendorWithholdingsRow
 	err := row.Scan(&i.Rows, &i.Base, &i.Pph23)

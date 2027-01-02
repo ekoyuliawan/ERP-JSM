@@ -24,7 +24,7 @@ export const bankReconciliations = {
   statusLabel: 'Status',
   status: { DRAFT: 'Draf', COMPLETED: 'Selesai' },
   completedByLabel: 'Diselesaikan oleh',
-  openLabel: (code: string, date: string) => `Buka rekonsiliasi ${code} ${date}`,
+  openLabel: (name: string, date: string) => `Buka rekonsiliasi ${name} ${date}`,
   total: (total: number) => `${count(total)} Rekonsiliasi Bank`,
   cashAccountRequired: 'Rekening Kas/Bank wajib dipilih',
   statementDateRequired: 'Tanggal rekening koran wajib diisi',

@@ -3,6 +3,28 @@
   margin: var(--ant-margin-xs) var(--ant-page-padding);
 }
 
+/* The title's search and the list's controls, on one line: the search gives way to them. */
+.finding {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+  min-width: min-content;
+}
+
+.finding > :first-child {
+  flex: 1 1 0;
+  width: auto;
+  min-width: calc(var(--ant-control-height) * 4.5);
+  max-width: calc(var(--ant-control-height) * 9);
+}
+
+/* Without a width of its own, which would keep the search from giving way. */
+.finding input {
+  flex: 1;
+  width: 0;
+}
+
 .bars {
   display: grid;
   flex: none;
