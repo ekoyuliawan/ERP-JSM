@@ -194,7 +194,8 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
-  # The page checks. They answer the API themselves, so they need only the built SPA, not the image.
+  # The page checks: every spec but the smoke tests, so that a new spec file is not left out. They
+  # answer the API themselves, so they need only the built SPA, not the image.
   # As one job this grew to 14 minutes, three times the next slowest.
   e2e-tests:
     strategy:
@@ -222,7 +223,7 @@ jobs:
       - run: |
           npx vite preview --port 4173 --strictPort &
           timeout 30 sh -c 'until curl -sf -o /dev/null "$E2E_BASE_URL"; do sleep 1; done'
-          npm run e2e -- pages --shard=${{ matrix.shard }}/3
+          npm run e2e -- --grep-invert 'smoke\.spec\.ts' --shard=${{ matrix.shard }}/3
         env:
           E2E_BASE_URL: http://localhost:4173
       - if: failure()
