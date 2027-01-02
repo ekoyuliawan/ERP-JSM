@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { deferred } from '../test/deferred';
+import { takeLatest } from '../test/confirm';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
@@ -654,7 +655,7 @@ describe('Pemetaan Akun yang belum disimpan', () => {
     await saveRetained(user);
     await expectFocusedMessage(text.conflict);
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     await waitFor(() => {
       expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
@@ -683,7 +684,7 @@ describe('Pemetaan Akun yang belum disimpan', () => {
       anyRequest.get('*/api/v1/account-mappings', () => new HttpResponse(null, { status: 500 })),
     );
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(within(retainedForm()).getByTitle(reservedLabel)).toBeInTheDocument();
@@ -783,7 +784,7 @@ describe('Pemetaan Akun yang belum disimpan', () => {
       ),
     );
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
     await user.click(within(piutangForm()).getByRole('button', { name: saveButtons }));
     held.resolve();
 

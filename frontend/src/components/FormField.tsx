@@ -28,7 +28,12 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   /** What is said under the input beside its error. */
   extra?: ReactNode;
   /** What the error reads as under the input, where the whole of it does not fit. */
-  says?: ((message: string) => string) | undefined;
+  says?: ((message: string, value: string) => string) | undefined;
+  /**
+   * What is said of a value nothing is wrong with, but that will not go through later. It is said
+   * on one line, and keeps neither the input nor a save from going on.
+   */
+  warns?: ((value: string) => string | undefined) | undefined;
   /** In a line grid: called once the field took what the cell above holds. */
   onCopied?: ((value: string) => void) | undefined;
   /**
@@ -62,6 +67,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   required = false,
   extra,
   says,
+  warns,
   onCopied,
   ownOnly = false,
   children,
@@ -76,17 +82,18 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
       control={control}
       render={({ field, fieldState }) => {
         const wrong = fieldState.error?.message;
-        const help = wrong === undefined || says === undefined ? wrong : says(wrong);
         const value = typeof field.value === 'string' ? field.value : '';
+        const warning = warns?.(value);
+        const error = wrong === undefined || says === undefined ? wrong : says(wrong, value);
+        const help = error ?? warning;
         const drawn = children(
           { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
           {
-            ...(help === undefined
-              ? { 'aria-invalid': false }
-              : { 'aria-invalid': true, 'aria-describedby': helpId }),
+            'aria-invalid': error !== undefined,
+            ...(help === undefined ? {} : { 'aria-describedby': helpId }),
             ...(required ? { 'aria-required': true as const } : {}),
           },
-          inGrid && help !== undefined && !isInUse,
+          inGrid && error !== undefined && !isInUse,
         );
         return (
           <Form.Item
@@ -94,7 +101,9 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
             {...(label === undefined ? {} : { label })}
             required={required}
             {...(id === undefined ? {} : { htmlFor: id })}
-            validateStatus={help === undefined ? '' : 'error'}
+            validateStatus={error !== undefined ? 'error' : help === undefined ? '' : 'warning'}
+            // Styled to stay on its one line (HeaderFields).
+            {...(help !== undefined && help === warning && { 'data-one-line': true })}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
             extra={extra}
           >

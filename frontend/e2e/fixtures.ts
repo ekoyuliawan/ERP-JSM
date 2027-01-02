@@ -27,6 +27,8 @@ export const me: Schemas['Me'] = {
   uses_cost_centers: true,
   forbid_posting_own_submission: false,
   must_change_password: false,
+  // The earliest open period of `fiscalYears` (fixtures/ownPages.ts).
+  open_since: '2026-03-01',
   roles: [{ id: '0190f1d2-0000-7000-8000-0000000d0001', name: 'Akuntan', is_system: false }],
   company: {
     legal_name: 'PT Jaya Sentosa Makmur',

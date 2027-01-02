@@ -121,6 +121,7 @@ export function VoidDialog({
             noValidate
           >
             <DateField
+              posts
               control={control}
               name="void_date"
               idPrefix="void"

@@ -1,6 +1,14 @@
 import { Button, Typography } from 'antd';
-import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useState,
+} from 'react';
 
+import { useReport } from '../hooks/useReport';
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { Forbidden } from './Forbidden';
@@ -11,6 +19,9 @@ import { Page } from './Page';
 import { ReloadableConflict } from './ReloadableConflict';
 import { SaveErrors } from './SaveErrors';
 import { SuccessMessage } from './SuccessMessage';
+
+/** Tells the page whether its form holds something not saved, as its bar shows it. */
+const ReportChanged = createContext<(changed: boolean) => void>(() => undefined);
 
 interface SettingsPageProps<Settings> {
   title: string;
@@ -36,6 +47,7 @@ export function SettingsPage<Settings>({
 }: SettingsPageProps<Settings>) {
   // Counts the Muat ulang that went through.
   const [reloads, setReloads] = useState(0);
+  const [changed, setChanged] = useState(false);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -59,7 +71,8 @@ export function SettingsPage<Settings>({
           failure={update.error}
           message={text.conflict}
           reloading={query.isFetching}
-          onReload={() => void reload()}
+          onReload={reload}
+          losesInput={changed}
         />
       ) : (
         <SaveErrors
@@ -69,15 +82,17 @@ export function SettingsPage<Settings>({
           failedMessage={text.saveFailed}
         />
       )}
-      <LoadedContent fill message={text.loadFailed} query={query}>
-        {() =>
-          query.data === undefined ? (
-            <ContentOutline />
-          ) : (
-            <Fragment key={reloads}>{children(query.data)}</Fragment>
-          )
-        }
-      </LoadedContent>
+      <ReportChanged value={setChanged}>
+        <LoadedContent fill message={text.loadFailed} query={query}>
+          {() =>
+            query.data === undefined ? (
+              <ContentOutline />
+            ) : (
+              <Fragment key={reloads}>{children(query.data)}</Fragment>
+            )
+          }
+        </LoadedContent>
+      </ReportChanged>
     </Page>
   );
 }
@@ -96,6 +111,7 @@ export function SettingsSaveBar({
   errorCount?: number;
   submitCount: number;
 }) {
+  useReport(changed, useContext(ReportChanged));
   return (
     <FormBar
       errorCount={errorCount}

@@ -1,6 +1,7 @@
 import { useBlocker } from '@tanstack/react-router';
 import { Button, Form, Input } from 'antd';
-import type { ComponentType, ReactNode } from 'react';
+import { type ComponentType, type ReactNode, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   type DefaultValues,
   type Path,
@@ -16,15 +17,18 @@ import {
   useSaveMasterRecord,
 } from '../hooks/useMasterRecords';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { VersionConflictError } from '../lib/api/errors';
 import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
+import { enabledInputs } from '../lib/formKeys';
 import { CheckboxField } from './CheckboxField';
 import { ConfirmButton } from './ConfirmButton';
 import { DialogButtons } from './Dialog';
 import { FailureMessage } from './FailureMessage';
 import { FormDialog } from './FormDialog';
+import { ReloadableConflict } from './ReloadableConflict';
 import { messages } from '../lib/messages';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -36,6 +40,8 @@ export interface MasterRecord extends Versioned {
   /** What a row's buttons call it. */
   name: string;
   is_active: boolean;
+  /** Who saved it last, where the server says. */
+  updated_by?: { name: string };
 }
 
 /** The texts the module shows for one master, from its own messages. */
@@ -62,7 +68,10 @@ export interface AfterSaveProps<Added> {
 
 export interface MasterFieldsProps<Record, Values extends MasterValues> {
   form: UseFormReturn<Values>;
-  /** The record being changed; none when adding one. */
+  /**
+   * The record being changed, as now listed: one saved by someone else meanwhile replaces what the
+   * dialog opened on only when asked for. None when adding one.
+   */
   record: Record | undefined;
 }
 
@@ -140,12 +149,14 @@ export function MasterRecordDialog<
   Added extends Record,
 >({
   form: master,
-  record,
+  record: listed,
   onClose,
   onSaved,
 }: MasterRecordDialogProps<Record, Values, Create, Update, Added>) {
   const { text, idPrefix, Fields } = master;
   const { create, update } = useSaveMasterRecord(master.entity, master.api);
+  // What the input on screen started from, its version included.
+  const [record, setRecord] = useState(listed);
   const saving = record === undefined ? create : update;
   const form = useForm<Values>({
     resolver: master.resolver(record),
@@ -186,16 +197,44 @@ export function MasterRecordDialog<
   });
 
   const explained = saving.error === null ? null : (master.explain?.(saving.error) ?? null);
+  const conflict = saving.error instanceof VersionConflictError ? saving.error : null;
+  // The list, reloaded after the refusal, may hold what the other one saved.
+  const newer =
+    record !== undefined && listed !== undefined && listed.version > record.version
+      ? listed
+      : undefined;
+  const body = useRef<HTMLDivElement>(null);
+  const openLatest = (latest: Record) => {
+    flushSync(() => {
+      setRecord(latest);
+      form.reset(master.defaults(latest));
+      update.reset();
+    });
+    // After the question, if one was asked, has given the focus back.
+    setTimeout(() => {
+      body.current?.querySelector<HTMLElement>(enabledInputs)?.focus();
+    });
+  };
   const codeId = `${idPrefix}-code`;
   return (
     <FormDialog title={title} unsaved={unsaved} busy={busy} onClose={onClose}>
       {(close) => (
-        <>
-          {explained === null ? (
+        <div ref={body}>
+          {conflict !== null && newer !== undefined ? (
+            <ReloadableConflict
+              failure={conflict}
+              message={messages.changedBy(text.conflict, newer.updated_by?.name)}
+              reloading={false}
+              onReload={() => {
+                openLatest(newer);
+              }}
+              losesInput={form.formState.isDirty}
+            />
+          ) : explained === null ? (
             <SaveErrors
               error={saving.error}
               fields={master.fields}
-              conflictMessage={text.conflict}
+              conflictMessage={`${text.conflict} ${messages.reopenForLatest}`}
               failedMessage={text.saveFailed}
             />
           ) : (
@@ -227,7 +266,7 @@ export function MasterRecordDialog<
                 extra={master.codeLocked ? messages.masterRecords.codeLater : undefined}
               />
             )}
-            <Fields form={form} record={record} />
+            <Fields key={record?.version} form={form} record={record} />
             {record !== undefined && (
               // Only the server refuses a status, e.g. an Akun Header with active children.
               <CheckboxField
@@ -259,7 +298,7 @@ export function MasterRecordDialog<
               )}
             </DialogButtons>
           </Form>
-        </>
+        </div>
       )}
     </FormDialog>
   );

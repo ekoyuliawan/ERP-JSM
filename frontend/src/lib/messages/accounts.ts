@@ -14,7 +14,7 @@ export const accounts = {
   cancel: 'Batal',
   saved: 'Akun tersimpan.',
   saveFailed: 'Akun gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Akun sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Akun sudah diubah orang lain.',
   codeLabel: 'Kode',
   nameLabel: 'Nama',
   typeLabel: 'Tipe',

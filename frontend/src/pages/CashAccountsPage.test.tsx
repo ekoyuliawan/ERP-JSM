@@ -349,7 +349,10 @@ describe('Rekening Kas/Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('KAS') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    // The list reloaded as it was: nothing newer to take into the dialog.
+    expect(
+      await within(dialog).findByText(`${text.conflict} ${messages.reopenForLatest}`),
+    ).toBeInTheDocument();
   });
 
   it('menyebut batas kode dan nama di isiannya sebelum dikirim', async () => {

@@ -22,7 +22,7 @@ export const approvalSettings = {
   saved: 'Perubahan tersimpan.',
   loadFailed: 'Persetujuan Dokumen gagal dimuat. Coba lagi beberapa saat lagi.',
   saveFailed: 'Perubahan gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Data sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Data sudah diubah orang lain.',
   updatedBy: (at: string, name: string) => `Terakhir diubah ${at} oleh ${name}`,
   neverChanged: 'Belum pernah diubah.',
 } as const;

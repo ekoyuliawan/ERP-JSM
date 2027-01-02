@@ -21,6 +21,8 @@ interface DeleteRoleDialogProps {
   /** Loads the Role again and closes the dialog, after someone else saved it first. */
   onReload: () => void;
   reloading: boolean;
+  /** The form behind holds something not saved, which loading the Role again loses. */
+  losesInput: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export function DeleteRoleDialog({
   onDeleted,
   onReload,
   reloading,
+  losesInput,
 }: DeleteRoleDialogProps) {
   const remove = useDeleteRole();
   const { sentFrom, mayFocus } = useActionFocus();
@@ -61,6 +64,7 @@ export function DeleteRoleDialog({
           message={text.conflict}
           reloading={reloading}
           onReload={onReload}
+          losesInput={losesInput}
         />
       ) : (
         <SaveErrors

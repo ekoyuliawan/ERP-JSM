@@ -34,30 +34,6 @@ export function useFiscalYears(search: FiscalYearSearch) {
   });
 }
 
-// The largest page the API serves, so every Fiscal Year is in it.
-const allYears = 200;
-
-/**
- * The first day of the earliest Fiscal Period still open, or null when none is. Asked only by a
- * User who may read Fiscal Periods.
- */
-export function useOpenSince(allowed: boolean) {
-  return useQuery({
-    queryKey: queryKeys.fiscalYears.open,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/fiscal-years', { params: { query: { page_size: allYears } } }),
-        'Periode Fiskal yang terbuka',
-      ),
-    // Closing goes from the earliest on: the one that may be closed next is the earliest open.
-    select: ({ items, closable_period_id }) =>
-      items.flatMap((year) => year.periods).find(({ id }) => id === closable_period_id)
-        ?.start_date ?? null,
-    enabled: allowed,
-    retry: false,
-  });
-}
-
 /**
  * What is warned of before the period is closed; none while there is no period to close. The page
  * asks beforehand, so that the question opens at its full height and its buttons stay put, and the
@@ -113,12 +89,15 @@ async function transitionFiscalPeriod({
 }
 
 // Every outcome reloads the list: a success adds the year, and a rejection means the list on
-// screen is out of date.
+// screen is out of date. /me says from when the books are open, which either may have moved.
 export function useCreateFiscalYear() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createFiscalYear,
-    onSettled: () => invalidateEntity(queryClient, 'fiscalYears'),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me.all });
+      return invalidateEntity(queryClient, 'fiscalYears');
+    },
   });
 }
 
@@ -131,5 +110,7 @@ export function useTransitionFiscalPeriod() {
     mutationFn: transitionFiscalPeriod,
     onSuccess: () => invalidateLedger(queryClient),
     onError: () => invalidateEntity(queryClient, 'fiscalYears'),
+    // From when the books are open, which every date is checked against.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me.all }),
   });
 }

@@ -12,6 +12,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -252,6 +254,10 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, fmt.Errorf("read approval settings: %w", err)
 	}
+	openSince, err := s.finance.OpenSince(ctx)
+	if err != nil {
+		return gen.Me{}, fmt.Errorf("read fiscal periods: %w", err)
+	}
 	company := gen.CompanyHeading{
 		LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,
 		PaymentInstructions: settings.PaymentInstructions,
@@ -261,7 +267,7 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if settings.LogoVersion != nil {
 		company.LogoVersion = new(settings.LogoVersion.String())
 	}
-	return gen.Me{
+	me := gen.Me{
 		Id: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions,
 		Roles:                toUserRoles(roles),
 		MustChangePassword:   user.MustChangePassword,
@@ -270,5 +276,9 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 		Company:              company,
 
 		ForbidPostingOwnSubmission: forbidsOwnPosting,
-	}, nil
+	}
+	if openSince != nil {
+		me.OpenSince = &openapi_types.Date{Time: *openSince}
+	}
+	return me, nil
 }

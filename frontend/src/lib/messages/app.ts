@@ -13,7 +13,15 @@ export const printLoadFailed = 'Halaman cetak gagal dimuat. Coba lagi beberapa s
 
 export const sessionLoadFailed = 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.';
 
-export const reload = 'Muat ulang';
+/** After a save refused because someone else changed the record. */
+export const openLatest = 'Buka versi terbaru';
+export const openLatestQuestion = 'Buka versi terbaru?';
+export const losesInput = 'Isian yang belum tersimpan akan hilang.';
+/** Where the latest version cannot be loaded into the dialog itself. */
+export const reopenForLatest = 'Tutup lalu buka kembali untuk melihat versi terbaru.';
+/** A conflict message, naming who made the change where the latest version says so. */
+export const changedBy = (message: string, name: string | undefined) =>
+  name === undefined ? message : message.replace('orang lain', () => `oleh ${name}`);
 
 export const unsavedChanges = {
   /** Names the page or dialog the input is on. */
@@ -28,6 +36,8 @@ export const unsavedChanges = {
 export const date = {
   // Under an isian as narrow as a date; elsewhere a date's own message names its label.
   required: 'Tanggal wajib diisi',
+  /** Of a date before `month`, the first month still open: Posting would refuse it. */
+  periodClosed: (month: string) => `Periode sudah ditutup; terbuka mulai ${month}`,
   unreadable: 'Contoh: 1/12/2026',
   // Said away from its isian, as in the list of a form's mistakes, where an example alone says
   // nothing of what is wrong.

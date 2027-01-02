@@ -355,6 +355,21 @@ func (q *Queries) LockFiscalPeriods(ctx context.Context) ([]LockFiscalPeriodsRow
 	return items, nil
 }
 
+const openSince = `-- name: OpenSince :one
+SELECT start_date
+FROM fin_fiscal_periods
+WHERE status = 'OPEN'
+ORDER BY start_date
+LIMIT 1
+`
+
+func (q *Queries) OpenSince(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, openSince)
+	var start_date time.Time
+	err := row.Scan(&start_date)
+	return start_date, err
+}
+
 const reopenFiscalPeriod = `-- name: ReopenFiscalPeriod :execrows
 UPDATE fin_fiscal_periods SET
     status              = 'OPEN',

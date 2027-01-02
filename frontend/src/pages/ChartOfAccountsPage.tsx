@@ -111,6 +111,16 @@ function toRows(nodes: AccountTreeNode[]): AccountRow[] {
   );
 }
 
+function accountById(nodes: AccountTreeNode[], id: string): Account | undefined {
+  for (const { account, children } of nodes) {
+    const found = account.id === id ? account : accountById(children, id);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 function countPostable(nodes: AccountTreeNode[]): number {
   return nodes.reduce(
     (sum, { account, children }) => sum + (account.is_postable ? 1 : 0) + countPostable(children),
@@ -391,7 +401,11 @@ function ChartOfAccountsContent() {
         <MasterRecordDialog
           key={editor.mode === 'edit' ? editor.account.id : 'new'}
           form={accountsMaster(catalog.data)}
-          record={editor.mode === 'edit' ? editor.account : undefined}
+          record={
+            editor.mode === 'edit'
+              ? (accountById(chart.data ?? [], editor.account.id) ?? editor.account)
+              : undefined
+          }
           onClose={() => {
             setEditor(null);
           }}

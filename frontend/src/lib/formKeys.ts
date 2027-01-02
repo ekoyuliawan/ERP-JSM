@@ -146,3 +146,6 @@ function goOn(form: Element, from: HTMLElement, atEnd: () => void): void {
     arriveAt(next);
   }
 }
+
+/** The inputs of a dialog that can be typed in. */
+export const enabledInputs = 'input:not([type="hidden"]):enabled, textarea:enabled, select:enabled';

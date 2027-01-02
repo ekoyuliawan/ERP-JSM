@@ -44,10 +44,10 @@ interface RoleFormProps {
   /** The Permissions a new Role starts with, copied from another. */
   copied?: readonly Permission[] | undefined;
   /** Loads the Role again and starts the form over, after someone else saved it first. */
-  onReload?: (() => void) | undefined;
+  onReload?: (() => Promise<void>) | undefined;
   reloading?: boolean;
   /** What else acts on the Role, given it as the form shows it, so both act on one version. */
-  children?: ((shown: RoleDetail) => ReactNode) | undefined;
+  children?: ((shown: RoleDetail, typed: boolean) => ReactNode) | undefined;
 }
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
@@ -117,9 +117,15 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
       {save.error instanceof VersionConflictError ? (
         <ReloadableConflict
           failure={save.error}
-          message={text.conflict}
+          message={messages.changedBy(
+            text.conflict,
+            start !== undefined && role !== undefined && role.version > start.version
+              ? role.updated_by?.name
+              : undefined,
+          )}
           reloading={reloading}
           onReload={() => onReload?.()}
+          losesInput={formState.isDirty}
         />
       ) : (
         <SaveErrors
@@ -204,7 +210,7 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
           </Button>
         </FormBar>
       </Form>
-      {start !== undefined && children?.(start)}
+      {start !== undefined && children?.(start, formState.isDirty)}
     </>
   );
 }

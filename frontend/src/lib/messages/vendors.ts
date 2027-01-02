@@ -13,7 +13,7 @@ export const vendors = {
   cancel: 'Batal',
   saved: 'Vendor tersimpan.',
   saveFailed: 'Vendor gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Vendor sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Vendor sudah diubah orang lain.',
   notFound: 'Vendor ini tidak ada.',
   backToList: 'Kembali ke daftar Vendor',
   codeLabel: 'Kode',

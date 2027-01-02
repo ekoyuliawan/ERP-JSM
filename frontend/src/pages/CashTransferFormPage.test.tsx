@@ -346,7 +346,7 @@ describe('Form Transfer Kas/Bank', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(cycle.changedByOther)).toBeInTheDocument();
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-001-B');
   });
 

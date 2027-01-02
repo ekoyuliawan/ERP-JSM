@@ -17,7 +17,7 @@ export const customers = {
   cancel: 'Batal',
   saved: 'Pelanggan tersimpan.',
   saveFailed: 'Pelanggan gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Pelanggan sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Pelanggan sudah diubah orang lain.',
   notFound: 'Pelanggan ini tidak ada.',
   backToList: 'Kembali ke daftar Pelanggan',
   codeLabel: 'Kode',

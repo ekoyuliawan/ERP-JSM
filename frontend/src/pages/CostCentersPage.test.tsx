@@ -14,6 +14,7 @@ import {
   without,
 } from '../test/auth';
 import { menuEntry } from '../test/menu';
+import { findQuestion } from '../test/confirm';
 import { renderApp } from '../test/renderApp';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
@@ -307,8 +308,62 @@ describe('Pusat Biaya', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    // The list reloaded as it was: nothing newer to take into the dialog.
+    expect(
+      await within(dialog).findByText(`${text.conflict} ${messages.reopenForLatest}`),
+    ).toBeInTheDocument();
     expect(sent).toEqual({ name: 'Telekomunikasi', is_active: true, version: 3 });
+  });
+
+  it('membuka versi yang disimpan orang lain di dialog yang sama, sesudah bertanya', async () => {
+    const theirs = {
+      ...telco,
+      name: 'Telco Baru',
+      version: 4,
+      updated_by: { ...telco.updated_by, name: 'Budi' },
+    };
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/cost-centers/{costCenterId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) {
+          server.use(serveList([bpo, theirs]).handler);
+          return response(409).json({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'VERSION_CONFLICT',
+          });
+        }
+        return response(200).json({ ...theirs, version: 5 });
+      }),
+    );
+    const { user } = await openCostCentersAs();
+    await user.click(within(row('TEL')).getByRole('button', { name: /^Ubah / }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('TEL') });
+    const name = () => within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name());
+    await user.type(name(), 'Telekomunikasi');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(
+      await within(dialog).findByText(messages.changedBy(text.conflict, 'Budi')),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: messages.openLatest }));
+    await user.click(
+      within(await findQuestion(messages.openLatestQuestion)).getByRole('button', {
+        name: messages.openLatest,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(name()).toHaveValue('Telco Baru');
+    });
+    expect(name()).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(sent[1]).toEqual({ name: 'Telco Baru', is_active: false, version: 4 });
+    });
   });
 
   it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {

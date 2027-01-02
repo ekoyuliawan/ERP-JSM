@@ -41,6 +41,7 @@ export function OpeningHeader<Values extends FieldValues>({
             label={text.dateLabel}
             id={`${idPrefix}-date`}
             required
+            posts
           />
         </HeaderField>
         <NotesField control={opening} idPrefix={idPrefix} name="notes" label={text.notesLabel} />

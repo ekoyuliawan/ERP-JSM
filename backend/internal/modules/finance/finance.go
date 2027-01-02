@@ -29,6 +29,9 @@ type Service interface {
 	ApprovalSettings(ctx context.Context) (ApprovalSettings, error)
 	// ForbidsPostingOwnSubmission is that last one alone, for the signed-in User's own facts.
 	ForbidsPostingOwnSubmission(ctx context.Context) (bool, error)
+	// OpenSince is the first day of the earliest OPEN Fiscal Period, nil when none is open; every
+	// signed-in User is told, as a date before it is refused on Posting.
+	OpenSince(ctx context.Context) (*time.Time, error)
 	// UpdateApprovalSettings replaces the settings, provided change.Version is still current;
 	// otherwise it fails with ErrVersionConflict. A type that is no Source Document is a
 	// *core.ValidationError.

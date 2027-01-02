@@ -8583,6 +8583,11 @@ export interface components {
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
       fiscal_year_start_month: number;
       company: components['schemas']['CompanyHeading'];
+      /**
+       * Format: date
+       * @description Hari pertama Periode Fiskal terbuka yang paling awal, agar setiap User tahu tanggal mana yang sudah ditutup tanpa izin `fiscal_period.read`; tidak ada bila tidak ada periode terbuka
+       */
+      open_since?: string;
       /** @description Benar selama Password sementara belum diganti; setiap operation berizin ditolak `PASSWORD_CHANGE_REQUIRED` selama itu */
       must_change_password: boolean;
       /** @description Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya */

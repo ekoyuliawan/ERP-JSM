@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -17,4 +17,24 @@ export async function askByKeyboard(user: UserEvent, trigger: HTMLElement) {
 export async function approveByKeyboard(user: UserEvent) {
   await user.tab();
   await user.keyboard('{Enter}');
+}
+
+/**
+ * The open question of `title`. By its words, not its accessible name: in tests AntD gives every
+ * title one id, which a list of the page under it may already hold (test/setup.ts).
+ */
+export async function findQuestion(title: string): Promise<HTMLElement> {
+  const words = await screen.findByText(title, { selector: '.ant-modal-title' });
+  const question = words.closest<HTMLElement>('[role="dialog"]');
+  if (question === null) {
+    throw new Error(`"${title}" is not in a dialog`);
+  }
+  return question;
+}
+
+/** Buka versi terbaru on a conflict where typed input is on the line, and yes to its question. */
+export async function takeLatest(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: messages.openLatest }));
+  const question = await findQuestion(messages.openLatestQuestion);
+  await user.click(within(question).getByRole('button', { name: messages.openLatest }));
 }

@@ -13,8 +13,7 @@ export const paymentTerms = {
   cancel: 'Batal',
   saved: 'Termin pembayaran tersimpan.',
   saveFailed: 'Termin pembayaran gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict:
-    'Termin pembayaran sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Termin pembayaran sudah diubah orang lain.',
   // The name is the master's code: a Payment Term has no separate code.
   codeLabel: 'Nama',
   netDaysLabel: 'Net (hari)',

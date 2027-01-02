@@ -3,11 +3,10 @@ import { type ReactNode } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { enabledInputs } from '../lib/formKeys';
 import { messages } from '../lib/messages';
 import { Dialog } from './Dialog';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
-
-const enabledInputs = 'input:not([type="hidden"]):enabled, textarea:enabled, select:enabled';
 
 interface FormDialogProps {
   title: string;

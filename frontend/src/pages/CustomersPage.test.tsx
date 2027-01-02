@@ -10,6 +10,7 @@ import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth'
 import { idr, net30, net45, noListSummary } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { deferred } from '../test/deferred';
+import { findQuestion } from '../test/confirm';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { expectRequired } from '../test/required';
@@ -875,11 +876,19 @@ describe('Halaman Pelanggan', () => {
     let form = await openRecord(user, 'SJ-JKT');
     await user.type(within(form).getByLabelText(text.nameLabel), ' Abadi');
     await user.click(save(form));
-    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
-    // What was typed stays until Muat ulang is asked for.
+    expect(
+      await screen.findByText(messages.changedBy(text.conflict, sinar.updated_by.name)),
+    ).toBeInTheDocument();
+    // What was typed stays until the latest version is asked for.
     expect(within(form).getByLabelText(text.nameLabel)).toHaveValue('PT Sinar Jaya Abadi');
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    // What was typed is about to be lost: asked first.
+    await user.click(screen.getByRole('button', { name: messages.openLatest }));
+    await user.click(
+      within(await findQuestion(messages.openLatestQuestion)).getByRole('button', {
+        name: messages.openLatest,
+      }),
+    );
 
     await waitFor(() => {
       expect(screen.getByLabelText(text.nameLabel)).toHaveValue('PT Sinar Baru');
