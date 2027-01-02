@@ -1431,22 +1431,28 @@ function DocumentBar<
     lacking === undefined || savedNote !== undefined ? undefined : [text.draftStillSaves];
   const warning = warnsUnder && standing.said !== undefined ? [standing.said] : undefined;
   const notes = (standing?.notes?.length ?? 0) > 0 ? standing?.notes : (warning ?? draftNote);
+  // A server that refused has named all it lacks.
+  const besideCount =
+    canSubmit && !serverNamedAll && named !== undefined && named !== ''
+      ? text.lackingToSubmit(named)
+      : undefined;
+  // The count of wrong isian takes the place of `said`, which holds the refusal otherwise. What
+  // Ajukan still lacks has the line before a save said earlier.
+  const saved =
+    errorCount === 0
+      ? savedNote
+      : refusedDraft !== undefined
+        ? text.submitRefused(refusedDraft)
+        : besideCount === undefined
+          ? savedNote
+          : undefined;
   return (
     <FormBar
       errorCount={errorCount}
       submitCount={submitCount}
       total={<Total {...parts} />}
-      standing={{
-        isReady,
-        said,
-        notes,
-        // A server that refused has named all it lacks.
-        besideCount:
-          canSubmit && !serverNamedAll && named !== undefined && named !== ''
-            ? text.lackingToSubmit(named)
-            : undefined,
-      }}
-      saved={savedNote}
+      standing={{ isReady, said, notes, besideCount }}
+      saved={saved}
       hints={hints}
     >
       {actions(isReady)}
