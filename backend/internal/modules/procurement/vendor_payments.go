@@ -120,8 +120,8 @@ type VendorPaymentAllocation struct {
 	Discount decimal.Decimal
 	// Settled (Dilunasi) is Cash + Discount.
 	Settled decimal.Decimal
-	// Outstanding is what POSTED payments have left of the bill now; nil once the payment is POSTED
-	// or VOIDED, as is PendingPayments then empty.
+	// Outstanding is what POSTED payments have left of the bill now. Once the payment is POSTED or
+	// VOIDED it is nil and PendingPayments is empty.
 	Outstanding *decimal.Decimal
 	// PendingPayments are the other SUBMITTED payments naming the bill.
 	PendingPayments []PendingPayment
@@ -523,8 +523,8 @@ func (s vendorPayments) Get(ctx context.Context, id uuid.UUID) (VendorPayment, e
 			},
 			Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,
 		}
-		if of, ok := standing[billIDOf(a)]; ok {
-			allocation.Outstanding, allocation.PendingPayments = &of.outstanding, of.pending
+		if bill, ok := standing[billIDOf(a)]; ok {
+			allocation.Outstanding, allocation.PendingPayments = &bill.outstanding, bill.pending
 		}
 		allocations = append(allocations, allocation)
 		total, totalDiscount = total.Add(a.Cash), totalDiscount.Add(a.Discount)

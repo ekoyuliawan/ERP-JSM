@@ -22,7 +22,7 @@
 /* The other party's number is what gives way when the column is narrow, down to a stub that still
    shows it whole to whom points at it. */
 .other {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: var(--ant-margin);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);

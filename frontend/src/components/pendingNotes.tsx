@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import type { DocumentPage } from '../lib/sourceDocuments';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
-import { claimText, overpays, type PendingClaim } from '../lib/pendingPayments';
+import { claimRest, type ClaimWords, overpays, type PendingClaim } from '../lib/pendingPayments';
 import type { DocumentReview } from './DocumentChecks';
 import styles from './DocumentChecks.module.css';
 import { DocumentNumber } from './DocumentNumber';
@@ -29,6 +29,7 @@ export interface ClaimedBill {
 export function pendingNotes(
   bills: readonly ClaimedBill[],
   minorUnit: number,
+  words: ClaimWords,
 ): DocumentReview['notes'] {
   return bills.flatMap(({ key, name, outstanding, settled, pending }) => {
     if (outstanding === undefined || pending.length === 0) {
@@ -42,17 +43,17 @@ export function pendingNotes(
         isMinor: !over,
         note: (
           <>
-            {over ? text.paidTwice(name) : text.alsoElsewhere(name)}
+            {over ? words.over(name) : words.alsoElsewhere(name)}
             <span className={styles.detail}>
               {text.alsoInLead}{' '}
               {pending.map((claim, index) => (
                 <Fragment key={claim.draft_code}>
                   {index > 0 && ` ${text.and} `}
-                  <DocumentNumber page={claim.page}>{claim.draft_code}</DocumentNumber>
-                  {claimText(claim, '', minorUnit)}
+                  <DocumentNumber page={claim.page}>{claim.draft_code}</DocumentNumber>{' '}
+                  {claimRest(claim, minorUnit)}
                 </Fragment>
               ))}
-              .{over && ` ${text.overOutstandingOf(formatAmount(outstanding, minorUnit))}`}
+              .{over && ` ${words.overOutstandingOf(formatAmount(outstanding, minorUnit))}`}
             </span>
           </>
         ),

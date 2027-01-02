@@ -65,6 +65,7 @@ function paymentReview(payment: VendorPayment): DocumentReview {
         })),
       })),
       payment.currency.minor_unit,
+      text.claims,
     ),
   };
 }

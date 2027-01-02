@@ -134,17 +134,17 @@ describe('Detail Pembayaran Vendor', () => {
     // The payment's date is outside this month, so that note stands between the two.
     const [urgent, , minor] = within(card).getAllByRole('listitem');
     // The one that overpays is read first, whatever its line.
-    expect(urgent).toHaveTextContent(checks.paidTwice('TV/2026/03/0001'));
-    expect(urgent).toHaveTextContent(checks.overOutstandingOf('10.900.000,00'));
+    expect(urgent).toHaveTextContent(text.claims.over('TV/2026/03/0001'));
+    expect(urgent).toHaveTextContent(text.claims.overOutstandingOf('10.900.000,00'));
     expect(urgent).toHaveTextContent(
-      checks.claim('DRAFT-0005', messages.sourceDocument('').approvedLabel, '10.900.000,00'),
+      `DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '10.900.000,00')}`,
     );
     expect(within(card).getAllByRole('link', { name: 'DRAFT-0005' })[0]).toHaveAttribute(
       'href',
       `/purchasing/payments/${other}`,
     );
-    expect(minor).toHaveTextContent(checks.alsoElsewhere('TV/2026/02/0007'));
-    expect(minor).not.toHaveTextContent(checks.overOutstandingOf('400.000,00'));
+    expect(minor).toHaveTextContent(text.claims.alsoElsewhere('TV/2026/02/0007'));
+    expect(minor).not.toHaveTextContent(text.claims.overOutstandingOf('400.000,00'));
 
     await userEvent.click(screen.getByRole('button', { name: cycle.approve }));
 

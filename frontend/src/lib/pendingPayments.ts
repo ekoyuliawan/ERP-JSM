@@ -21,13 +21,21 @@ export function overpays(outstanding: string, pending: readonly PendingClaim[], 
   return compareAmounts(all, outstanding) > 0;
 }
 
+/** What one kind of payment calls itself and what it pays. */
+export interface ClaimWords {
+  overOutstanding: string;
+  overOutstandingOf: (outstanding: string) => string;
+  over: (name: string) => string;
+  alsoElsewhere: (name: string) => string;
+}
+
 /** "(Disetujui) sebesar 8.749.575,00", after the payment's code. */
-export function claimText(claim: PendingClaim, code: string, minorUnit: number): string {
+export function claimRest(claim: PendingClaim, minorUnit: number): string {
   const { name } = documentStanding({
     status: 'SUBMITTED',
     approval: claim.approved ? 'APPROVED' : undefined,
   });
-  return text.claim(code, name, formatAmount(claim.settled, minorUnit));
+  return text.claimRest(name, formatAmount(claim.settled, minorUnit));
 }
 
 /** What the row of a bill says beside its number; nothing while no other payment names it. */
@@ -45,12 +53,12 @@ export function pendingWarning(
   outstanding: string,
   own: string,
   minorUnit: number,
+  words: ClaimWords,
 ): string | null {
   if (pending.length === 0) {
     return null;
   }
-  const known = text.alsoPaying(
-    pending.map((claim) => claimText(claim, claim.draft_code, minorUnit)),
-  );
-  return overpays(outstanding, pending, own) ? `${known} ${text.overOutstanding}` : known;
+  const claims = pending.map((claim) => `${claim.draft_code} ${claimRest(claim, minorUnit)}`);
+  const known = `${text.alsoInLead} ${claims.join(` ${text.and} `)}.`;
+  return overpays(outstanding, pending, own) ? `${known} ${words.overOutstanding}` : known;
 }

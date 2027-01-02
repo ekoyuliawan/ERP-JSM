@@ -34,18 +34,13 @@ export const documentChecks = {
   depositTaxCode: (code: string) => `memakai ${code}.`,
   lineTaxCode: (code: string) => `Faktur ini memakai ${code}`,
   depositTaxEffect: 'DPP di Laporan PPN bisa keliru.',
-  // Of a bill another Diajukan payment already names: told, never refused (#821).
+  // Of a document another Diajukan payment already names: told, never refused (#821).
   alsoInOne: (code: string) => `Juga di ${code}`,
   alsoInMany: (count: number) => `Juga di ${String(count)} pembayaran`,
-  alsoPaying: (claims: readonly string[]) => `Juga ada di ${claims.join(' dan ')}.`,
-  claim: (code: string, status: string, amount: string) => `${code} (${status}) sebesar ${amount}`,
-  overOutstanding: 'Bersama pembayaran ini melebihi sisa tagihan.',
-  overOutstandingOf: (outstanding: string) =>
-    `Bersama pembayaran ini melebihi sisa tagihan ${outstanding}.`,
-  paidTwice: (bill: string) => `Tagihan ${bill} bisa terbayar dua kali`,
-  alsoElsewhere: (bill: string) => `Tagihan ${bill} juga di pembayaran lain`,
   alsoInLead: 'Juga ada di',
   and: 'dan',
+  /** What follows the other payment's code. */
+  claimRest: (status: string, amount: string) => `(${status}) sebesar ${amount}`,
   periodOpen: (month: string) => `Periode ${month} terbuka`,
   npwpRecorded: 'NPWP Pelanggan lengkap',
   pending: 'Memeriksa harga, No. PO, dan uang muka…',

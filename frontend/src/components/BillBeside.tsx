@@ -16,7 +16,8 @@ export function BillBeside({ vendorNumber, mark }: BillBesideProps) {
   return (
     <>
       <span className={styles.other}>
-        {vendorNumber !== undefined && <CutText whole={vendorNumber} focusable />}
+        {/* Shown whole to the keyboard on its row, and no stop of its own in the grid. */}
+        {vendorNumber !== undefined && <CutText whole={vendorNumber} placement="topLeft" />}
       </span>
       {mark !== undefined && (
         <Typography.Text type="warning" className={styles.mark ?? ''} title={mark}>

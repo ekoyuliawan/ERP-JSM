@@ -477,19 +477,21 @@ describe('Form Pembayaran Vendor', () => {
 
     await user.click(checkOf(older.number));
 
-    const known = checks.alsoPaying([
-      checks.claim('DRAFT-0005', messages.sourceDocument('').approvedLabel, '400.000,00'),
-    ]);
-    expect(await screen.findByText(`${known} ${checks.overOutstanding}`)).toBeInTheDocument();
+    const known = `${checks.alsoInLead} DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '400.000,00')}.`;
+    const over = `${known} ${text.claims.overOutstanding}`;
+    expect(await screen.findByText(over)).toBeInTheDocument();
     expect(billOf(1)).toHaveAccessibleDescription(
       new RegExp(`${older.vendor_bill_number}.*${checks.alsoInOne('DRAFT-0005')}`),
     );
 
-    // Less of its own: the two together no longer exceed what is left.
+    // Nothing of its own: the two together no longer exceed what is left.
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '0');
-    await user.type(discountOf(1), '0');
     expect(await screen.findByText(known)).toBeInTheDocument();
+
+    // A Potongan alone tips them over.
+    await user.type(discountOf(1), '1');
+    expect(await screen.findByText(over)).toBeInTheDocument();
   });
 
   it('menyebut setiap pembayaran lain bila ada lebih dari satu', async () => {
@@ -511,12 +513,9 @@ describe('Form Pembayaran Vendor', () => {
     await checkAll(user);
 
     expect(billOf(1).closest('tr')).toHaveTextContent(checks.alsoInMany(2));
-    const known = checks.alsoPaying([
-      checks.claim('DRAFT-0005', messages.sourceDocument('').approvedLabel, '100.000,00'),
-      checks.claim('DRAFT-0006', messages.documentStatus.SUBMITTED, '100.000,00'),
-    ]);
+    const known = `${checks.alsoInLead} DRAFT-0005 ${checks.claimRest(messages.sourceDocument('').approvedLabel, '100.000,00')} ${checks.and} DRAFT-0006 ${checks.claimRest(messages.documentStatus.SUBMITTED, '100.000,00')}.`;
     // Paid in full beside them.
-    expect(await screen.findByText(`${known} ${checks.overOutstanding}`)).toBeInTheDocument();
+    expect(await screen.findByText(`${known} ${text.claims.overOutstanding}`)).toBeInTheDocument();
   });
 
   it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {

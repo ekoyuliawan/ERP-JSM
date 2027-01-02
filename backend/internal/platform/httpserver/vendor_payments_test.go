@@ -452,4 +452,9 @@ func TestAVendorPaymentIsToldOfTheOtherDiajukanPaymentsOfItsBills(t *testing.T) 
 	if got, want := p.pendingOf(t, first.ID), "- []; - []; - []"; got != want {
 		t.Errorf("pending of a POSTED payment = %q, want %q", got, want)
 	}
+	posted := decodeInto[vendorPayment](t, vendorPayments.mustGet(t, p.srv.URL, p.admin, first.ID))
+	vendorPayments.mustVoid(t, p.srv.URL, p.admin, posted.ID, posted.Version, "2026-03-31", "Salah bayar")
+	if got, want := p.pendingOf(t, first.ID), "- []; - []; - []"; got != want {
+		t.Errorf("pending of a VOIDED payment = %q, want %q", got, want)
+	}
 }

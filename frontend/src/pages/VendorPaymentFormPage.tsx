@@ -449,6 +449,7 @@ function VendorLineWarnings({
           bill.outstanding,
           sumAmounts([discountOf(line), parseAmount(line.cash) ?? '0']),
           currency.minor_unit,
+          text.claims,
         );
   // The bill's term discount on this date, once the line's Tunai pay it off.
   const termDiscount = bill && expectedDiscount(bill, line);
