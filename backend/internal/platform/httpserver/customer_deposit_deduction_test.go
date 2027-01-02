@@ -611,6 +611,27 @@ func TestACreditNoteTakesNoMoreOfAUangMukaBuktiPotongThanItsOwnInvoiceDeducted(t
 	}
 }
 
+// The Uang Muka Pelanggan had 400000 withheld of its 600000, so the other invoice's Nota Kredit leaves less of its Bukti
+// Potong than this one counted on. That is no reason to refuse the Void of a receipt that withheld nothing.
+func TestACreditNoteOnAnotherInvoiceOfTheSameUangMukaDoesNotBlockTheVoidOfAReceipt(t *testing.T) {
+	w := newWorld(t)
+	markWithholder(t, w, true)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	deposit := w.withheldDeposit(t, bank, "30000000", "32900000", "400000")
+	body := func() map[string]any {
+		return w.deductingBody("2026-04-10", "50000000", fromDeposit(deposit, "15000000"))
+	}
+	other := w.withTaxInvoice(t, w.postedDeducting(t, body()).submittedInvoice)
+	invoice := w.postedDeducting(t, body()).submittedInvoice
+	mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, "04002600000012346", "2026-04-12")
+	w.postedPayment(t, bank, invoice, "2026-04-15", "1000000", "700000")
+	cashOnly := w.postedReceipt(t, bank, "2026-04-16", "1000000", invoiceAllocation(invoice, "1000000"))
+	w.postedPPh23CreditNote(t, invoice, "2026-04-20", "15000000")
+	w.postedPPh23CreditNote(t, other, "2026-04-21", "50000000")
+
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, cashOnly.ID, cashOnly.Version, "2026-04-25", "Salah")
+}
+
 // Only what the Customer withheld on the invoice itself comes off its Estimated PPh 23: what a Nota Kredit took off
 // the Bukti Potong of the uang muka was never part of it. The line without PPh 23 keeps the invoice open.
 func TestAnOpenInvoiceDoesNotCountTheUangMukaPartOfACorrection(t *testing.T) {

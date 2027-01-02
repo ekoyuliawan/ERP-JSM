@@ -146,10 +146,9 @@ type DepositReduction struct {
 }
 
 // DepositWithholding is what the certificates of one Uang Muka Pelanggan still hold (Left), and what Credit Notes
-// hold off them.
+// hold off them, by Credit Note (Taken). Together they are what was withheld on it.
 type DepositWithholding struct {
-	Left decimal.Decimal
-	// Taken is by Credit Note, of those asked about.
+	Left  decimal.Decimal
 	Taken map[uuid.UUID]decimal.Decimal
 }
 
@@ -185,7 +184,7 @@ func (s *service) LockWithholdingCertificatesOfSale(ctx context.Context, tx pgx.
 	return nil
 }
 
-func (s *service) DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs, creditNoteIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error) {
+func (s *service) DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error) {
 	q := s.q.WithTx(tx)
 	left, err := q.SumWithholdingCertificatesOfDeposits(ctx, depositIDs)
 	if err != nil {
@@ -195,7 +194,7 @@ func (s *service) DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs
 	for _, r := range left {
 		out[r.DepositID] = DepositWithholding{Left: r.Amount, Taken: map[uuid.UUID]decimal.Decimal{}}
 	}
-	taken, err := q.SumWithholdingReductionsOfDeposits(ctx, store.SumWithholdingReductionsOfDepositsParams{DepositIds: depositIDs, CreditNoteIds: creditNoteIDs})
+	taken, err := q.SumWithholdingReductionsOfDeposits(ctx, depositIDs)
 	if err != nil {
 		return nil, fmt.Errorf("sum what credit notes took off the withholding certificates of customer deposits: %w", err)
 	}

@@ -187,8 +187,8 @@ type Service interface {
 	// the Customer Deposits it deducts: what is read of them afterwards holds until tx ends.
 	LockWithholdingCertificatesOfSale(ctx context.Context, tx pgx.Tx, invoiceID uuid.UUID, depositIDs []uuid.UUID) error
 	// DepositWithholdings is, inside the caller's tx, what the certificates of each Customer Deposit still hold and
-	// what each of the Credit Notes holds off them. A deposit with no certificate is not in it.
-	DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs, creditNoteIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error)
+	// what Credit Notes hold off them. A deposit with no certificate is not in it.
+	DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error)
 	// ReduceWithholdingCertificates takes reduction off the certificates of a Sales Invoice and of its Customer Deposits,
 	// newest first, inside the caller's tx and with them locked, and records what each lost for the Credit Note:
 	// the Posting effect of a Credit Note over a withheld PPh 23. A RECEIVED certificate that lost value

@@ -686,14 +686,9 @@ SELECT c.invoice_id AS deposit_id, r.credit_note_id, sum(r.amount)::numeric AS a
 FROM fin_withholding_certificate_reductions r
 JOIN fin_withholding_certificates c ON c.id = r.certificate_id
 WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY($1::uuid[])
-  AND r.credit_note_id = ANY($2::uuid[]) AND r.restored_at IS NULL
+  AND r.restored_at IS NULL
 GROUP BY c.invoice_id, r.credit_note_id
 `
-
-type SumWithholdingReductionsOfDepositsParams struct {
-	DepositIds    []uuid.UUID
-	CreditNoteIds []uuid.UUID
-}
 
 type SumWithholdingReductionsOfDepositsRow struct {
 	DepositID    uuid.UUID
@@ -701,9 +696,9 @@ type SumWithholdingReductionsOfDepositsRow struct {
 	Amount       decimal.Decimal
 }
 
-// What each of the Credit Notes holds off the Bukti Potong of each Uang Muka Pelanggan.
-func (q *Queries) SumWithholdingReductionsOfDeposits(ctx context.Context, arg SumWithholdingReductionsOfDepositsParams) ([]SumWithholdingReductionsOfDepositsRow, error) {
-	rows, err := q.db.Query(ctx, sumWithholdingReductionsOfDeposits, arg.DepositIds, arg.CreditNoteIds)
+// What each Credit Note holds off the Bukti Potong of each Uang Muka Pelanggan.
+func (q *Queries) SumWithholdingReductionsOfDeposits(ctx context.Context, depositIds []uuid.UUID) ([]SumWithholdingReductionsOfDepositsRow, error) {
+	rows, err := q.db.Query(ctx, sumWithholdingReductionsOfDeposits, depositIds)
 	if err != nil {
 		return nil, err
 	}

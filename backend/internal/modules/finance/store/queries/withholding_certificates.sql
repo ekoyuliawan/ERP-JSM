@@ -123,12 +123,12 @@ WHERE invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY(@deposit_ids::uuid[
 GROUP BY invoice_id;
 
 -- name: SumWithholdingReductionsOfDeposits :many
--- What each of the Credit Notes holds off the Bukti Potong of each Uang Muka Pelanggan.
+-- What each Credit Note holds off the Bukti Potong of each Uang Muka Pelanggan.
 SELECT c.invoice_id AS deposit_id, r.credit_note_id, sum(r.amount)::numeric AS amount
 FROM fin_withholding_certificate_reductions r
 JOIN fin_withholding_certificates c ON c.id = r.certificate_id
 WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY(@deposit_ids::uuid[])
-  AND r.credit_note_id = ANY(@credit_note_ids::uuid[]) AND r.restored_at IS NULL
+  AND r.restored_at IS NULL
 GROUP BY c.invoice_id, r.credit_note_id;
 
 -- name: ReduceWithholdingCertificate :exec

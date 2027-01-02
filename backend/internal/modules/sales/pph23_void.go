@@ -50,7 +50,7 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if err != nil {
 		return nil, err
 	}
-	withheld, withheldLeft := figures.Withheld.Add(deposit.left).Add(deposit.corrected), figures.WithheldLeft.Add(deposit.left)
+	withheld, withheldLeft := figures.Withheld.Add(deposit.withheld), figures.WithheldLeft.Add(deposit.withheld.Sub(deposit.corrected))
 	rounding := decimal.New(int64(len(invoiceLines)), -currency.TaxDecimals())
 	if decimal.Min(withheld, estimate).Sub(withheldLeft).LessThanOrEqual(rounding) {
 		return nil, nil
@@ -72,17 +72,20 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	return numbers, nil
 }
 
-// depositPPh23 is the PPh 23 withheld on the Uang Muka Pelanggan a Sales Invoice deducts that its Credit Notes may
-// correct: what they corrected of it already, and what is left to correct, in all and by deposit.
+// depositPPh23 is the PPh 23 withheld on the Uang Muka Pelanggan a Sales Invoice deducts: what of it belongs to the
+// invoice (withheld) and what its Credit Notes corrected already, which a Void check reads; and what a new Credit Note
+// may still take off the Bukti Potong, in all and by deposit (left, leftBy).
 type depositPPh23 struct {
-	corrected, left decimal.Decimal
-	leftBy          map[uuid.UUID]decimal.Decimal
+	withheld, corrected, left decimal.Decimal
+	leftBy                    map[uuid.UUID]decimal.Decimal
 }
 
-// depositPPh23Of reads depositPPh23 of each of the invoiceIDs that deducts a deposit carrying PPh 23. Of one deposit an
-// invoice may correct no more than the Estimated PPh 23 it took of it, and no more than its Bukti Potong still hold:
-// a deposit is deducted by several invoices, and what was not withheld on it is not corrected. excludedCreditNoteID, the
-// one whose Void is checked, is read as gone, with what it took back on the Bukti Potong.
+// depositPPh23Of reads depositPPh23 of each of the invoiceIDs that deducts a deposit carrying PPh 23. Of one deposit no
+// more belongs to an invoice than the Estimated PPh 23 it took of it, nor than was withheld on it: a deposit is deducted
+// by several invoices, and what was not withheld is not corrected. A new Credit Note may take no more than its Bukti
+// Potong still hold, which the Credit Notes of the other invoices may have taken from; a Void check leaves those out,
+// so that they never refuse a Void over this invoice. excludedCreditNoteID, the one whose Void is checked, corrected
+// nothing.
 func depositPPh23Of(
 	ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceIDs []uuid.UUID, excludedCreditNoteID uuid.UUID,
 ) (map[uuid.UUID]depositPPh23, error) {
@@ -97,35 +100,32 @@ func depositPPh23Of(
 	if err != nil {
 		return nil, fmt.Errorf("list the credit notes of the invoices: %w", err)
 	}
-	depositIDs, noteIDs := make([]uuid.UUID, len(lines)), make([]uuid.UUID, len(notes))
+	depositIDs := make([]uuid.UUID, len(lines))
 	for i, l := range lines {
 		depositIDs[i] = l.CustomerDepositID
 	}
-	for i, n := range notes {
-		noteIDs[i] = n.ID
-	}
-	withholdings, err := fin.DepositWithholdings(ctx, tx, depositIDs, noteIDs)
+	withholdings, err := fin.DepositWithholdings(ctx, tx, depositIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the PPh 23 withheld on the deposits: %w", err)
 	}
 	out := map[uuid.UUID]depositPPh23{}
 	for _, l := range lines {
 		held := withholdings[l.CustomerDepositID]
-		corrected, certificates := decimal.Zero, held.Left
+		withheld, corrected := held.Left, decimal.Zero
+		for _, taken := range held.Taken {
+			withheld = withheld.Add(taken)
+		}
 		for _, n := range notes {
-			switch {
-			case n.SalesInvoiceID != l.SalesInvoiceID:
-			case n.ID == excludedCreditNoteID:
-				certificates = certificates.Add(held.Taken[n.ID])
-			default:
+			if n.SalesInvoiceID == l.SalesInvoiceID && n.ID != excludedCreditNoteID {
 				corrected = corrected.Add(held.Taken[n.ID])
 			}
 		}
-		left := decimal.Max(decimal.Min(l.Pph23Amount.Sub(corrected), certificates), decimal.Zero)
+		left := decimal.Max(decimal.Min(l.Pph23Amount.Sub(corrected), held.Left), decimal.Zero)
 		sale := out[l.SalesInvoiceID]
 		if sale.leftBy == nil {
 			sale.leftBy = map[uuid.UUID]decimal.Decimal{}
 		}
+		sale.withheld = sale.withheld.Add(decimal.Min(l.Pph23Amount, withheld))
 		sale.corrected, sale.left = sale.corrected.Add(corrected), sale.left.Add(left)
 		sale.leftBy[l.CustomerDepositID] = left
 		out[l.SalesInvoiceID] = sale
