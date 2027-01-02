@@ -31,8 +31,8 @@ export interface Lengths {
   vendor: string;
   /** The number a Vendor gave its bill. */
   billNumber: string;
-  /** The name of a Rekening Kas/Bank at a bank. */
-  bank: string;
+  /** The name of a Rekening Kas/Bank at a bank; the fixtures' own where not given. */
+  bank?: string;
   paymentTerm: string;
 }
 
@@ -150,7 +150,8 @@ function lengthened(value: unknown, lengths: Lengths): unknown {
     (kind === 'BANK' || kind === 'CASH')
   ) {
     const long = code === 'BCA' ? 'MANDIRIGIRO1' : `${code}OPERASIONAL1`.slice(0, 12);
-    return { ...entries, code: long, ...(kind === 'BANK' && { name: lengths.bank }) };
+    const named = kind === 'BANK' && lengths.bank !== undefined && { name: lengths.bank };
+    return { ...entries, code: long, ...named };
   }
   return entries;
 }
