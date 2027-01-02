@@ -66,7 +66,9 @@ export function RemoveReversalMarkDialog({
       destroyOnHidden
     >
       <div ref={focusCancel}>
-        <PostingRecap rows={rows} help={text.removeMarkHelp} />
+        <div style={style}>
+          <PostingRecap rows={rows} help={text.removeMarkHelp} />
+        </div>
         <FailureMessage failure={error ?? undefined} mayFocus={mayFocus}>
           {error !== null &&
             (refusalAlert(error, text.removeMarkConflict, style) ?? (
