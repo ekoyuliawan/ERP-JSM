@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type ListRoom, useListView } from './useListView';
+import { type ListRoom, type ViewedColumn, useListView } from './useListView';
 
 const columns = [
   { key: 'customer', width: 192, always: true },
@@ -21,9 +21,19 @@ const room = (need: Record<string, number> | undefined, inside = 500): ListRoom 
   need: need && ((key) => need[key] ?? 0),
 });
 
+/** The room of a page, and the columns the list has from then on, where they changed. */
+type Given = ListRoom & { held?: readonly ViewedColumn[] };
+
 /** The list in a window too narrow for the longest its columns may hold. */
-const narrow = (first: ListRoom) =>
-  renderHook((given: ListRoom) => useListView('uji', columns, 0, given), { initialProps: first });
+const narrow = (first: Given, held: readonly ViewedColumn[] = columns) =>
+  renderHook((given: Given) => useListView('uji', given.held ?? held, 0, given), {
+    initialProps: first,
+  });
+
+/** As sorted by the date: the column the rows stand in order of does not give way (#765). */
+const byDate = columns.map((column) =>
+  column.key === 'date' ? { key: column.key, width: column.width } : column,
+);
 
 const shown = ({ current }: ReturnType<typeof narrow>['result']) =>
   columns.flatMap(({ key }) => (current.shows(key) ? [key] : []));
@@ -92,5 +102,15 @@ describe('kolom yang muat oleh isi halaman (#805)', () => {
     });
 
     expect(shown(result)).toEqual(['customer', 'tax', 'total']);
+  });
+
+  it('diputuskan lagi bila urutan mengganti kolom yang boleh mengalah', () => {
+    const { result, rerender } = narrow(room(page), byDate);
+    expect(shown(result)).toEqual(['customer', 'date', 'total']);
+
+    // Sorted by another column, the date gives way again, and the page still has room for it.
+    rerender({ ...room(page), held: columns });
+
+    expect(shown(result)).toEqual(['customer', 'date', 'total']);
   });
 });

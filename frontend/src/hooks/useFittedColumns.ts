@@ -41,6 +41,12 @@ function share(shares: Share[], spare: number): number {
   return left;
 }
 
+/** The page of a list, as its query holds it. */
+interface PageQuery<Row> {
+  data?: { items: readonly Row[] } | undefined;
+  isPlaceholderData: boolean;
+}
+
 /** What a column takes on a page: its words, its heading, and the room at its sides. */
 function useColumnMeasure<Row>() {
   const { token } = theme.useToken();
@@ -91,39 +97,53 @@ const partyLeast = ({ always, width }: { always?: true; width: string }) =>
  */
 export function useColumnNeed<Row>(
   columns: readonly ListColumn<Row>[],
-  rows: readonly Row[] | undefined,
+  query: PageQuery<Row> | undefined,
   sums?: Partial<Record<string, string>>,
 ): ((key: string) => number) | undefined {
   const measure = useColumnMeasure<Row>();
-  if (rows === undefined || rows.length === 0) {
-    return undefined;
-  }
-  return (key) => {
-    const index = columns.findIndex((column) => column.key === key);
-    const column = columns[index];
-    if (column === undefined) {
-      return 0;
+  // A page kept while the next is on its way says nothing of what the next one needs.
+  const rows = query?.isPlaceholderData === false ? query.data?.items : undefined;
+  const summed = JSON.stringify(sums ?? {});
+
+  return useMemo(() => {
+    if (rows === undefined || rows.length === 0) {
+      return undefined;
     }
-    const own = columnWidth(measure.widths, column);
-    if (column.words === undefined) {
-      return own;
-    }
-    const padding = measure.padding(index, columns.length);
-    const words = measure.longest(column, rows);
-    const heading = measure.heading(column);
-    if (column.width === 'amount') {
-      const most = measure.widths.amount + padding - 2 * measure.cellPadding;
-      return Math.min(Math.max(words, measure.sum(sums?.[key]), heading) + padding + 1, most);
-    }
-    if (column.lends !== undefined) {
-      const beside = index === 0 ? measure.leading(padding) : padding;
-      return Math.min(own, Math.max(words, heading) + beside + 1);
-    }
-    return Math.max(
-      Math.max(Math.min(words, listNameMost), heading) + padding + 1,
-      partyLeast(column),
-    );
-  };
+    const sum = new Map<string, unknown>(Object.entries(JSON.parse(summed) as object));
+    const needOf = (key: string) => {
+      const index = columns.findIndex((column) => column.key === key);
+      const column = columns[index];
+      if (column === undefined) {
+        return 0;
+      }
+      const own = columnWidth(measure.widths, column);
+      if (column.words === undefined) {
+        return own;
+      }
+      const padding = measure.padding(index, columns.length);
+      const words = measure.longest(column, rows);
+      const heading = measure.heading(column);
+      if (column.width === 'amount') {
+        const most = measure.widths.amount + padding - 2 * measure.cellPadding;
+        return Math.min(Math.max(words, measure.sum(sum.get(key)), heading) + padding + 1, most);
+      }
+      if (column.lends !== undefined) {
+        const beside = index === 0 ? measure.leading(padding) : padding;
+        return Math.min(own, Math.max(words, heading) + beside + 1);
+      }
+      return Math.max(
+        Math.max(Math.min(words, listNameMost), heading) + padding + 1,
+        partyLeast(column),
+      );
+    };
+    // Measuring lays the page out, so each column is measured once.
+    const known = new Map<string, number>();
+    return (key: string) => {
+      const need = known.get(key) ?? needOf(key);
+      known.set(key, need);
+      return need;
+    };
+  }, [columns, rows, summed, measure]);
 }
 
 /**

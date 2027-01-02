@@ -181,7 +181,7 @@ export function ListPage<Row extends { id: string }>({
   const sorted = sort?.value.replace(/^-/, '');
   const [rowsBox, scrollbar, boxWidth] = useScrollbarRoom();
   const pageRows = valid ? listRows(query) : undefined;
-  const need = useColumnNeed(roomed, pageRows, sums?.amounts);
+  const need = useColumnNeed(roomed, valid ? query : undefined, sums?.amounts);
   const view = useListView(
     list,
     sharingNameRoom(roomed).map(({ yields, ...column }) => ({

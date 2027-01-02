@@ -149,7 +149,7 @@ export function MasterList<Record extends ListedRecord>({
   };
   const [boxRef, scrollbar, boxWidth] = useScrollbarRoom();
   const rows = listRows(query);
-  const need = useColumnNeed(columns, rows);
+  const need = useColumnNeed(columns, query);
   const listView = useListView(
     `master-${master.idPrefix}`,
     columns.map((column) => ({ ...column, width: widths[column.width] })),

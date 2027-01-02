@@ -232,7 +232,6 @@ export function taxInvoiceColumn(text: {
     yields: 1,
     words: (row) =>
       row.awaiting_tax_invoice ? text.taxInvoiceMissing : (row.tax_invoice_number ?? ''),
-    // Only a number is drawn a size smaller; the warning is measured as one, and is the shorter.
     small: true,
     lends: true,
     render: (row) =>

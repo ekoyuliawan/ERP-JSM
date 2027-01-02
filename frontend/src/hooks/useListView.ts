@@ -82,14 +82,15 @@ export function useListView(
       .map(({ key }) => key),
   );
   // The one that gives way last comes back first, and none comes back past one that does not fit.
+  const candidates = yielding.filter(({ key }) => left.has(key)).reverse();
   const fitting: string[] = [];
-  // Whether the page and its box are there to measure by.
+  // Whether there is something to bring back, and the page and its box to measure it by.
   let measured = false;
-  if (room?.need !== undefined) {
+  if (candidates.length > 0 && room?.need !== undefined) {
     const { need, inside } = room;
     measured = inside > 0;
     let taken = wanted.reduce((sum, { key }) => sum + (left.has(key) ? 0 : need(key)), beside);
-    for (const { key } of yielding.filter(({ key }) => left.has(key)).reverse()) {
+    for (const { key } of candidates) {
       taken += need(key);
       if (taken > inside) {
         break;
@@ -97,15 +98,20 @@ export function useListView(
       fitting.push(key);
     }
   }
-  const at = `${String(room?.outside)} ${wanted.map(({ key }) => key).join(' ')}`;
-  // What came back, and for which window and columns.
-  const [found, setFound] = useState<{ at: string; keys: readonly string[] }>({ at: '', keys: [] });
-  const before = found.at === at ? found.keys : undefined;
-  const back = !measured
-    ? (before ?? [])
-    : fitting.filter((key) => before === undefined || before.includes(key));
-  if (measured && before?.length !== back.length) {
-    setFound({ at, keys: back });
+  // Decided afresh for another window, other columns, or another order of them.
+  const at = [room?.outside, ...wanted.map(({ key }) => key), '', ...yielding.map(({ key }) => key)]
+    .map(String)
+    .join(' ');
+  // What came back, and for what it was decided.
+  const [found, setFound] = useState<{ at: string; came: readonly string[] }>({
+    at: '',
+    came: [],
+  });
+  const kept = found.at === at ? found.came : undefined;
+  // While the next page is on its way, what was there stays.
+  const back = measured ? fitting.filter((key) => kept?.includes(key) ?? true) : found.came;
+  if (measured && kept?.length !== back.length) {
+    setFound({ at, came: back });
   }
   const shown = new Set(
     wanted.flatMap(({ key }) => (left.has(key) && !back.includes(key) ? [] : [key])),
