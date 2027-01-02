@@ -4,6 +4,7 @@ import { HttpResponse, http as anyRequest } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { CashAccount, SalesInvoiceSummary } from '../lib/api/client';
+import type { components } from '../lib/api/schema';
 import { addDays, formatDate, formatDayMonth, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
@@ -556,6 +557,157 @@ describe('Beranda: Faktur yang lewat jatuh tempo', () => {
     const overdue = await section(text.overdueInvoices);
     expect(await within(overdue).findByText(text.noOverdueInvoices)).toBeInTheDocument();
     expect(within(overdue).queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+type AgingInvoice = components['schemas']['AgingInvoice'];
+
+function agingDocument(
+  kind: AgingInvoice['kind'],
+  days: number,
+  outstanding: string,
+  index: number,
+): AgingInvoice {
+  return {
+    kind,
+    id: `0190f1d2-0000-7000-8000-0000000a000${String(index)}`,
+    number: `DOK/${String(index)}`,
+    invoice_date: '2026-01-01',
+    due_date: addDays(today(), -days),
+    days_overdue: Math.max(0, days),
+    outstanding,
+    bucket: days > 0 ? 'DAYS_1_30' : 'CURRENT',
+  };
+}
+
+/** Umur Piutang whose one Pelanggan owes these documents, each `[kind, days overdue, sisa]`. */
+function serveOwed(...documents: [AgingInvoice['kind'], number, string][]) {
+  return http.get('/api/v1/reports/receivables-aging', ({ response }) =>
+    response(200).json({
+      as_of: today(),
+      currency: idr,
+      customers: [
+        {
+          customer: sinar,
+          invoices: documents.map(([kind, days, sisa], index) =>
+            agingDocument(kind, days, sisa, index),
+          ),
+          buckets: agingAmounts('0', ['0', '0', '0', '0'], '0'),
+          credit: '0',
+          balance: '0',
+        },
+      ],
+      totals: {
+        buckets: agingAmounts('0', ['0', '0', '0', '0'], '0'),
+        credit: '0',
+        balance: '0',
+      },
+    }),
+  );
+}
+
+describe('Beranda: Uang Muka Pelanggan dan Saldo Awal Piutang yang lewat', () => {
+  const reader = () => signedInAs(holding('sales_invoice.read', 'customer_payment.read'));
+  const invoices = () => serveOverdue([overdueInvoice('INV/2026/02/0009', 33, '100')]);
+  const otherLine = (part: HTMLElement) => within(part).queryByText(/yang lewat:/);
+
+  it('menyebut jumlah dokumen dan sisanya, tanpa faktur penjualan dan yang belum jatuh tempo', async () => {
+    server.use(
+      reader(),
+      invoices(),
+      noDocuments,
+      serveOwed(
+        ['SALES_INVOICE', 33, '100'],
+        ['CUSTOMER_DEPOSIT', 5, '30000000'],
+        ['CUSTOMER_DEPOSIT', 0, '999'],
+        ['OPENING_RECEIVABLE', 400, '2750000.25'],
+      ),
+    );
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    const link = await within(overdue).findByRole('link', { name: '2 dokumen, 32.750.000,25' });
+    expect(link).toHaveAttribute('href', '/sales/receivables-aging');
+    expect(link.parentElement).toHaveTextContent(
+      'Uang Muka Pelanggan dan Saldo Awal Piutang yang lewat: 2 dokumen, 32.750.000,25',
+    );
+  });
+
+  it.each([
+    ['CUSTOMER_DEPOSIT', 'Uang Muka Pelanggan'],
+    ['OPENING_RECEIVABLE', 'Saldo Awal Piutang'],
+  ] as const)('hanya menyebut jenis yang ada: %s', async (kind, name) => {
+    server.use(reader(), invoices(), noDocuments, serveOwed([kind, 1, '500']));
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    const link = await within(overdue).findByRole('link', { name: '1 dokumen, 500,00' });
+    expect(link.parentElement?.textContent).toBe(`${name} yang lewat: 1 dokumen, 500,00`);
+  });
+
+  it('tanpa baris bila tidak ada dokumen lain yang lewat', async () => {
+    server.use(
+      reader(),
+      invoices(),
+      noDocuments,
+      serveOwed(['SALES_INVOICE', 33, '100'], ['CUSTOMER_DEPOSIT', 0, '999']),
+    );
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    await within(overdue).findByRole('table', { name: text.overdueInvoices });
+    expect(otherLine(overdue)).not.toBeInTheDocument();
+  });
+
+  it('tetap menyebutnya saat tidak ada Faktur Penjualan yang lewat', async () => {
+    server.use(reader(), serveOverdue(), noDocuments, serveOwed(['CUSTOMER_DEPOSIT', 2, '500']));
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    expect(await within(overdue).findByText(text.noOverdueInvoices)).toBeInTheDocument();
+    expect(within(overdue).getByRole('link', { name: '1 dokumen, 500,00' })).toBeInTheDocument();
+  });
+
+  it('tidak meminta Umur Piutang bagi yang tidak boleh membacanya', async () => {
+    let asked = 0;
+    server.use(
+      signedInAs(holding('sales_invoice.read')),
+      invoices(),
+      noDocuments,
+      anyRequest.get('*/api/v1/reports/receivables-aging', () => {
+        asked += 1;
+        return HttpResponse.json(null, { status: 403 });
+      }),
+    );
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    await within(overdue).findByRole('table', { name: text.overdueInvoices });
+    expect(otherLine(overdue)).not.toBeInTheDocument();
+    expect(asked).toBe(0);
+  });
+
+  it('tanpa baris selagi Umur Piutang gagal dimuat', async () => {
+    server.use(
+      reader(),
+      invoices(),
+      noDocuments,
+      anyRequest.get('*/api/v1/reports/receivables-aging', () =>
+        HttpResponse.json(null, { status: 500 }),
+      ),
+    );
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    await within(overdue).findByRole('table', { name: text.overdueInvoices });
+    expect(await screen.findByText(text.agingLoadFailed)).toBeInTheDocument();
+    expect(otherLine(overdue)).not.toBeInTheDocument();
   });
 });
 

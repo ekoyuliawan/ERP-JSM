@@ -123,11 +123,49 @@ export const homeCash = cashAccounts([
   holding('3', 'Kas Kecil Cabang Surabaya', '7500000'),
   holding('4', 'BNI Lama', '250000', false),
 ]);
-export const homeAging = owed(
-  ['398490000', '178071750', '58830000', '0', '27750000', '663141750'],
-  '8880000',
-  '654261750',
-);
+/** One document past due in Umur Piutang that is no Faktur Penjualan. */
+const lateDocument = (
+  index: number,
+  kind: Schemas['InvoiceKind'],
+  days: number,
+  outstanding: string,
+): Schemas['AgingInvoice'] => ({
+  kind,
+  id: `0190f1d2-0000-7000-8000-00000000f2${String(index).padStart(2, '0')}`,
+  number: `DOK/2026/02/00${String(index).padStart(2, '0')}`,
+  invoice_date: '2026-01-02',
+  due_date: '2026-03-13',
+  days_overdue: days,
+  outstanding,
+  bucket: 'DAYS_31_60',
+});
+export const homeAging: Schemas['ReceivablesAging'] = {
+  ...owed(
+    ['398490000', '178071750', '58830000', '0', '27750000', '663141750'],
+    '8880000',
+    '654261750',
+  ),
+  // Beranda names these under its list of Faktur Penjualan (#846).
+  customers: [
+    {
+      customer,
+      invoices: [
+        lateDocument(1, 'CUSTOMER_DEPOSIT', 33, '27750000'),
+        lateDocument(2, 'OPENING_RECEIVABLE', 45, '5000000'),
+      ],
+      buckets: {
+        current: '0',
+        days_1_30: '0',
+        days_31_60: '32750000',
+        days_61_90: '0',
+        over_90: '0',
+        total: '32750000',
+      },
+      credit: '0',
+      balance: '32750000',
+    },
+  ],
+};
 
 /** Today of the checks is 15 April 2026. */
 const overdue = (

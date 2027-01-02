@@ -24,6 +24,7 @@ import { aging, certificates, reconciliation, unreceived } from './fixtures/reco
 import {
   cashAccounts,
   holding,
+  homeAging,
   homeOverdue,
   homePayables,
   owed,
@@ -1033,11 +1034,20 @@ test.describe('Beranda', () => {
             holding(String(index + 1), unbroken, index === 1 ? `-${huge}` : huge, index % 2 === 0),
           ),
         ),
-        '/api/v1/reports/receivables-aging': owed(
-          [huge, huge, huge, huge, huge, huge],
-          huge,
-          `-${huge}`,
-        ),
+        // Sixty of each kind past due, so the line under the list says its longest.
+        '/api/v1/reports/receivables-aging': {
+          ...owed([huge, huge, huge, huge, huge, huge], huge, `-${huge}`),
+          customers: homeAging.customers.map((each) => ({
+            ...each,
+            invoices: Array.from({ length: 60 }, (_, index) =>
+              each.invoices.map((invoice) => ({
+                ...invoice,
+                id: `${invoice.id}${String(index)}`,
+                outstanding: huge,
+              })),
+            ).flat(),
+          })),
+        },
         '/api/v1/reports/payables-aging': {
           ...homePayables,
           vendors: Array.from({ length: 60 }, (_, index) =>

@@ -24,6 +24,16 @@
   padding: var(--ant-padding-sm) var(--ant-padding);
 }
 
+/* A link among the words of a sentence is told from them by more than its colour (axe). */
+.inSentence {
+  text-decoration: underline;
+}
+
+/* A line that follows another stands as close to it as lines of one text do. */
+.section .padded + .padded {
+  padding-block-start: 0;
+}
+
 /* The first and last words of a row stand as far from the card's edge as its title. The class is
    said twice to outweigh the padding AntD gives a small table; its measure row keeps none. */
 .section.section :global(.ant-table) tr:not(:global(.ant-table-measure-row)) > :first-child {
