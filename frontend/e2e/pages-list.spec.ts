@@ -30,7 +30,7 @@ import {
   unbroken,
 } from './fixtures.ts';
 import { handovers as handoverFixtures } from './fixtures/handovers.ts';
-import { asUsed } from './fixtures/asUsed.ts';
+import { asUsed, type Lengths } from './fixtures/asUsed.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { certificates, reconciliation } from './fixtures/records.ts';
@@ -1738,13 +1738,19 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
     bank: 'Bank Mandiri Giro',
     paymentTerm: 'Net 30',
   };
-  const openList = async (page: Page, route: string, width: number) => {
+  /** With the names of `shorter`; `undefined` for those as long as the company's own. */
+  const openList = async (
+    page: Page,
+    route: string,
+    width: number,
+    lengths: Lengths | undefined = shorter,
+  ) => {
     const { path = route, instead } =
       visits.find((visit) => visit.route === route && visit.state === undefined) ?? {};
     const answers = Object.fromEntries(
       Object.entries({ ...responses, ...instead }).map(([api, body]) => [
         api,
-        asUsed(api, body, shorter),
+        asUsed(api, body, lengths),
       ]),
     );
     await page.setViewportSize({ width, height: 650 });
@@ -1796,6 +1802,27 @@ test.describe('daftar di jendela sempit dengan data sepanjang data perusahaan', 
           .toEqual([]);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       }
+    });
+  }
+
+  // The longest a column may hold left it out where the words of the page leave it room (#805).
+  for (const [route, width, column, lengths] of [
+    ['/sales/deposits', 1366, messages.customerDeposits.taxInvoiceColumn, undefined],
+    ['/sales/customer-payments', 1280, messages.customerPayments.cashAccountLabel, shorter],
+    ['/purchasing/bills', 1280, messages.apBills.billNumberLabel, shorter],
+  ] as const) {
+    test(`kolom yang muat tetap tampil di ${route} pada ${String(width)}px`, async ({ page }) => {
+      await openList(page, route, width, lengths);
+
+      await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+      await expect.poll(() => cutAmong(page, () => true)).toEqual([]);
+      await expect
+        .poll(() =>
+          page
+            .locator(workScrollerSelector)
+            .evaluate((scroller) => scroller.scrollWidth - scroller.clientWidth),
+        )
+        .toBeLessThanOrEqual(0);
     });
   }
 

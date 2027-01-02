@@ -17,6 +17,16 @@ export interface ViewedColumn {
   stays?: boolean;
 }
 
+/** What the page shows of a list, which may leave room for what the window's width leaves out. */
+export interface ListRoom {
+  /** The inside of the box the rows scroll in, 0 until it is drawn. */
+  inside: number;
+  /** The box with its scroll bar, which changes only with the window. */
+  outside: number;
+  /** What a column needs for the words of the page; undefined until there are rows. */
+  need: ((key: string) => number) | undefined;
+}
+
 export interface ListViewControl {
   shows: (key: string) => boolean;
   show: (key: string, shown: boolean) => void;
@@ -28,13 +38,17 @@ export interface ListViewControl {
 
 /**
  * Which columns of a list are on the screen and how close its rows stand. What the User chose is
- * kept in the browser for `list`, and wins over what the width of the window leaves out.
+ * kept in the browser for `list`, and wins over what the width of the window leaves out. The window
+ * leaves out by the longest a column may hold; where the words of the page leave room, the column
+ * stays (#805). Only a page whose words need the room takes it away again, and it then stays away
+ * while the list is open at this width, so paging does not make columns come and go.
  */
 export function useListView(
   list: string,
   columns: readonly ViewedColumn[],
   /** The width of what stands in the table besides them, such as the checkboxes. */
   beside = 0,
+  room?: ListRoom,
 ): ListViewControl {
   const [view, setView] = useState(() => readListView(list));
   const change = (next: ListView) => {
@@ -67,7 +81,35 @@ export function useListView(
       .filter(({ stays }, index) => without[index] === true && !(cramped && stays === true))
       .map(({ key }) => key),
   );
-  const shown = new Set(wanted.flatMap(({ key }) => (left.has(key) ? [] : [key])));
+  // The one that gives way last comes back first, and none comes back past one that does not fit.
+  const fitting: string[] = [];
+  // Whether the page and its box are there to measure by.
+  let measured = false;
+  if (room?.need !== undefined) {
+    const { need, inside } = room;
+    measured = inside > 0;
+    let taken = wanted.reduce((sum, { key }) => sum + (left.has(key) ? 0 : need(key)), beside);
+    for (const { key } of yielding.filter(({ key }) => left.has(key)).reverse()) {
+      taken += need(key);
+      if (taken > inside) {
+        break;
+      }
+      fitting.push(key);
+    }
+  }
+  const at = `${String(room?.outside)} ${wanted.map(({ key }) => key).join(' ')}`;
+  // What came back, and for which window and columns.
+  const [found, setFound] = useState<{ at: string; keys: readonly string[] }>({ at: '', keys: [] });
+  const before = found.at === at ? found.keys : undefined;
+  const back = !measured
+    ? (before ?? [])
+    : fitting.filter((key) => before === undefined || before.includes(key));
+  if (measured && before?.length !== back.length) {
+    setFound({ at, keys: back });
+  }
+  const shown = new Set(
+    wanted.flatMap(({ key }) => (left.has(key) && !back.includes(key) ? [] : [key])),
+  );
 
   return {
     cramped,

@@ -3,12 +3,13 @@ import { useMemo } from 'react';
 
 import { columnWidth, type ListColumn } from '../components/documentColumns';
 import { textWidth } from '../lib/textWidth';
-import { iconGap, listNameMost, pagePadding } from '../theme';
+import { iconGap, listNameLeast, listNameMost, pagePadding } from '../theme';
 import { useListCellPadding, useListWidths } from './useContentTheme';
-import { useScrollbarRoom } from './useScrollbarRoom';
 import { useFontsArrived } from './useTextWidth';
 
 interface Options {
+  /** The inside of the box the rows scroll in (useScrollbarRoom). */
+  boxWidth: number;
   /** The sums at the foot, by the key of the column each stands under. */
   sums?: Partial<Record<string, string>> | undefined;
   /** The width of what stands in the table besides the columns, such as the checkboxes. */
@@ -40,22 +41,102 @@ function share(shares: Share[], spare: number): number {
   return left;
 }
 
-/**
- * The columns of a list, each as wide as what the page holds (#778): an amount takes what the
- * longest of the page needs, never more than 13 digits, and what it leaves goes to the names first,
- * then to the numbers and terms of the User's own. Returns them with the ref of the box the rows
- * scroll in and the width of its scroll bar.
- */
-export function useFittedColumns<Row>(
-  columns: readonly ListColumn<Row>[],
-  rows: readonly Row[] | undefined,
-  { sums, beside = 0 }: Options = {},
-) {
+/** What a column takes on a page: its words, its heading, and the room at its sides. */
+function useColumnMeasure<Row>() {
   const { token } = theme.useToken();
   const widths = useListWidths();
   const cellPadding = useListCellPadding();
   const fontsArrived = useFontsArrived();
-  const [boxRef, scrollbar, boxWidth] = useScrollbarRoom();
+
+  return useMemo(() => {
+    const font = (weight: number, size: number) =>
+      `${String(weight)} ${String(size)}px ${token.fontFamily}`;
+    const weights = { plain: 400, medium: 500, strong: token.fontWeightStrong };
+    return {
+      padding: (index: number, count: number) =>
+        index === count - 1 ? cellPadding + pagePadding : 2 * cellPadding,
+      // The first column keeps the page's own room before it, as useCodeRoom reckons it.
+      leading: (padding: number) => Math.max(padding, pagePadding + token.paddingXXS),
+      // A heading is drawn heavier when the rows stand in its order, beside the mark of it. Neither
+      // weight is the wider one of every word: "NPWP" is a pixel wider in the lighter.
+      heading: ({ title, sortKey }: ListColumn<Row>) =>
+        Math.max(
+          textWidth(title, font(500, token.fontSizeSM)),
+          textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)),
+        ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap),
+      longest: (column: ListColumn<Row>, rows: readonly Row[]) =>
+        textWidth(
+          rows.map((row) => column.words?.(row) ?? '').join('\n'),
+          font(weights[column.weight ?? 'plain'], column.small ? token.fontSizeSM : token.fontSize),
+        ) + (column.mark ? token.fontSize + iconGap : 0),
+      sum: (total: unknown) =>
+        typeof total === 'string'
+          ? textWidth(total, font(token.fontWeightStrong, token.fontSize))
+          : 0,
+      widths,
+      cellPadding,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a font that arrived draws anew
+  }, [widths, cellPadding, token, fontsArrived]);
+}
+
+/** A party keeps room for a name of 25 letters, however short those of this page (#711). */
+const partyLeast = ({ always, width }: { always?: true; width: string }) =>
+  always === true && width === 'name' ? listNameLeast : 0;
+
+/**
+ * The narrowest each column of a list can be and still hold what the page holds without cutting it,
+ * a name up to listNameMost: what says whether a column the width of the window leaves out has
+ * room after all (#805). Undefined until the page has rows.
+ */
+export function useColumnNeed<Row>(
+  columns: readonly ListColumn<Row>[],
+  rows: readonly Row[] | undefined,
+  sums?: Partial<Record<string, string>>,
+): ((key: string) => number) | undefined {
+  const measure = useColumnMeasure<Row>();
+  if (rows === undefined || rows.length === 0) {
+    return undefined;
+  }
+  return (key) => {
+    const index = columns.findIndex((column) => column.key === key);
+    const column = columns[index];
+    if (column === undefined) {
+      return 0;
+    }
+    const own = columnWidth(measure.widths, column);
+    if (column.words === undefined) {
+      return own;
+    }
+    const padding = measure.padding(index, columns.length);
+    const words = measure.longest(column, rows);
+    const heading = measure.heading(column);
+    if (column.width === 'amount') {
+      const most = measure.widths.amount + padding - 2 * measure.cellPadding;
+      return Math.min(Math.max(words, measure.sum(sums?.[key]), heading) + padding + 1, most);
+    }
+    if (column.lends !== undefined) {
+      const beside = index === 0 ? measure.leading(padding) : padding;
+      return Math.min(own, Math.max(words, heading) + beside + 1);
+    }
+    return Math.max(
+      Math.max(Math.min(words, listNameMost), heading) + padding + 1,
+      partyLeast(column),
+    );
+  };
+}
+
+/**
+ * The columns of a list, each as wide as what the page holds (#778): an amount takes what the
+ * longest of the page needs, never more than 13 digits, and what it leaves goes to the names first,
+ * then to the numbers and terms of the User's own.
+ */
+export function useFittedColumns<Row>(
+  columns: readonly ListColumn<Row>[],
+  rows: readonly Row[] | undefined,
+  { boxWidth, sums, beside = 0 }: Options,
+) {
+  const measure = useColumnMeasure<Row>();
   // The same words, however often the object that holds them is made anew.
   const summed = JSON.stringify(sums ?? {});
 
@@ -63,38 +144,17 @@ export function useFittedColumns<Row>(
     if (rows === undefined || rows.length === 0) {
       return columns;
     }
-    const font = (weight: number, size: number) =>
-      `${String(weight)} ${String(size)}px ${token.fontFamily}`;
+    const { widths, cellPadding, heading } = measure;
     const sum = new Map<string, unknown>(Object.entries(JSON.parse(summed) as object));
-    const padding = (index: number) =>
-      index === columns.length - 1 ? cellPadding + pagePadding : 2 * cellPadding;
-    // A heading is drawn heavier when the rows stand in its order, beside the mark of it. Neither
-    // weight is the wider one of every word: "NPWP" is a pixel wider in the lighter.
-    const heading = ({ title, sortKey }: ListColumn<Row>) =>
-      Math.max(
-        textWidth(title, font(500, token.fontSizeSM)),
-        textWidth(title, font(token.fontWeightStrong, token.fontSizeSM)),
-      ) + (sortKey === undefined ? 0 : token.fontSizeSM + iconGap);
-    const weights = { plain: 400, medium: 500, strong: token.fontWeightStrong };
-    const longest = (column: ListColumn<Row>) =>
-      textWidth(
-        rows.map((row) => column.words?.(row) ?? '').join('\n'),
-        font(weights[column.weight ?? 'plain'], token.fontSize),
-      ) + (column.mark ? token.fontSize + iconGap : 0);
+    const padding = (index: number) => measure.padding(index, columns.length);
+    const longest = (column: ListColumn<Row>) => measure.longest(column, rows);
 
     // One pixel over, so a part of one does not draw an ellipsis.
     const sized = columns.map((column, index) => {
       if (column.width !== 'amount' || column.words === undefined) {
         return column;
       }
-      const total = sum.get(column.key);
-      const need = Math.max(
-        longest(column),
-        typeof total === 'string'
-          ? textWidth(total, font(token.fontWeightStrong, token.fontSize))
-          : 0,
-        heading(column),
-      );
+      const need = Math.max(longest(column), measure.sum(sum.get(column.key)), heading(column));
       // 13 digits, with the room the page keeps after the last column.
       const most = widths.amount + padding(index) - 2 * cellPadding;
       return { ...column, fitted: Math.min(need + padding(index) + 1, most) };
@@ -107,6 +167,7 @@ export function useFittedColumns<Row>(
       const need = Math.max(
         Math.min(longest(column), listNameMost) + padding(index) + 1,
         heading(column) + padding(index) + 1,
+        partyLeast(column),
       );
       return [
         {
@@ -127,27 +188,32 @@ export function useFittedColumns<Row>(
         0,
       );
     let spare = room - shares.reduce((taken, { given }) => taken + given, 0);
-    // With less than that the table scrolls sideways, and each column keeps its own width.
-    if (absorbing === undefined || spare < 0) {
-      return sized;
-    }
-    // What the names and numbers lack is taken from the columns that keep room they do not use.
-    let lacking = shares.reduce((sum, { given, need }) => sum + need - given, 0) - spare;
-    const lent = new Map<string, number>();
-    sized.forEach((column, index) => {
-      if (column.lends === undefined || lacking <= 0) {
-        return;
+    // What each column that keeps room it does not use can give up of it.
+    const lenders = sized.flatMap((column, index) => {
+      if (column.lends === undefined) {
+        return [];
       }
       const own = columnWidth(widths, column);
-      // The first column keeps the page's own room before it, as useCodeRoom reckons it.
-      const beside =
-        index === 0 ? Math.max(padding(index), pagePadding + token.paddingXXS) : padding(index);
+      const beside = index === 0 ? measure.leading(padding(index)) : padding(index);
       const least = Math.max(longest(column), heading(column)) + beside + 1;
-      const taken = Math.min(Math.max(own - least, 0), Math.ceil(lacking));
-      lent.set(column.key, own - taken);
+      return [{ key: column.key, own, most: Math.max(own - least, 0) }];
+    });
+    // With less than that even so the table scrolls sideways, and each column keeps its own width.
+    if (absorbing === undefined || spare + lenders.reduce((sum, { most }) => sum + most, 0) < 0) {
+      return sized;
+    }
+    // What the names and numbers lack is taken from the lenders.
+    let lacking = shares.reduce((sum, { given, need }) => sum + need - given, 0) - spare;
+    const lent = new Map<string, number>();
+    for (const { key, own, most } of lenders) {
+      if (lacking <= 0) {
+        break;
+      }
+      const taken = Math.min(most, Math.ceil(lacking));
+      lent.set(key, own - taken);
       lacking -= taken;
       spare += taken;
-    });
+    }
     share(
       shares.filter(({ first }) => !first),
       share(
@@ -169,8 +235,7 @@ export function useFittedColumns<Row>(
             ...(own === absorbing && { absorbs: true as const }),
           };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a font that arrived draws anew
-  }, [columns, rows, summed, beside, boxWidth, widths, cellPadding, token, fontsArrived]);
+  }, [columns, rows, summed, beside, boxWidth, measure]);
 
-  return { columns: fitted, boxRef, scrollbar };
+  return fitted;
 }

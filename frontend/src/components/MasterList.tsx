@@ -8,7 +8,8 @@ import { type ReactNode, useContext } from 'react';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
-import { useFittedColumns } from '../hooks/useFittedColumns';
+import { useColumnNeed, useFittedColumns } from '../hooks/useFittedColumns';
+import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { useListView } from '../hooks/useListView';
 import { RowStopContext } from '../hooks/useRowStops';
 import type { Permission } from '../lib/api/client';
@@ -146,13 +147,19 @@ export function MasterList<Record extends ListedRecord>({
       onSearch({ sort: next === own ? '' : next, page: 1 });
     },
   };
+  const [boxRef, scrollbar, boxWidth] = useScrollbarRoom();
+  const rows = listRows(query);
+  const need = useColumnNeed(columns, rows);
   const listView = useListView(
     `master-${master.idPrefix}`,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
+    0,
+    { inside: boxWidth, outside: boxWidth + scrollbar, need },
   );
-  const { columns: fittedColumns, boxRef } = useFittedColumns(
+  const fittedColumns = useFittedColumns(
     columns.filter(({ key }) => listView.shows(key)),
-    listRows(query),
+    rows,
+    { boxWidth },
   );
   const keepFocus = useKeepFocusInPage();
   const q = search.q ?? '';
