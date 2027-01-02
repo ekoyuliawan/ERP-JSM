@@ -13,8 +13,7 @@ export const cashAccounts = {
   cancel: 'Batal',
   saved: 'Rekening Kas/Bank tersimpan.',
   saveFailed: 'Rekening Kas/Bank gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict:
-    'Rekening Kas/Bank sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Rekening Kas/Bank sudah diubah orang lain.',
   codeLabel: 'Kode',
   codeFixed: 'Kode tidak dapat diubah karena dipakai di nomor dokumen kas.',
   nameLabel: 'Nama',

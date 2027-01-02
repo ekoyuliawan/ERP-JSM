@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CompanySettings } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { takeLatest } from '../test/confirm';
 import { admin, settingsReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
@@ -406,7 +407,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
 
     server.use(serving({ ...current, address: 'Alamat dari rekan kerja', version: 4 }));
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     await waitFor(() => {
       expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
@@ -448,7 +449,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await expectFocusedMessage(text.conflict);
     expect(sent).toEqual([expect.objectContaining({ version: current.version })]);
     expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Perubahan saya');
-    expect(screen.getByRole('button', { name: messages.reload })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.openLatest })).toBeInTheDocument();
     leave(router, '/sales/customers');
     await unsavedQuestion();
   });
@@ -461,7 +462,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await user.click(screen.getByRole('button', { name: text.submit }));
     await expectFocusedMessage(text.conflict);
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     await waitFor(() => {
       expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
@@ -493,7 +494,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
       ),
     );
 
-    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await takeLatest(user);
 
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Perubahan saya');

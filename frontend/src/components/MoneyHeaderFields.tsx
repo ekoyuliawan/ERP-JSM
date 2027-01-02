@@ -30,6 +30,7 @@ export function MoneyHeaderFields({ control, idPrefix, text, beside }: MoneyHead
           label={text.dateLabel}
           id={`${idPrefix}-date`}
           required
+          posts
         />
       </HeaderField>
       {beside}

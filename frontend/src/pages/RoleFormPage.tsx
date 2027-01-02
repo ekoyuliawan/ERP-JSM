@@ -201,7 +201,7 @@ function RoleEditor({ role, editable, copyable, reloading, refetch }: RoleEditor
       }
     >
       <RunningHead words={title} />
-      <RoleForm key={reloads} role={role} reloading={reloading} onReload={() => void reload()}>
+      <RoleForm key={reloads} role={role} reloading={reloading} onReload={reload}>
         {(shown) =>
           deleting && (
             <DeleteRoleDialog

@@ -4868,6 +4868,9 @@ type Me struct {
 	MustChangePassword bool   `json:"must_change_password"`
 	Name               string `json:"name"`
 
+	// OpenSince Hari pertama Periode Fiskal terbuka yang paling awal, agar setiap User tahu tanggal mana yang sudah ditutup tanpa izin `fiscal_period.read`; tidak ada bila tidak ada periode terbuka
+	OpenSince *openapi_types.Date `json:"open_since,omitempty"`
+
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
 

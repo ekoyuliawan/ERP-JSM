@@ -17499,6 +17499,13 @@ components:
           maximum: 12
         company:
           $ref: "#/components/schemas/CompanyHeading"
+        open_since:
+          description: >
+            Hari pertama Periode Fiskal terbuka yang paling awal, agar setiap User tahu tanggal mana
+            yang sudah ditutup tanpa izin `fiscal_period.read`; tidak ada bila tidak ada periode
+            terbuka
+          type: string
+          format: date
         must_change_password:
           description: >
             Benar selama Password sementara belum diganti; setiap operation berizin ditolak

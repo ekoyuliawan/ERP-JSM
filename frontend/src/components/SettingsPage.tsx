@@ -59,7 +59,9 @@ export function SettingsPage<Settings>({
           failure={update.error}
           message={text.conflict}
           reloading={query.isFetching}
-          onReload={() => void reload()}
+          onReload={reload}
+          // Refused on saving what was entered, which the form still holds.
+          losesInput
         />
       ) : (
         <SaveErrors

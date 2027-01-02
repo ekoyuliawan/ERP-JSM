@@ -12,3 +12,7 @@ export const InDateWidth = createContext(false);
  */
 export const underDate = (message: string) =>
   /wajib diisi$/i.test(message) ? messages.date.required : message;
+
+/** The server's refusal of a date in a Periode Fiskal that is not open (FISCAL_PERIOD_CLOSED). */
+export const isPeriodRefusal = (message: string) =>
+  message.includes('tidak berada di Periode Fiskal yang terbuka');

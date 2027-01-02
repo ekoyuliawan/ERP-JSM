@@ -4,7 +4,8 @@ import { type ClipboardEvent, createContext, type ReactNode, useContext } from '
 import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
 import { useLastFound } from '../hooks/useLastFound';
-import { InDateWidth, underDate } from '../lib/dateIsian';
+import { useClosedPeriod } from '../hooks/useClosedPeriod';
+import { InDateWidth, isPeriodRefusal, underDate } from '../lib/dateIsian';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
@@ -331,6 +332,8 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   extra?: ReactNode;
   /** Called with the date the User accepted, after the field takes it. */
   onChanged?: (date: string) => void;
+  /** The date its Entri Jurnal is posted on, which a closed Periode Fiskal refuses. */
+  posts?: boolean;
 }
 
 /** A header date of a document, e.g. its tanggal faktur. */
@@ -343,8 +346,10 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   required = false,
   extra,
   onChanged,
+  posts = false,
 }: DateFieldProps<Values, Name>) {
   const isNarrow = useContext(InDateWidth);
+  const closed = useClosedPeriod();
   return (
     <FormField
       control={control}
@@ -354,7 +359,12 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       id={id}
       required={required}
       extra={extra}
-      says={isNarrow ? underDate : undefined}
+      says={(message, value) =>
+        // The server's sentence names the date again, on three lines under a date.
+        (posts && isPeriodRefusal(message) ? closed(value) : undefined) ??
+        (isNarrow ? underDate(message) : message)
+      }
+      warns={posts ? closed : undefined}
     >
       {(field, describedBy) => (
         <DateInput

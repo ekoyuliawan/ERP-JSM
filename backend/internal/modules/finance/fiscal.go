@@ -78,6 +78,17 @@ func (s *service) FiscalYears(ctx context.Context, page core.Page) (FiscalYearPa
 	return out, nil
 }
 
+func (s *service) OpenSince(ctx context.Context) (*time.Time, error) {
+	start, err := s.q.OpenSince(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find the earliest open fiscal period: %w", err)
+	}
+	return &start, nil
+}
+
 // dayAfter is where the Fiscal Year or period ending on end is followed on.
 func dayAfter(end time.Time) time.Time {
 	return end.AddDate(0, 0, 1)

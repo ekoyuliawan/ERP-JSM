@@ -160,6 +160,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
       </HeaderField>
       <HeaderField>
         <DateField
+          posts
           control={control}
           idPrefix={idPrefix}
           name="invoice_date"

@@ -11,7 +11,7 @@ export const accountMappings = {
   submitRow: (mapping: string) => `Simpan ${mapping}`,
   saved: 'Pemetaan Akun tersimpan.',
   saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Pemetaan Akun sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Pemetaan Akun sudah diubah orang lain.',
   locked: 'Terkunci',
   lockedHint: (mapping: string) =>
     `Akun ini sudah memiliki transaksi, sehingga ${mapping} tidak dapat dipindah ke Akun lain.`,

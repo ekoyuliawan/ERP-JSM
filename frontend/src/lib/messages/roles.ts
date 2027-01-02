@@ -65,7 +65,7 @@ export const roles = {
   saved: (name: string) => `Role ${name} tersimpan.`,
   deleted: (name: string) => `Role ${name} dihapus.`,
   saveFailed: 'Role gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Role sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Role sudah diubah orang lain.',
   moreActions: 'Aksi lain',
   delete: 'Hapus Role',
   deleteTitle: (name: string) => `Hapus Role ${name}?`,

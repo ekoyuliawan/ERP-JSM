@@ -203,6 +203,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
       </HeaderField>
       <HeaderField>
         <DateField
+          posts
           control={control}
           idPrefix={idPrefix}
           name="posting_date"

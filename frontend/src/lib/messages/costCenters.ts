@@ -13,8 +13,7 @@ export const costCenters = {
   cancel: 'Batal',
   saved: 'Pusat Biaya tersimpan.',
   saveFailed: 'Pusat Biaya gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict:
-    'Pusat Biaya sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Pusat Biaya sudah diubah orang lain.',
   codeLabel: 'Kode',
   codeFixed: 'Kode tidak dapat diubah.',
   nameLabel: 'Nama',

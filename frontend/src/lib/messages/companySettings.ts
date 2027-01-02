@@ -50,7 +50,7 @@ export const companySettings = {
   submit: 'Simpan',
   saved: 'Perubahan tersimpan.',
   saveFailed: 'Perubahan gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict: 'Data sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+  conflict: 'Data sudah diubah orang lain.',
   legalNameRequired: 'Nama legal wajib diisi',
   npwpInvalid: 'NPWP harus 16 digit angka',
   nitkuInvalid: 'NITKU harus 22 digit angka atau dikosongkan',

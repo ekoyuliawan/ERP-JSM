@@ -447,7 +447,7 @@ test('pesan bentrok berfokus tanpa cincin, tombol di dalamnya tetap bercincin', 
   await bareMessage(page);
 
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: messages.reload })).toBeFocused();
+  await expect(page.getByRole('button', { name: messages.openLatest })).toBeFocused();
   expect((await focused(page)).ring).toBe(true);
 });
 

@@ -15,8 +15,7 @@ export const items = {
   cancel: 'Batal',
   saved: 'Barang/Jasa tersimpan.',
   saveFailed: 'Barang/Jasa gagal disimpan. Coba lagi beberapa saat lagi.',
-  conflict:
-    'Barang/Jasa sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+  conflict: 'Barang/Jasa sudah diubah orang lain.',
   codeLabel: 'Kode',
   codeFixed: 'Kode tidak dapat diubah.',
   nameLabel: 'Nama',

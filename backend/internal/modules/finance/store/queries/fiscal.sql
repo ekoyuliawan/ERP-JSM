@@ -61,6 +61,13 @@ WHERE status = 'OPEN'
 ORDER BY start_date
 LIMIT 1;
 
+-- name: OpenSince :one
+SELECT start_date
+FROM fin_fiscal_periods
+WHERE status = 'OPEN'
+ORDER BY start_date
+LIMIT 1;
+
 -- name: CountPendingManualJournals :one
 -- A SUBMITTED journal waits to be posted on its date, which a CLOSED period would refuse.
 SELECT count(*)

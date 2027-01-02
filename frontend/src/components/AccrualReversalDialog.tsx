@@ -109,6 +109,7 @@ export function AccrualReversalDialog({
             noValidate
           >
             <DateField
+              posts
               control={control}
               name="journal_date"
               idPrefix={idPrefix}

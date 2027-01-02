@@ -43,7 +43,11 @@ import {
 } from '../hooks/useSourceDocument';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Currency } from '../lib/api/client';
-import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
+import {
+  PermissionDeniedError,
+  ServerValidationError,
+  VersionConflictError,
+} from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { formatClock, today } from '../lib/dates';
 import {
@@ -88,6 +92,7 @@ import { type LineColumn, LineGrid } from './LineGrid';
 import type { LineActions } from './LineMenu';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
+import { ReloadableConflict } from './ReloadableConflict';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
@@ -423,6 +428,15 @@ function EditDocument<
   // Whether the form has been on screen. From then on a status change leaves it there, with what
   // was typed into it; a document that is no Draf when the form would open gets none.
   const [opened, setOpened] = useState(false);
+  // Counts the Buka versi terbaru that went through: each starts the form over from what it loaded.
+  const [reloads, setReloads] = useState(0);
+  // A load that fails keeps what was typed, and the message with its button.
+  const openLatest = async () => {
+    const loaded = await Promise.all([current.refetch(), options.refetch()]);
+    if (loaded.every(({ isSuccess }) => isSuccess)) {
+      setReloads((count) => count + 1);
+    }
+  };
   // A cached Draf may be out of date, so the form does not open while it is being loaded again.
   const checking = !opened && current.isFetching;
 
@@ -488,7 +502,14 @@ function EditDocument<
   }
   return (
     <AskedAhead value>
-      <DocumentForm form={form} options={options.data} current={current.data} />
+      <DocumentForm
+        key={reloads}
+        form={form}
+        options={options.data}
+        current={current.data}
+        reloading={current.isFetching}
+        onReload={openLatest}
+      />
     </AskedAhead>
   );
 }
@@ -505,6 +526,9 @@ interface DocumentFormProps<
   form: DocumentFormDeclaration<Document, Options, Values, Input>;
   options: Options;
   current?: Document;
+  reloading?: boolean;
+  /** Takes the Draf as someone else saved it; a new document has its edit page to go to. */
+  onReload?: () => Promise<void>;
 }
 
 function DocumentForm<
@@ -512,7 +536,13 @@ function DocumentForm<
   Options extends { currency: Currency },
   Values extends FieldValues,
   Input,
->({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
+>({
+  form: declaration,
+  options,
+  current,
+  reloading = false,
+  onReload,
+}: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
   const isShort = useMediaQuery(shortFormQuery);
   const isFirstDrawing = useFirstDrawing();
@@ -871,6 +901,18 @@ function DocumentForm<
   usePageHelp(declaration.help ?? messages.help.form);
   const openHelp = useContext(OpenHelpContext);
 
+  const openLatest = async () => {
+    if (onReload !== undefined) {
+      await onReload();
+    } else if (saved !== undefined) {
+      await navigate({ ...document.routes.edit(saved.id), ignoreBlocker: true });
+    }
+  };
+  // Who saved over this edit: known once the latest version is in.
+  const changer =
+    current !== undefined && saved !== undefined && current.version > saved.version
+      ? current.trail.updated_by.name
+      : undefined;
   const messagesAbove = (
     <>
       <UnsavedChangesDialog
@@ -902,12 +944,22 @@ function DocumentForm<
       </FailureMessage>
       {/* A save refused before the status was seen to change has nothing more to say: opening
           the form again, as its conflict message asks, would offer no form. */}
-      <SaveErrors
-        error={changedDocument === undefined ? serverError : null}
-        fields={fields}
-        conflictMessage={cycle.conflict}
-        failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
-      />
+      {changedDocument === undefined && serverError instanceof VersionConflictError ? (
+        <ReloadableConflict
+          failure={serverError}
+          message={messages.changedBy(cycle.changedByOther, changer)}
+          reloading={reloading}
+          onReload={openLatest}
+          losesInput={form.formState.isDirty}
+        />
+      ) : (
+        <SaveErrors
+          error={changedDocument === undefined ? serverError : null}
+          fields={fields}
+          conflictMessage={cycle.conflict}
+          failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
+        />
+      )}
       <FailureMessage failure={refusedLines === 0 ? undefined : refusedLines}>
         {linesError !== undefined && (
           <Alert

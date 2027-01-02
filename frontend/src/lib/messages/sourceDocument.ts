@@ -93,6 +93,8 @@ export const sourceDocument = (label: string) => ({
   reversalPreviewTitle: 'Jurnal Pembalik',
   deleteFailed: `${label} gagal dihapus. Coba lagi beberapa saat lagi.`,
   conflict: `${label} ini sudah diubah orang lain. Buka ulang untuk melihat versi terbarunya.`,
+  /** Of the form, which offers the latest version beside it. */
+  changedByOther: `${label} ini sudah diubah orang lain.`,
   /** The same, once the page shows what the other one saved. */
   conflictReloaded: `${label} ini baru saja diubah orang lain. Yang tampil sudah versi terbarunya.`,
   notFound: documentNotFound(label),
