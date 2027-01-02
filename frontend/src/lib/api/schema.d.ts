@@ -7824,10 +7824,10 @@ export interface components {
       ppn_collected_by_customer: boolean;
       /** @description Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
       outstanding: components['schemas']['Decimal4'];
-      /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
+      /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; bersama deposit_pph23_withheld_left, yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
       pph23_withheld_left: components['schemas']['Decimal4'];
-      /** @description Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung */
-      total_deposit_pph23: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang dipotong Pelanggan atas uang muka yang dipotong faktur ini dan masih bisa dikoreksi Nota Kredit atasnya; per uang muka paling banyak Perkiraan PPh 23 yang dibawa faktur ini dikurangi koreksi Nota Kredit POSTED sebelumnya, dan paling banyak nilai Bukti Potong uang muka itu yang masih ada */
+      deposit_pph23_withheld_left: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
     };
     CreditNoteFilterOptions: {

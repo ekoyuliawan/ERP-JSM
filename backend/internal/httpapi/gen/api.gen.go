@@ -2402,15 +2402,18 @@ type CancelWithholdingCertificateReceiptInput struct {
 
 // CancellableInvoice Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
 type CancellableInvoice struct {
-	Customer    CustomerRef        `json:"customer"`
-	Id          openapi_types.UUID `json:"id"`
-	InvoiceDate openapi_types.Date `json:"invoice_date"`
-	Number      string             `json:"number"`
+	Customer CustomerRef `json:"customer"`
+
+	// DepositPph23WithheldLeft PPh 23 yang dipotong Pelanggan atas uang muka yang dipotong faktur ini dan masih bisa dikoreksi Nota Kredit atasnya; per uang muka paling banyak Perkiraan PPh 23 yang dibawa faktur ini dikurangi koreksi Nota Kredit POSTED sebelumnya, dan paling banyak nilai Bukti Potong uang muka itu yang masih ada
+	DepositPph23WithheldLeft Decimal4           `json:"deposit_pph23_withheld_left"`
+	Id                       openapi_types.UUID `json:"id"`
+	InvoiceDate              openapi_types.Date `json:"invoice_date"`
+	Number                   string             `json:"number"`
 
 	// Outstanding Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
 	Outstanding Decimal4 `json:"outstanding"`
 
-	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
+	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; bersama deposit_pph23_withheld_left, yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
 	Pph23WithheldLeft Decimal4 `json:"pph23_withheld_left"`
 
 	// PpnCollectedByCustomer PPN faktur ini dipungut Pelanggan, sehingga Nota Kredit atasnya hanya mengurangi piutang sebesar nilai jasanya
@@ -2424,9 +2427,6 @@ type CancellableInvoice struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
-
-	// TotalDepositPph23 Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung
-	TotalDepositPph23 Decimal4 `json:"total_deposit_pph23"`
 }
 
 // CancellableLine Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED

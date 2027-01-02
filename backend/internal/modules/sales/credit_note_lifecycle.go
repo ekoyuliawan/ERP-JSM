@@ -138,7 +138,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 
 	var violations []finance.PostingViolation
 	incomplete := false
-	net := header.Total.Sub(creditNoteCollectedPPN(header)).Sub(correction)
+	net := header.Total.Sub(creditNoteCollectedPPN(header)).Sub(correction.total)
 	reduction := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
@@ -151,7 +151,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		owed := decimal.Max(invoices[0].NetTotal.Sub(finance.PostedTotal(taken)), decimal.Zero)
 		reduction = decimal.Min(net, owed)
 		if net.IsNegative() && amountsFilled(lines) {
-			violations = append(violations, correctionOverCreditNote(header.PpnCollectedByCustomer, correction, net.Add(correction), currency))
+			violations = append(violations, correctionOverCreditNote(header.PpnCollectedByCustomer, correction.total, net.Add(correction.total), currency))
 		}
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + core.FormatDate(invoices[0].InvoiceDate)})
@@ -187,7 +187,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		incomplete = true
 	}
 	check := finance.DocumentCheck{
-		Journal:           creditNoteJournal(header, lines, correction),
+		Journal:           creditNoteJournal(header, lines, correction.total),
 		Violations:        violations,
 		JournalIncomplete: incomplete,
 		Describe: func(number string) string {
@@ -200,14 +200,15 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 			if err := c.storeTax(ctx, tx, header, lines); err != nil {
 				return err
 			}
-			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit, Pph23Correction: correction}); err != nil {
+			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit, Pph23Correction: correction.total, Pph23DepositCorrection: correction.deposits.Amount}); err != nil {
 				return fmt.Errorf("allocate credit note: %w", err)
 			}
-			if !correction.IsPositive() {
+			if !correction.total.IsPositive() {
 				return nil
 			}
 			return c.finance.ReduceWithholdingCertificates(ctx, tx, finance.WithholdingReduction{
-				InvoiceID: header.SalesInvoiceID, CreditNoteID: id, CreditNoteNumber: posted.Number, Amount: correction,
+				InvoiceID: header.SalesInvoiceID, CreditNoteID: id, CreditNoteNumber: posted.Number,
+				Amount: correction.total.Sub(correction.deposits.Amount), Deposits: correction.deposits,
 			})
 		}
 	}
@@ -290,16 +291,25 @@ func (c creditNoteChecker) storeTax(ctx context.Context, tx pgx.Tx, header store
 	return nil
 }
 
+// correctedPPh23 is the Koreksi PPh 23 of a Credit Note: total, of which deposits.Amount comes off the Bukti Potong of
+// the Uang Muka Pelanggan its invoice deducts.
+type correctedPPh23 struct {
+	total    decimal.Decimal
+	deposits finance.DepositReduction
+}
+
 // pph23Correction is the PPh 23 the Credit Note corrects (Koreksi PPh 23): what the Customer withheld on the invoice
-// and no POSTED Credit Note corrected yet, less the Estimated PPh 23 of what stays of each invoice line once this
-// Credit Note cancels its share, and never below nothing. The Bukti Potong need only cover the PPh 23 of the services
-// still given, so only the excess is corrected: services the Customer never paid, and withheld nothing on, correct
-// nothing. The estimate of what stays is the invoice's own (estimatedPPh23Of), so the two cannot differ. The invoice
-// is locked by the caller, so no payment or other Credit Note moves what is left meanwhile.
-func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, invoiceLines []store.ListInvoiceLinesToCancelRow) (decimal.Decimal, error) {
+// and on the Uang Muka Pelanggan it deducts (depositPPh23Of) and no POSTED Credit Note corrected yet, less the Estimated
+// PPh 23 of what stays of each invoice line once this Credit Note cancels its share, and never below nothing. The Bukti
+// Potong need only cover the PPh 23 of the services still given, so only the excess is corrected: services the Customer
+// never paid, and withheld nothing on, correct nothing. The invoice's own Bukti Potong lose it first. The estimate of
+// what stays is the invoice's own (estimatedPPh23Of), so the two cannot differ. The invoice is locked by the caller, so
+// no payment or other Credit Note of it moves what is left meanwhile, and the Bukti Potong are locked here.
+func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, invoiceLines []store.ListInvoiceLinesToCancelRow) (correctedPPh23, error) {
+	var none correctedPPh23
 	currency, err := finance.CurrencyOf(header.CurrencyCode)
 	if err != nil {
-		return decimal.Zero, err
+		return none, err
 	}
 	cancelledNow := make(map[uuid.UUID]decimal.Decimal, len(lines))
 	for _, l := range lines {
@@ -307,19 +317,29 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	}
 	estimate, err := estimatedPPh23Left(ctx, tx, c.finance, invoiceLines, currency, cancelledNow)
 	if err != nil {
-		return decimal.Zero, err
+		return none, err
 	}
-	figures, err := c.q.WithTx(tx).PPh23WithheldLeftOfSalesInvoice(ctx, store.PPh23WithheldLeftOfSalesInvoiceParams{SalesInvoiceID: header.SalesInvoiceID})
+	q := c.q.WithTx(tx)
+	if err := lockWithholdingOfSale(ctx, tx, q, c.finance, header.SalesInvoiceID); err != nil {
+		return none, err
+	}
+	figures, err := q.PPh23WithheldLeftOfSalesInvoice(ctx, store.PPh23WithheldLeftOfSalesInvoiceParams{SalesInvoiceID: header.SalesInvoiceID})
 	if err != nil {
-		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
+		return none, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
 	}
+	deposits, err := depositPPh23Of(ctx, tx, q, c.finance, []uuid.UUID{header.SalesInvoiceID}, uuid.Nil)
+	if err != nil {
+		return none, err
+	}
+	deposit := deposits[header.SalesInvoiceID]
 	// Less than one rupiah over is only the cents withheld before the estimate was rounded (ADR 0022), not a service
 	// cancelled. In another currency nothing above zero is that small.
-	excess := figures.WithheldLeft.Sub(afterDeposit(estimate, figures.DepositPph23))
+	excess := figures.WithheldLeft.Add(deposit.left).Sub(estimate)
 	if excess.LessThan(decimal.New(1, -currency.TaxDecimals())) {
-		return decimal.Zero, nil
+		return none, nil
 	}
-	return excess, nil
+	ofDeposits := decimal.Max(excess.Sub(decimal.Max(figures.WithheldLeft, decimal.Zero)), decimal.Zero)
+	return correctedPPh23{total: excess, deposits: finance.DepositReduction{Amount: ofDeposits, Most: deposit.leftBy}}, nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming
@@ -347,6 +367,10 @@ func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUI
 	}
 	if _, err := q.LockSalesInvoicesToSettle(ctx, []uuid.UUID{header.SalesInvoiceID}); err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("lock sales invoice: %w", err)
+	}
+	// Before correctedBuktiPotongViolations locks some of them, so that all are locked in one id order.
+	if err := lockWithholdingOfSale(ctx, tx, q, c.finance, header.SalesInvoiceID); err != nil {
+		return finance.VoidCheck{}, err
 	}
 	violations, err := c.correctedBuktiPotongViolations(ctx, tx, id)
 	if err != nil {

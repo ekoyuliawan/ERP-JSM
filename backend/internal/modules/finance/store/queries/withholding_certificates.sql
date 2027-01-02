@@ -104,14 +104,32 @@ FROM fin_withholding_certificates
 WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND amount > 0 AND withheld_date <= sqlc.arg(as_of)::date
 GROUP BY customer_id;
 
--- name: LockWithholdingCertificatesOfInvoice :many
--- The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
--- Credit Note changes them meanwhile. Locked in id order, as every other lock of several certificates is.
-SELECT id, status, amount, withheld_date, created_at, line_no
+-- name: LockWithholdingCertificatesOfSale :many
+-- The certificates a Customer withheld from one Sales Invoice and from the Uang Muka Pelanggan it deducts, held until
+-- the tx ends so that no receipt or other Credit Note changes them meanwhile: one deposit is deducted by several
+-- invoices. Locked in one statement in id order, as every other lock of several certificates is.
+SELECT id, invoice_kind, invoice_id, amount, withheld_date, created_at, line_no
 FROM fin_withholding_certificates
-WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id
+WHERE (invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id)
+   OR (invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY(@deposit_ids::uuid[]))
 ORDER BY id
 FOR UPDATE;
+
+-- name: SumWithholdingCertificatesOfDeposits :many
+-- What the Bukti Potong of each Uang Muka Pelanggan still hold.
+SELECT invoice_id AS deposit_id, sum(amount)::numeric AS amount
+FROM fin_withholding_certificates
+WHERE invoice_kind = 'CUSTOMER_DEPOSIT' AND invoice_id = ANY(@deposit_ids::uuid[])
+GROUP BY invoice_id;
+
+-- name: SumWithholdingReductionsOfDeposits :many
+-- What each of the Credit Notes holds off the Bukti Potong of each Uang Muka Pelanggan.
+SELECT c.invoice_id AS deposit_id, r.credit_note_id, sum(r.amount)::numeric AS amount
+FROM fin_withholding_certificate_reductions r
+JOIN fin_withholding_certificates c ON c.id = r.certificate_id
+WHERE c.invoice_kind = 'CUSTOMER_DEPOSIT' AND c.invoice_id = ANY(@deposit_ids::uuid[])
+  AND r.credit_note_id = ANY(@credit_note_ids::uuid[]) AND r.restored_at IS NULL
+GROUP BY c.invoice_id, r.credit_note_id;
 
 -- name: ReduceWithholdingCertificate :exec
 -- A RECEIVED certificate now worth less than the Bukti Potong in the Customer's hands waits for its correction;

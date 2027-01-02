@@ -258,6 +258,64 @@ func (in instance) wantCertificates(t *testing.T, amounts ...int64) {
 	}
 }
 
+// Two Nota Kredit over two invoices that deducted one Uang Muka Pelanggan do not share an invoice lock: each reads what
+// its Bukti Potong still hold with them locked, and the second must find what the first took. The Customer withheld 15
+// of the 20 estimated on the deposit of 1000, of which each invoice took 500 and so 10.
+func TestTwoCreditNotesOfInvoicesSharingACustomerDepositPostedTogetherTakeItsBuktiPotongOnlyOnce(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	services, err := in.Finance.CreateTaxCode(ctx, in.By(), finance.NewTaxCode{
+		Code: "JASA23", Name: "Jasa tanpa PPN, PPh 23 2%", DPPNumerator: 1, DPPDenominator: 1, PPNRate: decimal.Zero, PPh23Rate: decimal.New(2, -2),
+	})
+	if err != nil {
+		t.Fatalf("create the tax code: %v", err)
+	}
+	depositDraft := in.depositDraft(date(time.March, 10), decimal.NewFromInt(1000))
+	depositDraft.Lines[0].TaxCodeID = &services.ID
+	deposit, err := in.Sales.CustomerDeposits().Create(ctx, in.By(), depositDraft)
+	if err != nil {
+		t.Fatalf("create the deposit: %v", err)
+	}
+	posted := mustPosted(t, in, customerDeposit, deposit.ID, int(deposit.Version))
+	receipt := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 10), posted.ID, decimal.NewFromInt(985))
+	receipt.Allocations[0].InvoiceKind, receipt.Allocations[0].PPh23Withheld = sales.InvoiceKindDeposit, decimal.NewFromInt(15)
+	payment, err := in.Sales.CustomerPayments().Create(ctx, in.By(), receipt)
+	if err != nil {
+		t.Fatalf("create the deposit's receipt: %v", err)
+	}
+	mustPosted(t, in, customerPayment, payment.ID, int(payment.Version))
+
+	var notes []documentState
+	for range 2 {
+		draft := in.invoiceDraft(date(time.March, 12), decimal.NewFromInt(5))
+		draft.Lines[0].TaxCodeID = &services.ID
+		draft.Deposits = []sales.CustomerDepositInput{{CustomerDepositID: posted.ID, Amount: decimal.NewFromInt(500)}}
+		invoice, err := in.Sales.SalesInvoices().Create(ctx, in.By(), draft)
+		if err != nil {
+			t.Fatalf("create the invoice: %v", err)
+		}
+		mustPosted(t, in, salesInvoice, invoice.ID, int(invoice.Version))
+		note, err := in.Sales.CreditNotes().Create(ctx, in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(5000)))
+		if err != nil {
+			t.Fatalf("create credit note: %v", err)
+		}
+		state := creditNoteState(note)
+		if _, err := in.Sales.CreditNotes().Submit(ctx, in.By(), state.ID, state.Version); err != nil {
+			t.Fatalf("submit credit note: %v", err)
+		}
+		notes = append(notes, creditNote.read(t, in, state.ID))
+	}
+
+	r := race(t, in, creditNote.table, in.postNote(notes[0]), in.postNote(notes[1]))
+
+	if r.action != nil || r.contender != nil {
+		t.Fatalf("the first Posting answered %v and the second %v, want both to go through", r.action, r.contender)
+	}
+	in.wantCorrection(t, notes[0].ID, 10)
+	in.wantCorrection(t, notes[1].ID, 5)
+	in.wantCertificates(t, 0)
+}
+
 // mustPosted submits and posts the draft id of doc, at version, and answers it as it is then.
 func mustPosted(t *testing.T, in instance, doc sourceDocument, id uuid.UUID, version int) documentState {
 	t.Helper()

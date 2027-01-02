@@ -796,7 +796,7 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
                       FROM sls_customer_payment_allocations a
                       JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-            - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+            - COALESCE((SELECT sum(n.pph23_correction - n.pph23_deposit_correction) FROM sls_credit_notes n
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS withheld,
            i.term_discount_percent, i.term_discount_days, i.total_deposit_pph23 AS deposit_pph23
     FROM sls_sales_invoices i
@@ -842,7 +842,7 @@ type ListOpenInvoicesRow struct {
 // The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
 // Invoice from its invoice date, an old invoice from the date of its Opening Receivable, which is the date
 // of its Journal Entry) that still owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
-// payments settled and, for a Sales Invoice, what its POSTED Credit Notes took off; withheld is the PPh 23 those payments withheld of it less what POSTED Credit Notes corrected. estimated_pph23 is what the
+// payments settled and, for a Sales Invoice, what its POSTED Credit Notes took off; withheld is the PPh 23 those payments withheld of it less what POSTED Credit Notes corrected of that. estimated_pph23 is what the
 // old invoice stored, and 0 for a Sales Invoice, whose estimate is worked out from its lines.
 // term_discount_percent and term_discount_days are the early payment discount the Sales Invoice froze
 // when it was submitted; an old invoice has none.

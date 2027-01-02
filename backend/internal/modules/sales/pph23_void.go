@@ -19,7 +19,7 @@ type voidedDocument struct {
 }
 
 // creditNotesBlockingVoid is the numbers of the POSTED Credit Notes that must be voided before voided may be, none when
-// its Void leaves enough PPh 23 withheld on the invoice. A Koreksi PPh 23 is fixed at Posting from what was withheld and
+// its Void leaves enough PPh 23 withheld on the invoice and on the Uang Muka Pelanggan it deducts. A Koreksi PPh 23 is fixed at Posting from what was withheld and
 // what stayed of the invoice then, and voiding a payment or an older Credit Note moves both under it: what is withheld
 // and not corrected may then not fall below the smaller of all that is withheld and the Estimated PPh 23 of what stays,
 // both without voided. A shortfall of up to one rupiah (one minor unit in another currency) a line of the invoice is only
@@ -33,6 +33,11 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if err != nil {
 		return nil, fmt.Errorf("read the PPh 23 withheld on sales invoice %s: %w", invoiceID, err)
 	}
+	deposits, err := depositPPh23Of(ctx, tx, q, fin, []uuid.UUID{invoiceID}, voided.creditNote)
+	if err != nil {
+		return nil, err
+	}
+	deposit := deposits[invoiceID]
 	invoiceLines, err := q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: invoiceID, ExcludedCreditNoteID: voided.creditNote})
 	if err != nil {
 		return nil, fmt.Errorf("read sales invoice lines: %w", err)
@@ -45,9 +50,9 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if err != nil {
 		return nil, err
 	}
-	estimate = afterDeposit(estimate, figures.DepositPph23)
+	withheld, withheldLeft := figures.Withheld.Add(deposit.left).Add(deposit.corrected), figures.WithheldLeft.Add(deposit.left)
 	rounding := decimal.New(int64(len(invoiceLines)), -currency.TaxDecimals())
-	if decimal.Min(figures.Withheld, estimate).Sub(figures.WithheldLeft).LessThanOrEqual(rounding) {
+	if decimal.Min(withheld, estimate).Sub(withheldLeft).LessThanOrEqual(rounding) {
 		return nil, nil
 	}
 	notes, err := q.ListCorrectingCreditNotesOfSalesInvoice(ctx, store.ListCorrectingCreditNotesOfSalesInvoiceParams{
@@ -65,6 +70,82 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 		numbers[i] = n.Number
 	}
 	return numbers, nil
+}
+
+// depositPPh23 is the PPh 23 withheld on the Uang Muka Pelanggan a Sales Invoice deducts that its Credit Notes may
+// correct: what they corrected of it already, and what is left to correct, in all and by deposit.
+type depositPPh23 struct {
+	corrected, left decimal.Decimal
+	leftBy          map[uuid.UUID]decimal.Decimal
+}
+
+// depositPPh23Of reads depositPPh23 of each of the invoiceIDs that deducts a deposit carrying PPh 23. Of one deposit an
+// invoice may correct no more than the Estimated PPh 23 it took of it, and no more than its Bukti Potong still hold:
+// a deposit is deducted by several invoices, and what was not withheld on it is not corrected. excludedCreditNoteID, the
+// one whose Void is checked, is read as gone, with what it took back on the Bukti Potong.
+func depositPPh23Of(
+	ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceIDs []uuid.UUID, excludedCreditNoteID uuid.UUID,
+) (map[uuid.UUID]depositPPh23, error) {
+	lines, err := q.ListDepositPPh23OfSalesInvoices(ctx, invoiceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read the PPh 23 the invoices took of their deposits: %w", err)
+	}
+	if len(lines) == 0 {
+		return nil, nil
+	}
+	notes, err := q.ListPostedCreditNoteIDsOfSalesInvoices(ctx, invoiceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list the credit notes of the invoices: %w", err)
+	}
+	depositIDs, noteIDs := make([]uuid.UUID, len(lines)), make([]uuid.UUID, len(notes))
+	for i, l := range lines {
+		depositIDs[i] = l.CustomerDepositID
+	}
+	for i, n := range notes {
+		noteIDs[i] = n.ID
+	}
+	withholdings, err := fin.DepositWithholdings(ctx, tx, depositIDs, noteIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read the PPh 23 withheld on the deposits: %w", err)
+	}
+	out := map[uuid.UUID]depositPPh23{}
+	for _, l := range lines {
+		held := withholdings[l.CustomerDepositID]
+		corrected, certificates := decimal.Zero, held.Left
+		for _, n := range notes {
+			switch {
+			case n.SalesInvoiceID != l.SalesInvoiceID:
+			case n.ID == excludedCreditNoteID:
+				certificates = certificates.Add(held.Taken[n.ID])
+			default:
+				corrected = corrected.Add(held.Taken[n.ID])
+			}
+		}
+		left := decimal.Max(decimal.Min(l.Pph23Amount.Sub(corrected), certificates), decimal.Zero)
+		sale := out[l.SalesInvoiceID]
+		if sale.leftBy == nil {
+			sale.leftBy = map[uuid.UUID]decimal.Decimal{}
+		}
+		sale.corrected, sale.left = sale.corrected.Add(corrected), sale.left.Add(left)
+		sale.leftBy[l.CustomerDepositID] = left
+		out[l.SalesInvoiceID] = sale
+	}
+	return out, nil
+}
+
+// lockWithholdingOfSale locks the Bukti Potong of the Sales Invoice invoiceID and of the Uang Muka Pelanggan it
+// deducts, all at once: one deposit is deducted by several invoices, whose Credit Notes their own invoice lock does not
+// keep apart.
+func lockWithholdingOfSale(ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceID uuid.UUID) error {
+	lines, err := q.ListDepositPPh23OfSalesInvoices(ctx, []uuid.UUID{invoiceID})
+	if err != nil {
+		return fmt.Errorf("read the deposits of sales invoice %s: %w", invoiceID, err)
+	}
+	depositIDs := make([]uuid.UUID, len(lines))
+	for i, l := range lines {
+		depositIDs[i] = l.CustomerDepositID
+	}
+	return fin.LockWithholdingCertificatesOfSale(ctx, tx, invoiceID, depositIDs)
 }
 
 // voidedBeforeItsCreditNote says whether the payment being voided goes first, as any consumer of a Customer Credit

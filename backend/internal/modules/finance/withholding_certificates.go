@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -127,13 +128,29 @@ type UnreceivedWithholdingCertificateRow struct {
 	Aging      WithholdingAging
 }
 
-// WithholdingReduction is what a posted Credit Note takes off the certificates of the Sales Invoice it
-// cancels part of, newest first.
+// WithholdingReduction is what a posted Credit Note takes off certificates: Amount off those of the Sales Invoice
+// it cancels part of, then Deposits off those of the Uang Muka Pelanggan it deducts, each newest first.
 type WithholdingReduction struct {
 	InvoiceID        uuid.UUID
 	CreditNoteID     uuid.UUID
 	CreditNoteNumber string
 	Amount           decimal.Decimal
+	Deposits         DepositReduction
+}
+
+// DepositReduction is Amount taken off the certificates of the Uang Muka Pelanggan in Most, newest first, and no
+// more than Most off those of one of them.
+type DepositReduction struct {
+	Amount decimal.Decimal
+	Most   map[uuid.UUID]decimal.Decimal
+}
+
+// DepositWithholding is what the certificates of one Uang Muka Pelanggan still hold (Left), and what Credit Notes
+// hold off them.
+type DepositWithholding struct {
+	Left decimal.Decimal
+	// Taken is by Credit Note, of those asked about.
+	Taken map[uuid.UUID]decimal.Decimal
 }
 
 func withholdingCertificateOf(row store.ListWithholdingCertificatesRow) WithholdingCertificate {
@@ -161,15 +178,43 @@ func (s *service) CreateWithholdingCertificates(ctx context.Context, tx pgx.Tx, 
 	return nil
 }
 
+func (s *service) LockWithholdingCertificatesOfSale(ctx context.Context, tx pgx.Tx, invoiceID uuid.UUID, depositIDs []uuid.UUID) error {
+	if _, err := s.q.WithTx(tx).LockWithholdingCertificatesOfSale(ctx, store.LockWithholdingCertificatesOfSaleParams{InvoiceID: invoiceID, DepositIds: depositIDs}); err != nil {
+		return fmt.Errorf("lock withholding certificates of sales invoice %s: %w", invoiceID, err)
+	}
+	return nil
+}
+
+func (s *service) DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs, creditNoteIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error) {
+	q := s.q.WithTx(tx)
+	left, err := q.SumWithholdingCertificatesOfDeposits(ctx, depositIDs)
+	if err != nil {
+		return nil, fmt.Errorf("sum the withholding certificates of customer deposits: %w", err)
+	}
+	out := make(map[uuid.UUID]DepositWithholding, len(left))
+	for _, r := range left {
+		out[r.DepositID] = DepositWithholding{Left: r.Amount, Taken: map[uuid.UUID]decimal.Decimal{}}
+	}
+	taken, err := q.SumWithholdingReductionsOfDeposits(ctx, store.SumWithholdingReductionsOfDepositsParams{DepositIds: depositIDs, CreditNoteIds: creditNoteIDs})
+	if err != nil {
+		return nil, fmt.Errorf("sum what credit notes took off the withholding certificates of customer deposits: %w", err)
+	}
+	for _, r := range taken {
+		out[r.DepositID].Taken[r.CreditNoteID] = r.Amount
+	}
+	return out, nil
+}
+
 func (s *service) ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, reduction WithholdingReduction) error {
 	q := s.q.WithTx(tx)
-	certificates, err := q.LockWithholdingCertificatesOfInvoice(ctx, reduction.InvoiceID)
+	depositIDs := slices.Collect(maps.Keys(reduction.Deposits.Most))
+	certificates, err := q.LockWithholdingCertificatesOfSale(ctx, store.LockWithholdingCertificatesOfSaleParams{InvoiceID: reduction.InvoiceID, DepositIds: depositIDs})
 	if err != nil {
 		return fmt.Errorf("lock withholding certificates of sales invoice %s: %w", reduction.InvoiceID, err)
 	}
 	// Newest receipt of money first: what the customer withheld last is what the cancelled services were most likely
 	// withheld in.
-	slices.SortFunc(certificates, func(a, b store.LockWithholdingCertificatesOfInvoiceRow) int {
+	slices.SortFunc(certificates, func(a, b store.LockWithholdingCertificatesOfSaleRow) int {
 		return cmp.Or(
 			b.WithheldDate.Compare(a.WithheldDate),
 			b.CreatedAt.Compare(a.CreatedAt),
@@ -177,28 +222,40 @@ func (s *service) ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, 
 			strings.Compare(b.ID.String(), a.ID.String()),
 		)
 	})
-	left := reduction.Amount
-	for _, c := range certificates {
-		if !left.IsPositive() {
-			break
-		}
-		taken := decimal.Min(left, c.Amount)
-		if !taken.IsPositive() {
-			continue
-		}
-		if err := q.ReduceWithholdingCertificate(ctx, store.ReduceWithholdingCertificateParams{ID: c.ID, Reduction: taken}); err != nil {
-			return fmt.Errorf("reduce withholding certificate %s: %w", c.ID, err)
+	take := func(certificateID uuid.UUID, amount decimal.Decimal) error {
+		if err := q.ReduceWithholdingCertificate(ctx, store.ReduceWithholdingCertificateParams{ID: certificateID, Reduction: amount}); err != nil {
+			return fmt.Errorf("reduce withholding certificate %s: %w", certificateID, err)
 		}
 		err := q.InsertWithholdingCertificateReduction(ctx, store.InsertWithholdingCertificateReductionParams{
-			CertificateID: c.ID, CreditNoteID: reduction.CreditNoteID, CreditNoteNumber: reduction.CreditNoteNumber, Amount: taken, Now: s.now(),
+			CertificateID: certificateID, CreditNoteID: reduction.CreditNoteID, CreditNoteNumber: reduction.CreditNoteNumber, Amount: amount, Now: s.now(),
 		})
 		if err != nil {
-			return fmt.Errorf("record the reduction of withholding certificate %s: %w", c.ID, err)
+			return fmt.Errorf("record the reduction of withholding certificate %s: %w", certificateID, err)
 		}
-		left = left.Sub(taken)
+		return nil
 	}
-	if left.IsPositive() {
-		return fmt.Errorf("withholding certificates of sales invoice %s hold %s less than the %s credit note %s corrects", reduction.InvoiceID, left, reduction.Amount, reduction.CreditNoteNumber)
+	left, depositLeft := reduction.Amount, reduction.Deposits.Amount
+	most := maps.Clone(reduction.Deposits.Most)
+	for _, c := range certificates {
+		if c.InvoiceID == reduction.InvoiceID {
+			if taken := decimal.Min(left, c.Amount); taken.IsPositive() {
+				if err := take(c.ID, taken); err != nil {
+					return err
+				}
+				left = left.Sub(taken)
+			}
+			continue
+		}
+		if taken := decimal.Min(depositLeft, c.Amount, most[c.InvoiceID]); taken.IsPositive() {
+			if err := take(c.ID, taken); err != nil {
+				return err
+			}
+			depositLeft = depositLeft.Sub(taken)
+			most[c.InvoiceID] = most[c.InvoiceID].Sub(taken)
+		}
+	}
+	if short := left.Add(depositLeft); short.IsPositive() {
+		return fmt.Errorf("withholding certificates of sales invoice %s and its deposits hold %s less than credit note %s corrects", reduction.InvoiceID, short, reduction.CreditNoteNumber)
 	}
 	return nil
 }

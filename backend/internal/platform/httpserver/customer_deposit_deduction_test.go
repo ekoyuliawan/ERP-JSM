@@ -4,7 +4,9 @@ package httpserver_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -388,22 +390,247 @@ func TestACreditNoteCorrectsOnlyThePPh23AboveWhatStaysAfterTheDeposit(t *testing
 	invoice := w.postedDeducting(t, w.deductingBody("2026-04-10", "100000000", fromDeposit(deposit, "30000000")))
 	w.postedPayment(t, bank, invoice.submittedInvoice, "2026-04-15", "76300000", "1400000")
 
-	// Half is cancelled: 50000000 stays, of which 30000000 was already billed as uang muka, so 2% of the
-	// other 20000000 stays withheld.
+	// Half is cancelled: 50000000 stays, on which 1000000 is estimated, of the 1400000 withheld on the invoice.
 	taxed := w.withTaxInvoice(t, invoice.submittedInvoice)
-	// The form previews the correction with the PPh 23 of the uang muka off the estimate.
+	// The uang muka was received with nothing withheld, so it adds nothing to correct.
 	options := decodeInto[struct {
 		Invoices []struct {
-			TotalDepositPPh23 *string `json:"total_deposit_pph23"`
+			DepositPPh23Left *string `json:"deposit_pph23_withheld_left"`
 		} `json:"invoices"`
 	}](t, call(t, http.MethodGet, w.srv.URL+string(creditNotes)+"/form-options", nil, w.admin))
-	if len(options.Invoices) != 1 || valueOf(options.Invoices[0].TotalDepositPPh23) != "600000" {
-		t.Errorf("form options = %+v, want the invoice with total_deposit_pph23 600000", options.Invoices)
+	if len(options.Invoices) != 1 || valueOf(options.Invoices[0].DepositPPh23Left) != "0" {
+		t.Errorf("form options = %+v, want the invoice with deposit_pph23_withheld_left 0", options.Invoices)
 	}
 	note := w.postedNoteWithBuyerNote(t, taxed, "2026-04-20", "50000000")
 
-	if got := valueOf(note.PPh23Correction); got != "1000000" {
-		t.Errorf("Koreksi PPh 23 = %s, want 1000000", got)
+	if got := valueOf(note.PPh23Correction); got != "400000" {
+		t.Errorf("Koreksi PPh 23 = %s, want 400000", got)
+	}
+}
+
+// withheldDeposit is a posted Uang Muka Pelanggan of amount with PPN dated 2026-03-10, received in full that day
+// with pph23 of PPh 23 withheld and the rest in cash. pph23 "" withholds nothing.
+func (w world) withheldDeposit(t *testing.T, bank cashAccount, amount, cash, pph23 string) customerDeposit {
+	t.Helper()
+	deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", amount, &w.ppn))
+	allocation := depositReceipt(deposit, cash)
+	if pph23 != "" {
+		allocation = withPPh23(allocation, pph23)
+	}
+	w.postedReceipt(t, bank, "2026-03-10", cash, allocation)
+	return deposit
+}
+
+// depositedInvoice is the invoice of #772: a service of 51000000 with PPN (total 56610000, Faktur Pajak recorded)
+// deducting a Uang Muka Pelanggan of 20000000 received with depositPPh23 withheld, so 34410000 is billed. The
+// Customer pays it on 2026-04-15 with 600000 of PPh 23 withheld, unless unpaid. Estimated PPh 23 of the whole
+// service is 1020000.
+func (w world) depositedInvoice(t *testing.T, depositPPh23 string, paid bool) (submittedInvoice, customerDeposit) {
+	t.Helper()
+	markWithholder(t, w, true)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	cash := "22200000"
+	if depositPPh23 != "" {
+		cash = "21800000"
+	}
+	deposit := w.withheldDeposit(t, bank, "20000000", cash, depositPPh23)
+	invoice := w.withTaxInvoice(t, w.postedDeducting(t, w.deductingBody("2026-04-10", "51000000", fromDeposit(deposit, "20000000"))).submittedInvoice)
+	if paid {
+		w.postedPayment(t, bank, invoice, "2026-04-15", "33810000", "600000")
+	}
+	return invoice, deposit
+}
+
+// certificatesByInvoice renders each Bukti Potong as "amount status" under the number of what it was withheld on.
+func (w world) certificatesByInvoice(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, c := range w.certificates(t, url.Values{}) {
+		out[c.Invoice.Number] += c.Amount + " " + c.Status + "; "
+	}
+	return out
+}
+
+func (w world) receiveAllCertificates(t *testing.T) {
+	t.Helper()
+	for i, c := range w.certificates(t, url.Values{}) {
+		w.mustOK(t, w.receiveCertificates(t, w.admin, fmt.Sprintf("BP-%d", i+1), "2026-04-16", c))
+	}
+}
+
+func (w world) depositPPh23Left(t *testing.T) string {
+	t.Helper()
+	options := decodeInto[struct {
+		Invoices []struct {
+			Withheld string `json:"pph23_withheld_left"`
+			Deposit  string `json:"deposit_pph23_withheld_left"`
+		} `json:"invoices"`
+	}](t, call(t, http.MethodGet, w.srv.URL+string(creditNotes)+"/form-options", nil, w.admin))
+	if len(options.Invoices) != 1 {
+		t.Fatalf("form options = %+v, want one invoice", options)
+	}
+	return options.Invoices[0].Withheld + " + " + options.Invoices[0].Deposit
+}
+
+func TestACreditNoteAlsoCorrectsThePPh23WithheldOnTheUangMukaTheInvoiceDeducted(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		depositPPh23 string
+		unpaid       bool
+		cancelled    string
+		offered      string
+		correction   string
+		reduction    string
+		credit       string
+		onInvoice    string
+		onDeposit    string
+	}{
+		{
+			name: "every service cancelled", depositPPh23: "400000", cancelled: "51000000", offered: "600000 + 400000",
+			correction: "1000000", reduction: "0", credit: "55610000", onInvoice: "0 CORRECTION_PENDING; ", onDeposit: "0 CORRECTION_PENDING; ",
+		},
+		{
+			name: "10000000 of services stay", depositPPh23: "400000", cancelled: "41000000", offered: "600000 + 400000",
+			correction: "800000", reduction: "0", credit: "44710000", onInvoice: "0 CORRECTION_PENDING; ", onDeposit: "200000 CORRECTION_PENDING; ",
+		},
+		{
+			name: "10000000 of services stay, nothing withheld on the uang muka", cancelled: "41000000", offered: "600000 + 0",
+			correction: "400000", reduction: "0", credit: "45110000", onInvoice: "200000 CORRECTION_PENDING; ",
+		},
+		{
+			name: "every service cancelled of an unpaid invoice", depositPPh23: "400000", unpaid: true, cancelled: "51000000", offered: "0 + 400000",
+			correction: "400000", reduction: "34410000", credit: "21800000", onDeposit: "0 CORRECTION_PENDING; ",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t)
+			invoice, deposit := w.depositedInvoice(t, tc.depositPPh23, !tc.unpaid)
+			w.receiveAllCertificates(t)
+			if got := w.depositPPh23Left(t); got != tc.offered {
+				t.Errorf("form options offer %s of PPh 23 withheld, want %s", got, tc.offered)
+			}
+
+			note := w.postedPPh23CreditNote(t, invoice, "2026-04-20", tc.cancelled)
+
+			if valueOf(note.PPh23Correction) != tc.correction || valueOf(note.InvoiceReduction) != tc.reduction || valueOf(note.CreditAmount) != tc.credit {
+				t.Errorf("correction %s, reduction %s, credit %s; want %s, %s and %s",
+					valueOf(note.PPh23Correction), valueOf(note.InvoiceReduction), valueOf(note.CreditAmount), tc.correction, tc.reduction, tc.credit)
+			}
+			wantTail := "1201 DEBIT IDR@1 " + tc.correction + "=" + tc.correction + " - -; 1301 CREDIT IDR@1 " + tc.correction + "=" + tc.correction + " - -; "
+			if got := entryLineSummary(note.Trail.JournalEntry.Lines); !strings.HasSuffix(got, wantTail) {
+				t.Errorf("entry lines = %s, want them to end with %s", got, wantTail)
+			}
+			got := w.certificatesByInvoice(t)
+			if got[valueOf(invoice.Number)] != tc.onInvoice || got[valueOf(deposit.Number)] != tc.onDeposit {
+				t.Errorf("certificates = %v, want the invoice's %q and the uang muka's %q", got, tc.onInvoice, tc.onDeposit)
+			}
+		})
+	}
+}
+
+func TestTwoPartialCreditNotesCorrectExactlyAllThePPh23WithheldOnTheInvoiceAndItsUangMuka(t *testing.T) {
+	w := newWorld(t)
+	invoice, _ := w.depositedInvoice(t, "400000", true)
+
+	first := w.postedPPh23CreditNote(t, invoice, "2026-04-20", "41000000")
+	if got := w.depositPPh23Left(t); got != "0 + 200000" {
+		t.Errorf("form options offer %s after the first, want 0 + 200000", got)
+	}
+	second := w.postedPPh23CreditNote(t, invoice, "2026-04-21", "10000000")
+
+	if valueOf(first.PPh23Correction) != "800000" || valueOf(second.PPh23Correction) != "200000" {
+		t.Errorf("corrections %s and %s, want 800000 and 200000", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
+	}
+
+	// Without the first, 41000000 of services stand again and only 800000 of the 1000000 would be left for their 820000.
+	code := "WITHHOLDING_CERTIFICATE_CORRECTED"
+	res := creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, first.ID, first.Version, voidRefusal{
+		date: "2026-04-25", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
+	})
+	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, valueOf(second.Number)) {
+		t.Errorf("message = %q, want it to name %s", message, valueOf(second.Number))
+	}
+}
+
+func TestVoidingACreditNoteGivesBackTheBuktiPotongOfTheUangMukaUnlessItsCorrectionIsRecorded(t *testing.T) {
+	w := newWorld(t)
+	invoice, deposit := w.depositedInvoice(t, "400000", true)
+	w.receiveAllCertificates(t)
+	note := w.postedPPh23CreditNote(t, invoice, "2026-04-20", "51000000")
+
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-25", "Salah")
+	got := w.certificatesByInvoice(t)
+	if got[valueOf(invoice.Number)] != "600000 RECEIVED; " || got[valueOf(deposit.Number)] != "400000 RECEIVED; " {
+		t.Errorf("certificates after the void = %v, want 600000 and 400000 RECEIVED again", got)
+	}
+
+	again := w.postedPPh23CreditNote(t, invoice, "2026-04-26", "51000000")
+	for _, c := range w.certificates(t, url.Values{}) {
+		if c.Invoice.Number == valueOf(deposit.Number) {
+			w.mustOK(t, w.receiveCorrection(t, "BP-NEW", "2026-04-27", c))
+		}
+	}
+	code := "WITHHOLDING_CORRECTION_RECEIVED"
+	res := creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, again.ID, again.Version, voidRefusal{
+		date: "2026-04-28", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
+	})
+	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, "BP-NEW") {
+		t.Errorf("message = %q, want it to name BP-NEW", message)
+	}
+}
+
+// One Uang Muka Pelanggan of 30000000 deducted by two invoices, 15000000 each: each takes at most its own 300000 of
+// the PPh 23 estimated on it, and no more than its Bukti Potong still holds.
+func TestACreditNoteTakesNoMoreOfAUangMukaBuktiPotongThanItsOwnInvoiceDeducted(t *testing.T) {
+	for _, tc := range []struct {
+		name, cash, pph23, first, second string
+	}{
+		{name: "withheld as estimated", cash: "32700000", pph23: "600000", first: "300000", second: "300000"},
+		{name: "withheld less than estimated", cash: "32900000", pph23: "400000", first: "300000", second: "100000"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t)
+			markWithholder(t, w, true)
+			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+			deposit := w.withheldDeposit(t, bank, "30000000", tc.cash, tc.pph23)
+			body := func() map[string]any {
+				return w.deductingBody("2026-04-10", "50000000", fromDeposit(deposit, "15000000"))
+			}
+			one := w.postedDeducting(t, body()).submittedInvoice
+			two := w.postedDeducting(t, body()).submittedInvoice
+			one = w.withTaxInvoice(t, one)
+			mustRecordTaxInvoice(t, w.srv.URL, w.admin, two.ID, "04002600000012346", "2026-04-12")
+
+			a := w.postedPPh23CreditNote(t, one, "2026-04-20", "50000000")
+			b := w.postedPPh23CreditNote(t, two, "2026-04-21", "50000000")
+
+			if valueOf(a.PPh23Correction) != tc.first || valueOf(b.PPh23Correction) != tc.second {
+				t.Errorf("corrections %s and %s, want %s and %s", valueOf(a.PPh23Correction), valueOf(b.PPh23Correction), tc.first, tc.second)
+			}
+		})
+	}
+}
+
+// Only what the Customer withheld on the invoice itself comes off its Estimated PPh 23: what a Nota Kredit took off
+// the Bukti Potong of the uang muka was never part of it. The line without PPh 23 keeps the invoice open.
+func TestAnOpenInvoiceDoesNotCountTheUangMukaPartOfACorrection(t *testing.T) {
+	w := newWorld(t)
+	markWithholder(t, w, true)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	deposit := w.withheldDeposit(t, bank, "20000000", "21800000", "400000")
+	body := w.invoiceBody("2026-04-10", "2026-12-31",
+		invoiceLine(w.jasa, "1", "20000000", &w.ppn), invoiceLine(w.jasa, "1", "40000000", nil))
+	body["deposits"] = []map[string]any{fromDeposit(deposit, "20000000")}
+	invoice := w.withTaxInvoice(t, w.postedDeducting(t, body).submittedInvoice)
+
+	note := w.postedPPh23CreditNote(t, invoice, "2026-04-20", "20000000")
+
+	if got := valueOf(note.PPh23Correction); got != "400000" {
+		t.Fatalf("Koreksi PPh 23 = %s, want 400000", got)
+	}
+	open := w.openInvoices(t, w.sinar, "2026-04-30")
+	if len(open) != 1 || open[0].EstimatedPPh23 != "0" {
+		t.Errorf("open invoices = %+v, want the one with nothing left to withhold", open)
 	}
 }
 

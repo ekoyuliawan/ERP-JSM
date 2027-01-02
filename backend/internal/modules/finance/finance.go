@@ -183,8 +183,14 @@ type Service interface {
 	// certificates: their value, and RECEIVED for a CORRECTION_PENDING one nothing else asks to correct. It is
 	// the Void effect of ReduceWithholdingCertificates.
 	RestoreWithholdingCertificates(ctx context.Context, tx pgx.Tx, creditNoteID uuid.UUID) error
-	// ReduceWithholdingCertificates takes reduction.Amount off the certificates of a Sales Invoice, newest
-	// first, inside the caller's tx and with them locked, and records what each lost for the Credit Note:
+	// LockWithholdingCertificatesOfSale locks, inside the caller's tx, the certificates of a Sales Invoice and of
+	// the Customer Deposits it deducts: what is read of them afterwards holds until tx ends.
+	LockWithholdingCertificatesOfSale(ctx context.Context, tx pgx.Tx, invoiceID uuid.UUID, depositIDs []uuid.UUID) error
+	// DepositWithholdings is, inside the caller's tx, what the certificates of each Customer Deposit still hold and
+	// what each of the Credit Notes holds off them. A deposit with no certificate is not in it.
+	DepositWithholdings(ctx context.Context, tx pgx.Tx, depositIDs, creditNoteIDs []uuid.UUID) (map[uuid.UUID]DepositWithholding, error)
+	// ReduceWithholdingCertificates takes reduction off the certificates of a Sales Invoice and of its Customer Deposits,
+	// newest first, inside the caller's tx and with them locked, and records what each lost for the Credit Note:
 	// the Posting effect of a Credit Note over a withheld PPh 23. A RECEIVED certificate that lost value
 	// becomes CORRECTION_PENDING; one not yet received stays PENDING; one that lost all keeps its row at 0.
 	ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, reduction WithholdingReduction) error

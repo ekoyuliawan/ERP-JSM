@@ -1152,7 +1152,7 @@ function collectedNoteVisits(
           ppn_collected_by_customer: true,
           outstanding: money,
           pph23_withheld_left: '100000',
-          total_deposit_pph23: '0',
+          deposit_pph23_withheld_left: '0',
           tax: document.invoice_tax,
         },
       ],
