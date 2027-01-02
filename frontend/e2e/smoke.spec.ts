@@ -718,4 +718,6 @@ test('tambah User ber-Role Staf Penjualan, yang mengganti Password sementara lal
   const settings = menu.getByRole('group', { name: messages.nav.settings });
   await expect(settings.getByRole('link', { name: messages.nav.health })).toBeVisible();
   await expect(settings.getByRole('link', { name: messages.nav.users })).toHaveCount(0);
+  // Bukti merah #743, dicabut sesudah CI.
+  expect('sengaja gagal').toBe('lulus');
 });
